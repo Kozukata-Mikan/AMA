@@ -63,7 +63,7 @@ try {
     await page.goto(url);
     await page.waitForSelector("#view canvas");
     await page.click("#port");
-    assert.match(await page.$eval("#point", (e) => e.textContent), /高程/);
+    assert.match(await page.$eval("#point", (e) => e.textContent), /標高/);
     await page.$eval("#scale", (e) => {
       e.value = "4";
       e.dispatchEvent(new Event("input"));
@@ -91,25 +91,25 @@ try {
     await page.click("#apply");
     assert.match(
       await page.$eval("#point", (e) => e.textContent),
-      /沙漠.*200 m/,
+      /砂漠.*200 m/,
     );
     await page.select("#brush", "lower");
     await page.click("#apply");
     assert.match(
       await page.$eval("#point", (e) => e.textContent),
-      /沙漠.*100 m/,
+      /砂漠.*100 m/,
     );
     await page.click("#undo");
     assert.match(
       await page.$eval("#point", (e) => e.textContent),
-      /沙漠.*200 m/,
+      /砂漠.*200 m/,
     );
     const saved = await exportText();
     await restoreText(saved);
     await page.click("#map");
     assert.match(
       await page.$eval("#point", (e) => e.textContent),
-      /沙漠.*200 m/,
+      /砂漠.*200 m/,
     );
     await page.click("#large");
     assert.match(
@@ -148,7 +148,7 @@ try {
     await page.click("#home");
     await page.click("#demo");
     await page.waitForFunction(() =>
-      document.querySelector("#status").textContent.includes("示例岛屿"),
+      document.querySelector("#status").textContent.includes("サンプルの島"),
     );
   }
   assert.deepEqual(errors, []);

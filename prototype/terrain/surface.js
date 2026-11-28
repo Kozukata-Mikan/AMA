@@ -2,14 +2,14 @@ import { sampleWorld } from "./world.js";
 
 export const surfaces = {
   grass: ["草地", "#82a476"],
-  forest: ["林地", "#527758"],
+  forest: ["森林", "#527758"],
   rock: ["岩地", "#9c9989"],
-  snow: ["雪地", "#e4ecea"],
-  desert: ["沙漠", "#dab472"],
-  beach: ["沙滩", "#cfbe92"],
+  snow: ["雪原", "#e4ecea"],
+  desert: ["砂漠", "#dab472"],
+  beach: ["砂浜", "#cfbe92"],
   sea: ["海面", "#326079"],
-  shallow: ["浅水", "#568e99"],
-  river: ["河流", "#6096a2"],
+  shallow: ["浅瀬", "#568e99"],
+  river: ["河川", "#6096a2"],
 };
 export const paintable = ["grass", "forest", "rock", "snow", "desert", "beach"];
 
@@ -20,10 +20,10 @@ export function createSurfaceLayer(t, saved) {
     history = [];
   if (saved !== undefined) {
     if (saved?.version !== 1 || !Array.isArray(saved.cells))
-      throw Error("地表图层格式无效");
+      throw Error("地表レイヤーの形式が不正です。");
     for (const cell of saved.cells) {
       if (!Array.isArray(cell) || cell.length !== 3)
-        throw Error("地格数据无效");
+        throw Error("マスのデータが不正です。");
       const [id, delta, cover] = cell;
       if (
         !Number.isSafeInteger(id) ||
@@ -33,7 +33,7 @@ export function createSurfaceLayer(t, saved) {
         !Number.isSafeInteger(delta) ||
         (cover !== null && !paintable.includes(cover))
       )
-        throw Error("地格数据无效");
+        throw Error("マスのデータが不正です。");
       edits.set(id, [delta, cover]);
     }
   }
@@ -72,12 +72,12 @@ export function createSurfaceLayer(t, saved) {
       radius < 0 ||
       radius > 32
     )
-      throw Error("笔刷超出范围");
+      throw Error("ブラシの範囲が不正です。");
     if (
       !paintable.includes(action) &&
       !["lower", "raise", "auto"].includes(action)
     )
-      throw Error("笔刷类型无效");
+      throw Error("ブラシの種類が不正です。");
     const [cx, cy] = coords(x, y),
       previous = [];
     for (

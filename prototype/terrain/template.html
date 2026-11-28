@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="ja">
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width"
-  /><title>AMA · 地形观察室</title>
+  /><title>AMA · 3D 地形観察室</title>
   <style>
     [hidden] {
       display: none !important;
@@ -139,69 +139,72 @@
   </style>
   <header>
     <b>AMA</b>
-    <h1>地形观察室</h1>
+    <h1>3D 地形観察室</h1>
   </header>
   <main>
     <section id="view">
-      <output id="hint">拖动旋转 · 右键平移 · 滚轮缩放 · 单击查看地格</output>
+      <output id="hint">ドラッグで回転・右ドラッグで平行移動・ホイールでズーム・クリックでマスを選択</output>
     </section>
     <aside>
-      <h2>地形来源</h2>
+      <h2>地形データ</h2>
       <output id="status" aria-live="polite"></output
       ><label class="file"
-        >导入地形或场景 JSON<input
+        >地形・シナリオ JSON を読み込む<input
           id="file"
           type="file"
           accept=".json,application/json"
           hidden /></label
-      ><button id="demo">示例岛屿</button>
-      <button id="large">打开 14401 × 14401 大地图</button>
-      <h2>二维参照图</h2>
+      ><button id="demo">サンプルの島</button>
+      <button id="large">大規模マップを開く（14401 × 14401）</button>
+      <h2>平面参照図</h2>
       <canvas
         id="map"
         width="224"
         height="224"
-        aria-label="点击地形定位"
+        aria-label="クリックして地点を表示"
       ></canvas>
-      <p>点击参照图定位。上方为北。</p>
+      <p>参照図をクリックするとその地点に移動します。上が北です。</p>
       <form id="locate">
         <label>X <input id="coordX" type="number" step="any" required /></label>
         <label>Y <input id="coordY" type="number" step="any" required /></label>
-        <button>定位</button>
+        <button>移動</button>
       </form>
-      <h2>视角</h2>
-      <button id="home">全图</button> <button id="port">示例港址</button>
+      <h2>視点</h2>
+      <div><label><input id="showAxes" type="checkbox"> XYZ 軸を表示</label></div>
+      <div><label><input id="showGrid" type="checkbox"> 距離グリッドを表示</label></div>
+      <output id="guideScale"></output>
+      <button id="home">全体表示</button> <button id="port">サンプルの港</button>
       <p>
         <label
-          >垂直夸张 <output id="factor">2×</output
+          >高さの強調 <output id="factor">2×</output
           ><input id="scale" type="range" min="1" max="8" value="2" step=".5"
         /></label>
       </p>
-      <h2>地表编辑</h2>
+      <h2>地表の編集</h2>
       <label
-        >笔刷
+        >ブラシ
         <select id="brush">
-          <option value="lower">降低 100 m</option>
-          <option value="raise">升高 100 m</option>
-          <option value="auto">恢复自动地表</option>
+          <option value="lower">100 m 下げる</option>
+          <option value="raise">100 m 上げる</option>
+          <option value="auto">地表の自動判定に戻す</option>
         </select></label
       >
       <label
         >半径
         <select id="radius">
-          <option value="0">单格</option>
-          <option value="4">4 格</option>
-          <option value="12" selected>12 格</option>
-          <option value="32">32 格</option>
+          <option value="0">1 マス</option>
+          <option value="4">4 マス</option>
+          <option value="12" selected>12 マス</option>
+          <option value="32">32 マス</option>
         </select></label
       >
-      <p>点选地格后应用笔刷。水面会随地形高程变化。导出工程可保存编辑。</p>
-      <button id="apply" disabled>应用到选区</button>
-      <button id="undo" disabled>撤销</button>
-      <button id="export">导出地形工程</button>
+      <p>マスを選んでブラシを適用します。標高に応じて水面が変わります。編集内容は地形プロジェクトとして保存できます。</p>
+      <button id="apply" disabled>選択範囲に適用</button>
+      <button id="undo" disabled>元に戻す</button>
+      <button id="export">地形プロジェクトを書き出す</button>
       <output id="liveUnits" hidden></output>
-      <h2>选中地格</h2>
-      <output id="point">点击地图查看地格坐标与原始高程。</output>
+      <h2>選択中のマス</h2>
+      <output id="point">地図をクリックすると座標と標高が表示されます。</output>
     </aside>
   </main>
   <script type="module" src="./main.js"></script>

@@ -17,7 +17,7 @@ export function createLargeWorld() {
 export function readWorld(value) {
   if (value?.format !== format) return validateTerrain(value);
   if (value.width !== worldSize || value.height !== worldSize)
-    throw Error("大地图尺寸无效");
+    throw Error("マップの寸法が不正です。");
   return {
     format,
     width: worldSize,

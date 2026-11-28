@@ -83,7 +83,7 @@ function select(x, y, focus = false) {
     y.toFixed(2) +
     " ｜ " +
     surfaces[s.surface][0] +
-    " ｜ 高程 " +
+    " ｜ 標高 " +
     (s.height * 100).toFixed(0) +
     " m";
   if (focus && controls) {
@@ -129,7 +129,7 @@ function load(t, name, isDemo, scenePort = null, savedLayer) {
   selection = null;
   port = scenePort;
   marker.visible = false;
-  el("point").textContent = "点击地图查看地格坐标与当前高程。";
+  el("point").textContent = "地図をクリックすると座標と現在の標高が表示されます。";
   map.height = Math.max(
     1,
     Math.round((224 * t.height) / Math.max(t.width, t.height)),
@@ -147,7 +147,7 @@ function load(t, name, isDemo, scenePort = null, savedLayer) {
       height(layer.sample(port.x, port.y)) * ground.scale.y,
       port.y,
     );
-  el("port").textContent = isDemo ? "示例港址" : "港口位置";
+  el("port").textContent = isDemo ? "サンプルの港" : "港の位置";
   el("port").hidden = !port;
   el("status").textContent =
     name +
@@ -155,8 +155,8 @@ function load(t, name, isDemo, scenePort = null, savedLayer) {
     t.width +
     " × " +
     t.height +
-    " 格" +
-    (renderer ? "" : " · 当前仅二维显示");
+    " マス" +
+    (renderer ? "" : " · 平面表示のみ");
   drawReference();
   clearTiles();
   overview();
@@ -294,6 +294,66 @@ function updateTiles() {
       tiles.delete(key);
     }
 }
+// The map uses X east, Y south and Z up. Three.js uses Y for height.
+const guides = new T.Group();
+scene.add(guides);
+const axisPoints = [[1,0,0],[0,0,1],[0,1,0]];
+const axisColors = [0xff9585,0x8adbc2,0xffda74];
+const axisGeometry = new T.BufferGeometry().setFromPoints(
+  [new T.Vector3(), new T.Vector3(1,0,0)]
+);
+const axes = axisPoints.map((direction,i) => {
+  const line = new T.Line(axisGeometry, new T.LineBasicMaterial({
+    color: axisColors[i], depthTest:false, depthWrite:false, transparent:true
+  }));
+  line.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),new T.Vector3(...direction));
+  line.renderOrder = 3;
+  guides.add(line);
+  const label = document.createElement("b");
+  label.textContent = ["X 東","Y 南","Z 高度"][i];
+  label.hidden = true;
+  label.style.cssText = "position:absolute;left:0;top:0;padding:0 4px;background:#10202bde;pointer-events:none;color:#"+axisColors[i].toString(16);
+  view.append(label);
+  return {line,label,direction};
+});
+const grid = new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({
+  color:0xd2e6f1, transparent:true, opacity:0.23, depthTest:false, depthWrite:false
+}));
+grid.renderOrder = 2;
+guides.add(grid);
+let gridKey;
+function drawGuides() {
+  const w=terrain.width/2, h=terrain.height/2;
+  for (const [i,{line,label,direction}] of axes.entries()) {
+    line.visible=el("showAxes").checked;
+    const length=[w,h,Math.min(w,h)*0.38][i];
+    line.scale.x=length;
+    const point=new T.Vector3(...direction).multiplyScalar(length*0.92).project(camera);
+    label.hidden=!line.visible || Math.abs(point.x)>1 || Math.abs(point.y)>1 || Math.abs(point.z)>1;
+    if(!label.hidden) label.style.transform="translate("+((1+point.x)*view.clientWidth/2)+"px,"+((1-point.y)*view.clientHeight/2)+"px)";
+  }
+  grid.visible=el("showGrid").checked;
+  if(!grid.visible) { el("guideScale").textContent=""; return; }
+  const d=camera.position.distanceTo(controls.target);
+  const step=2**Math.max(0,Math.ceil(Math.log2(d/32)));
+  const radius=d*2*Math.max(1,camera.aspect);
+  const bounds=(center,extent)=>[Math.max(-extent,Math.floor((center-radius)/step)*step),Math.min(extent,Math.ceil((center+radius)/step)*step)];
+  const [left,right]=bounds(controls.target.x,w),[top,bottom]=bounds(controls.target.z,h);
+  const key=[step,left,right,top,bottom].join(",");
+  if(key!==gridKey) {
+    const coords=[];
+    if(left<right && top<bottom) {
+      for(let x=Math.ceil(left/step)*step;x<=right;x+=step) coords.push(x,0,top,x,0,bottom);
+      for(let z=Math.ceil(top/step)*step;z<=bottom;z+=step) coords.push(left,0,z,right,0,z);
+    }
+    grid.geometry.dispose();
+    grid.geometry=new T.BufferGeometry();
+    grid.geometry.setAttribute("position",new T.Float32BufferAttribute(coords,3));
+    gridKey=key;
+  }
+  el("guideScale").textContent="海面基準・間隔 "+step+" マス（"+(step*0.2).toLocaleString("ja-JP")+" km）";
+}
+for(const id of ["showAxes","showGrid"]) el(id).onchange=schedule;
 let drawNames=()=>{};
 function schedule() {
   if (frame || !renderer || !terrain) return;
@@ -301,6 +361,7 @@ function schedule() {
     frame = 0;
     if (rebuild) updateTiles();
     rebuild = false;
+    drawGuides();
     renderer.render(scene, camera);
     drawNames();
   });
@@ -308,7 +369,8 @@ function schedule() {
 try {
   renderer = new T.WebGLRenderer({ antialias: true });
 } catch {
-  el("hint").textContent = "当前环境未启用 WebGL 2，可在二维参照图中查看地形。";
+  el("showAxes").disabled = el("showGrid").disabled = true;
+  el("hint").textContent = "WebGL 2 を利用できません。平面参照図で地形を確認できます。";
 }
 if (renderer) {
   view.prepend(renderer.domElement);
@@ -371,7 +433,7 @@ el("locate").onsubmit = (e) => {
   e.preventDefault();
   select(el("coordX").valueAsNumber, el("coordY").valueAsNumber, true);
 };
-el("large").onclick = () => load(createLargeWorld(), "大地图样例", true);
+el("large").onclick = () => load(createLargeWorld(), "大規模マップのサンプル", true);
 el("home").onclick = overview;
 el("port").onclick = () => select(port.x, port.y, true);
 el("file").onchange = async (e) => {
@@ -402,7 +464,7 @@ el("file").onchange = async (e) => {
     );
     if(Array.isArray(src.instances))setNames(src.instances.filter(u=>u?.branch==="navy"&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&typeof u.name==="string"));
   } catch (err) {
-    el("status").textContent = "导入失败 ｜ " + err.message;
+    el("status").textContent = "読み込みに失敗しました ｜ " + err.message;
   } finally {
     e.target.value = "";
   }
@@ -444,8 +506,8 @@ el("export").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
-  const toggle=document.createElement("input");toggle.type="checkbox";
-  const toggleLabel=document.createElement("label");toggleLabel.append(toggle," 显示舰名");el("liveUnits").after(toggleLabel);
+  const toggle=document.createElement("input");toggle.type="checkbox";toggle.id="showNames";
+  const toggleLabel=document.createElement("label");toggleLabel.append(toggle," 艦名を表示");el("liveUnits").after(toggleLabel);
   const names=document.createElement("div");names.style.cssText="position:absolute;inset:0;overflow:hidden;pointer-events:none";view.append(names);
   let labels=[];
   toggle.onchange=()=>{names.hidden=!toggle.checked;schedule();};
@@ -471,7 +533,7 @@ function setNames(units){
 toggleLabel.hidden=!labels.length;
  schedule();
 }
-el("demo").onclick = () => load(createDemoTerrain(), "AMA 示例岛屿", true);
+el("demo").onclick = () => load(createDemoTerrain(), "AMA サンプルの島", true);
 el("demo").click();
 
 // Live mode receives only the simulation's observed scene; editing remains in the standalone editor.
@@ -490,7 +552,7 @@ if (new URLSearchParams(location.search).has("live")) {
     (e.closest("label") ?? e).hidden = true;
   }
   for (const heading of document.querySelectorAll("aside h2"))
-    if (heading.textContent === "地表编辑") {
+    if (heading.textContent === "地表の編集") {
       heading.hidden = true;
       const paragraph = el("apply").previousElementSibling;
       if (paragraph?.tagName === "P") paragraph.hidden = true;
@@ -538,7 +600,7 @@ if (new URLSearchParams(location.search).has("live")) {
   window.amaRenderObservation = (source, units, name) => {
     if (source) {
       if (!initialized) {
-        load(readWorld(source), name ?? "推演", false);
+        load(readWorld(source), name ?? "演習", false);
         initialized = true;
       } else {
         terrain = readWorld(source);
@@ -558,7 +620,7 @@ if (new URLSearchParams(location.search).has("live")) {
     damaged = units.filter((u) => u.heavy);
     el("liveUnits").hidden = false;
     el("liveUnits").textContent =
-      "可见舰船 " + units.length + " · 大破冒烟 " + damaged.length;
+      "表示中の艦船 " + units.length + " · 大破・発煙 " + damaged.length;
     hulls = new T.InstancedMesh(hullGeometry, hullPaint, units.length);
     smoke = new T.InstancedMesh(smokeGeometry, smokePaint, damaged.length * 3);
     smoke.frustumCulled = false;

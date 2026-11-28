@@ -106,9 +106,16 @@ try {
       .textContent.includes("Performance regression"),
   );
   await frame.waitForFunction(() =>
-    document.querySelector("#liveUnits")?.textContent.includes("大破冒烟 1"),
+    document.querySelector("#liveUnits")?.textContent.includes("大破・発煙 1"),
   );
-  const nameSwitch=await frame.waitForSelector('label input[type="checkbox"]');
+  assert.equal(await frame.title(), "AMA · 3D 地形観察室");
+  await frame.click("#showAxes");
+  await frame.click("#showGrid");
+  await frame.waitForFunction(()=>document.querySelector("#guideScale").textContent.includes("km") &&
+    [...document.querySelectorAll("#view b")].some(label=>!label.hidden));
+  await frame.click("#showGrid");
+  await frame.waitForFunction(()=>!document.querySelector("#guideScale").textContent);
+  const nameSwitch=await frame.waitForSelector('#showNames');
   await nameSwitch.click();
   await frame.waitForFunction(()=>[...document.querySelectorAll("#view span")].some(label=>!label.hidden&&label.textContent.trim()));
   await page.click("#closeTerrain");
