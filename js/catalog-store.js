@@ -466,6 +466,12 @@ export function initializeCatalog(baseUnits) {
     data=normalizeCatalog({...data,supportStationsVersion:9,equipment});
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   }
+  if (!recoveryError && data.supportStationsVersion < 10) {
+    const tank = supportEquipmentSeed().find(e => e.supportEffect === 'drop-tank');
+    const equipment = data.equipment.some(e => e.id === tank.id) ? data.equipment : [...data.equipment, tank];
+    data = normalizeCatalog({...data, supportStationsVersion: 10, equipment});
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
   const units = [];
   const listeners = new Set();
   // 只在当前页面内有效，不写入 localStorage。

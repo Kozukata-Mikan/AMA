@@ -20,6 +20,13 @@ export function parseAircraftEndurance(value) {
   if(!Number.isFinite(result))throw new Error('航続距離の値が不正です。');
   return result;
 }
+export function equippedAircraftEndurance(unit, equipment) {
+  const base = unit.naval?.endurance;
+  if (base == null || base === '') return base;
+  const tankIds = new Set(equipment.filter(e => e.kind === 'support' && (e.supportEffect === 'drop-tank' || e.id === 'eq-support-drop-tank')).map(e => e.id));
+  const carriesTank = unit.mounts?.some(m => m.position === 'ポッド' && tankIds.has(m.equipmentId) && (m.count ?? 1) > 0);
+  return carriesTank ? parseAircraftEndurance(base) * 1.25 : base;
+}
 export function aircraftAirTime(endurance,speed) {
   if(endurance===''||endurance==null||speed==null)return null;
   if(!Number.isFinite(speed)||speed<=0)throw new Error('最高速度は0より大きい数値で指定してください。');
