@@ -188,7 +188,8 @@ export const AIRCRAFT_FIELDS = [
   {key:'aircraft.acePilotName',label:'エース操縦士名',type:'text',definition:'エース機隊に1名。撃墜されると機隊は精鋭へ降格します。'},
   {key:'aircraft.training',label:'練度 / 反応力',type:'air-training',definition:'反応力は見習い0・普通1・精鋭2・エース3。機動判定は見習いが裏1枚、精鋭が表1枚、エースが表2枚を固定（R上限）。恐慌閾値は順に1・2・3・4です。'},
 ];
-export const getUnitFields = unit => unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:UNIT_FIELDS;
+const navalCatalogFields = [...UNIT_FIELDS, {key:"naval.laidDown", label:"起工年月日", type:"text", definition:"艦種内の標準順に使用します。YYYY-MM-DD、年のみ、または空欄。"}];
+export const getUnitFields = unit => unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
 
 export const EQUIPMENT_FIELDS = [
   {
