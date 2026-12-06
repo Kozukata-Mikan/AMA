@@ -11,7 +11,7 @@ export function counterState(u) {
   return ["sinking","heavy","moderate"].includes(status)?status:"normal";
 }
 const labels={lost:"喪失",sinking:"沈没寸前",heavy:"大破",moderate:"中破",normal:"通常"};
-function icon(u) {
+export function counterIcon(u) {
   const svg=document.createElementNS(svgNS,"svg");
   svg.setAttribute("viewBox","-40 -40 80 80");
   if(u.observationLevel==="shadow") return el("span","？");
@@ -19,7 +19,8 @@ function icon(u) {
   if(item.branch==="building") drawBuildingIcon(u,svg,p=>transformBuildingPath(p,(x,y)=>({x,y})));
   else if(!drawCatalogSymbol(svg,item)){
     const path=document.createElementNS(svgNS,"path");
-    path.setAttribute("d",navalSymbolPath(item.naval?.iconType??"combat"));path.setAttribute("fill","currentColor");svg.append(path);
+    if(item.branch==="navy")svg.setAttribute("viewBox","-16 -19 32 32");
+    path.setAttribute("d",item.branch==="navy"?navalSymbolPath(item.naval?.iconType??"combat"):"M0 -28 L25 0 L0 28 L-25 0 Z");path.setAttribute("fill","currentColor");svg.append(path);
   }
   return svg;
 }
@@ -29,7 +30,7 @@ function effects(u){
     fx?.flooding&&"💧"].filter(Boolean).join("");
 }
 export function mountFormationBoard(store,{inspect,highlight}){
-  const selected=new Set(),expanded=new Set();
+  const selected=new Set(),expanded=new Set(),folded=new Set();
   const trigger=el("button","編隊管制");trigger.id="openFormationBoard";document.querySelector(".toolbar").append(trigger);
   const dialog=el("dialog");dialog.className="formation-board";dialog.setAttribute("aria-label","編隊管制");
   const header=el("header"),close=el("button","地図に戻る"),body=el("div"),detail=el("output"),status=el("output");
@@ -68,7 +69,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
     const states=members.map(counterState);
     const state=states.every(s=>s==="lost")?"lost":states.filter(s=>s!=="lost").reduce((a,b)=>order.indexOf(a)>order.indexOf(b)?a:b,"normal");
     const tile=el("div");tile.className="fb-tile "+state+(stack?" stacked":"");tile.title=name+" · "+labels[state];tile.dataset.unitId=u.instanceId;
-    const btn=el("button");btn.className="fb-face";btn.append(icon(u),el("span",name));
+    const btn=el("button");btn.className="fb-face";btn.append(counterIcon(u),el("span",name));
     if(stack)btn.append(el("b","×"+members.length));
     if(state==="lost")btn.append(Object.assign(el("strong","×"),{className:"fb-cross"}));
     const marks=el("i",["🔥","💧"].filter(sign=>members.some(m=>effects(m).includes(sign))).join(""));btn.append(marks);
@@ -83,7 +84,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
   }
   function render(){
     const scene=store.getSceneSnapshot(),current=scene.controls.observationSide;
-    if(observer!==current){selected.clear();expanded.clear();focus="";receipt="";observer=current;highlight(selected);}
+    if(observer!==current){selected.clear();expanded.clear();folded.clear();focus="";receipt="";observer=current;highlight(selected);}
     if(!dialog.open)return;
     side.value=current;side.disabled=scene.controls.enemyAutonomy;
     const all=scene.instances.concat(store.getRosterLosses()),byId=new Map(all.map(u=>[u.instanceId,u]));
@@ -116,17 +117,24 @@ export function mountFormationBoard(store,{inspect,highlight}){
     for(const n of nodes.values())link(n,new Set());
     if(!nodes.has(""))roots.push(node(""));
     body.replaceChildren();
+    function collect(n){n.members=n.units.concat(n.children.flatMap(collect));return n.members;}
+    roots.forEach(collect);
     function branch(n){
       const g=groups.get(n.id),section=el("section"),heading=el("div"),grid=el("div");
       section.className="fb-branch";grid.className="fb-grid";heading.className="fb-heading";
-      const children=n.children.map(branch);n.members=n.units.concat(n.children.flatMap(c=>c.members));
-      const name=g?.name??"編隊なし";heading.append(check(n.members,name),el("strong",name),el("small",String(n.members.length)));
-      section.append(heading,grid);if(!g?.observationForeign)drop(section,g?.kind==="squadron"?{formationId:g.formationId}:n.id||null);
+
+      const name=g?.name??"編隊なし";const fold=el("button",folded.has(n.id)?"▸":"▾");
+      fold.setAttribute("aria-label",name+"を開閉");fold.setAttribute("aria-expanded",String(!folded.has(n.id)));
+      fold.onclick=()=>{if(folded.has(n.id))folded.delete(n.id);else folded.add(n.id);render();};
+      heading.append(fold,check(n.members,name),el("strong",name),el("small",String(n.members.length)));
+      section.append(heading);if(!g?.observationForeign)drop(section,g?.kind==="squadron"?{formationId:g.formationId}:n.id||null);
+      if(folded.has(n.id))return section;
+      section.append(grid);
       if(g?.kind==="cluster"&&n.units.length){
         grid.append(tile(n.units[0],{id:g.id,name,members:n.units}));
         if(expanded.has(g.id)){const pop=el("div");pop.className="fb-members";for(const u of n.units)pop.append(tile(u));section.append(pop);}
       }else for(const u of n.units)grid.append(tile(u));
-      section.append(...children);return section;
+      section.append(...n.children.map(branch));return section;
     }
     body.append(...roots.map(branch));
     status.textContent="選択 "+selected.size+"　"+(receipt||"地図で選択中の算子をドラッグして一括移動");

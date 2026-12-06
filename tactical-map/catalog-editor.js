@@ -306,6 +306,12 @@ export function mountCatalogEditor({
 
   header.append(
     heading,
+    ...(battleStore ? [button("名称候補を算子で表示", () => {
+      if (!confirmDiscard()) return;
+      editing = false;
+      dialog.close();
+      document.dispatchEvent(new CustomEvent("ama-open-counters", {detail:{id:selectedId,branch:branchFilter,faction:factionFilter.value}}));
+    })] : []),
     button("閉じる", () => {
       if (!confirmDiscard()) return;
       editing = false;
@@ -583,10 +589,10 @@ export function mountCatalogEditor({
     for(const tab of categories.children)tab.setAttribute("aria-pressed",String(tab.dataset.category===categorySelect.value));
 
     const data = store.getData();
-    const term = search.value.trim().toLowerCase();
+    const term = search.value.trim().normalize("NFKC").toLowerCase();
 
     const items = data[category].filter(item =>
-      item.name.toLowerCase().includes(term) &&
+      [item.name, item.naval?.type, ...(item.hullNames ?? [])].some(value => value?.normalize("NFKC").toLowerCase().includes(term)) &&
       (category!=="equipment"||item.kind===equipmentFilter) &&
       (
         category === "equipment" ||

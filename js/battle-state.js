@@ -291,6 +291,7 @@ export async function createBattleStore(units) {
       unitId,
       snapshot,
       name,
+      ...(item.candidateName ? {candidateName: requireText(item.candidateName, "名称候補")} : {}),
       branch: snapshot.branch,
       side,
 
@@ -353,6 +354,7 @@ export async function createBattleStore(units) {
       name: requireText(item.name, "編隊名"),
       parentId,
       kind,
+      ...(SIDES.has(item.side) ? {side: item.side} : {}),
       ...(item.formation === undefined ? {} : {formation:normalizeFormation(item.formation)})
     };
   }
@@ -669,6 +671,8 @@ export async function createBattleStore(units) {
       snapshot: copy(base),
 
       name: options.name ?? base.name,
+      candidateName: options.name ?? base.name,
+      groupId: options.groupId ?? null,
       side: options.side ?? "ally",
 
       faction: normalizeFaction(
@@ -986,11 +990,13 @@ export async function createBattleStore(units) {
     });
   }
 
-  async function addGroup(name, parentId = null) {
+  async function addGroup(name, parentId = null, side = null) {
+    if (side !== null && !SIDES.has(side)) throw new Error("作戦関係が不正です。");
     const group = {
       id: newId(),
       name,
-      parentId
+      parentId,
+      ...(side ? {side} : {})
     };
 
     await change(candidate => {
