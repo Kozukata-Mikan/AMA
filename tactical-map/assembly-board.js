@@ -34,7 +34,7 @@ export function mountAssemblyBoard(store,catalog,editor){
   tree.className=list.className="assembly-scroll";
   groupName.placeholder="新しい編隊名";groupName.setAttribute("aria-label",groupName.placeholder);
   search.type="search";search.placeholder="艦級・候補名・艦種記号を検索";search.setAttribute("aria-label",search.placeholder);
-  const closed=new Set();let destination=null,limit=120;
+  const closed=new Set();let destination=null,pinned=false,limit=120;
   function header(title,...actions){const h=node("header");h.append(node("h2",title),...actions);return h;}
   function row(...children){const r=node("div");r.className="assembly-row";r.append(...children);return r;}
   function open(showLeft,showRight){
@@ -48,7 +48,7 @@ export function mountAssemblyBoard(store,catalog,editor){
     try{
       const parent=child?destination:null;
       const g=await store.addGroup(name,parent,side.value);
-      closed.delete(parent);destination=g.id;groupName.value="";render();
+      closed.delete(parent);destination=g.id;pinned=true;groupName.value="";render();
     }catch(error){report(error);}
   }
   const sub=button("下位に作成",()=>create(true));
@@ -56,7 +56,7 @@ export function mountAssemblyBoard(store,catalog,editor){
     row(side,rosterBranch,rosterFaction,placement),target,
     row(groupName,button("最上位に作成",()=>create(false)),sub),notice,tree);
   right.append(header("図鑑算子",button("編隊一覧",()=>open(left.hidden,true)),button("閉じる",()=>open(!left.hidden,false))),
-    row(rightSide,branch,faction),search,node("small","算子を左の編隊へドラッグ。クリックで選択中の編隊へ追加。"),list);
+    row(rightSide,branch,faction),search,node("small","編隊名を選択すると、左欄のどこにドロップしてもその編隊に追加します。"),list);
   let pending=Promise.resolve();
   function assign(id,name,groupId){
     const chosenSide=side.value;
@@ -67,14 +67,36 @@ export function mountAssemblyBoard(store,catalog,editor){
     }catch(error){report(error);}
     });
   }
+  const dialog=node("dialog"),question=node("p"),exclude=node("input"),option=node("label");
+  exclude.type="checkbox";option.append(exclude," 所属ユニットも参戦から除外（外すと配置を保ち、編隊なしに移動）");
+  let removalId=null;
+  const cancel=button("キャンセル",()=>dialog.close());
+  const confirm=button("編隊を解除",()=>{
+    const id=removalId,withUnits=exclude.checked;
+    dialog.close();
+    pending=pending.then(()=>store.removeGroupBranch(id,withUnits)).catch(report);
+  });
+  dialog.className="assembly-confirm";dialog.setAttribute("aria-label","編隊解除の確認");
+  dialog.append(node("h3","編隊解除の確認"),question,option,row(cancel,confirm));document.body.append(dialog);
+  function askRemoval(id,name){
+    pending=pending.then(()=>{
+      const size=store.groupBranchSize(id);
+      removalId=id;exclude.checked=true;
+      question.textContent="「"+name+"」と下位編隊 "+(size.groups-1)+" 件を解除しますか？ 所属ユニットは全陣営・全軍種で "+size.units+" 件です。";
+      dialog.showModal();cancel.focus();
+    }).catch(report);
+  }
   function targetZone(section,groupId){
     section.ondragover=e=>{if(e.dataTransfer.types.includes(dragType)){e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect="copy";}};
     section.ondrop=e=>{
       const data=e.dataTransfer.getData(dragType);if(!data)return;
       e.preventDefault();e.stopPropagation();
-      const [id,name]=JSON.parse(data);destination=groupId;closed.delete(groupId);assign(id,name,groupId);
+      const [id,name]=JSON.parse(data);
+      const to=pinned?destination:groupId;
+      closed.delete(to);assign(id,name,to);
     };
   }
+  targetZone(left,null);
   function counter(item,name){
     const b=node("button");b.type="button";b.className="assembly-counter";b.title=name;
     b.append(counterIcon({branch:item.branch,snapshot:item}),node("span",name));return b;
@@ -109,8 +131,7 @@ export function mountAssemblyBoard(store,catalog,editor){
       if(!children.has(g.parentId))children.set(g.parentId,[]);
       children.get(g.parentId).push(g);
     }
-    if(destination&&!available(groups.get(destination)))destination=null;
-    if(!groups.has(destination))destination=null;
+    if(destination&&(!groups.has(destination)||!available(groups.get(destination)))){destination=null;pinned=false;}
     target.textContent="追加先 · "+(groups.get(destination)?.name??"編隊なし");
     rightSide.textContent=sides.find(([id])=>id===side.value)[1];sub.disabled=!destination;
     if(!left.hidden){
@@ -121,14 +142,27 @@ export function mountAssemblyBoard(store,catalog,editor){
         const fold=button(isClosed?"▸":"▾",()=>{if(isClosed)closed.delete(id);else closed.add(id);render();});
         fold.setAttribute("aria-expanded",String(!isClosed));fold.setAttribute("aria-label",name+"を開閉");
         const cluster=groups.get(id)?.kind==="cluster";
-        const choose=button(cluster?name+" · 集群":name,()=>{destination=id;render();});choose.disabled=cluster;choose.setAttribute("aria-pressed",String(destination===id));
+        const choose=button(cluster?name+" · 集群":name,()=>{destination=id;pinned=true;render();});choose.disabled=cluster;choose.setAttribute("aria-pressed",String(destination===id));
         head.append(fold,choose,node("small",String(units.length)));s.append(head);
-        if(cluster)s.ondrop=e=>{e.stopPropagation();e.preventDefault();notice.textContent="集群の変更は集群設定から行ってください。";};
+        if(id){
+          choose.title="右クリックで編隊を解除";
+          head.oncontextmenu=e=>{
+            if(!choose.contains(e.target)&&!(cluster&&e.target===head))return;
+            e.preventDefault();askRemoval(id,name);
+          };
+          if(cluster){choose.disabled=false;choose.onclick=()=>{notice.textContent="集群への追加は集群設定から行ってください。";};}
+        }
+        if(cluster&&!pinned)s.ondrop=e=>{e.stopPropagation();e.preventDefault();notice.textContent="集群の変更は集群設定から行ってください。";};
         else targetZone(s,id);
         if(isClosed)return s;
         content.className="assembly-grid";
         for(const u of units){
           const b=counter(u.snapshot,u.name);b.dataset.deployInstanceId=u.instanceId;
+          b.title=u.name+" · 右クリックで参戦から除外";
+          b.oncontextmenu=e=>{
+            e.preventDefault();e.stopPropagation();
+            pending=pending.then(()=>store.removeUnit(u.instanceId)).then(()=>{notice.textContent=u.name+" を参戦から除外しました。";}).catch(report);
+          };
           b.append(node("small",deployed(u)?"配置済":"未配置"));content.append(b);
         }
         s.append(content);
@@ -166,9 +200,9 @@ export function mountAssemblyBoard(store,catalog,editor){
     limit=120;open(true,true);
   }
   document.addEventListener("ama-open-counters",fromCatalog);
-  side.onchange=()=>{destination=null;notice.textContent="";render();};
+  side.onchange=()=>{destination=null;pinned=false;notice.textContent="";render();};
   search.oninput=branch.onchange=faction.onchange=()=>{limit=120;render();};
   rosterBranch.onchange=rosterFaction.onchange=placement.onchange=render;
   const unsubscribe=store.subscribe(render),unsubscribeCatalog=getCatalogStore().subscribe(render);
-  return {left,destroy(){unsubscribe();unsubscribeCatalog();document.removeEventListener("ama-open-counters",fromCatalog);workspace.classList.remove("assembly-active");left.remove();right.remove();launcher.remove();}};
+  return {left,destroy(){unsubscribe();unsubscribeCatalog();document.removeEventListener("ama-open-counters",fromCatalog);workspace.classList.remove("assembly-active");left.remove();right.remove();dialog.remove();launcher.remove();}};
 }

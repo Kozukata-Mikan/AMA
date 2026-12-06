@@ -1055,6 +1055,41 @@ export async function createBattleStore(units) {
     });
   }
 
+  function groupBranch(scene, id) {
+    if (!scene.groups.some(group => group.id === id)) throw new Error("編隊が見つかりません。");
+    const children = new Map();
+    for (const group of scene.groups) {
+      if (!children.has(group.parentId)) children.set(group.parentId, []);
+      children.get(group.parentId).push(group.id);
+    }
+    const ids = new Set([id]);
+    for (const current of ids) {
+      for (const child of children.get(current) ?? []) ids.add(child);
+    }
+    return ids;
+  }
+
+  async function removeGroupBranch(id, excludeMembers) {
+    await change(candidate => {
+      const ids = groupBranch(candidate, id);
+      candidate.groups = candidate.groups.filter(group => !ids.has(group.id));
+      if (excludeMembers) {
+        candidate.instances = candidate.instances.filter(unit => !ids.has(unit.groupId));
+      } else {
+        for (const unit of candidate.instances) {
+          if (!ids.has(unit.groupId)) continue;
+          unit.groupId = null;
+          unit.isFormationFlagship = false;
+        }
+      }
+    });
+  }
+
+  function groupBranchSize(id) {
+    const ids = groupBranch(scene, id);
+    return {groups: ids.size, units: scene.instances.filter(unit => ids.has(unit.groupId)).length};
+  }
+
   async function removeGroup(id) {
     await change(candidate => {
       const group = candidate.groups.find(item => item.id === id);
@@ -1292,6 +1327,8 @@ export async function createBattleStore(units) {
     updateGroup,
     saveFormation,
     removeGroup,
+    removeGroupBranch,
+    groupBranchSize,
     updateView,
     renameScene,
     newScene,
