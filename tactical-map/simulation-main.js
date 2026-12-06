@@ -1,3 +1,4 @@
+import {createChartPreview} from "./chart-camera-preview.js";
 import {mountFormationBoard} from "./formation-board.js";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js';
@@ -102,6 +103,7 @@ window.addEventListener("pagehide", event => {
   if (event.persisted) return;
 
   if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
+  clearTimeout(cameraSettleTimer);
   clearSelectedUnitPanels();
 
   for (const dispose of pageDisposers.splice(0).reverse()) {
@@ -302,12 +304,29 @@ let renderedTerrainColored = null;
 
 let terrainRenderFrame = null;
 let renderedWindowKey = "";
+let overviewTerrain = null, overviewStyle = "";
+let cameraSettleTimer;
+const cameraPreview = createChartPreview($("terrainCameraDetail"));
+const overviewPreview = createChartPreview($("terrainCameraBase"));
+registerPageDisposer(cameraPreview.clear);
+registerPageDisposer(overviewPreview.clear);
+
 function renderSimulationTerrain(terrain, colored) {
+  const style = colored + ":" + getVerticalExaggeration();
+  if (overviewTerrain !== terrain || overviewStyle !== style) {
+    const overview = terrainRenderWindow(terrain, null, null, 48);
+    drawSimulationCartography($("terrainOverviewLayer"), terrain, makeTerrainRenderGrid(terrain, overview), {colored});
+    const baseScale = Math.min(1, 1200 / Math.max(terrain.width,terrain.height));
+    overviewPreview.capture($("terrainOverviewLayer"), baseScale);
+    overviewTerrain = terrain;
+    overviewStyle = style;
+  }
   const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal);
   const displayKey = `${window.key}:${getVerticalExaggeration()}`;
   if (renderedTerrain === terrain && renderedTerrainColored === colored && renderedWindowKey === displayKey) return;
   const layer = $("terrainLayer");
   drawSimulationCartography(layer, terrain, makeTerrainRenderGrid(terrain, window), {colored});
+  cameraPreview.capture(layer,view.scale);
   renderedTerrain = terrain;
   renderedTerrainColored = colored;
   renderedWindowKey = displayKey;
@@ -838,16 +857,29 @@ if (statusFlags.length) {
 }
 
 
-function updateView() {
-  if (store && terrainRenderFrame === null) terrainRenderFrame = requestAnimationFrame(() => {
-    terrainRenderFrame = null;
+function paintCamera() {
+  viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
+}
+function settleCamera() {
+  clearTimeout(cameraSettleTimer);
+  if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
+  terrainRenderFrame = null;
+  paintCamera();
+  if (store) {
     renderSimulationTerrain(getRenderScene().terrain, terrainColorVisible);
     renderDistanceGrid();
+  }
+  svg.classList.remove("camera-moving");
+}
+function updateView(interacting = false) {
+  if (!interacting) return settleCamera();
+  svg.classList.add("camera-moving");
+  if (terrainRenderFrame === null) terrainRenderFrame = requestAnimationFrame(() => {
+    terrainRenderFrame = null;
+    paintCamera();
   });
-  viewport.setAttribute(
-    "transform",
-    `translate(${view.x} ${view.y}) scale(${view.scale})`
-  );
+  clearTimeout(cameraSettleTimer);
+  if (!drag) cameraSettleTimer = setTimeout(settleCamera, 160);
 }
 
 function fitMap() {
@@ -1373,7 +1405,7 @@ svg.addEventListener("wheel", event => {
   view.y = point.y - (point.y - view.y) * ratio;
   view.scale = nextScale;
 
-  updateView();
+  updateView(true);
 }, { passive: false });
 
 let drag = null;
@@ -1404,13 +1436,14 @@ svg.addEventListener("pointermove", event => {
   view.x = drag.viewX + point.x - drag.x;
   view.y = drag.viewY + point.y - drag.y;
 
-  updateView();
+  updateView(true);
 });
 
 function endDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
 
   drag = null;
+  if (svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
 
   if (svg.hasPointerCapture(event.pointerId)) {
     svg.releasePointerCapture(event.pointerId);
@@ -1420,6 +1453,7 @@ function endDrag(event) {
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("lostpointercapture", () => {
+  if (drag && svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
   drag = null;
 });
 

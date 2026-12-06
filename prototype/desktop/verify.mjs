@@ -103,6 +103,21 @@ try {
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
   await page.click('.formation-board header button');
+  const cameraBefore = await page.$eval("#viewport", node => node.getAttribute("transform"));
+  await page.$eval("#map", svg => {
+    const bounds = svg.getBoundingClientRect();
+    const geometry = document.querySelector("#terrainLayer").firstElementChild;
+    for (let i = 0; i < 8; i++) svg.dispatchEvent(new WheelEvent("wheel", {
+      clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2,
+      deltaY: -80, cancelable: true
+    }));
+    if (!svg.classList.contains("camera-moving") || geometry !== document.querySelector("#terrainLayer").firstElementChild)
+      throw Error("Camera input rebuilt detailed chart geometry");
+  });
+  await page.waitForFunction(before =>
+    !document.querySelector("#map").classList.contains("camera-moving") &&
+    document.querySelector("#viewport").getAttribute("transform") !== before, {}, cameraBefore);
+  await page.click("#fit");
   await page.click("#showTerrain3d");
   const frame = await (await page.$("#terrainFrame")).contentFrame();
   await frame.waitForSelector("#status");
