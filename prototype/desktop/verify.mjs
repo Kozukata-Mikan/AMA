@@ -96,6 +96,13 @@ try {
   }, id);
   assert.deepEqual(state, ["order-5", 1]);
   await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
+  await page.click("#openFormationBoard");
+  await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
+  await page.click('.fb-tile[data-unit-id="damaged"] input');
+  await page.waitForSelector('.unit.roster-selected[data-instance-id="damaged"]');
+  await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
+  assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
+  await page.click('.formation-board header button');
   await page.click("#showTerrain3d");
   const frame = await (await page.$("#terrainFrame")).contentFrame();
   await frame.waitForSelector("#status");

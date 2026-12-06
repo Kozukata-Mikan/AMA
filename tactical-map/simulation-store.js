@@ -2673,6 +2673,58 @@ if (equipmentPower) {
       });
     },
 
+    getRosterLosses() {
+      return state.instances.filter(unit => unit.side === getObservationSide(state) &&
+        unit.aircraftState?.status === "destroyed").map(unit => ({...copy(unit),observationOwn:true}));
+    },
+
+    async transferRosterUnit(id, destination) {
+      await commit(scene => {
+        const unit = scene.instances.find(u => u.instanceId === id);
+        const squadron = destination && typeof destination === "object" ? destination.formationId : null;
+        if (squadron) destination = null;
+        const target = scene.groups.find(g => g.id === destination);
+        if (!unit || destination && !target) throw Error("移動先またはユニットが見つかりません。");
+        assertManualControl(scene,[unit]);
+        if (squadron && (!unit.aircraftState || !scene.instances.some(other => other.side === unit.side && other.aircraftState?.formationId === squadron)))
+          throw Error("航空中隊には同陣営の航空機を指定してください。");
+        if (unit.groupId === destination && (!unit.aircraftState || unit.aircraftState.formationId === (squadron ?? destination))) return;
+        const groups = new Map(scene.groups.map(g => [g.id,g]));
+        const ancestors = groupId => {
+          const result = new Set();
+          while (groups.has(groupId) && !result.has(groupId)) {
+            result.add(groupId);
+            groupId = groups.get(groupId).parentId;
+          }
+          return result;
+        };
+        const affected = new Set([...ancestors(unit.groupId), ...ancestors(destination)]);
+        const members = scene.instances.filter(u => [...ancestors(u.groupId)].some(g => affected.has(g)));
+        assertManualControl(scene,[unit,...members]);
+        const memberIds = new Set([id,...members.map(u => u.instanceId)]);
+        if (scene.movementPlans.some(p => p.memberIds.some(member => memberIds.has(member))))
+          throw Error("先に関係する移動計画を取り消してください。");
+        if (target?.aviationCluster) throw Error("自動航空集群の上位編隊を選んでください。");
+        if (target?.kind === "cluster") {
+          const result = assessCluster([...scene.instances.filter(u => u.groupId === destination),unit],scene.terrain);
+          if (!result.valid) throw Error(result.reason);
+        }
+        unit.groupId = destination;
+        unit.isFormationFlagship = false;
+        if (unit.aircraftState) {
+          unit.aircraftState.clusterId = null;
+          unit.aircraftState.formationId = squadron ?? destination;
+        }
+        for (const groupId of affected) {
+          const group = groups.get(groupId);
+          if (!group.formation) continue;
+          const remaining = group.formation.positions.filter(p => p.id !== id || ancestors(destination).has(groupId));
+          if (!remaining.length) delete group.formation;
+          else group.formation = {...group.formation,positions:remaining,membersOnly:true};
+        }
+      });
+    },
+
     async renameGroup(groupId, name) {
       const nextName = requireText(name, "編隊名");
 

@@ -33,7 +33,10 @@ function shuffle(values) {
 export function planFormationAttack(scene, request) {
   if (!/^(order-[1-5]|pas)$/.test(scene.turn.phaseId))
     throw new Error("編隊攻撃は攻撃段階で登録してください。");
-  const actors = formationMembers(scene, request.groupId);
+  const selected = Array.isArray(request.memberIds) ? new Set(request.memberIds) : null;
+  const actors = selected ? scene.instances.filter(unit => selected.has(unit.instanceId) &&
+    unit.side === scene.controls.observationSide && unit.branch === "navy" && !unit.projectileState)
+    : formationMembers(scene, request.groupId);
   if (!actors.length || actors.some((unit) => unit.branch !== "navy"))
     throw new Error("艦船編隊を選択してください。");
   assertManualControl(scene, actors);

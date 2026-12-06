@@ -1,3 +1,4 @@
+import {mountFormationBoard} from "./formation-board.js";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
@@ -142,6 +143,7 @@ $("showTerrain3d").onclick=()=>{
 };
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
+let roster = null;
 let selectedId = "";
 let coverageSelection=null;
 let selectedPanelKey = "";
@@ -668,7 +670,7 @@ function drawMap() {
       );
 
     const group = svgNode("g", {
-      class: `unit ${unit.side}${selected ? " selected" : ""}`,
+      class: `unit ${unit.side}${selected ? " selected" : ""}${(unit.clusterMembers??[unit]).some(m=>roster?.selected.has(m.instanceId))?" roster-selected":""}`,
       transform: `translate(${position.x} ${position.y})`,
       tabindex: 0,
       role: "button",
@@ -676,6 +678,7 @@ function drawMap() {
       "data-instance-id": unit.instanceId
     }, unitLayer);
 
+    group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
     if (unit.branch === "air") {
       const seaPosition = project(unit.x, unit.y, 0);
@@ -1444,9 +1447,20 @@ await showCampaignIntro(
 
 mountSimulationRulebook(store);
 registerPageDisposer(mountFormationEditor(store,document.querySelector('aside')));
-registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside')));
+registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside'),()=>roster?.selected));
 
-  mountSimulationFeatures(store, {svg,viewport,view,project,screenPoint});
+  roster = mountFormationBoard(store,{
+    inspect(unit){if(!unit.aviationStored && unit.aircraftState?.status!=="destroyed")selectUnit(unit.instanceId);},
+    highlight(ids){
+      for(const node of $("unitLayer").querySelectorAll("[data-instance-id]")){
+        const members=node.rosterMembers??[node.dataset.instanceId];
+        node.classList.toggle("roster-selected",members.some(id=>ids.has(id)));
+      }
+      document.dispatchEvent(new Event("roster-selection-change"));
+    }
+  });
+  registerPageDisposer(roster.dispose);
+  mountSimulationFeatures(store, {svg,viewport,view,project,screenPoint,roster});
 registerPageDisposer(mountSupportBoard(store, [mountSupportUI, mountFieldSupportUI, mountElectronicWarfareUI, mountVisualSupportUI, mountTransportUI]));
 registerPageDisposer(mountAviationUI(store));
 registerPageDisposer(mountAttackUI(store));

@@ -3,7 +3,7 @@ import { navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 export function mountSimulationFeatures(store, context) {
   const {
-    svg, viewport, view, project, screenPoint
+    svg, viewport, view, project, screenPoint, roster
   } = context;
 
   const NS = "http://www.w3.org/2000/svg";
@@ -179,6 +179,10 @@ export function mountSimulationFeatures(store, context) {
       throw new Error("移動先のXとYを入力してください。");
     }
 
+    if (roster?.selected.size) {
+      const info=store.getMovementInfo(ref());
+      status.textContent=await roster.command({x:Number(x.value)-info.x,y:Number(y.value)-info.y});return;
+    }
     if (!await planWithSupportConfirmation(
       ref(),
       Number(x.value),
@@ -190,6 +194,7 @@ export function mountSimulationFeatures(store, context) {
   });
 
   const cancel = addButton("計画を取消", async () => {
+    if(roster?.selected.size){status.textContent=await roster.command(null);return;}
     await store.cancelMovement(ref());
     status.textContent = "選択した移動計画を取り消しました。";
   });
@@ -448,6 +453,7 @@ if (!movement) {
 
       drag = {
         pointerId: event.pointerId,
+        batch: roster?.selected.has(unit.instanceId) || movementRef.kind==="group" && info.memberIds.some(id=>roster?.selected.has(id)),
         ref: movementRef,
         followFormationMovement: follow.checked,
         limit:info.limit,
@@ -517,6 +523,9 @@ if (!movement) {
     suppressClickUntil = performance.now() + 400;
 
     await run(async () => {
+      if(current.batch){
+        status.textContent=await roster.command({x:Number(x.value)-current.unitX,y:Number(y.value)-current.unitY});return;
+      }
         if (!await planWithSupportConfirmation(
         current.ref,
         Number(x.value),

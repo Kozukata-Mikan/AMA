@@ -1467,6 +1467,52 @@ export function createSimulationFeatures(getState, commit, commitBackground = nu
     },
 
 
+    async commandSelection(ids, displacement = null) {
+      const selected = new Set(ids);
+      if (displacement && ![displacement.x, displacement.y].every(Number.isFinite))
+        fail("移動量が不正です。");
+      let applied = 0;
+      await commit(scene => {
+        if (scene.turn.phaseId !== "movement") fail("移動段階で操作してください。");
+        const previous = new Map();
+        for (const plan of scene.movementPlans)
+          for (const id of plan.memberIds) previous.set(id, plan);
+        const replace = new Set(), additions = [];
+        for (const unit of scene.instances) {
+          const id = unit.instanceId;
+          if (!selected.has(id)) continue;
+          const old = previous.get(id);
+          // A partial selection must never cancel orders for unselected members.
+          if (old && !old.memberIds.every(member => selected.has(member))) continue;
+          try {
+            assertManualControl(scene, [unit]);
+            if (displacement) {
+              if (airRetreating(unit) || unit.aircraftState?.status === "heavy" && hasAirTrait(unit,"martyr")) continue;
+              interruptSupportForMovement(scene, [id], false);
+              const plan = buildPlan(scene, {kind:"unit",id}, unit.x + displacement.x, unit.y + displacement.y);
+              additions.push(plan);
+            } else if (!old) continue;
+          } catch (error) {
+            if (!(error instanceof Error) || error instanceof TypeError || error instanceof ReferenceError) throw error;
+            continue;
+          }
+          if (old) replace.add(old);
+          applied++;
+        }
+        // Preserve an existing multi-member order if any member could not move.
+        const accepted = new Set(additions.flatMap(plan => plan.memberIds));
+        if (displacement) for (const old of replace) {
+          if (old.memberIds.some(id => !accepted.has(id))) {
+            replace.delete(old);
+            for (const id of old.memberIds) if (accepted.delete(id)) applied--;
+          }
+        }
+        scene.movementPlans = scene.movementPlans.filter(plan => !replace.has(plan))
+          .concat(additions.filter(plan => accepted.has(plan.ref.id)));
+      });
+      return {applied, skipped:selected.size-applied};
+    },
+
     async cancelMovement(ref) {
       await commit(scene => {
         const members = movementMembers(scene, ref);
