@@ -3,7 +3,7 @@ import { navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 export function mountSimulationFeatures(store, context) {
   const {
-    svg, viewport, view, project, screenPoint
+    svg, viewport, view, project, screenPoint, roster
   } = context;
 
   const NS = "http://www.w3.org/2000/svg";
@@ -179,6 +179,10 @@ export function mountSimulationFeatures(store, context) {
       throw new Error("移動先のXとYを入力してください。");
     }
 
+    if (roster?.selected.size) {
+      const info=store.getMovementInfo(ref());
+      status.textContent=await roster.command({x:Number(x.value)-info.x,y:Number(y.value)-info.y});return;
+    }
     if (!await planWithSupportConfirmation(
       ref(),
       Number(x.value),
@@ -190,6 +194,7 @@ export function mountSimulationFeatures(store, context) {
   });
 
   const cancel = addButton("計画を取消", async () => {
+    if(roster?.selected.size){status.textContent=await roster.command(null);return;}
     await store.cancelMovement(ref());
     status.textContent = "選択した移動計画を取り消しました。";
   });
@@ -412,6 +417,9 @@ if (!movement) {
 
 
   let drag = null;
+  const route=svgElement("g",{"pointer-events":"none",visibility:"hidden"},svg);
+  const guide=svgElement("line",{stroke:"#74d6eb","stroke-width":2,"stroke-dasharray":"6 3"},route);
+  const cost=svgElement("text",{fill:"#fff",stroke:"#132533","stroke-width":3,"paint-order":"stroke","font-size":13},route);
   let suppressClickUntil = 0;
 
   svg.addEventListener("pointerdown", event => {
@@ -445,8 +453,10 @@ if (!movement) {
 
       drag = {
         pointerId: event.pointerId,
+        batch: roster?.selected.has(unit.instanceId) || movementRef.kind==="group" && info.memberIds.some(id=>roster?.selected.has(id)),
         ref: movementRef,
         followFormationMovement: follow.checked,
+        limit:info.limit,
         unitX: info.x,
         unitY: info.y,
         startX: point.x,
@@ -485,6 +495,11 @@ if (!movement) {
 
     x.value = (drag.unitX + mapDX).toFixed(6);
     y.value = (drag.unitY + mapDY).toFixed(6);
+    const distance=Math.hypot(mapDX,mapDY);
+    route.setAttribute("visibility","visible");
+    for(const [key,value] of Object.entries({x1:drag.startX,y1:drag.startY,x2:point.x,y2:point.y,stroke:distance>drag.limit?"#ff9977":"#74d6eb"}))guide.setAttribute(key,value);
+    cost.setAttribute("x",point.x+9);cost.setAttribute("y",point.y-9);
+    cost.textContent="移動力 "+distance.toFixed(1)+" / "+drag.limit+" 格　"+(distance*.4/1.852).toFixed(1)+" kt";
 
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -495,6 +510,7 @@ if (!movement) {
 
     const current = drag;
     drag = null;
+    route.setAttribute("visibility","hidden");
 
     event.stopImmediatePropagation();
 
@@ -507,6 +523,9 @@ if (!movement) {
     suppressClickUntil = performance.now() + 400;
 
     await run(async () => {
+      if(current.batch){
+        status.textContent=await roster.command({x:Number(x.value)-current.unitX,y:Number(y.value)-current.unitY});return;
+      }
         if (!await planWithSupportConfirmation(
         current.ref,
         Number(x.value),
@@ -526,6 +545,7 @@ if (!movement) {
 
   svg.addEventListener("lostpointercapture", () => {
     drag = null;
+    route.setAttribute("visibility","hidden");
   });
 
   svg.addEventListener("click", event => {

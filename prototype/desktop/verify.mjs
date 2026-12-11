@@ -1,0 +1,162 @@
+// Supply the executable path. For an unpackaged Electron runtime also supply the app directory.
+// Uses an isolated user profile and checks two independent desktop process launches.
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {pathToFileURL} from "node:url";
+import { createRequire } from "node:module";
+import { source, ship } from "../../tests/fixtures.mjs";
+const require = createRequire(
+  new URL("../baseline/package.json", import.meta.url),
+);
+const { default: puppeteer } = await import(pathToFileURL(require.resolve("puppeteer-core")).href);
+const rendererErrors=[];
+const [exe, appDir] = process.argv.slice(2);
+const profile = await mkdtemp(path.join(tmpdir(), "ama-desktop-"));
+async function start() {
+  const browser = await puppeteer.launch({
+    executablePath: exe,
+    ignoreDefaultArgs: true,
+    headless: false,
+    userDataDir: profile,
+    args: [
+      ...(process.env.AMA_TEST_ARGS
+        ? JSON.parse(process.env.AMA_TEST_ARGS)
+        : []),
+      "--remote-debugging-port=0",
+      "--user-data-dir=" + profile,
+      ...(appDir ? [appDir] : []),
+    ],
+    timeout: 45000,
+  });
+  const target = await browser.waitForTarget(
+    (t) => t.url() === "ama://game/tactical-map/",
+  );
+  const page = await target.page();
+  page.on("pageerror", (e) => rendererErrors.push(e.message));
+  await page.waitForSelector("#editor button");
+  return { browser, page };
+}
+let browser, page, id;
+try {
+  ({ browser, page } = await start());
+  // Exercise the actual geographic form, including Chromium number input normalization.
+  await page.waitForSelector(".terrain-generator",{visible:false});
+  await page.evaluate(()=>{
+    const panel=document.querySelector(".terrain-generator");
+    const mode=panel.querySelector("select");mode.value="geographic";mode.dispatchEvent(new Event("change"));
+    panel.querySelector("textarea").value="+73-45";
+    const press=text=>[...panel.querySelectorAll("button")].find(b=>b.textContent.includes(text)).click();
+    press("地名・座標を検索");
+  });
+  await page.waitForFunction(()=>!document.querySelector(".terrain-generator select").disabled);
+  await page.evaluate(()=>{
+    const buttons=[...document.querySelectorAll(".terrain-generator button")];
+    buttons.find(b=>b.textContent.includes("最大範囲")).click();
+    buttons.find(b=>b.textContent.includes("地形プレビューを生成")).click();
+  });
+  await page.waitForFunction(()=>{
+    const text=document.querySelector(".terrain-generation-preview p")?.textContent??"";
+    return text.includes("14401×14401格")&&text.includes("南緯 73.0000°")&&text.includes("西経 45.0000°");
+  },{timeout:60000});
+  const scenario = source();
+  const damaged = ship("damaged", "ally", 20);
+  damaged.currentHp = 0;
+  scenario.instances.push(damaged);
+  id = await page.evaluate(async (scene) => {
+    const { createSimulation, openSimulation } =
+      await import("./simulation-store.js?v=visual-support-bridge-1");
+    const id = await createSimulation(scene, () => ({ valid: true }));
+    const sim = await openSimulation(id);
+    await sim.beginMovement();
+    await sim.planMovement({ kind: "unit", id: "a" }, 1, 0);
+    await sim.resolveMovement();
+    return id;
+  }, scenario);
+  await browser.close();
+  ({ browser, page } = await start());
+  await page.goto(
+    "ama://game/tactical-map/simulation.html?id=" + encodeURIComponent(id),
+  );
+  await page.waitForFunction(() =>
+    document
+      .querySelector("#title")
+      ?.textContent.includes("Performance regression"),
+  );
+  const state = await page.evaluate(async (id) => {
+    const { openSimulation } =
+      await import("./simulation-store.js?v=visual-support-bridge-1");
+    const sim = await openSimulation(id),
+      scene = sim.getSceneSnapshot();
+    return [
+      scene.turn.phaseId,
+      scene.instances.find((u) => u.instanceId === "a").x,
+    ];
+  }, id);
+  assert.deepEqual(state, ["order-5", 1]);
+  await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
+  await page.click("#openFormationBoard");
+  await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
+  await page.click('.fb-tile[data-unit-id="damaged"] input');
+  await page.waitForSelector('.unit.roster-selected[data-instance-id="damaged"]');
+  await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
+  assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
+  await page.click('.formation-board header button');
+  const cameraBefore = await page.$eval("#viewport", node => node.getAttribute("transform"));
+  await page.$eval("#map", svg => {
+    const bounds = svg.getBoundingClientRect();
+    const geometry = document.querySelector("#terrainLayer").firstElementChild;
+    for (let i = 0; i < 8; i++) svg.dispatchEvent(new WheelEvent("wheel", {
+      clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2,
+      deltaY: -80, cancelable: true
+    }));
+    if (!svg.classList.contains("camera-moving") || geometry !== document.querySelector("#terrainLayer").firstElementChild)
+      throw Error("Camera input rebuilt detailed chart geometry");
+  });
+  await page.waitForFunction(before =>
+    !document.querySelector("#map").classList.contains("camera-moving") &&
+    document.querySelector("#viewport").getAttribute("transform") !== before, {}, cameraBefore);
+  await page.click("#fit");
+  await page.click("#showTerrain3d");
+  const frame = await (await page.$("#terrainFrame")).contentFrame();
+  await frame.waitForSelector("#status");
+  await frame.waitForSelector("#view canvas");
+  await frame.waitForFunction(() =>
+    document
+      .querySelector("#status")
+      .textContent.includes("Performance regression"),
+  );
+  await frame.waitForFunction(() =>
+    document.querySelector("#liveUnits")?.textContent.includes("大破・発煙 1"),
+  );
+  assert.equal(await frame.title(), "AMA · 3D 地形観察室");
+  await frame.click("#showAxes");
+  await frame.click("#showGrid");
+  await frame.waitForFunction(()=>document.querySelector("#guideScale").textContent.includes("km") &&
+    [...document.querySelectorAll("#view b")].some(label=>!label.hidden));
+  await frame.click("#showGrid");
+  await frame.waitForFunction(()=>!document.querySelector("#guideScale").textContent);
+  const nameSwitch=await frame.waitForSelector('#showNames');
+  await nameSwitch.click();
+  await frame.waitForFunction(()=>[...document.querySelectorAll("#view span")].some(label=>!label.hidden&&label.textContent.trim()));
+  await page.click("#closeTerrain");
+  await page.waitForFunction(
+    () => !document.querySelector("#terrainDialog").open,
+  );
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    [...document.querySelectorAll("button")].find(button =>
+      button.textContent === "現在の攻撃段階を一括結算").click();
+  });
+  await page.waitForFunction(() =>
+    document.querySelector(".battle-replay[open]")?.textContent.includes("この段階に表示できる交戦はありません"));
+  await page.click(".battle-replay header button");
+  await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
+  assert.deepEqual(rendererErrors,[]);
+  console.log(
+    "PASS desktop editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",
+  );
+} finally {
+  if (browser?.connected) await browser.close();
+}

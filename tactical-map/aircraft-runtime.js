@@ -1,16 +1,17 @@
 import {airDisruptionPenalty} from './air-disruption.js?v=car-return-1';
 import {airConfused,airRetreating,airTrainingRule,hasAirTrait} from './air-training-runtime.js?v=electronic-ballistic-1';
 import {validateFlightPlan} from './flight-plan-data.js';
-import {normalizeAircraft,aircraftAirTime,parseAircraftEndurance} from '../js/aircraft-template.js?v=self-sealing-1';
+import {normalizeAircraft,equippedAircraftEndurance,aircraftAirTime,parseAircraftEndurance} from '../js/aircraft-template.js?v=self-sealing-1';
 import {TURN_DURATION_MINUTES} from './rules-engine.js';
 export const hasAircraftTemplate=unit=>unit?.branch==='air'&&unit.snapshot?.aircraft?.version===1;
 const fail=message=>{throw new Error(message);};
 export function readAircraftProfile(unit){
  if(!hasAircraftTemplate(unit))fail('航空機テンプレートが登録されていません。');
  const data=unit.snapshot.aircraft,stats=unit.snapshot.naval??{};
- const maximumAirTime=aircraftAirTime(stats.endurance,stats.speedKnots);
+ const endurance=equippedAircraftEndurance(unit.snapshot,unit.snapshot.equipmentSnapshots??[]);
+ const maximumAirTime=aircraftAirTime(endurance,stats.speedKnots);
  if(maximumAirTime===null||data.ceiling===null)fail(`${unit.name}：最高速度・航続力・上昇限度を登録してください。`);
- const movementLimit=Math.floor(stats.speedKnots*1.852/.4),enduranceBudget=Math.floor(parseAircraftEndurance(stats.endurance)*1.852/.4);
+ const movementLimit=Math.floor(stats.speedKnots*1.852/.4),enduranceBudget=Math.floor(parseAircraftEndurance(endurance)*1.852/.4);
  if(!Number.isSafeInteger(movementLimit)||!Number.isSafeInteger(enduranceBudget))fail('航空機の距離換算が範囲外です。');
  return{...data,maxHp:data.engines,parkingSlots:data.engines,maximumAirTime,
   movementLimit,enduranceBudget};

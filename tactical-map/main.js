@@ -1,3 +1,4 @@
+import {mountAssemblyBoard} from "./assembly-board.js";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
@@ -978,7 +979,8 @@ if (unit.branch === "air") {
       y: -labelHeight + 4
     }, group);
 
-   label.textContent = getFlagshipDisplayName(unit);
+   label.setAttribute("class","ship-name");
+    label.textContent = getFlagshipDisplayName(unit);
 
     if (compactIds.has(unit.instanceId)) compactFormationIcon(group, unit);
 
@@ -1654,9 +1656,11 @@ async function startEditor() {
       return getUnitSpatialState(candidate);
     }
 
+    const assembly = mountAssemblyBoard(store,catalog,container);
     deploymentController = mountUnitDeployment({
       svg,
       editorContainer: container,
+      rosterContainer: assembly.left,
       store,
       spatialState: deploymentSpatialState,
       pickPlacement: pickUnitPlacement,
@@ -1715,6 +1719,7 @@ async function startEditor() {
 
       if (terrainViewFrame !== null) cancelAnimationFrame(terrainViewFrame);
       deploymentController?.destroy();
+      assembly.destroy();
       await terrainController?.destroy();
       unsubscribeTerrain();
       editorController?.destroy();

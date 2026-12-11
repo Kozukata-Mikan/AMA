@@ -482,3 +482,23 @@ test("formation edits can be combined with rigid flagship follow in the same mov
   assert.equal(saved.instances[0].formationEmblem,'rook');
   near(saved.groups[0].formation.positions[1].x,-6);
 });
+
+test("board translates eligible ships once, skips foreign orders and persists regrouping", async () => {
+  const {store,id}=await simulation();
+  await store.beginMovement();
+  const result=await store.commandSelection(["a","a","a2","b","unknown"],{x:2,y:3});
+  assert.deepEqual(result,{applied:2,skipped:2});
+  const plans=store.getSceneSnapshot().movementPlans;
+  assert.equal(plans.length,2);
+  for(const plan of plans)for(const dest of plan.destinations){
+    assert.equal(dest.x-dest.fromX,2);assert.equal(dest.y-dest.fromY,3);
+  }
+  await assert.rejects(store.transferRosterUnit("a",null),/計画/);
+  await store.commandSelection(["a","a2"],null);
+  await assert.rejects(store.transferRosterUnit("a","opponent"));
+  await store.transferRosterUnit("a",null);
+  const reopened=await openSimulation(id);
+  assert.equal(reopened.getSceneSnapshot().instances.find(u=>u.instanceId==="a").groupId,null);
+  await reopened.transferRosterUnit("a","own");
+  assert.equal(reopened.getSceneSnapshot().instances.find(u=>u.instanceId==="a").groupId,"own");
+});

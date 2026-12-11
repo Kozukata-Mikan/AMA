@@ -1,3 +1,5 @@
+import {createChartPreview} from "./chart-camera-preview.js";
+import {mountFormationBoard} from "./formation-board.js";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
@@ -101,6 +103,7 @@ window.addEventListener("pagehide", event => {
   if (event.persisted) return;
 
   if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
+  clearTimeout(cameraSettleTimer);
   clearSelectedUnitPanels();
 
   for (const dispose of pageDisposers.splice(0).reverse()) {
@@ -123,6 +126,26 @@ function getRenderScene() {
   return renderSceneCache;
 }
 
+const terrainDialog=$("terrainDialog");
+const terrainFrame=$("terrainFrame");
+let sentTerrain=null;
+function updateTerrainWindow(){
+  if(!terrainDialog.open||!store||!terrainFrame.contentWindow?.amaRenderObservation)return;
+  const scene=getRenderScene();
+  const ships=scene.instances.filter(u=>u.branch==="navy"&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.shipState?.status!=="sunk").map(u=>({
+    x:u.x,y:u.y,name:u.observationLevel==="shadow"?"未識別艦":u.name,side:u.side,heavy:u.observationLevel!=="shadow"&&u.shipState?.status==="heavy"&&!u.underwater
+  }));
+  terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name);
+  sentTerrain=scene.terrain;
+}
+terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
+$("showTerrain3d").onclick=()=>{
+  terrainDialog.showModal();
+  terrainFrame.src="./terrain-3d.html?live";
+};
+$("closeTerrain").onclick=()=>terrainDialog.close();
+terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
+let roster = null;
 let selectedId = "";
 let coverageSelection=null;
 let selectedPanelKey = "";
@@ -281,12 +304,29 @@ let renderedTerrainColored = null;
 
 let terrainRenderFrame = null;
 let renderedWindowKey = "";
+let overviewTerrain = null, overviewStyle = "";
+let cameraSettleTimer;
+const cameraPreview = createChartPreview($("terrainCameraDetail"));
+const overviewPreview = createChartPreview($("terrainCameraBase"));
+registerPageDisposer(cameraPreview.clear);
+registerPageDisposer(overviewPreview.clear);
+
 function renderSimulationTerrain(terrain, colored) {
+  const style = colored + ":" + getVerticalExaggeration();
+  if (overviewTerrain !== terrain || overviewStyle !== style) {
+    const overview = terrainRenderWindow(terrain, null, null, 48);
+    drawSimulationCartography($("terrainOverviewLayer"), terrain, makeTerrainRenderGrid(terrain, overview), {colored});
+    const baseScale = Math.min(1, 1200 / Math.max(terrain.width,terrain.height));
+    overviewPreview.capture($("terrainOverviewLayer"), baseScale);
+    overviewTerrain = terrain;
+    overviewStyle = style;
+  }
   const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal);
   const displayKey = `${window.key}:${getVerticalExaggeration()}`;
   if (renderedTerrain === terrain && renderedTerrainColored === colored && renderedWindowKey === displayKey) return;
   const layer = $("terrainLayer");
   drawSimulationCartography(layer, terrain, makeTerrainRenderGrid(terrain, window), {colored});
+  cameraPreview.capture(layer,view.scale);
   renderedTerrain = terrain;
   renderedTerrainColored = colored;
   renderedWindowKey = displayKey;
@@ -649,7 +689,7 @@ function drawMap() {
       );
 
     const group = svgNode("g", {
-      class: `unit ${unit.side}${selected ? " selected" : ""}`,
+      class: `unit ${unit.side}${selected ? " selected" : ""}${(unit.clusterMembers??[unit]).some(m=>roster?.selected.has(m.instanceId))?" roster-selected":""}`,
       transform: `translate(${position.x} ${position.y})`,
       tabindex: 0,
       role: "button",
@@ -657,6 +697,7 @@ function drawMap() {
       "data-instance-id": unit.instanceId
     }, unitLayer);
 
+    group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
     if (unit.branch === "air") {
       const seaPosition = project(unit.x, unit.y, 0);
@@ -713,6 +754,10 @@ function drawMap() {
       scale = 1;
     } else {
       scale = drawUnitIcon(unit, group);
+      if (unit.branch === "navy" && unit.shipState?.status === "heavy" && !unit.underwater) {
+        const smoke=svgNode("g",{class:"damage-smoke","pointer-events":"none","aria-label":"大破・黒煙"},group);
+        for(let i=0;i<3;i++)svgNode("circle",{cx:i*1.5,cy:-4-i*3,r:2+i*.6,fill:"#20262a",style:"animation-delay:"+(-i*.6)+"s"},smoke);
+      }
 
       if (unit.shipState?.status === "sunk") {
         for (const [x1, y1, x2, y2] of [
@@ -744,7 +789,8 @@ function drawMap() {
       y: -labelHeight + 4
     }, group);
 
-  label.textContent = getFlagshipDisplayName(unit);
+  label.setAttribute("class","ship-name");
+    label.textContent = getFlagshipDisplayName(unit);
     const ace=(unit.clusterMembers??[unit]).find(p=>p.aircraftState?.acePilot&&p.aircraftState.status!=='destroyed'||p.acePilotMarker);if(ace){const mark=svgNode('tspan',{fill:'#ffd674','font-weight':'900',dx:8},label);mark.textContent='ACE';const title=svgNode('title',{},mark);title.textContent=ace.aircraftState?.acePilotName??ace.acePilotMarker;}
     const aircraftTimer=aircraftTimerDisplay(unit);
     if(aircraftTimer){const timer=svgNode('tspan',{fill:aircraftTimer.color,'font-weight':'800',dx:8},label);timer.textContent=aircraftTimer.text;}
@@ -811,16 +857,29 @@ if (statusFlags.length) {
 }
 
 
-function updateView() {
-  if (store && terrainRenderFrame === null) terrainRenderFrame = requestAnimationFrame(() => {
-    terrainRenderFrame = null;
+function paintCamera() {
+  viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
+}
+function settleCamera() {
+  clearTimeout(cameraSettleTimer);
+  if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
+  terrainRenderFrame = null;
+  paintCamera();
+  if (store) {
     renderSimulationTerrain(getRenderScene().terrain, terrainColorVisible);
     renderDistanceGrid();
+  }
+  svg.classList.remove("camera-moving");
+}
+function updateView(interacting = false) {
+  if (!interacting) return settleCamera();
+  svg.classList.add("camera-moving");
+  if (terrainRenderFrame === null) terrainRenderFrame = requestAnimationFrame(() => {
+    terrainRenderFrame = null;
+    paintCamera();
   });
-  viewport.setAttribute(
-    "transform",
-    `translate(${view.x} ${view.y}) scale(${view.scale})`
-  );
+  clearTimeout(cameraSettleTimer);
+  if (!drag) cameraSettleTimer = setTimeout(settleCamera, 160);
 }
 
 function fitMap() {
@@ -1346,7 +1405,7 @@ svg.addEventListener("wheel", event => {
   view.y = point.y - (point.y - view.y) * ratio;
   view.scale = nextScale;
 
-  updateView();
+  updateView(true);
 }, { passive: false });
 
 let drag = null;
@@ -1377,13 +1436,14 @@ svg.addEventListener("pointermove", event => {
   view.x = drag.viewX + point.x - drag.x;
   view.y = drag.viewY + point.y - drag.y;
 
-  updateView();
+  updateView(true);
 });
 
 function endDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
 
   drag = null;
+  if (svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
 
   if (svg.hasPointerCapture(event.pointerId)) {
     svg.releasePointerCapture(event.pointerId);
@@ -1393,6 +1453,7 @@ function endDrag(event) {
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("lostpointercapture", () => {
+  if (drag && svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
   drag = null;
 });
 
@@ -1420,9 +1481,20 @@ await showCampaignIntro(
 
 mountSimulationRulebook(store);
 registerPageDisposer(mountFormationEditor(store,document.querySelector('aside')));
-registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside')));
+registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside'),()=>roster?.selected));
 
-  mountSimulationFeatures(store, {svg,viewport,view,project,screenPoint});
+  roster = mountFormationBoard(store,{
+    inspect(unit){if(!unit.aviationStored && unit.aircraftState?.status!=="destroyed")selectUnit(unit.instanceId);},
+    highlight(ids){
+      for(const node of $("unitLayer").querySelectorAll("[data-instance-id]")){
+        const members=node.rosterMembers??[node.dataset.instanceId];
+        node.classList.toggle("roster-selected",members.some(id=>ids.has(id)));
+      }
+      document.dispatchEvent(new Event("roster-selection-change"));
+    }
+  });
+  registerPageDisposer(roster.dispose);
+  mountSimulationFeatures(store, {svg,viewport,view,project,screenPoint,roster});
 registerPageDisposer(mountSupportBoard(store, [mountSupportUI, mountFieldSupportUI, mountElectronicWarfareUI, mountVisualSupportUI, mountTransportUI]));
 registerPageDisposer(mountAviationUI(store));
 registerPageDisposer(mountAttackUI(store));
@@ -1434,6 +1506,7 @@ registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("ax
 registerPageDisposer(store.subscribe(() => {
   renderSceneCache = null;
   refresh();
+  updateTerrainWindow();
 }));
 
 

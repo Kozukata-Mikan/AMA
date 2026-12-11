@@ -1467,6 +1467,52 @@ export function createSimulationFeatures(getState, commit, commitBackground = nu
     },
 
 
+    async commandSelection(ids, displacement = null) {
+      const selected = new Set(ids);
+      if (displacement && ![displacement.x, displacement.y].every(Number.isFinite))
+        fail("移動量が不正です。");
+      let applied = 0;
+      await commit(scene => {
+        if (scene.turn.phaseId !== "movement") fail("移動段階で操作してください。");
+        const previous = new Map();
+        for (const plan of scene.movementPlans)
+          for (const id of plan.memberIds) previous.set(id, plan);
+        const replace = new Set(), additions = [];
+        for (const unit of scene.instances) {
+          const id = unit.instanceId;
+          if (!selected.has(id)) continue;
+          const old = previous.get(id);
+          // A partial selection must never cancel orders for unselected members.
+          if (old && !old.memberIds.every(member => selected.has(member))) continue;
+          try {
+            assertManualControl(scene, [unit]);
+            if (displacement) {
+              if (airRetreating(unit) || unit.aircraftState?.status === "heavy" && hasAirTrait(unit,"martyr")) continue;
+              interruptSupportForMovement(scene, [id], false);
+              const plan = buildPlan(scene, {kind:"unit",id}, unit.x + displacement.x, unit.y + displacement.y);
+              additions.push(plan);
+            } else if (!old) continue;
+          } catch (error) {
+            if (!(error instanceof Error) || error instanceof TypeError || error instanceof ReferenceError) throw error;
+            continue;
+          }
+          if (old) replace.add(old);
+          applied++;
+        }
+        // Preserve an existing multi-member order if any member could not move.
+        const accepted = new Set(additions.flatMap(plan => plan.memberIds));
+        if (displacement) for (const old of replace) {
+          if (old.memberIds.some(id => !accepted.has(id))) {
+            replace.delete(old);
+            for (const id of old.memberIds) if (accepted.delete(id)) applied--;
+          }
+        }
+        scene.movementPlans = scene.movementPlans.filter(plan => !replace.has(plan))
+          .concat(additions.filter(plan => accepted.has(plan.ref.id)));
+      });
+      return {applied, skipped:selected.size-applied};
+    },
+
     async cancelMovement(ref) {
       await commit(scene => {
         const members = movementMembers(scene, ref);
@@ -1496,22 +1542,16 @@ export function resolveMovementScene(scene) {
 if (autonomyEnabled) {
   // 开启前手动保存的非我方计划不能静默覆盖或删除。
   // 明确停止，由玩家先处理旧计划。
-  const hasNonAllyManualPlan = scene.movementPlans.some(
-    plan => plan.memberIds.some(id => {
-      const unit = scene.instances.find(
-        item => item.instanceId === id
-      );
-
-      return unit && unit.side !== "ally";
-    })
-  );
-
-  if (hasNonAllyManualPlan) {
-    fail(
-      "敵・中立の手動移動計画が残っています。" +
-      "自律行動を一度無効にして、その計画を取り消してください。"
-    );
+  const conflicting = scene.movementPlans.findIndex(plan => plan.memberIds.some(id => {
+    const unit=scene.instances.find(member=>member.instanceId===id);
+    return unit && unit.side!=="ally";
+  }));
+  if(conflicting!==-1){
+    const error=new Error("敵・中立の手動移動計画が残っています。中断命令を取り消すか、自律行動を解除してください。");
+    error.blockedCommand="move:"+conflicting;
+    throw error;
   }
+
 }
 
 const rescueApproachPlans =
@@ -1539,6 +1579,7 @@ validationScene.controls.enemyAutonomy = false;
         const used = new Set();
 
         for (const saved of movementPlans) {
+          try {
           if (saved.turnNumber !== scene.turn.number) {
             fail("別ラウンドの移動計画が混在しています。");
           }
@@ -1657,6 +1698,11 @@ validationScene.controls.enemyAutonomy = false;
           }
           if (saved.vertical) rebuilt.vertical = clone(saved.vertical);
           checked.push(rebuilt);
+          } catch(error) {
+            const index=scene.movementPlans.indexOf(saved);
+            if(index!==-1)error.blockedCommand="move:"+index;
+            throw error;
+          }
         }
 
         for (const plan of checked) if (plan.vertical)

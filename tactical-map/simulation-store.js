@@ -1,3 +1,5 @@
+import {buildPhaseReplay} from "./battle-replay-data.js";
+import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
 import {initializeProjectiles} from './ballistic-projectiles.js?v=visual-support-bridge-1';
@@ -737,6 +739,7 @@ export async function openSimulation(id) {
   const deploymentSnapshotText = JSON.stringify(state.instances.filter(u=>!u.projectileState).map(unit => ({
     instanceId: unit.instanceId, snapshot: unit.snapshot
   })));
+  let blocked=null;
   let observedSource = null;
   let observedSnapshot = null;
   function observedScene() {
@@ -795,6 +798,12 @@ export async function openSimulation(id) {
       terrain: state.terrain, initialScene: state.initialScene
     };
 
+    if(backgroundRequest?.cancelBlocked){
+      const ids=new Set(backgroundRequest.cancelBlocked);
+      candidate.attackRuntime.commands=candidate.attackRuntime.commands.filter(c=>!ids.has("attack:"+c.id));
+      if(candidate.airCombatRuntime)candidate.airCombatRuntime.commands=candidate.airCombatRuntime.commands.filter(c=>!ids.has("air:"+c.id));
+      candidate.movementPlans=candidate.movementPlans.filter((_,i)=>!ids.has("move:"+i));
+    }
     const previousTurn = state.turn.number;
     const previousPhase = state.turn.phaseId;
     const previousRevision = state.revision;
@@ -814,6 +823,11 @@ export async function openSimulation(id) {
         throw new Error('計算結果の保存形式が不正です。');
       }
       Object.assign(candidate, decodeSpecialHistory(calculation.fields));
+      if (backgroundOperation === 'attack') {
+        const record = candidate.settlementRuntime.attackRecords.at(-1);
+        if(record?.turnNumber === previousTurn && record.phaseId === previousPhase)
+          candidate.terrain = settleTerrainEvents(state.terrain, record.rangeSelections);
+      }
       backgroundReceipt = calculation.receipt;
       roundObservation = calculation.roundObservation;
     }
@@ -976,7 +990,23 @@ export async function openSimulation(id) {
   }
 
   async function commitBackground(operation, request = null) {
-    return commit(() => {}, operation, false, request);
+    try {return await commit(() => {}, operation, false, request);}
+    catch(error){
+      let cause=error;while(cause&&!cause.blockedCommand)cause=cause.cause;
+      let key=cause?.blockedCommand;
+      const prior=request?.cancelBlocked??[];
+      if(key?.startsWith("move:")){
+        const remaining=state.movementPlans.map((_,i)=>"move:"+i).filter(id=>!prior.includes(id));
+        key=remaining[Number(key.slice(5))];
+      }
+      const current=c=>c.turnNumber===state.turn.number&&c.phaseId===state.turn.phaseId;
+      if(key&&(operation==="movement"&&key.startsWith("move:")||operation==="attack"&&
+         (state.attackRuntime.commands.some(c=>current(c)&&key==="attack:"+c.id)||state.airCombatRuntime?.commands.some(c=>current(c)&&key==="air:"+c.id)))){
+        blocked={revision:state.revision,operation,ids:[...new Set([...prior,key])]};
+        notify();
+      }
+      throw error;
+    }
   }
 
 
@@ -1068,6 +1098,11 @@ export async function openSimulation(id) {
        const api = {
     getFleetStatus(){return buildFleetStatus(state,observedScene());},
     getFieldSupportOptions(){return fieldSupportOptions(state,getObservationSide(state));},
+    canRecoverBlockedCommand(){return blocked?.revision===state.revision;},
+    async recoverBlockedCommand(){
+      if(blocked?.revision!==state.revision)throw Error("取消できる中断命令がありません。");
+      return commitBackground(blocked.operation,{cancelBlocked:blocked.ids});
+    },
     async operateTransport(request){await commit(scene=>operateTransport(scene,request));},
     async operateFieldSupport(request){await commit(scene=>{const unit=scene.instances.find(u=>u.instanceId===request.unitId);if(!unit)throw Error('ユニットを選択してください。');assertManualControl(scene,[unit]);operateFieldSupport(scene,request);reconcileActiveRescues(scene);reconcileSupports(scene);reconcileAviation(scene);});},
     async assignFlightMission(request){await commit(scene=>assignFlightMission(scene,request));},
@@ -2001,12 +2036,20 @@ if (equipmentPower) {
         );
       }
 
+      const replayBefore = observedScene();
       const receipt = await commitBackground('attack');
+      let replay = null;
+      try {
+        replay = buildPhaseReplay(state, replayBefore, observedScene());
+      } catch (error) {
+        console.error("保存済み戦闘のリプレイを作成できませんでした。", error);
+      }
 
       // 不返回内部命中、目标耐性或外方计划。
       // 完整报告保留在存档根字段，不进入观察白名单。
       return {
         ...receipt,
+        replay,
         revision: state.revision,
         message:
           "この段階の全陣営の攻撃計画を結算しました。" +
@@ -2636,6 +2679,58 @@ if (equipmentPower) {
           unit.isFormationFlagship = false;
         }
 
+      });
+    },
+
+    getRosterLosses() {
+      return state.instances.filter(unit => unit.side === getObservationSide(state) &&
+        unit.aircraftState?.status === "destroyed").map(unit => ({...copy(unit),observationOwn:true}));
+    },
+
+    async transferRosterUnit(id, destination) {
+      await commit(scene => {
+        const unit = scene.instances.find(u => u.instanceId === id);
+        const squadron = destination && typeof destination === "object" ? destination.formationId : null;
+        if (squadron) destination = null;
+        const target = scene.groups.find(g => g.id === destination);
+        if (!unit || destination && !target) throw Error("移動先またはユニットが見つかりません。");
+        assertManualControl(scene,[unit]);
+        if (squadron && (!unit.aircraftState || !scene.instances.some(other => other.side === unit.side && other.aircraftState?.formationId === squadron)))
+          throw Error("航空中隊には同陣営の航空機を指定してください。");
+        if (unit.groupId === destination && (!unit.aircraftState || unit.aircraftState.formationId === (squadron ?? destination))) return;
+        const groups = new Map(scene.groups.map(g => [g.id,g]));
+        const ancestors = groupId => {
+          const result = new Set();
+          while (groups.has(groupId) && !result.has(groupId)) {
+            result.add(groupId);
+            groupId = groups.get(groupId).parentId;
+          }
+          return result;
+        };
+        const affected = new Set([...ancestors(unit.groupId), ...ancestors(destination)]);
+        const members = scene.instances.filter(u => [...ancestors(u.groupId)].some(g => affected.has(g)));
+        assertManualControl(scene,[unit,...members]);
+        const memberIds = new Set([id,...members.map(u => u.instanceId)]);
+        if (scene.movementPlans.some(p => p.memberIds.some(member => memberIds.has(member))))
+          throw Error("先に関係する移動計画を取り消してください。");
+        if (target?.aviationCluster) throw Error("自動航空集群の上位編隊を選んでください。");
+        if (target?.kind === "cluster") {
+          const result = assessCluster([...scene.instances.filter(u => u.groupId === destination),unit],scene.terrain);
+          if (!result.valid) throw Error(result.reason);
+        }
+        unit.groupId = destination;
+        unit.isFormationFlagship = false;
+        if (unit.aircraftState) {
+          unit.aircraftState.clusterId = null;
+          unit.aircraftState.formationId = squadron ?? destination;
+        }
+        for (const groupId of affected) {
+          const group = groups.get(groupId);
+          if (!group.formation) continue;
+          const remaining = group.formation.positions.filter(p => p.id !== id || ancestors(destination).has(groupId));
+          if (!remaining.length) delete group.formation;
+          else group.formation = {...group.formation,positions:remaining,membersOnly:true};
+        }
       });
     },
 
