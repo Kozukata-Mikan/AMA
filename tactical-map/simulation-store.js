@@ -1,3 +1,4 @@
+import {buildPhaseReplay} from "./battle-replay-data.js";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
@@ -2035,12 +2036,20 @@ if (equipmentPower) {
         );
       }
 
+      const replayBefore = observedScene();
       const receipt = await commitBackground('attack');
+      let replay = null;
+      try {
+        replay = buildPhaseReplay(state, replayBefore, observedScene());
+      } catch (error) {
+        console.error("保存済み戦闘のリプレイを作成できませんでした。", error);
+      }
 
       // 不返回内部命中、目标耐性或外方计划。
       // 完整报告保留在存档根字段，不进入观察白名单。
       return {
         ...receipt,
+        replay,
         revision: state.revision,
         message:
           "この段階の全陣営の攻撃計画を結算しました。" +

@@ -144,6 +144,15 @@ try {
   await page.waitForFunction(
     () => !document.querySelector("#terrainDialog").open,
   );
+  await page.evaluate(() => {
+    window.confirm = () => true;
+    [...document.querySelectorAll("button")].find(button =>
+      button.textContent === "現在の攻撃段階を一括結算").click();
+  });
+  await page.waitForFunction(() =>
+    document.querySelector(".battle-replay[open]")?.textContent.includes("この段階に表示できる交戦はありません"));
+  await page.click(".battle-replay header button");
+  await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
   assert.deepEqual(rendererErrors,[]);
   console.log(
     "PASS desktop editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",

@@ -1,3 +1,4 @@
+import {mountBattleReplay} from "./battle-replay-ui.js";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -14,6 +15,7 @@ import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge
 
 
 export function mountAttackUI(store) {
+  const replay = mountBattleReplay(store);
   const aside = document.querySelector("aside");
 
   if (!aside) {
@@ -805,11 +807,20 @@ function selectableGroups() {
   executeBatch.disabled = true;
 
   try {
+    const map = replay.captureMap();
     const result = await store.settleAttackPhase(scene.revision);
+
 
     phaseOutput.textContent =
       result.message + "\n" +
       `次の段階：${getPhaseLabel(result.nextPhaseId)}`;
+    try {
+      if(result.replay) replay.open(result.replay, map, scene.terrain);
+      else phaseOutput.textContent += "\nリプレイを表示できませんでした。結算結果は保存済みです。";
+    } catch(replayError) {
+      console.error(replayError);
+      phaseOutput.textContent += "\nリプレイ表示に失敗しました。結算結果は保存済みです。";
+    }
     } catch (error) {
     console.error(error);
     console.error("結算の内部原因：", error.cause ?? error);
@@ -1058,6 +1069,7 @@ return () => {
   disposed = true;
 
   unsubscribe();
+  replay.destroy();
   clearRangePanel();
 
 
