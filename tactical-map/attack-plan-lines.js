@@ -15,6 +15,7 @@ export function drawAttackPlanLines(layer, records, project) {
   overlay.setAttribute("class", "attack-plan-overlay");
   overlay.setAttribute("pointer-events", "none");
   layer.append(overlay);
+  const lines = [], arrows = [], rings = new Set();
   for (const {from, to, curved, radius} of records) {
     const start = project(from.x, from.y, from.z);
     const end = project(to.x, to.y, to.z);
@@ -22,8 +23,10 @@ export function drawAttackPlanLines(layer, records, project) {
     const segment = curved
       ? `Q ${(start.x+end.x)/2} ${(start.y+end.y)/2-lift} ${end.x} ${end.y}`
       : `L ${end.x} ${end.y}`;
-    appendPath(overlay, `M ${start.x} ${start.y} ${segment}`, "attack-plan-line");
-    if (radius > 0) {
+    lines.push(`M ${start.x} ${start.y} ${segment}`);
+    const key = [to.x, to.y, to.z, radius].join(",");
+    if (radius > 0 && !rings.has(key)) {
+      rings.add(key);
       const points = Array.from({length: 48}, (_, index) => {
         const angle = index * Math.PI / 24;
         const point = project(to.x + radius*Math.cos(angle), to.y + radius*Math.sin(angle), to.z);
@@ -35,6 +38,8 @@ export function drawAttackPlanLines(layer, records, project) {
     const length = Math.min(8, Math.hypot(end.x-start.x,end.y-start.y)*0.3);
     const arrow = [-0.46,0.46].map(offset =>
       `${end.x-length*Math.cos(angle+offset)} ${end.y-length*Math.sin(angle+offset)}`);
-    appendPath(overlay, `M ${arrow[0]} L ${end.x} ${end.y} L ${arrow[1]}`, "attack-plan-arrow");
+    arrows.push(`M ${arrow[0]} L ${end.x} ${end.y} L ${arrow[1]}`);
   }
+  appendPath(overlay, lines.join(" "), "attack-plan-line");
+  appendPath(overlay, arrows.join(" "), "attack-plan-arrow");
 }

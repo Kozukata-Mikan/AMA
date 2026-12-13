@@ -1,5 +1,5 @@
 import {resolveBuildingFire} from './building-state.js?v=visual-support-bridge-1';
-import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
+import {copySceneWithSpecialHistory,isImmutableSpecialRecord} from './special-history-snapshot.js';
 import {
   ensureShipRuntime,
   applyShipFireFloodingPhase
@@ -18,6 +18,9 @@ import {
   validateEquipmentItemControlReport
 } from "./equipment-damage-runtime.js?v=visual-support-bridge-1";
 
+// Only deeply frozen, internally owned reports may reuse a successful check.
+// Turn bounds, duplicates and current ship state are always checked again.
+const checkedReports = new WeakSet();
 const copy = value => JSON.parse(JSON.stringify(value));
 // 只校验本次新增的设备损管记录。
 // 旧报告没有equipmentControl时保留，不补造历史。
@@ -236,6 +239,7 @@ export function initializeSpecialRuntime(scene) {
     recordedTurns.add(record.turnNumber);
     latestTurn = Math.max(latestTurn, record.turnNumber);
 
+    if (checkedReports.has(record)) continue;
     const targetIds = new Set();
 
     for (const report of record.shipReports) {
@@ -286,6 +290,7 @@ export function initializeSpecialRuntime(scene) {
         );
       }
     }
+    if (isImmutableSpecialRecord(record)) checkedReports.add(record);
   }
 
   if (latestTurn !== runtime.lastFireFloodingTurn) {

@@ -187,8 +187,13 @@ function selectableGroups() {
     clearAll.disabled = selectedGroupIds.size === 0;
   }
 
+  diagnostics.addEventListener("toggle", () => {
+    if (diagnostics.open) renderReport();
+  });
+
   function renderReport() {
     updateSelectionInfo();
+    if (!diagnostics.open) return;
 
     if (!report) {
       output.textContent = "行動するユニットを選択してください。";
@@ -462,12 +467,13 @@ function selectableGroups() {
     const actorUnit = scene.instances.find(unit => unit.instanceId === report.unitId);
     const equipment = new Map(actorUnit?.snapshot?.equipmentSnapshots?.map(item => [item.id, item]));
     const runtime = new Map(actorUnit?.equipmentState?.groups?.map(item => [item.id, item]));
+    const unitNames = new Map(scene.instances.map(unit => [unit.instanceId,unit.name]));
     const saved = new Map(store.getAttackCommands(report.unitId).commands.map(plan => [plan.groupId, plan]));
     let available;
     const targetName = ref => {
       if (ref?.kind === "point") return `X ${ref.x} / Y ${ref.y} / Z ${ref.z}`;
       if (ref?.kind === "group") return scene.groups.find(g => g.id === ref.id)?.name;
-      return scene.instances.find(u => u.instanceId === ref?.id)?.name;
+      return unitNames.get(ref?.id);
     };
 
     for (const group of groups) {
@@ -527,6 +533,8 @@ function selectableGroups() {
         refreshLabel(ref);
         if (!checkbox.checked) return;
         if(kind === "unit") {
+          // A collapsed card only needs its draft ID, never a copy of every target.
+          if (fields.hidden) return;
           const select = target.cloneNode(true);
           select.removeAttribute("id");
           select.setAttribute("aria-label", "単体目標");
@@ -572,6 +580,7 @@ function selectableGroups() {
         checkbox.checked = true;
         focusAim(id);
         showFields();
+        renderReport();
       };
       row.append(heading,meta,destination,fields);
       equipmentList.append(row);
@@ -592,6 +601,7 @@ function selectableGroups() {
 
   const clearAll = button("選択を解除", () => {
     selectedGroupIds.clear();
+    openAim = null;
     renderEquipmentList();
     renderReport();
   });
@@ -600,12 +610,12 @@ function selectableGroups() {
     const groups = selectedGroups();
 
     if (!groups.length) {
-      output.textContent = "装備組を選択してください。";
+      saveFeedback.textContent = "装備組を選択してください。";
       return;
     }
 
     if (!target.value) {
-      output.textContent = "割り当てる目標を選択してください。";
+      saveFeedback.textContent = "割り当てる目標を選択してください。";
       return;
     }
 
@@ -791,7 +801,7 @@ function selectableGroups() {
     "選択した組の保存計画を取消",
     async () => {
       if (!report) {
-        output.textContent = "行動するユニットを選択してください。";
+        saveFeedback.textContent = "行動するユニットを選択してください。";
         return;
       }
 
@@ -800,7 +810,7 @@ function selectableGroups() {
       );
 
       if (!groupIds.length) {
-        output.textContent = "装備組を選択してください。";
+        saveFeedback.textContent = "装備組を選択してください。";
         return;
       }
 
@@ -810,11 +820,13 @@ function selectableGroups() {
           groupIds
         }, report.revision);
 
-        output.textContent =
+        for (const id of groupIds) assignedTargets.delete(id);
+        refreshReport();
+        saveFeedback.textContent =
           "選択した装備組の保存計画を取り消しました。";
       } catch (error) {
         console.error(error);
-        output.textContent = error.message;
+        saveFeedback.textContent = error.message;
       }
     }
   );

@@ -1324,6 +1324,10 @@ mountEquipmentRepairPanel(container, rescuerId) {
     getAttackPlanLines() {
       const scene = observedScene();
       if (attackLineScene === scene) return attackLineRecords;
+      if (!state.attackRuntime.commands.length) {
+        attackLineScene = scene;
+        return attackLineRecords = Object.freeze([]);
+      }
       const units = new Map(scene.instances.filter(unit => unit.observationLevel === "identified")
         .map(unit => [unit.instanceId, unit]));
       const visibleGroups = new Set(scene.groups.map(group => group.id));

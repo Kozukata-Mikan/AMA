@@ -1,3 +1,4 @@
+import {checkLoad} from "../baseline/integration-load.mjs";
 // Supply the executable path. For an unpackaged Electron runtime also supply the app directory.
 // Uses an isolated user profile and checks two independent desktop process launches.
 import assert from "node:assert/strict";
@@ -153,6 +154,7 @@ try {
     document.querySelector(".battle-replay[open]")?.textContent.includes("この段階に表示できる交戦はありません"));
   await page.click(".battle-replay header button");
   await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
+  await checkLoad(page);
   assert.deepEqual(rendererErrors,[]);
   console.log(
     "PASS desktop editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",
