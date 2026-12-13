@@ -814,17 +814,38 @@ export async function openSimulation(id) {
     const initialSceneBefore = initialSceneText;
     const snapshotBefore = deploymentSnapshotText;
 
+    // Completed special-phase reports are immutable. The worker only checks
+    // the most recent turn and appends one record during the special phase.
+    // Keep the archive here, in original order, for full pre-save validation.
+    const history = candidate.specialRuntime.records;
+    const latest = candidate.specialRuntime.lastFireFloodingTurn;
+    const compactHistory = history.length > 1 && history.at(-1).turnNumber === latest;
+    function workerScene() {
+      const scene = {...candidate, initialScene:null, observedRoundReports:undefined};
+      if (compactHistory) scene.specialRuntime = {...candidate.specialRuntime, records:[history.at(-1)]};
+      return encodeSpecialHistory(scene);
+    }
+
     let backgroundReceipt;
     let roundObservation;
     if (backgroundOperation) {
       // The worker gets an isolated current scene, never the immutable deployment history.
       const calculation = await runBackgroundTask('simulation', {
-        operation: backgroundOperation, request:backgroundRequest, scene: encodeSpecialHistory({...candidate, initialScene: null})
+        operation: backgroundOperation, request:backgroundRequest, scene: workerScene()
       });
       if (!calculation?.fields || 'terrain' in calculation.fields || 'initialScene' in calculation.fields) {
         throw new Error('計算結果の保存形式が不正です。');
       }
-      Object.assign(candidate, decodeSpecialHistory(calculation.fields));
+      const fields = decodeSpecialHistory(calculation.fields);
+      if (compactHistory) {
+        const returned = fields.specialRuntime?.records;
+        if (!Array.isArray(returned) || returned[0]?.turnNumber !== latest ||
+            returned.length !== (backgroundOperation === 'special' ? 2 : 1)) {
+          throw new Error("特殊処理の履歴を復元できません。");
+        }
+        fields.specialRuntime.records = history.concat(returned.slice(1));
+      }
+      Object.assign(candidate, fields);
       if (backgroundOperation === 'attack') {
         const record = candidate.settlementRuntime.attackRecords.at(-1);
         if(record?.turnNumber === previousTurn && record.phaseId === previousPhase)
@@ -859,7 +880,7 @@ export async function openSimulation(id) {
       // Keep expensive all-side planning off the UI thread. Candidate state stays
       // private and all usual identity/CAS/database checks still run before saving.
       const validation = await runBackgroundTask('simulation-attack-preflight', {
-        scene: encodeSpecialHistory({...candidate, initialScene:null, observedRoundReports:undefined})
+        scene: workerScene()
       });
       if (validation?.validated !== true) throw new Error('攻撃計画の事前検証を完了できませんでした。');
     }

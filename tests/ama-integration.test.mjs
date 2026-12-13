@@ -41,3 +41,29 @@ test('cached special records still enforce timeline and reject malformed reports
   freezeSpecialHistory(scene);
   assert.throws(()=>initializeSpecialRuntime(scene),/報告/);
 });
+
+test('worker keeps every previous report after repeated save, settle and reopen',async()=>{
+  const {resetDatabase}=await import('./save-test-environment.mjs');
+  await resetDatabase();
+  globalThis.localStorage={getItem:()=>null,setItem(){}};
+  const {source}=await import('./fixtures.mjs');
+  const {createSimulation,openSimulation}=await import('../tactical-map/simulation-store.js');
+  const {readSave}=await import('../js/save-database.js');
+  const {decodeSpecialHistory}=await import('../tactical-map/special-history-codec.js');
+  const id=await createSimulation(source(),()=>({valid:true}));
+  let previous=[];
+  for(let turn=1;turn<=Number(process.env.AMA_CHECK_ROUNDS||5);turn++){
+    const sim=await openSimulation(id);
+    assert.equal(sim.getSceneSnapshot().turn.number,turn);
+    await sim.beginMovement();
+    await sim.resolveMovement();
+    for(let i=0;i<6;i++) await sim.settleAttackPhase(sim.getSceneSnapshot().revision);
+    await sim.finishSpecialPhase(sim.getSceneSnapshot().revision);
+    await sim.finishTurn(sim.getSceneSnapshot().revision);
+    const current=decodeSpecialHistory(JSON.parse(await readSave('junqi-simulation-v1:'+id))).specialRuntime.records;
+    assert.equal(current.length,turn);
+    assert.deepEqual(current.slice(0,-1),previous);
+    assert.equal(current.at(-1).turnNumber,turn);
+    previous=current;
+  }
+});
