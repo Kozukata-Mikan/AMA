@@ -1,5 +1,5 @@
 import { formationMembers } from "./formation-layout.js?v=fleet-cohesion-6";
-export function mountFormationAttackUI(store, parent) {
+export function mountFormationAttackUI(store, parent, selection = () => null) {
   const element = (tag, text = "") => {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -58,6 +58,10 @@ export function mountFormationAttackUI(store, parent) {
         )
         .map((group) => [group.name, group.id]),
     );
+    if (selection()?.size) {
+      actor.add(new Option("管制盤の選択 ("+selection().size+")","@roster"),0);
+      actor.value="@roster";
+    }
     const targets = scene.instances.filter(
       (unit) =>
         unit.side !== side &&
@@ -89,7 +93,7 @@ export function mountFormationAttackUI(store, parent) {
     try {
       const result = await store.saveFormationAttack(
         {
-          groupId: actor.value,
+          ...(actor.value==="@roster"?{memberIds:[...selection()]}:{groupId:actor.value}),
           targetRef: { kind: kind.value, id: target.value },
         },
         store.getSceneSnapshot().revision,
@@ -112,9 +116,11 @@ export function mountFormationAttackUI(store, parent) {
     }
   };
   document.addEventListener("formation-select", selectFormation);
+  document.addEventListener("roster-selection-change",sync);
   const unsubscribe = store.subscribe(sync);
   sync();
   return () => {
+    document.removeEventListener("roster-selection-change",sync);
     unsubscribe();
     document.removeEventListener("formation-select", selectFormation);
     panel.remove();

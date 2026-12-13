@@ -1,0 +1,17 @@
+.workspace{position:relative}
+.workspace.assembly-active>#editor{display:none}
+.assembly-pane{min-width:0;min-height:0;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;background:#101f2e;color:#e3eef6;border:1px solid #3a5266;border-radius:10px;overflow:hidden}
+.assembly-right{position:absolute;z-index:7;inset:0 0 0 auto;width:min(44%,480px);box-shadow:-6px 0 24px #0005}
+.assembly-pane header,.assembly-row,.assembly-heading{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.assembly-pane h2{font-size:17px;margin:0 auto 0 0}.assembly-pane h3{font-size:14px;color:#a9d7df;margin:12px 0 5px}
+.assembly-pane select,.assembly-pane input,.assembly-pane button{font:inherit;font-size:12px;padding:5px 7px;min-width:0}
+.assembly-row input{flex:1;width:85px}.assembly-pane output:empty{display:none}
+.assembly-scroll{overflow:auto;min-height:0;flex:1;scrollbar-gutter:stable}
+.assembly-group{border-left:2px solid #4a6b81;padding:4px 0 4px 6px;margin:4px 0}
+.assembly-heading button[aria-pressed=true]{background:#28536b;color:#bff9ff;border-color:#72bfc9}
+.assembly-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:4px}
+.assembly-heading{margin-bottom:4px}.assembly-pane .assembly-counter{aspect-ratio:1;width:100%;max-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;background:#245476;color:#f3f8ff;cursor:grab;border:1px solid #628598;line-height:1.15;text-align:center;padding:3px}
+.assembly-counter svg{width:46%;height:42%;pointer-events:none}.assembly-counter span{overflow-wrap:anywhere}.assembly-counter small{font-size:10px;color:#cfe7ef}.assembly-counter.used{background:#172d3e}.assembly-counter.used svg{opacity:.25}.assembly-counter b{position:absolute;top:3%;font-size:24px;text-shadow:0 1px 3px #000}.assembly-counter[data-deploy-instance-id]{touch-action:none}
+@media(max-width:800px){.ui-custom .workspace.assembly-active{grid-template-columns:44% minmax(0,1fr)}.assembly-right{width:54%}.assembly-pane{padding:6px}}
+.assembly-confirm{max-width:min(460px,85vw);background:#152839;color:#e3eef6;border:1px solid #68879d;border-radius:8px;padding:18px}
+.assembly-confirm::backdrop{background:#08131bb8}.assembly-confirm .assembly-row{justify-content:flex-end;margin-top:15px}

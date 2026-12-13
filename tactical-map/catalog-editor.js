@@ -1,3 +1,4 @@
+import { compareNavalCatalogEntries } from "../js/naval-catalog-order.js";
 import {drawCatalogSymbol} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {AIR_TRAITS} from '../js/aircraft-training.js?v=self-sealing-1';
 import {AIR_ATTACK_MODES,ARMOR_OPTIONS} from './air-ground-rules.js?v=car-return-1';
@@ -206,7 +207,7 @@ const isBridgePosition = position => ["艦橋", "舰桥", "bridge"].includes(pos
 
 function catalogFieldSections(fields, category) {
   const sections = category === "units" ? [
-    ["basic", "基本情報", ["name","branch","naval.kind","faction","naval.type","naval.iconType","aircraft.type","protected"]],
+    ["basic", "基本情報", ["name","branch","naval.kind","faction","naval.type","naval.laidDown","naval.iconType","aircraft.type","protected"]],
     ["hull", "船体・防御", ["sizeLevel","maxHp","aircraft.engines","aircraft.crew","aircraft.selfSealingTank","naval.strength","naval.armor"]],
     ["recon", "偵察・探測", ["naval.detection","naval.seaRecon","naval.airRecon","naval.aswRecon"]],
     ["mobility", "航速・航続", ["naval.speedKnots","naval.submergedSpeedKnots","naval.endurance","aircraft.ceiling","aircraft.maneuverability","aircraft.remoteRange"]],
@@ -305,6 +306,12 @@ export function mountCatalogEditor({
 
   header.append(
     heading,
+    ...(battleStore ? [button("名称候補を算子で表示", () => {
+      if (!confirmDiscard()) return;
+      editing = false;
+      dialog.close();
+      document.dispatchEvent(new CustomEvent("ama-open-counters", {detail:{id:selectedId,branch:branchFilter,faction:factionFilter.value}}));
+    })] : []),
     button("閉じる", () => {
       if (!confirmDiscard()) return;
       editing = false;
@@ -340,7 +347,7 @@ export function mountCatalogEditor({
   factionFilter.setAttribute("aria-label", "色陣営で絞り込み");
 
 
-  const sortOrder=select([['updated','最近編集した順'],['name','名称順'],['manual','登録順・手動並べ替え']],'updated');sortOrder.setAttribute('aria-label','図鑑の並び順');sortOrder.addEventListener('change',renderList);
+  const sortOrder=select([['default','標準順（艦種・起工日）'],['updated','最近編集した順'],['name','名称順'],['manual','登録順・手動並べ替え']],'default');sortOrder.setAttribute('aria-label','図鑑の並び順');sortOrder.addEventListener('change',renderList);
   const search = input();
   search.placeholder = "名称で検索";
   search.setAttribute("aria-label", "図鑑を検索");
@@ -582,10 +589,10 @@ export function mountCatalogEditor({
     for(const tab of categories.children)tab.setAttribute("aria-pressed",String(tab.dataset.category===categorySelect.value));
 
     const data = store.getData();
-    const term = search.value.trim().toLowerCase();
+    const term = search.value.trim().normalize("NFKC").toLowerCase();
 
     const items = data[category].filter(item =>
-      item.name.toLowerCase().includes(term) &&
+      [item.name, item.naval?.type, ...(item.hullNames ?? [])].some(value => value?.normalize("NFKC").toLowerCase().includes(term)) &&
       (category!=="equipment"||item.kind===equipmentFilter) &&
       (
         category === "equipment" ||
@@ -598,7 +605,11 @@ export function mountCatalogEditor({
     );
 
 
-    if(sortOrder.value==='updated')items.sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??''))||a.name.localeCompare(b.name,'ja'));
+    const defaultNavalOrder = category === 'units' && branchFilter === 'navy';
+    if (sortOrder.value === 'default' && defaultNavalOrder) items.sort(compareNavalCatalogEntries);
+    if (sortOrder.value === 'updated' || (sortOrder.value === 'default' && !defaultNavalOrder)) {
+      items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || a.name.localeCompare(b.name, 'ja'));
+    }
     if(sortOrder.value==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'ja'));
     list.append(node('p',`${items.length}件 / ${category==='units'?branchName(branchFilter):equipmentFilter==='weapon'?'武器':'支援装備'}`,'catalog-list-count'));
     if(!editing&&!items.some(item=>item.id===selectedId))selectedId=items[0]?.id??'';

@@ -5,6 +5,7 @@
 export function mountUnitDeployment({
   svg,
   editorContainer,
+  rosterContainer,
   store,
   spatialState,
   pickPlacement,
@@ -146,7 +147,7 @@ export function mountUnitDeployment({
     let instanceId = "";
     let fromList = false;
 
-    if (handle && editorContainer.contains(handle)) {
+    if (handle && (editorContainer.contains(handle) || rosterContainer?.contains(handle))) {
       instanceId = handle.dataset.deployInstanceId;
       fromList = true;
     } else if (mapUnit && svg.contains(mapUnit)) {
@@ -349,6 +350,7 @@ export function mountUnitDeployment({
 
   // 捕获阶段先处理单位拖动，避免启动地图平移。
   svg.addEventListener("pointerdown", down, true);
+  rosterContainer?.addEventListener("pointerdown", down, true);
   editorContainer.addEventListener("pointerdown", down, true);
 
   // 列表中开始的拖动也捕获到 SVG 上。
@@ -380,6 +382,7 @@ export function mountUnitDeployment({
       unsubscribe();
 
       svg.removeEventListener("pointerdown", down, true);
+      rosterContainer?.removeEventListener("pointerdown", down, true);
       editorContainer.removeEventListener("pointerdown", down, true);
       svg.removeEventListener("pointermove", move, true);
       svg.removeEventListener("pointerup", up, true);

@@ -1,12 +1,12 @@
 import {fillEquipmentOptions} from '../js/equipment-options.js?v=aviation-operations-1';
-import {aircraftAirTime,aircraftParkingSlots,AIRCRAFT_TYPES,isDroneType} from '../js/aircraft-template.js?v=self-sealing-1';
+import {equippedAircraftEndurance,aircraftAirTime,aircraftParkingSlots,AIRCRAFT_TYPES,isDroneType} from '../js/aircraft-template.js?v=self-sealing-1';
 const node=(tag,text='',className='')=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;};
 const button=(text,fn)=>{const b=node('button',text);b.type='button';b.addEventListener('click',fn);return b;};
 function field(parent,title,control){const label=node('label');label.append(node('span',title),control);parent.append(label);return control;}
 const input=(value,type='text')=>{const n=node('input');n.type=type;n.value=value??'';return n;};
 export function mountAircraftDerivedFields(controls,host){
  const note=node('output','','catalog-aircraft-calculation');note.setAttribute('aria-live','polite');host.append(note);
- const update=()=>{try{const raw=controls.get('naval.speedKnots').value;const time=aircraftAirTime(controls.get('naval.endurance').value,raw.trim()?Number(raw):null);note.textContent=`必要駐機枠：${controls.get('aircraft.engines').value||'未設定'} / 滞空時間：${time??'未計算'}ラウンド${time===null?'':`（${time*.5}時間）`}（小数切捨て）`; }catch(e){note.textContent=e.message;}};
+ const update=()=>{try{const raw=controls.get('naval.speedKnots').value;const time=aircraftAirTime(controls.get('naval.endurance').value,raw.trim()?Number(raw):null);note.textContent=`必要駐機枠：${controls.get('aircraft.engines').value||'未設定'} / 基礎滞空時間：${time??'未計算'}ラウンド${time===null?'':`（${time*.5}時間）`}（小数切捨て）`; }catch(e){note.textContent=e.message;}};
  for(const key of ['naval.speedKnots','naval.endurance','aircraft.engines'])controls.get(key).addEventListener('input',update);
  controls.get('aircraft.type').addEventListener('change',()=>{const drone=isDroneType(controls.get('aircraft.type').value);controls.get('aircraft.crew').value=drone?'0':controls.get('aircraft.crew').value==='0'?'1':controls.get('aircraft.crew').value;syncRemote();});
  function syncRemote(){const field=controls.get('aircraft.remoteRange');if(field)field.closest('label').hidden=!isDroneType(controls.get('aircraft.type').value);}
@@ -32,7 +32,7 @@ export function mountAircraftLoadoutEditor(parent,equipment,value=[]){
 }
 export function appendAircraftSummary(parent,item,equipment){
  if(!item.aircraft)return;
- const time=aircraftAirTime(item.naval.endurance,item.naval.speedKnots);
+ const time=aircraftAirTime(equippedAircraftEndurance(item,equipment),item.naval.speedKnots);
  parent.append(node('p',`種別：${AIRCRAFT_TYPES.find(([id])=>id===item.aircraft.type)?.[1]} / 必要駐機枠：${aircraftParkingSlots(item.aircraft)} / 滞空時間：${time??'未計算'}ラウンド${time===null?'':'（'+time*.5+'時間）'}`,'catalog-aircraft-calculation'));
  parent.append(node('h4','掛載（整備時に構成1つ／空載を選択）'));
  for(const loadout of item.aircraft.loadouts){parent.append(node('p',`${loadout.name}：${loadout.mounts.map(m=>`${equipment.find(e=>e.id===m.equipmentId)?.name??m.equipmentId} × ${m.count}`).join(' / ')||'装備なし'}`));}

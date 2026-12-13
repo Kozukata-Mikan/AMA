@@ -9,3 +9,22 @@
 .blast-coordinate-fields[hidden] { display: none; }
 .blast-coordinate-fields input { width: 100%; min-width: 0; }
 .blast-summary { color: #a9d9f1; font-variant-numeric: tabular-nums; }
+
+.attack-weapon-card { padding: 7px 9px; margin: 5px 0; display: grid; gap: 3px; }
+.attack-weapon-card-heading { align-items: center; justify-content: space-between; }
+.attack-weapon-card-heading label { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; min-width: 0; }
+.attack-weapon-card-heading input { width: auto; flex: none; }
+.attack-weapon-card-heading svg { width: 24px; height: 24px; color: #95d4ee; flex: none; }
+.attack-weapon-card-heading strong { font-size: 13px; overflow-wrap: anywhere; }
+.attack-weapon-card-heading select { width: auto; flex: none; padding: 3px; font-size: 12px; }
+.attack-weapon-card > small, .attack-weapon-card > div:nth-child(3) { font-size: 12px; color: #b8d4e2; }
+.attack-aim-fields:empty, .attack-aim-fields p:empty { display: none; }
+.attack-aim-fields .simulation-range-target { margin: 0; padding: 4px 0 0; min-width: 0; border: 0; }
+.attack-aim-fields .blast-coordinate-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.attack-aim-fields .blast-coordinate-fields[hidden] { display: none; }
+.attack-plan-overlay { color: #ffc477; }
+.attack-plan-line, .attack-plan-radius, .attack-plan-arrow { stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; }
+.attack-plan-line { stroke-dasharray: 6 5; }
+.attack-plan-radius { stroke-dasharray: 3 2; fill: #ffc47730; }
+.attack-weapon-card .attack-aim-target { justify-self: start; text-align: left; font-size: 12px; padding: 0 2px; min-height: 0; border-color: transparent; background: transparent; color: #b8d4e2; }
+.attack-aim-fields[hidden] { display: none; }

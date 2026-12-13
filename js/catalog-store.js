@@ -222,6 +222,15 @@ function normalizeUnit(value) {
   }
 
   const {surfaceSpeedKnots: legacySurfaceSpeed, ...navalFields} = naval;
+  if (naval.laidDown) {
+    const date = String(naval.laidDown).trim();
+    const timestamp = Date.parse(date + "T00:00:00Z");
+    const yearOnly = /^\d{4}$/.test(date);
+    const validDay = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(timestamp)
+      && new Date(timestamp).toISOString().slice(0, 10) === date;
+    if (!yearOnly && !validDay) throw new Error("起工年月日は YYYY-MM-DD または西暦年で指定してください。");
+    navalFields.laidDown = date;
+  }
   const hullNames = value.hullNames ?? [];
   const mounts = value.mounts ?? [];
   const embarked = value.embarked ?? [];
@@ -456,6 +465,12 @@ export function initializeCatalog(baseUnits) {
     const equipment=data.equipment.some(e=>e.id===hold.id)?data.equipment:[...data.equipment,hold];
     data=normalizeCatalog({...data,supportStationsVersion:9,equipment});
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+  }
+  if (!recoveryError && data.supportStationsVersion < 10) {
+    const tank = supportEquipmentSeed().find(e => e.supportEffect === 'drop-tank');
+    const equipment = data.equipment.some(e => e.id === tank.id) ? data.equipment : [...data.equipment, tank];
+    data = normalizeCatalog({...data, supportStationsVersion: 10, equipment});
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }
   const units = [];
   const listeners = new Set();

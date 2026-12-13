@@ -291,6 +291,7 @@ export async function createBattleStore(units) {
       unitId,
       snapshot,
       name,
+      ...(item.candidateName ? {candidateName: requireText(item.candidateName, "名称候補")} : {}),
       branch: snapshot.branch,
       side,
 
@@ -353,6 +354,7 @@ export async function createBattleStore(units) {
       name: requireText(item.name, "編隊名"),
       parentId,
       kind,
+      ...(SIDES.has(item.side) ? {side: item.side} : {}),
       ...(item.formation === undefined ? {} : {formation:normalizeFormation(item.formation)})
     };
   }
@@ -669,6 +671,8 @@ export async function createBattleStore(units) {
       snapshot: copy(base),
 
       name: options.name ?? base.name,
+      candidateName: options.name ?? base.name,
+      groupId: options.groupId ?? null,
       side: options.side ?? "ally",
 
       faction: normalizeFaction(
@@ -986,11 +990,13 @@ export async function createBattleStore(units) {
     });
   }
 
-  async function addGroup(name, parentId = null) {
+  async function addGroup(name, parentId = null, side = null) {
+    if (side !== null && !SIDES.has(side)) throw new Error("作戦関係が不正です。");
     const group = {
       id: newId(),
       name,
-      parentId
+      parentId,
+      ...(side ? {side} : {})
     };
 
     await change(candidate => {
@@ -1047,6 +1053,41 @@ export async function createBattleStore(units) {
         ...patch
       };
     });
+  }
+
+  function groupBranch(scene, id) {
+    if (!scene.groups.some(group => group.id === id)) throw new Error("編隊が見つかりません。");
+    const children = new Map();
+    for (const group of scene.groups) {
+      if (!children.has(group.parentId)) children.set(group.parentId, []);
+      children.get(group.parentId).push(group.id);
+    }
+    const ids = new Set([id]);
+    for (const current of ids) {
+      for (const child of children.get(current) ?? []) ids.add(child);
+    }
+    return ids;
+  }
+
+  async function removeGroupBranch(id, excludeMembers) {
+    await change(candidate => {
+      const ids = groupBranch(candidate, id);
+      candidate.groups = candidate.groups.filter(group => !ids.has(group.id));
+      if (excludeMembers) {
+        candidate.instances = candidate.instances.filter(unit => !ids.has(unit.groupId));
+      } else {
+        for (const unit of candidate.instances) {
+          if (!ids.has(unit.groupId)) continue;
+          unit.groupId = null;
+          unit.isFormationFlagship = false;
+        }
+      }
+    });
+  }
+
+  function groupBranchSize(id) {
+    const ids = groupBranch(scene, id);
+    return {groups: ids.size, units: scene.instances.filter(unit => ids.has(unit.groupId)).length};
   }
 
   async function removeGroup(id) {
@@ -1286,6 +1327,8 @@ export async function createBattleStore(units) {
     updateGroup,
     saveFormation,
     removeGroup,
+    removeGroupBranch,
+    groupBranchSize,
     updateView,
     renameScene,
     newScene,

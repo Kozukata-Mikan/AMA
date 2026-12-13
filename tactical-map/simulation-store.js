@@ -1,8 +1,10 @@
+import {buildPhaseReplay} from "./battle-replay-data.js";
+import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
 import {initializeProjectiles} from './ballistic-projectiles.js?v=visual-support-bridge-1';
 import {initializeElectronicRuntime,refreshElectronicEffects,setElectronicMode,setFlareAuto} from './electronic-warfare.js?v=visual-support-bridge-1';
-import {blastCenter,blastUnitPoint,readBlastPoint} from './blast-area.js?v=visual-support-bridge-1';
+import {blastCenter,blastRadius,blastUnitPoint,readBlastPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';
 import {dispatchAviation} from './aviation-dispatch.js?v=visual-support-bridge-1';
 import {initializeFieldSupport,operateFieldSupport,fieldSupportOptions} from './field-support-runtime.js?v=visual-support-bridge-1';
@@ -737,6 +739,9 @@ export async function openSimulation(id) {
   const deploymentSnapshotText = JSON.stringify(state.instances.filter(u=>!u.projectileState).map(unit => ({
     instanceId: unit.instanceId, snapshot: unit.snapshot
   })));
+  let blocked=null;
+  let attackLineScene = null;
+  let attackLineRecords = [];
   let observedSource = null;
   let observedSnapshot = null;
   function observedScene() {
@@ -795,6 +800,12 @@ export async function openSimulation(id) {
       terrain: state.terrain, initialScene: state.initialScene
     };
 
+    if(backgroundRequest?.cancelBlocked){
+      const ids=new Set(backgroundRequest.cancelBlocked);
+      candidate.attackRuntime.commands=candidate.attackRuntime.commands.filter(c=>!ids.has("attack:"+c.id));
+      if(candidate.airCombatRuntime)candidate.airCombatRuntime.commands=candidate.airCombatRuntime.commands.filter(c=>!ids.has("air:"+c.id));
+      candidate.movementPlans=candidate.movementPlans.filter((_,i)=>!ids.has("move:"+i));
+    }
     const previousTurn = state.turn.number;
     const previousPhase = state.turn.phaseId;
     const previousRevision = state.revision;
@@ -803,17 +814,43 @@ export async function openSimulation(id) {
     const initialSceneBefore = initialSceneText;
     const snapshotBefore = deploymentSnapshotText;
 
+    // Completed special-phase reports are immutable. The worker only checks
+    // the most recent turn and appends one record during the special phase.
+    // Keep the archive here, in original order, for full pre-save validation.
+    const history = candidate.specialRuntime.records;
+    const latest = candidate.specialRuntime.lastFireFloodingTurn;
+    const compactHistory = history.length > 1 && history.at(-1).turnNumber === latest;
+    function workerScene() {
+      const scene = {...candidate, initialScene:null, observedRoundReports:undefined};
+      if (compactHistory) scene.specialRuntime = {...candidate.specialRuntime, records:[history.at(-1)]};
+      return encodeSpecialHistory(scene);
+    }
+
     let backgroundReceipt;
     let roundObservation;
     if (backgroundOperation) {
       // The worker gets an isolated current scene, never the immutable deployment history.
       const calculation = await runBackgroundTask('simulation', {
-        operation: backgroundOperation, request:backgroundRequest, scene: encodeSpecialHistory({...candidate, initialScene: null})
+        operation: backgroundOperation, request:backgroundRequest, scene: workerScene()
       });
       if (!calculation?.fields || 'terrain' in calculation.fields || 'initialScene' in calculation.fields) {
         throw new Error('計算結果の保存形式が不正です。');
       }
-      Object.assign(candidate, decodeSpecialHistory(calculation.fields));
+      const fields = decodeSpecialHistory(calculation.fields);
+      if (compactHistory) {
+        const returned = fields.specialRuntime?.records;
+        if (!Array.isArray(returned) || returned[0]?.turnNumber !== latest ||
+            returned.length !== (backgroundOperation === 'special' ? 2 : 1)) {
+          throw new Error("特殊処理の履歴を復元できません。");
+        }
+        fields.specialRuntime.records = history.concat(returned.slice(1));
+      }
+      Object.assign(candidate, fields);
+      if (backgroundOperation === 'attack') {
+        const record = candidate.settlementRuntime.attackRecords.at(-1);
+        if(record?.turnNumber === previousTurn && record.phaseId === previousPhase)
+          candidate.terrain = settleTerrainEvents(state.terrain, record.rangeSelections);
+      }
       backgroundReceipt = calculation.receipt;
       roundObservation = calculation.roundObservation;
     }
@@ -843,7 +880,7 @@ export async function openSimulation(id) {
       // Keep expensive all-side planning off the UI thread. Candidate state stays
       // private and all usual identity/CAS/database checks still run before saving.
       const validation = await runBackgroundTask('simulation-attack-preflight', {
-        scene: encodeSpecialHistory({...candidate, initialScene:null, observedRoundReports:undefined})
+        scene: workerScene()
       });
       if (validation?.validated !== true) throw new Error('攻撃計画の事前検証を完了できませんでした。');
     }
@@ -976,7 +1013,23 @@ export async function openSimulation(id) {
   }
 
   async function commitBackground(operation, request = null) {
-    return commit(() => {}, operation, false, request);
+    try {return await commit(() => {}, operation, false, request);}
+    catch(error){
+      let cause=error;while(cause&&!cause.blockedCommand)cause=cause.cause;
+      let key=cause?.blockedCommand;
+      const prior=request?.cancelBlocked??[];
+      if(key?.startsWith("move:")){
+        const remaining=state.movementPlans.map((_,i)=>"move:"+i).filter(id=>!prior.includes(id));
+        key=remaining[Number(key.slice(5))];
+      }
+      const current=c=>c.turnNumber===state.turn.number&&c.phaseId===state.turn.phaseId;
+      if(key&&(operation==="movement"&&key.startsWith("move:")||operation==="attack"&&
+         (state.attackRuntime.commands.some(c=>current(c)&&key==="attack:"+c.id)||state.airCombatRuntime?.commands.some(c=>current(c)&&key==="air:"+c.id)))){
+        blocked={revision:state.revision,operation,ids:[...new Set([...prior,key])]};
+        notify();
+      }
+      throw error;
+    }
   }
 
 
@@ -1068,6 +1121,11 @@ export async function openSimulation(id) {
        const api = {
     getFleetStatus(){return buildFleetStatus(state,observedScene());},
     getFieldSupportOptions(){return fieldSupportOptions(state,getObservationSide(state));},
+    canRecoverBlockedCommand(){return blocked?.revision===state.revision;},
+    async recoverBlockedCommand(){
+      if(blocked?.revision!==state.revision)throw Error("取消できる中断命令がありません。");
+      return commitBackground(blocked.operation,{cancelBlocked:blocked.ids});
+    },
     async operateTransport(request){await commit(scene=>operateTransport(scene,request));},
     async operateFieldSupport(request){await commit(scene=>{const unit=scene.instances.find(u=>u.instanceId===request.unitId);if(!unit)throw Error('ユニットを選択してください。');assertManualControl(scene,[unit]);operateFieldSupport(scene,request);reconcileActiveRescues(scene);reconcileSupports(scene);reconcileAviation(scene);});},
     async assignFlightMission(request){await commit(scene=>assignFlightMission(scene,request));},
@@ -1282,6 +1340,49 @@ mountEquipmentRepairPanel(container, rescuerId) {
   };
 });
 
+    },
+
+    getAttackPlanLines() {
+      const scene = observedScene();
+      if (attackLineScene === scene) return attackLineRecords;
+      if (!state.attackRuntime.commands.length) {
+        attackLineScene = scene;
+        return attackLineRecords = Object.freeze([]);
+      }
+      const units = new Map(scene.instances.filter(unit => unit.observationLevel === "identified")
+        .map(unit => [unit.instanceId, unit]));
+      const visibleGroups = new Set(scene.groups.map(group => group.id));
+      const lines = new Map();
+      for (const command of state.attackRuntime.commands) {
+        const actor = units.get(command.unitId);
+        if (!actor?.observationOwn) continue;
+        const {targetRef, specifiedTargetIds} = readAttackCommandTarget(command);
+        if (!specifiedTargetIds.every(id => units.has(id))) continue;
+        try {
+          if (targetRef.kind === "unit" && !units.has(targetRef.id)) continue;
+          if (targetRef.kind === "group" && (!visibleGroups.has(targetRef.id) ||
+              !resolveEntity(state, targetRef).members.every(unit => units.has(unit.instanceId)))) continue;
+          const key = JSON.stringify([actor.instanceId, targetRef]);
+          const group = actor.equipmentState.groups.find(item => item.id === command.groupId);
+          const equipment = actor.snapshot.equipmentSnapshots.find(item => item.id === group?.equipmentId);
+          if (!equipment) continue;
+          const from = blastUnitPoint(scene, actor);
+          const to = blastCenter(scene, targetRef);
+          const radius = targetRef.kind === "point" ? blastRadius(equipment.penetration) : 0;
+          const previous = lines.get(key);
+          if (previous) {
+            previous.radius = Math.max(previous.radius, radius);
+            continue;
+          }
+          const curved = entersTerrainInterior(traceAttackTerrainLine(scene.terrain, from, to));
+          lines.set(key, {from, to, curved, radius});
+        } catch {
+          // Stale plans may remain queued until the next command or settlement validates them.
+        }
+      }
+      attackLineRecords = freezeSnapshot([...lines.values()]);
+      attackLineScene = scene;
+      return attackLineRecords;
     },
 
     getScene() {
@@ -2001,12 +2102,20 @@ if (equipmentPower) {
         );
       }
 
+      const replayBefore = observedScene();
       const receipt = await commitBackground('attack');
+      let replay = null;
+      try {
+        replay = buildPhaseReplay(state, replayBefore, observedScene());
+      } catch (error) {
+        console.error("保存済み戦闘のリプレイを作成できませんでした。", error);
+      }
 
       // 不返回内部命中、目标耐性或外方计划。
       // 完整报告保留在存档根字段，不进入观察白名单。
       return {
         ...receipt,
+        replay,
         revision: state.revision,
         message:
           "この段階の全陣営の攻撃計画を結算しました。" +
@@ -2636,6 +2745,58 @@ if (equipmentPower) {
           unit.isFormationFlagship = false;
         }
 
+      });
+    },
+
+    getRosterLosses() {
+      return state.instances.filter(unit => unit.side === getObservationSide(state) &&
+        unit.aircraftState?.status === "destroyed").map(unit => ({...copy(unit),observationOwn:true}));
+    },
+
+    async transferRosterUnit(id, destination) {
+      await commit(scene => {
+        const unit = scene.instances.find(u => u.instanceId === id);
+        const squadron = destination && typeof destination === "object" ? destination.formationId : null;
+        if (squadron) destination = null;
+        const target = scene.groups.find(g => g.id === destination);
+        if (!unit || destination && !target) throw Error("移動先またはユニットが見つかりません。");
+        assertManualControl(scene,[unit]);
+        if (squadron && (!unit.aircraftState || !scene.instances.some(other => other.side === unit.side && other.aircraftState?.formationId === squadron)))
+          throw Error("航空中隊には同陣営の航空機を指定してください。");
+        if (unit.groupId === destination && (!unit.aircraftState || unit.aircraftState.formationId === (squadron ?? destination))) return;
+        const groups = new Map(scene.groups.map(g => [g.id,g]));
+        const ancestors = groupId => {
+          const result = new Set();
+          while (groups.has(groupId) && !result.has(groupId)) {
+            result.add(groupId);
+            groupId = groups.get(groupId).parentId;
+          }
+          return result;
+        };
+        const affected = new Set([...ancestors(unit.groupId), ...ancestors(destination)]);
+        const members = scene.instances.filter(u => [...ancestors(u.groupId)].some(g => affected.has(g)));
+        assertManualControl(scene,[unit,...members]);
+        const memberIds = new Set([id,...members.map(u => u.instanceId)]);
+        if (scene.movementPlans.some(p => p.memberIds.some(member => memberIds.has(member))))
+          throw Error("先に関係する移動計画を取り消してください。");
+        if (target?.aviationCluster) throw Error("自動航空集群の上位編隊を選んでください。");
+        if (target?.kind === "cluster") {
+          const result = assessCluster([...scene.instances.filter(u => u.groupId === destination),unit],scene.terrain);
+          if (!result.valid) throw Error(result.reason);
+        }
+        unit.groupId = destination;
+        unit.isFormationFlagship = false;
+        if (unit.aircraftState) {
+          unit.aircraftState.clusterId = null;
+          unit.aircraftState.formationId = squadron ?? destination;
+        }
+        for (const groupId of affected) {
+          const group = groups.get(groupId);
+          if (!group.formation) continue;
+          const remaining = group.formation.positions.filter(p => p.id !== id || ancestors(destination).has(groupId));
+          if (!remaining.length) delete group.formation;
+          else group.formation = {...group.formation,positions:remaining,membersOnly:true};
+        }
       });
     },
 

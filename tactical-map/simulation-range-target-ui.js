@@ -93,19 +93,19 @@ function checkOptions(options) {
  *
  * このUI自体は保存、乱数、扣弾、射線登録を行わない。
  */
-export function createRangeTargetEditor({options,scope,initial=null,penetration=null,coordinateMembers=[],coordinateOnly=false}) {
+export function createRangeTargetEditor({options,scope,initial=null,penetration=null,coordinateMembers=[],coordinateOnly=false,fixedMode=null,compact=false}) {
   checkOptions(options);
   if(!scope||!['all','specified','random'].includes(scope.mode)||(scope.mode==='all'?scope.maximumTargets!==null:!Number.isSafeInteger(scope.maximumTargets)||scope.maximumTargets<1))fail('装備の範囲定義が不正です。');
   const radius=penetration===null?null:blastRadius(penetration);
   const node=(tag,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
-  const root=node('fieldset');root.className='simulation-range-target';root.append(node('legend','範囲攻撃の目標'));
+  const root=node('fieldset');root.className='simulation-range-target';if(!compact)root.append(node('legend','範囲攻撃の目標'));
   const labeled=(title,el)=>{const label=node('label');label.append(node('span',title),el);return label;};
-  const mode=node('select');mode.append(new Option('編隊・集群を狙う','group'),new Option('爆心の座標を入力','point'));if(coordinateOnly){mode.value='point';root.append(node('p','大型慣性：爆心座標を指定。次ラウンドの同一次序に着弾します。弾体は迎撃可能です。'));}else root.append(labeled('照準方法',mode));
+  const mode=node('select');mode.append(new Option('編隊・集群を狙う','group'),new Option('爆心の座標を入力','point'));if(coordinateOnly){mode.value='point';if(!compact)root.append(node('p','大型慣性：爆心座標を指定。次ラウンドの同一次序に着弾します。弾体は迎撃可能です。'));}else if(!fixedMode)root.append(labeled('照準方法',mode));
   const select=node('select');select.append(new Option('選択してください',''),...options.map((o,i)=>new Option(o.label,String(i))));const groupLabel=labeled('目標の編隊・集群',select);root.append(groupLabel);
-  const coordinates=node('div');coordinates.className='blast-coordinate-fields';const inputs={};for(const axis of ['x','y','z']){const input=node('input');input.type='number';input.step='any';input.value=axis==='z'?'0':'';inputs[axis]=input;coordinates.append(labeled('爆心 '+axis.toUpperCase(),input));}root.append(coordinates,node('p','Zは海面0、上空は正、水中は負の値です。'));
-  const summary=node('p');summary.className='blast-summary';root.append(summary);
+  const coordinates=node('div');coordinates.className='blast-coordinate-fields';const inputs={};for(const axis of ['x','y','z']){const input=node('input');input.type='number';input.step='any';input.value=axis==='z'?'0':'';inputs[axis]=input;coordinates.append(labeled('爆心 '+axis.toUpperCase(),input));}root.append(coordinates);if(!compact)root.append(node('p','Zは海面0、上空は正、水中は負の値です。'));
+  const summary=node('p');summary.className='blast-summary';if(!compact)root.append(summary);
   const rule=scope.mode==='all'?'範囲内の全対象へそれぞれ完全投射。':scope.mode==='specified'?`識別済みの対象を最大${scope.maximumTargets}体まで指定。`:`範囲内から最大${scope.maximumTargets}回抽選。同じ対象の重複当選があります。`;
-  root.append(node('p',(radius===null?'':`爆発半径 ${radius}マス（高さ・深さを含む球形）。`)+rule+' 弾薬は1回分です。友軍も巻き込みます。未識別の対象は表示しません。'));
+  if(!compact)root.append(node('p',(radius===null?'':`爆発半径 ${radius}マス（高さ・深さを含む球形）。`)+rule+' 弾薬は1回分です。友軍も巻き込みます。未識別の対象は表示しません。'));
   const membersBox=node('div'),errorBox=node('p');errorBox.setAttribute('role','alert');root.append(membersBox,errorBox);let checks=[],requiresReselection=false;
   const option=()=>select.value===''?null:options[Number(select.value)];
   function ref(){if(mode.value==='point'){if(Object.values(inputs).some(i=>!i.value.trim()||!Number.isFinite(Number(i.value))))fail('爆心のX・Y・Zを入力してください。');return{kind:'point',...Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,Number(i.value)]))};}if(!option())fail('目標の編隊・集群を選択してください。');return{...option().targetRef};}
@@ -117,15 +117,16 @@ export function createRangeTargetEditor({options,scope,initial=null,penetration=
     let members=coordinateMembers.length?coordinateMembers:option()?.members??[];
     if(center&&radius!==null)members=members.filter(m=>m.point&&Math.hypot(m.point.x-center.x,m.point.y-center.y,m.point.z-center.z)<=radius+1e-7);
     for(const m of members){const checkbox=node('input');checkbox.type='checkbox';checkbox.value=m.id;checkbox.checked=selectedIds.includes(m.id);checkbox.addEventListener('change',()=>{if(checks.filter(c=>c.checked).length>scope.maximumTargets){checkbox.checked=false;errorBox.textContent=`指定できるのは最大${scope.maximumTargets}体です。`;}else errorBox.textContent='';});checks.push(checkbox);membersBox.append(labeled(m.label,checkbox));}
-    if(!members.length)membersBox.append(node('p','表示できる指定対象がありません。全体・ランダムの候補数は表示しません。'));
+    if(!members.length&&!compact)membersBox.append(node('p','表示できる指定対象がありません。全体・ランダムの候補数は表示しません。'));
   }
   for(const control of [mode,select,...Object.values(inputs)])control.addEventListener('change',()=>{requiresReselection=false;renderMembers();});
   for(const input of Object.values(inputs))input.addEventListener('input',()=>{requiresReselection=false;renderMembers();});
-  if(initial){const saved=readRangeCommandTarget(initial,scope);if(saved.targetRef.kind==='point'){mode.value='point';for(const k of ['x','y','z'])inputs[k].value=String(saved.targetRef[k]);renderMembers(saved.specifiedTargetIds);}else{const index=options.findIndex(o=>o.targetRef.kind===saved.targetRef.kind&&o.targetRef.id===saved.targetRef.id);if(index>=0){select.value=String(index);renderMembers(saved.specifiedTargetIds);}else requiresReselection=true;}
+  if(fixedMode)mode.value=fixedMode;
+  if(initial && (!fixedMode || initial.targetRef.kind===fixedMode)){const saved=readRangeCommandTarget(initial,scope);if(saved.targetRef.kind==='point'){mode.value='point';for(const k of ['x','y','z'])inputs[k].value=String(saved.targetRef[k]);renderMembers(saved.specifiedTargetIds);}else{const index=options.findIndex(o=>o.targetRef.kind===saved.targetRef.kind&&o.targetRef.id===saved.targetRef.id);if(index>=0){select.value=String(index);renderMembers(saved.specifiedTargetIds);}else requiresReselection=true;}
     if(saved.specifiedTargetIds.some(id=>!checks.some(c=>c.value===id))){requiresReselection=true;for(const c of checks)c.checked=false;}
   }else renderMembers();
   if(requiresReselection)errorBox.textContent='以前の目標を表示できません。目標を再指定してください。';
-  return{element:root,read(){if(requiresReselection)fail('目標を再指定してください。');return readRangeCommandTarget({targetRef:ref(),specifiedTargetIds:scope.mode==='specified'?checks.filter(c=>c.checked).map(c=>c.value):[]},scope);},setDisabled(value){root.disabled=Boolean(value);}};
+  return{element:root,preview(){try{return ref();}catch{return null;}},read(){if(requiresReselection)fail('目標を再指定してください。');return readRangeCommandTarget({targetRef:ref(),specifiedTargetIds:scope.mode==='specified'?checks.filter(c=>c.checked).map(c=>c.value):[]},scope);},setDisabled(value){root.disabled=Boolean(value);}};
 }
 
 /**
