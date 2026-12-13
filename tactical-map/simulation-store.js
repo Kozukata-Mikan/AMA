@@ -4,7 +4,7 @@ import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
 import {initializeProjectiles} from './ballistic-projectiles.js?v=visual-support-bridge-1';
 import {initializeElectronicRuntime,refreshElectronicEffects,setElectronicMode,setFlareAuto} from './electronic-warfare.js?v=visual-support-bridge-1';
-import {blastCenter,blastUnitPoint,readBlastPoint} from './blast-area.js?v=visual-support-bridge-1';
+import {blastCenter,blastRadius,blastUnitPoint,readBlastPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';
 import {dispatchAviation} from './aviation-dispatch.js?v=visual-support-bridge-1';
 import {initializeFieldSupport,operateFieldSupport,fieldSupportOptions} from './field-support-runtime.js?v=visual-support-bridge-1';
@@ -740,6 +740,8 @@ export async function openSimulation(id) {
     instanceId: unit.instanceId, snapshot: unit.snapshot
   })));
   let blocked=null;
+  let attackLineScene = null;
+  let attackLineRecords = [];
   let observedSource = null;
   let observedSnapshot = null;
   function observedScene() {
@@ -1317,6 +1319,45 @@ mountEquipmentRepairPanel(container, rescuerId) {
   };
 });
 
+    },
+
+    getAttackPlanLines() {
+      const scene = observedScene();
+      if (attackLineScene === scene) return attackLineRecords;
+      const units = new Map(scene.instances.filter(unit => unit.observationLevel === "identified")
+        .map(unit => [unit.instanceId, unit]));
+      const visibleGroups = new Set(scene.groups.map(group => group.id));
+      const lines = new Map();
+      for (const command of state.attackRuntime.commands) {
+        const actor = units.get(command.unitId);
+        if (!actor?.observationOwn) continue;
+        const {targetRef, specifiedTargetIds} = readAttackCommandTarget(command);
+        if (!specifiedTargetIds.every(id => units.has(id))) continue;
+        try {
+          if (targetRef.kind === "unit" && !units.has(targetRef.id)) continue;
+          if (targetRef.kind === "group" && (!visibleGroups.has(targetRef.id) ||
+              !resolveEntity(state, targetRef).members.every(unit => units.has(unit.instanceId)))) continue;
+          const key = JSON.stringify([actor.instanceId, targetRef]);
+          const group = actor.equipmentState.groups.find(item => item.id === command.groupId);
+          const equipment = actor.snapshot.equipmentSnapshots.find(item => item.id === group?.equipmentId);
+          if (!equipment) continue;
+          const from = blastUnitPoint(scene, actor);
+          const to = blastCenter(scene, targetRef);
+          const radius = targetRef.kind === "point" ? blastRadius(equipment.penetration) : 0;
+          const previous = lines.get(key);
+          if (previous) {
+            previous.radius = Math.max(previous.radius, radius);
+            continue;
+          }
+          const curved = entersTerrainInterior(traceAttackTerrainLine(scene.terrain, from, to));
+          lines.set(key, {from, to, curved, radius});
+        } catch {
+          // Stale plans may remain queued until the next command or settlement validates them.
+        }
+      }
+      attackLineRecords = freezeSnapshot([...lines.values()]);
+      attackLineScene = scene;
+      return attackLineRecords;
     },
 
     getScene() {

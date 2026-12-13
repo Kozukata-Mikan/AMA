@@ -1,3 +1,4 @@
+import {drawAttackPlanLines} from "./attack-plan-lines.js";
 import {createChartPreview} from "./chart-camera-preview.js";
 import {mountFormationBoard} from "./formation-board.js";
 import {mountTransportUI} from './transport-ui.js';
@@ -613,6 +614,7 @@ function drawMap() {
   drawFlightMissions(unitLayer,scene,project);
   drawBallisticOverlay(unitLayer,scene,project);
   drawVisualSupport(unitLayer,scene,project);
+  drawAttackPlanLines(unitLayer, store.getAttackPlanLines(), project);
   renderWeaponCoverage();
   const compactIds=drawFormationViews(unitLayer,scene,project,id=>{
     document.dispatchEvent(new CustomEvent('formation-select',{detail:id}));
