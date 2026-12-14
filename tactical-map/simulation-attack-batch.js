@@ -5,7 +5,7 @@ import {initializeAirTraining} from './air-training-runtime.js?v=electronic-ball
 import {hasAircraftTemplate,aircraftCanAct,ensureAircraftRuntime} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aircraftMayFly} from './aviation-time.js?v=visual-support-bridge-1';
 import {buildingAlive,buildingMountAvailable,ensureBuildingState} from './building-state.js?v=visual-support-bridge-1';
-import {freezeSnapshot} from './read-only-snapshot.js';
+import {freezeSnapshot,sealPhase,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
 import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
 import { readWeaponProfile ,readWeaponTargetScope} from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
 import { initializeAttackRuntime } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
@@ -23,6 +23,7 @@ import { assertBroadsideQuotas, assertPlannedBroadsideQuotas } from "./weapon-fi
 
 
 const copy = value => JSON.parse(JSON.stringify(value));
+
 const ATTACK_PHASE = /^(order-[1-5]|pas)$/;
 
 function fail(message) {
@@ -164,6 +165,7 @@ export function initializeAttackBatchRuntime(scene) {
     }
 
     ids.add(unit.instanceId);
+    if (isSealedPhase(snapshot)) continue;
         // 在副本上校验，不能在加载校验时补写历史快照。
     const checked = copy(unit);
 
@@ -194,7 +196,7 @@ export function initializeAttackBatchRuntime(scene) {
     fail("次序開始後にユニット構成が変更されています。");
   }
     const rayScene = {
-    instances: copy(snapshot.instances),
+    instances: snapshot.instances,
     turn: {
       number: snapshot.turnNumber
     },
@@ -223,7 +225,7 @@ export function captureAttackPhaseStart(scene) {
 
   
 
-  scene.attackBatchRuntime.snapshot = copy({
+  scene.attackBatchRuntime.snapshot = copyWithTemplates({
     version: 1,
     turnNumber: scene.turn.number,
     phaseId: scene.turn.phaseId,
@@ -240,6 +242,7 @@ export function captureAttackPhaseStart(scene) {
   });
 
   initializeAttackBatchRuntime(scene);
+  if (scene.instances.length >= 128) sealPhase(scene.attackBatchRuntime.snapshot);
 }
 
 /**
@@ -260,17 +263,16 @@ export function getAttackPhaseStartScene(scene) {
     );
   }
 
-  const start = copy(snapshot);
+  const start = copyWithTemplates(snapshot);
   initializeAirTraining(start);
 
   // 原始阶段快照不变。
 // 仅在独立规则场景副本上应用明确登记的缺失资料补完。
 // 不把当前损伤、位置、编队或其他资源覆盖进历史场景。
+const currentById = new Map(scene.instances.map(unit => [unit.instanceId,unit]));
 for (const startUnit of start.instances) {
   ensureBuildingState(startUnit);ensureAircraftRuntime(startUnit);
-  const currentUnit = scene.instances.find(
-    unit => unit.instanceId === startUnit.instanceId
-  );
+  const currentUnit = currentById.get(startUnit.instanceId);
 
   if (!currentUnit) {
     fail("弾薬補完のユニットを確認できません。");
@@ -607,12 +609,18 @@ let memberIds;
  * 必须准备所有阵营的计划，不能先结算我方再结算敌方。
  */
 export function prepareAttackBatchResources(scene) {
+  return prepareBatchWithStart(scene).prepared;
+}
+
+// Keep the validated start scene local to this planning pass. A later pass
+// must observe any intervening command, resource or damage changes.
+export function prepareBatchWithStart(scene) {
   requireAttackPhase(scene);
   initializeAttackRuntime(scene);
 
 
 
-    const startScene = getAttackPhaseStartScene(scene);
+  const startScene = getAttackPhaseStartScene(scene);
 
   // 用次序开始编队树检查，不能用当前列表临时补造。
   // 全批预检时执行，错误发生在扣弹与随机数之前。
@@ -660,12 +668,13 @@ export function prepareAttackBatchResources(scene) {
     rayTargets.set(entry.unitId, entry.targetId);
   }
 
-  return {
+  const prepared = {
     version: 1,
     turnNumber: startScene.turn.number,
     phaseId: startScene.turn.phaseId,
     entries
   };
+  return {prepared, start: startScene};
 }
 
 /**
@@ -682,7 +691,7 @@ export function prepareAttackBatchResources(scene) {
  */
 export function applyAttackBatchResources(scene, prepared) {
   const working = copySceneWithSpecialHistory(scene);
-  const expected = prepareAttackBatchResources(working);
+  const {prepared:expected, start:startScene} = prepareBatchWithStart(working);
 
   if (
     JSON.stringify(prepared) !== JSON.stringify(expected)
@@ -690,7 +699,6 @@ export function applyAttackBatchResources(scene, prepared) {
     fail("攻撃批次の資源準備結果が現在の計画と一致しません。");
   }
 
-  const startScene = getAttackPhaseStartScene(working);
   const reports = [];
   const used = new Set();
 
@@ -835,13 +843,12 @@ export function prepareBatchHitChecks(
     fail("正式な攻撃条件照合が未接続です。");
   }
 
-  const expected = prepareAttackBatchResources(copySceneWithSpecialHistory(scene));
+  const {prepared:expected, start:startScene} = prepareBatchWithStart(copySceneWithSpecialHistory(scene));
 
   if (JSON.stringify(prepared) !== JSON.stringify(expected)) {
     fail("命中判定の批次と現在の攻撃計画が一致しません。");
   }
 
-  const startScene = getAttackPhaseStartScene(copySceneWithSpecialHistory(scene));
   const checks = checkBatchEntries(startScene, expected.entries, finalPreflight);
 
  // Validate all possible range sides before drawing, including odd mounts

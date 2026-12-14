@@ -1,3 +1,4 @@
+import {encodeFleet,decodeFleet} from './fleet-codec.js';
 import {planFormationAttack} from "./simulation-formation-attack.js?v=visual-support-bridge-1";
 import {buildObservedRoundReports, captureRoundWitnesses} from "./simulation-round-report.js?v=visual-support-bridge-1";
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
@@ -25,12 +26,12 @@ export function executeBackgroundTask(task,payload){
   return {changes:stroke.edit.drain()};
  }
  if(task==='simulation-attack-preflight'){
-  const scene=freezeSpecialHistory(decodeSpecialHistory(payload.scene));
+  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene)));
   prepareSettlementAttackPlan(scene);
   return {validated:true};
  }
  if(task==='simulation'){
-  const scene=freezeSpecialHistory(decodeSpecialHistory(payload.scene));let receipt;
+  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene)));let receipt;
   let roundObservation;
   switch(payload.operation){
    case 'movement': {
@@ -54,7 +55,8 @@ export function executeBackgroundTask(task,payload){
   }
   // Immutable map/deployment history never comes back as replacement state.
   const {terrain,initialScene,...fields}=scene;
-  return {fields:encodeSpecialHistory(fields),receipt,roundObservation};
+  const result = encodeSpecialHistory(fields);
+  return {fields:payload.scene.fleetEncoding ? encodeFleet(result) : result,receipt,roundObservation};
  }
  throw new Error('未対応のバックグラウンド処理です。');
 }

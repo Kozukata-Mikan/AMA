@@ -2,7 +2,7 @@
 import {movingFleet} from './fixture.js';
 import assert from 'node:assert/strict';
 
-export async function checkLoad(page, rounds = 3) {
+export async function checkLoad(page, rounds = 9) {
   const result = await page.evaluate(async ({scene, rounds}) => {
     const {createSimulation, openSimulation} = await import('./simulation-store.js?v=visual-support-bridge-1');
     const {drawAttackPlanLines} = await import('./attack-plan-lines.js');

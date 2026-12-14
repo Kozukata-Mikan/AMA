@@ -1,3 +1,5 @@
+import {ownedTemplate} from './read-only-snapshot.js';
+const normalized = new WeakMap();
 import {airDisruptionPenalty} from './air-disruption.js?v=car-return-1';
 import {airConfused,airRetreating,airTrainingRule,hasAirTrait} from './air-training-runtime.js?v=electronic-ballistic-1';
 import {validateFlightPlan} from './flight-plan-data.js';
@@ -18,7 +20,11 @@ export function readAircraftProfile(unit){
 }
 export function normalizeAircraftPosition(unit){
  if(!hasAircraftTemplate(unit))return unit;
- const data=normalizeAircraft(unit.snapshot.aircraft);
+ let data=normalized.get(unit.snapshot);
+ if(!data){
+  data=normalizeAircraft(unit.snapshot.aircraft);
+  if(ownedTemplate(unit.snapshot))normalized.set(unit.snapshot,data);
+ }
  if(unit.snapshot.maxHp!==data.engines)fail('航空機の最大耐性と発動機数が一致しません。');
  if(!Number.isFinite(unit.currentHp)||unit.currentHp<0||unit.currentHp>data.engines)fail('航空機の現在耐性が不正です。');
  const altitude=unit.altitude??Math.min(80,data.ceiling??80);
