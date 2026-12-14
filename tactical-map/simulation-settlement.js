@@ -25,7 +25,7 @@ import {captureRoundWitnesses} from "./simulation-round-report.js?v=visual-suppo
 import {parseDamageRule} from "./weapon-damage-rule.js?v=visual-support-bridge-1";
 import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
 import {
-  prepareAttackBatchResources,
+  prepareAttackBatchResources, prepareBatchWithStart,
   createAutonomousAttackValidator,
   getAttackPhaseStartScene,
   applyAttackBatchResources,
@@ -1054,7 +1054,7 @@ try {
 // 只比较装备损伤，不比较允许由正式资源流程改变的残弹和使用记录。
 // 旧阶段快照没有destroyed字段时，按旧状态语义视为false。
 function equipmentDamageSignature(unit) {
-  const checked = copy(unit);
+  const checked = unit.branch === "navy" ? copy(unit) : unit;
   const runtime = unit.branch !== "navy" ? null : ensureEquipmentItemRuntime(checked);
 
   return JSON.stringify({
@@ -1071,8 +1071,9 @@ function equipmentDamageSignature(unit) {
 
 
 function assertStartStateUnchanged(scene, start) {
+  const currentUnits = new Map(scene.instances.map(unit => [unit.instanceId,unit]));
   for (const oldUnit of start.instances) {
-    const current = unitFor(scene, oldUnit.instanceId);
+    const current = currentUnits.get(oldUnit.instanceId) ?? unitFor(scene,oldUnit.instanceId);
 
     if (
       JSON.stringify(current.shipState) !==
@@ -2186,22 +2187,27 @@ export function prepareSettlementAttackPlan(scene) {
 );
 
 
-  const prepared = settlementStep(
+  const {prepared, start} = settlementStep(
   "全陣営の攻撃計画・段階開始記録・資源条件を確認できませんでした。",
-  () => prepareAttackBatchResources(working)
+  () => prepareBatchWithStart(working)
 );
 
 
-  const start = getAttackPhaseStartScene(working);
+
 
   assertStartStateUnchanged(working, start);
 
-   if (prepared.entries.length > 0) {
+  // Even with no volleys, reject inconsistent earlier firing records.
+  // Autonomous, mission and PAS planning have already run at this point.
+  if (!prepared.entries.length) {
+    assertBroadsideQuotas(start, [], [], working.settlementRuntime.attackRecords);
+    return {prepared, start, commands:copy(working.attackRuntime.commands),
+      skippedCommands:copy(filtered.skipped)};
+  }
   settlementStep(
     "支援装備の未対応効果があるため、正式結算を停止しました。",
     () => assertNoUnconnectedSupport(start)
   );
-}
 
 
   const checked = settlementStep(
@@ -2359,35 +2365,41 @@ export function settleAttackPhase(scene, coinSource) {
       }
     );
 
-  // 在扣弹前，以正式奖励重新检查命中修正。
-  settlementStep(
-    "ラウンド特殊能力を含む正式命中修正を確認できませんでした。",
-    () => prepareBatchHitChecks(
+  // Only the volley-specific work may be empty. Trait rolls, delayed events,
+  // air encounters, reconciliation and history still run on every phase.
+  let resourceReports = [];
+  let hitStep = {reports:[], rangeSelections:[], firingReports:[], airDisruptionReports:[]};
+  if (prepared.entries.length) {
+    // 在扣弹前，以正式奖励重新检查命中修正。
+    settlementStep(
+      "ラウンド特殊能力を含む正式命中修正を確認できませんでした。",
+      () => prepareBatchHitChecks(
+        working,
+        prepared,
+        formalPreflight
+      )
+    );
+
+    // 先验证全批当前装备资源并在候选副本扣弹。
+
+    // 后续失败时，候选副本被丢弃，不保存扣弹。
+    resourceReports = applyAttackBatchResources(
+      working,
+      prepared
+    );
+
+    // 该接口重新执行全批正式预检，通过后才开始掷币。
+    hitStep = settlementStep(
+    "範囲対象の選択・左右別使用数・正式命中判定を完了できませんでした。",
+    () => resolveAttackBatchHitStep(
       working,
       prepared,
-      formalPreflight
+      formalPreflight,
+      coinSource
     )
   );
 
-  // 先验证全批当前装备资源并在候选副本扣弹。
-
-  // 后续失败时，候选副本被丢弃，不保存扣弹。
-  const resourceReports = applyAttackBatchResources(
-    working,
-    prepared
-  );
-
-  // 该接口重新执行全批正式预检，通过后才开始掷币。
-  const hitStep = settlementStep(
-  "範囲対象の選択・左右別使用数・正式命中判定を完了できませんでした。",
-  () => resolveAttackBatchHitStep(
-    working,
-    prepared,
-    formalPreflight,
-    coinSource
-  )
-);
-
+  }
   const firingByCommand = new Map(
   hitStep.firingReports.map(report => [
     report.commandId,

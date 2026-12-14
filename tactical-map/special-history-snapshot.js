@@ -1,4 +1,4 @@
-import {freezeSnapshot} from './read-only-snapshot.js';
+import {freezeSnapshot,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
 const records=new WeakSet(),equipment=new WeakSet(),serializedEquipment=new WeakMap();
 const clone=value=>JSON.parse(JSON.stringify(value));
 const fields=['beforeEquipmentState','afterEquipmentState'];
@@ -29,7 +29,11 @@ export function freezeSpecialHistory(scene){
 export function copySceneWithSpecialHistory(scene){
  const runtime=scene.specialRuntime;
  if(!runtime||!Array.isArray(runtime.records))return clone(scene);
- const result=clone({...scene,specialRuntime:{...runtime,records:[]}});
+ const phase=scene.attackBatchRuntime?.snapshot;
+ const source={...scene,specialRuntime:{...runtime,records:[]}};
+ if(isSealedPhase(phase)) source.attackBatchRuntime={...scene.attackBatchRuntime,snapshot:null};
+ const result=copyWithTemplates(source);
+ if(isSealedPhase(phase)) result.attackBatchRuntime.snapshot=phase;
  // Unknown/mutable caller data keeps the old independent mutable-copy contract.
  result.specialRuntime.records=runtime.records.map(record=>isImmutableSpecialRecord(record)?record:clone(record));
  return result;

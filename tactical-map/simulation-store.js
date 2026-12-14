@@ -1,3 +1,5 @@
+import {archiveRounds,restoreRounds} from './round-archive.js';
+import {encodeFleet,decodeFleet} from './fleet-codec.js';
 import {buildPhaseReplay} from "./battle-replay-data.js";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
@@ -28,7 +30,7 @@ import {copySceneWithSpecialHistory,freezeSpecialHistory} from './special-histor
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
 import { readSave, writeSave, listSaveMetadata } from "../js/save-database.js";
 import { runBackgroundTask } from "./background-client.js?v=visual-support-bridge-1";
-import { freezeSnapshot } from "./read-only-snapshot.js";
+import { freezeSnapshot, ownAircraftTemplates } from "./read-only-snapshot.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=day-catalog-pas-1";
@@ -303,7 +305,8 @@ function requireText(value, label) {
 
 // 仅对完全相同的初始资料去重。
 // 发生过编队重组等变化的资料仍分别保存。
-function packSaved(value) {
+async function packSaved(value) {
+  value = await archiveRounds(value);
   const packed = { ...value };
 
   delete packed.initialSceneReferences;
@@ -327,7 +330,8 @@ function packSaved(value) {
         value[key] !== undefined &&
         value.initialScene[key] !== undefined &&
         (value[key] === value.initialScene[key] ||
-          JSON.stringify(value[key]) === JSON.stringify(value.initialScene[key]))
+          ((key !== "instances" || value[key].length === value.initialScene[key].length) &&
+            JSON.stringify(value[key]) === JSON.stringify(value.initialScene[key])))
       ) {
         delete packed.initialScene[key];
         references.push(key);
@@ -339,11 +343,11 @@ function packSaved(value) {
     }
   }
 
-  return JSON.stringify(encodeSpecialHistory(packed));
+  return JSON.stringify(encodeFleet(encodeSpecialHistory(packed)));
 }
 
-function unpackSaved(value) {
-  value = decodeSpecialHistory(value);
+async function unpackSaved(value) {
+  value = await restoreRounds(decodeSpecialHistory(decodeFleet(value)));
   const references = value.initialSceneReferences;
 
   // 兼容以前未经去重的存档。
@@ -385,9 +389,9 @@ export async function compactSimulationSaves() {
     try {
       const raw = await readSave(entry.key);
       if (!raw) continue;
-      const value = unpackSaved(JSON.parse(raw));
+      const value = await unpackSaved(JSON.parse(raw));
       if (value.version !== VERSION || value.mode !== "simulation" || entry.key !== PREFIX + value.id) continue;
-      const packed = packSaved(value);
+      const packed = await packSaved(value);
       if (packed.length < raw.length) {
         await writeSave(entry.key, packed, {expectedRaw: raw, name: value.name});
         compacted++;
@@ -398,13 +402,13 @@ export async function compactSimulationSaves() {
 }
 
 
-function readSaved(id, raw) {
+async function readSaved(id, raw) {
 
   if (raw === null) {
     throw new Error("推演データが見つかりません。");
   }
 
- const value = unpackSaved(typeof raw==='string'?JSON.parse(raw):raw);
+ const value = await unpackSaved(typeof raw==='string'?JSON.parse(raw):raw);
 
 
   if (
@@ -465,7 +469,7 @@ function readSaved(id, raw) {
 }
 
 async function writeSaved(value, expectedRaw = null) {
-  const text = packSaved(value);
+  const text = await packSaved(value);
   try {
     await writeSave(PREFIX + value.id, text, {expectedRaw, name: value.name});
     return text;
@@ -707,7 +711,7 @@ export async function importSimulationSave(text){
  if(!source||source.mode!=='simulation'||typeof source.id!=='string'||!source.initialScene||source.exportType==='observation'||source.restorable===false)throw Error('再開用の完全な推演セーブを指定してください。自定義作戦・図鑑・観察JSONからは再開できません。');
  // Use the same lossless unpacking and runtime validation as a normal reopen.
  // All checks finish before the single new-key database write.
- let value;try{value=readSaved(source.id,source);validateTerrain(value.terrain);validateTerrain(value.initialScene.terrain);if(value.instances.length>10000||new Set(value.instances.map(u=>u.instanceId)).size!==value.instances.length||new Set(value.groups.map(g=>g.id)).size!==value.groups.length)throw Error('ユニット数・識別番号を確認してください。');}catch(error){throw Error('推演セーブの復元検証に失敗しました。既存データは変更していません。'+error.message,{cause:error});}
+ let value;try{value=await readSaved(source.id,source);validateTerrain(value.terrain);validateTerrain(value.initialScene.terrain);if(value.instances.length>10000||new Set(value.instances.map(u=>u.instanceId)).size!==value.instances.length||new Set(value.groups.map(g=>g.id)).size!==value.groups.length)throw Error('ユニット数・識別番号を確認してください。');}catch(error){throw Error('推演セーブの復元検証に失敗しました。既存データは変更していません。'+error.message,{cause:error});}
  const originalId=value.id,id=newId(),now=new Date().toISOString();value.id=id;value.updatedAt=now;value.restoredFrom={id:originalId,importedAt:now};
  await writeSaved(value);return id;
 }
@@ -728,7 +732,8 @@ export async function openSimulation(id) {
     savingListeners.add(listener); listener(saving);
     return () => savingListeners.delete(listener);
   }
-  let state = freezeSpecialHistory(readSaved(id, savedRaw));
+  let state = freezeSpecialHistory(await readSaved(id, savedRaw));
+  ownAircraftTemplates(state.instances);
   state.terrain = freezeTerrainSnapshot(state.terrain);
   if (state.initialScene?.terrain &&
       JSON.stringify(state.initialScene.terrain) === JSON.stringify(state.terrain)) {
@@ -823,7 +828,8 @@ export async function openSimulation(id) {
     function workerScene() {
       const scene = {...candidate, initialScene:null, observedRoundReports:undefined};
       if (compactHistory) scene.specialRuntime = {...candidate.specialRuntime, records:[history.at(-1)]};
-      return encodeSpecialHistory(scene);
+      const wire = encodeSpecialHistory(scene);
+      return typeof Worker === "function" ? encodeFleet(wire) : wire;
     }
 
     let backgroundReceipt;
@@ -836,7 +842,7 @@ export async function openSimulation(id) {
       if (!calculation?.fields || 'terrain' in calculation.fields || 'initialScene' in calculation.fields) {
         throw new Error('計算結果の保存形式が不正です。');
       }
-      const fields = decodeSpecialHistory(calculation.fields);
+      const fields = decodeSpecialHistory(decodeFleet(calculation.fields));
       if (compactHistory) {
         const returned = fields.specialRuntime?.records;
         if (!Array.isArray(returned) || returned[0]?.turnNumber !== latest ||
@@ -2895,7 +2901,7 @@ if (equipmentPower) {
       if(saving)throw Error('保存・計算中です。処理の完了後に完全セーブを書き出してください。');
       const exportedState=state,expectedRaw=savedRaw;
       if(await readSave(PREFIX+id)!==expectedRaw||saving||state!==exportedState)throw Error('推演が更新されました。保存完了を確認し、再読み込みしてから書き出してください。');
-      const header=JSON.stringify({format:SIMULATION_SAVE_FORMAT,version:1,restorable:true,exportedAt:new Date().toISOString(),summary:{name:state.name,day:state.environment.day,time:state.environment.time,turnNumber:state.turn.number,phaseId:state.turn.phaseId}});const text=header.slice(0,-1)+',"simulation":'+packSaved(state)+'}';assertSaveText(text);return text;
+      const header=JSON.stringify({format:SIMULATION_SAVE_FORMAT,version:1,restorable:true,exportedAt:new Date().toISOString(),summary:{name:state.name,day:state.environment.day,time:state.environment.time,turnNumber:state.turn.number,phaseId:state.turn.phaseId}});const text=header.slice(0,-1)+',"simulation":'+await packSaved(exportedState)+'}';assertSaveText(text);return text;
     },
     exportJSON() {
       return JSON.stringify({
