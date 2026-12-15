@@ -75,7 +75,7 @@ export function mountBattleReplay(store){
       const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
       points.set(u.instanceId,projectMap(u.x,u.y,height));
       const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
-      spatial.push({id:u.instanceId,x:u.x,y:u.y,z:height,name:u.name,level,color:colors[u.side]});
+      spatial.push({id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:colors[u.side]});
       const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];
       const hp=node('span'),identity=node('div');
       identity.append(node('small',u.formation),node('strong',u.name),node("small",level),hp);
@@ -154,7 +154,7 @@ export function mountBattleReplay(store){
       clearTimeout(timeout);start();
     };
     screen.onerror=start;
-    screen.src=new URL('./terrain-3d.html?replay=222',import.meta.url);
+    screen.src=new URL('./terrain-3d.html?replay=223',import.meta.url);
     center.append(screen);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);

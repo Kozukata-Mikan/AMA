@@ -1,3 +1,4 @@
+import {unitGeometry,setUnitMatrix} from './unit-marker.js';
 import * as T from 'three';
 
 // Presentation only. Endpoints come from the visible phase snapshot.
@@ -12,14 +13,14 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     paths.push(...a.toArray(),...b.toArray());
     colors.push(...color.toArray(),...color.toArray());
   }
-  const sphere=new T.SphereGeometry(1,12,8);
-  const body=new T.InstancedMesh(sphere,new T.MeshBasicMaterial({depthTest:false,transparent:true}),units.length);
+  const matrix=new T.Matrix4();
+  const body=new T.InstancedMesh(unitGeometry(),new T.MeshBasicMaterial({depthTest:false,transparent:true}),units.length);
   body.renderOrder=6;
   root.add(body);
   units.forEach((u,i)=>{
     const p=positions.get(u.id);
-    const scale=span*.013;
-    body.setMatrixAt(i,new T.Matrix4().makeScale(scale,scale,scale).setPosition(p));
+    const scale=span*.011;
+    body.setMatrixAt(i,setUnitMatrix(matrix,p,u.heading,scale));
     body.setColorAt(i,new T.Color(u.color));
     if(p.y!==0) {
       const base=new T.Vector3(p.x,0,p.z);
@@ -99,7 +100,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const w=view.clientWidth,h=view.clientHeight,occupied=new Set();
     for(const {label,p} of labels){
       point.copy(p).project(camera);
-      const x=Math.max(0,Math.min(w-label.offsetWidth,(1+point.x)*w/2+8));
+      const x=Math.max(0,Math.min(w-label.offsetWidth,(1+point.x)*w/2+14));
       let y=(1-point.y)*h/2-22;
       const k=Math.floor(x/120);
       while(occupied.has(k+':'+Math.floor(y/24)))y+=24;

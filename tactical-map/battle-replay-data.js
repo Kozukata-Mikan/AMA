@@ -72,7 +72,7 @@ export function buildPhaseReplay(state, before, after) {
     return {
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
-      x: previous.x, y: previous.y, altitude: previous.altitude, depth: previous.depth,
+      x: previous.x, y: previous.y, heading: previous.observationLevel==='shadow' ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
       underwater: previous.underwater, snapshot: {
         naval: unit.snapshot?.naval, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },

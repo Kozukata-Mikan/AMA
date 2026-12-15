@@ -1,3 +1,4 @@
+import {unitGeometry,setUnitMatrix} from './unit-marker.js';
 import { createLargeWorld, readWorld, sampleWorld } from "./world.js";
 import { createSurfaceLayer, surfaces, paintable } from "./surface.js";
 import * as T from "three";
@@ -409,7 +410,7 @@ if (renderer) {
       camera,
     );
     const hit = ray.intersectObjects(ground.children, false)[0];
-    if (hit) select(hit.point.x, hit.point.z);
+    if (hit && !new URLSearchParams(location.search).has("replay")) select(hit.point.x, hit.point.z);
   });
 }
 el("scale").oninput = (e) => {
@@ -561,9 +562,9 @@ if (new URLSearchParams(location.search).has("live")) {
     smoke,
     active = false;
   const dummy = new T.Object3D(),
-    hullGeometry = new T.ConeGeometry(1.5, 5, 4),
+    hullGeometry = unitGeometry(),
     smokeGeometry = new T.IcosahedronGeometry(1);
-  hullGeometry.rotateX(Math.PI / 2);
+
   const hullPaint = new T.MeshBasicMaterial(),
     smokePaint = new T.MeshBasicMaterial({
       color: 0x282c30,
@@ -626,9 +627,7 @@ if (new URLSearchParams(location.search).has("live")) {
     smoke.frustumCulled = false;
     for (const [i, u] of units.entries()) {
       dummy.position.set(u.x, 1, u.y);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      hulls.setMatrixAt(i, dummy.matrix);
+      hulls.setMatrixAt(i, setUnitMatrix(dummy.matrix,dummy.position,u.heading));
       hulls.setColorAt(i, new T.Color(u.side === "ally" ? 0x68bdff : 0xf6a466));
     }
     scene.add(hulls, smoke);

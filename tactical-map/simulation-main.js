@@ -55,7 +55,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-222";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-223";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -134,7 +134,7 @@ function updateTerrainWindow(){
   if(!terrainDialog.open||!store||!terrainFrame.contentWindow?.amaRenderObservation)return;
   const scene=getRenderScene();
   const ships=scene.instances.filter(u=>u.branch==="navy"&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.shipState?.status!=="sunk").map(u=>({
-    x:u.x,y:u.y,name:u.observationLevel==="shadow"?"未識別艦":u.name,side:u.side,heavy:u.observationLevel!=="shadow"&&u.shipState?.status==="heavy"&&!u.underwater
+    x:u.x,y:u.y,heading:u.observationLevel==="shadow"?null:u.heading,name:u.observationLevel==="shadow"?"未識別艦":u.name,side:u.side,heavy:u.observationLevel!=="shadow"&&u.shipState?.status==="heavy"&&!u.underwater
   }));
   terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name);
   sentTerrain=scene.terrain;
@@ -142,7 +142,7 @@ function updateTerrainWindow(){
 terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
 $("showTerrain3d").onclick=()=>{
   terrainDialog.showModal();
-  terrainFrame.src="./terrain-3d.html?live";
+  terrainFrame.src="./terrain-3d.html?live&v=223";
 };
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
