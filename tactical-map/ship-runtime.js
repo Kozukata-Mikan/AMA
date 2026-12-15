@@ -1,3 +1,4 @@
+import {rangeLabel} from './recon-range.js';
 import {resolveNumericDamage} from './numeric-damage-runtime.js?v=car-return-1';
 import { supportCapacity } from "./support-equipment.js?v=visual-support-bridge-1";
 import { NAVAL_KINDS, navalKind, isSubmerged } from "./naval-kind.js?v=catalog-layout-2";
@@ -457,7 +458,7 @@ const equipmentLines = EQUIPMENT_HIT_ITEMS.map(item => {
     ...getOwnShipEffectLines(
       state.effects ?? createShipEffectsState()
     ),
-    `現在の通常偵察距離：${recon.normalRange}`,
+    '現在の偵察距離（対海／対空／対潜）：'+[profile.seaRecon,profile.airRecon,profile.aswRecon].map((grade,i)=>rangeLabel(i<2&&unit.electronicState?.seaAirGradeE?'E':grade,recon)).join('／'),
     `近距離識別距離：${recon.identificationRange}`,
     "偵察には等級条件と地形遮蔽の判定も必要です。",
     `種類：${NAVAL_KINDS.find(([id])=>id===profile.kind)?.[1]}`,

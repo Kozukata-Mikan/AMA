@@ -1,7 +1,8 @@
+import {reconRange} from './recon-range.js';
 import {passiveArmy,transportManifests} from './transport-hold.js';
 import {smokeBlocks,observedVisualSupport,extendSmokeRoutes} from './visual-support.js?v=visual-support-bridge-1';
 import {resolveFieldMines,observedFieldSupport} from './field-support-runtime.js?v=visual-support-bridge-1';
-import {balloonObserver} from './support-effects.js?v=visual-support-bridge-1';
+import {balloonObserver,balloonActive} from './support-effects.js?v=visual-support-bridge-1';
 import {observedAviationLosses} from './aviation-losses.js?v=visual-support-bridge-1';
 import {airRetreating,hasAirTrait} from './air-training-runtime.js?v=electronic-ballistic-1';
 import {ensureRetreatMissions,martyrRoutes,applyLowCloud} from './air-special-actions.js?v=visual-support-bridge-1';
@@ -284,47 +285,32 @@ function navalGrade(unit, key) {
  * 原有侦察算法。
  * 仅计算正常能力下的结果，不应用设备损伤或历史保持。
  */
-function getNormalObserverVisibility(scene, observer, target) {
+function getNormalObserverVisibility(scene, observer, target, conditions) {
   if (!operational(observer) || !positioned(target)) {
     return null;
   }
 
-  const range =
-    getReconConditions(scene.environment).normalRange;
-
-  const distance = Math.hypot(
-    observer.x - target.x,
-    observer.y - target.y
-  );
-
-  if (distance > Math.max(100, range)) return null;
+  const distance = Math.hypot(observer.x-target.x,observer.y-target.y);
+  const submerged=isSubmerged(target);
+  if (submerged && (!["navy","building","air"].includes(observer.branch) || navalGrade(observer,"aswRecon") === null)) return null;
+  if(distance>100){
+    if(!["navy","building","air"].includes(observer.branch) ||
+       !["navy","building","air"].includes(target.branch) || observer.electronicState?.reconDisabled)return null;
+    const air=airborneUnit(target);
+    const detection=target.electronicState?.detectionGradeE?1:navalGrade(target,"detection");
+    const recon=observer.electronicState?.seaAirGradeE&&!submerged?1:
+      navalGrade(observer,submerged?"aswRecon":air?"airRecon":"seaRecon");
+    if(detection===null||recon===null||recon<detection||
+       distance>reconRange(GRADES[recon],conditions??getReconConditions(scene.environment)))return null;
+    if(air&&(target.altitude??1)-sampleTerrain(scene.terrain,target.x,target.y).surface<=10)return null;
+  }
 
   if(smokeBlocks(scene,observer,target,reconnaissanceHeight(observer,sampleTerrain(scene.terrain,observer.x,observer.y)),reconnaissanceHeight(target,sampleTerrain(scene.terrain,target.x,target.y)),terrainBreaks))return null;
   if (isTerrainBlocked(scene.terrain, observer, target)) {
     return null;
   }
 
-  if (isSubmerged(target) && (!["navy","building","air"].includes(observer.branch) || navalGrade(observer,"aswRecon") === null)) return null;
-  if (distance <= 100) return "identified";
-  if(airborneUnit(target)&&(target.altitude??1)-sampleTerrain(scene.terrain,target.x,target.y).surface<=10)return null;
-
-  if (
-    !["navy","building","air"].includes(observer.branch) ||
-    !["navy","building","air"].includes(target.branch) ||
-    distance > range
-  ) {
-    return null;
-  }
-
-  const detection = target.electronicState?.detectionGradeE?1:navalGrade(target, "detection");
-  if(observer.electronicState?.reconDisabled)return null;
-  const recon = observer.electronicState?.seaAirGradeE&&!isSubmerged(target)?1:navalGrade(observer, isSubmerged(target) ? "aswRecon" : target.branch==='air'||target.branch==='navy'&&navalKind(target)==='air'?"airRecon":"seaRecon");
-
-  return (
-    detection !== null &&
-    recon !== null &&
-    recon >= detection
-  ) ? "shadow" : null;
+  return distance<=100?"identified":"shadow";
 }
 
 /**
@@ -368,7 +354,7 @@ export function getEquipmentReconSourceVisibility(
  *
  * 多观察者合并仍由getVisibility负责。
  */
-function observerVisibility(scene, observer, target, readRecon) {
+function observerVisibility(scene, observer, target, readRecon, conditions) {
 
   if(observer.electronicState?.reconDisabled&&Math.hypot(observer.x-target.x,observer.y-target.y)>100)return null;
   if (!operational(observer) || !positioned(target)) return null;
@@ -380,7 +366,7 @@ function observerVisibility(scene, observer, target, readRecon) {
       return state.discoveries.find(entry=>entry.targetId===target.instanceId)?.level??null;
     }
   }
-  return getNormalObserverVisibility(scene,balloonObserver(scene,observer),target);
+  return getNormalObserverVisibility(scene,balloonObserver(scene,observer),target,conditions);
 }
 
 export function getObserverVisibility(scene, observer, target) {
@@ -388,7 +374,11 @@ export function getObserverVisibility(scene, observer, target) {
 }
 
 export function getVisibility(scene, targetIds) {
-  const side = getObservationSide(scene);
+  return sideVisibility(scene,getObservationSide(scene),targetIds);
+}
+
+function sideVisibility(scene,side,targetIds){
+  const conditions=getReconConditions(scene.environment);
 
   const sources = scene.instances.filter(
     unit => unit.side === side && operational(unit)
@@ -415,7 +405,7 @@ export function getVisibility(scene, targetIds) {
     let visibility = null;
 
     for (const observer of sources) {
-      const level = observerVisibility(scene,observer,target,readRecon);
+      const level = observerVisibility(scene,observer,target,readRecon,conditions);
 
       if (level === "identified") {
         visibility = level;
@@ -433,6 +423,66 @@ export function getVisibility(scene, targetIds) {
   return result;
 }
 
+
+// Deployment snapshots and terrain are immutable during a transaction.
+// Compare only mutable inputs so edits to orders and UI do not rescan every pair.
+function sameObservationInputs(scene,prior){
+  if(!prior?.reconMemory||scene.turn.number!==prior.turn.number||
+     scene.terrain!==prior.terrain||scene.instances.length!==prior.instances.length||
+     scene.environment.time!==prior.environment.time||scene.environment.weather!==prior.environment.weather||
+     JSON.stringify(scene.visualSupportRuntime?.smokes)!==JSON.stringify(prior.visualSupportRuntime?.smokes))return false;
+  const fields=['instanceId','name','side','branch','x','y','altitude','depth','underwater',
+    'reconnaissanceAltitude','transportHostId'];
+  return scene.instances.every((unit,i)=>{
+    const old=prior.instances[i];
+    if(fields.some(k=>unit[k]!==old[k])||operational(unit)!==operational(old)||
+       unit.aircraftState?.mission!==old.aircraftState?.mission||
+       unit.aircraftState?.status!==old.aircraftState?.status||
+       balloonActive(unit)!==balloonActive(old)||
+       JSON.stringify(unit.electronicState)!==JSON.stringify(old.electronicState))return false;
+    if(unit.branch!=='navy'||!operational(unit))return true;
+    const a=readEquipmentItemState(unit,'sea-recon'),b=readEquipmentItemState(old,'sea-recon');
+    return !a.damaged&&!b.damaged;
+  });
+}
+
+// Store only what was observed, independently of the selected UI side.
+// A remembered marker is never inserted into the live unit or targeting list.
+export function updateReconMemory(scene,prior){
+  if(sameObservationInputs(scene,prior))return;
+  const turn=scene.turn.number;
+  const previous=scene.reconMemory;
+  const next={};
+  for(const side of SIDES){
+    if(!scene.instances.some(u=>u.side===side))continue;
+    const visible=sideVisibility(scene,side);
+    const old=new Map((previous?.[side]??[]).map(m=>[m.id,m]));
+    const records=[];
+    for(const u of scene.instances){
+      if(u.side===side||u.projectileState)continue;
+      const id=u.instanceId,level=visible.get(id);
+      if(level){
+        const known=level==='identified';
+        const z=known?reconnaissanceHeight(u,sampleTerrain(scene.terrain,u.x,u.y)):0;
+        records.push({id,x:u.x,y:u.y,z,turn,level,name:known?u.name:'未識別の影',moved:false});
+      }else{
+        const m=old.get(id);
+        if(!m)continue;
+        const moved=m.moved||m.x!==u.x||m.y!==u.y||!!u.transportHostId||
+          (hasAircraftTemplate(u)&&!['airborne','landing'].includes(u.aircraftState?.mission));
+        if(!moved||turn<=m.turn+1)records.push({...m,moved});
+      }
+    }
+    next[side]=records;
+  }
+  scene.reconMemory=next;
+}
+
+function lastContacts(scene,side,visible){
+  return (scene.reconMemory?.[side]??[])
+    .filter(m=>!visible.has(m.id)&&(!m.moved||scene.turn.number<=m.turn+1))
+    .map(({x,y,z,turn,level,name})=>({x,y,z,turn,level,name}));
+}
 
 /**
  * 返回页面可用的观察副本，而不是完整战场。
@@ -606,6 +656,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
   );
 
   const observedScene = clone({
+    lastContacts:lastContacts(scene,side,visibility),
     version: scene.version,
     mode: scene.mode,
     id: scene.id,

@@ -23,7 +23,7 @@ test('only owned deep immutable history is shared; public mutable inputs stay in
  working.instances[0].currentHp=1;working.specialRuntime.records.push({new:true});assert.equal(owned.instances[0].currentHp,10);assert.equal(owned.specialRuntime.records.length,2);
  const shallowFrozen=Object.freeze(copy(original.specialRuntime.records[0]));const external={...original,specialRuntime:{...original.specialRuntime,records:[shallowFrozen]}};assert.notEqual(copySceneWithSpecialHistory(external).specialRuntime.records[0],shallowFrozen);
 });
-function scene(){const s=source();s.turn={number:1,phaseId:'movement',elapsedMinutes:0};for(const u of s.instances){ensureShipRuntime(u);ensureUnitCombatRuntime(u)}initializeSimulationFeatures(s);return s}
+function scene(){const s=source();s.instances[0].snapshot.naval.seaRecon='E';s.turn={number:1,phaseId:'movement',elapsedMinutes:0};for(const u of s.instances){ensureShipRuntime(u);ensureUnitCombatRuntime(u)}initializeSimulationFeatures(s);return s}
 function uncachedVisibility(s){const side=s.controls.enemyAutonomy?'ally':s.controls.observationSide,result=new Map();for(const t of s.instances){if(t.side===side){result.set(t.instanceId,'identified');continue}let found=null;for(const o of s.instances.filter(o=>o.side===side)){const level=getObserverVisibility(s,o,t);if(level==='identified'){found=level;break}if(level==='shadow')found=level}if(found)result.set(t.instanceId,found)}return result}
 test('query-local recon reuse matches per-observer results for all sides and leaves inputs untouched',()=>{
  const s=scene();s.instances.push(ship('c','neutral',150));ensureShipRuntime(s.instances[2]);ensureUnitCombatRuntime(s.instances[2]);
