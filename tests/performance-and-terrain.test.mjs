@@ -93,7 +93,7 @@ test('battle read snapshots are immutable, reusable, and invalidated after chang
  assert.equal(a.terrain,b.terrain);await store.destroy();
 });
 test('simulation cached snapshots preserve fog and mutable getScene contract',async ()=>{
- data.clear();const id=await createSimulation(source(),()=>({valid:true}));const store=await openSimulation(id);
+ data.clear();const s=source();s.instances[0].snapshot.naval.seaRecon='E';const id=await createSimulation(s,()=>({valid:true}));const store=await openSimulation(id);
  const a=store.getSceneSnapshot();assert.equal(a,store.getSceneSnapshot());assert(Object.isFrozen(a));
  const hidden=a.instances.find(u=>u.instanceId==='b');
  assert.equal(hidden.observationLevel,'shadow');assert.equal(hidden.currentHp,null);assert.equal(hidden.snapshot.maxHp,null);assert.notEqual(hidden.name,'b');

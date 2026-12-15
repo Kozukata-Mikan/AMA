@@ -35,12 +35,12 @@ import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=day-catalog-pas-1";
 import { ensureShipRuntime } from "./ship-runtime.js?v=visual-support-bridge-1";
-import {initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=visual-support-bridge-1";
+import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=recon-226";
 
 import {initializeRescueState,createRescueFeatures,reconcileActiveRescues} from "./simulation-rescue.js?v=visual-support-bridge-1";
 import { ensureUnitCombatRuntime } from "./equipment-runtime.js?v=visual-support-bridge-1";
 import { readWeaponProfile, readWeaponTargetScope } from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
-import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=visual-support-bridge-1";
+import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=recon-226";
 
 import {traceAttackTerrainLine,entersTerrainInterior} from "./attack-terrain-runtime.js";
 
@@ -693,6 +693,7 @@ export async function createSimulation(scene, spatialState) {
 
 
 
+  updateReconMemory(value);
   await writeSaved(value);
 
   return id;
@@ -733,6 +734,7 @@ export async function openSimulation(id) {
     return () => savingListeners.delete(listener);
   }
   let state = freezeSpecialHistory(await readSaved(id, savedRaw));
+  if(!state.reconMemory)updateReconMemory(state);
   ownAircraftTemplates(state.instances);
   state.terrain = freezeTerrainSnapshot(state.terrain);
   if (state.initialScene?.terrain &&
@@ -988,6 +990,7 @@ export async function openSimulation(id) {
 
     // 这里只校验既有记录，不执行旧统一伤害模块。
     initializeUnifiedDamageRuntime(candidate);
+    updateReconMemory(candidate,state);
 
 
 

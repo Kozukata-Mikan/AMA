@@ -1,3 +1,5 @@
+import {drawLastContacts} from './contact-markers.js';
+import {rangeLabel} from './recon-range.js';
 import {drawAttackPlanLines} from "./attack-plan-lines.js";
 import {createChartPreview} from "./chart-camera-preview.js";
 import {mountFormationBoard} from "./formation-board.js";
@@ -45,7 +47,7 @@ import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v
 import {
   getShipDetailLines,
   getReconConditions
-} from "./ship-runtime.js?v=visual-support-bridge-1";
+} from "./ship-runtime.js?v=recon-226";
 
 import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=electronic-ballistic-1";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
@@ -73,7 +75,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=visual-support-bridge-1";
+} from "./simulation-store.js?v=recon-226";
 
 import {
   gridPosition,
@@ -617,6 +619,7 @@ function drawMap() {
   renderDistanceGrid();
 
   unitLayer.replaceChildren();
+  drawLastContacts(unitLayer,scene.lastContacts,project);
   drawSupportOverlay(unitLayer,scene,project,supportHighlightId);
   drawFlightMissions(unitLayer,scene,project);
   drawBallisticOverlay(unitLayer,scene,project);
@@ -1165,7 +1168,8 @@ function renderEnvironment(scene) {
     "",
     `偵察距離の時刻補正：−${recon.timePenalty}`,
     `偵察距離の天候補正：−${recon.weatherPenalty}`,
-    `通常偵察距離の上限：${recon.normalRange}`,
+    ...['F','E～C','B','A','S','U'].map(g=>g+'級偵察：'+rangeLabel(g[0],recon)),
+    "破線の？は最終確認位置です。移動した目標は確認の翌ラウンドまで、静止中は継続表示します。",
     `近距離識別：${recon.identificationRange}以下`,
     "発見には等級条件と地形遮蔽の判定も必要です。",
     "現在の観察陣営に応じて、地図と情報一覧を制限しています。"
