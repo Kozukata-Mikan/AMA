@@ -1,4 +1,5 @@
-import {unitGeometry,setUnitMatrix} from './unit-marker.js';
+import {unitLayer} from './unit-marker.js';
+import {effects} from './effects.js';
 import * as T from 'three';
 
 // Presentation only. Endpoints come from the visible phase snapshot.
@@ -13,15 +14,11 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     paths.push(...a.toArray(),...b.toArray());
     colors.push(...color.toArray(),...color.toArray());
   }
-  const matrix=new T.Matrix4();
-  const body=new T.InstancedMesh(unitGeometry(),new T.MeshBasicMaterial({depthTest:false,transparent:true}),units.length);
-  body.renderOrder=6;
-  root.add(body);
-  units.forEach((u,i)=>{
+  const markers=unitLayer(root,units),fx=effects(root,units.length*24+shots.length*11);
+  const scale=span*.013;
+  units.forEach(u=>{
     const p=positions.get(u.id);
-    const scale=span*.011;
-    body.setMatrixAt(i,setUnitMatrix(matrix,p,u.heading,scale));
-    body.setColorAt(i,new T.Color(u.color));
+    if(u.status==='destroyed'&&u.branch==='air')bounds.expandByPoint(new T.Vector3(p.x,u.surface??0,p.z));
     if(p.y!==0) {
       const base=new T.Vector3(p.x,0,p.z);
       segment(p,base,new T.Color(0x7eafbd));bounds.expandByPoint(base);
@@ -29,7 +26,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const label=document.createElement('div');
     label.style.cssText='position:absolute;left:0;top:0;pointer-events:none;padding:3px 6px;background:#091a28eb;border-radius:4px;white-space:nowrap;font:12px system-ui;color:'+u.color;
     label.textContent=u.name+'  ·  '+u.level;
-    view.append(label);labels.push({label,p});
+    view.append(label);labels.push({label,p:p.clone(),origin:p,u});
   });
   // A single line buffer for all paths, including submerged paths below the sea plane.
   const curves=shots.map((shot,i)=>{
@@ -49,7 +46,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       bounds.expandByPoint(p);
       if(j&&(!shot.underwater||j%2))segment(samples[j-1],p,color);
     });
-    return {curve,shot,b,i};
+    return {curve,shot,a,b,i};
   });
   function geometry(points,colors){
     const geom=new T.BufferGeometry();
@@ -76,8 +73,48 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function paint(t){
     const {position,color}=particles.geometry.attributes;
     const flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
+    const sink=Math.min(1,impact/.91),motion=sink*sink*(3-2*sink);
+    markers.begin(1-motion);fx.begin();
+    for(const [index,{label,p,origin,u}] of labels.entries()){
+      p.copy(origin);
+      const status=t<.7?u.beforeStatus:u.status;
+      const fire=t<.7?u.beforeFire:u.fire;
+      let size=scale,pitch=0,wreck=false;
+      if(status==='sunk'){
+        wreck=sink>=1||u.beforeStatus==='sunk';
+        if(!wreck){
+          p.y-=motion*scale*5;
+          size*=1-motion*.35;
+          pitch=-.9*motion;
+        }
+      }else if(status==='destroyed'&&u.branch==='air'){
+        const ground=u.surface??0;
+        const fall=(where,f)=>{
+          const a=(u.heading??0)*Math.PI/180;
+          where.copy(origin);
+          where.x+=Math.sin(a)*scale*6*f;
+          where.z-=Math.cos(a)*scale*6*f;
+          where.y+=(ground-origin.y)*f*f;
+        };
+        fall(p,sink);
+        pitch=-1.25*sink;
+        for(let k=1;k<=10;k++){
+          const f=sink-k*.054;
+          if(f<0)break;
+          fall(point,f);
+          fx.puff(point.x,point.y,point.z,scale*(.34+k*.055)*(1-impact),k%2?0x343940:0x515359);
+        }
+        if(sink>=1)size=0;
+      }else if(p.y>=0){
+        fx.damage(p,scale,t*6,status==='heavy',fire);
+      }
+      markers.set(index,p,size,pitch,wreck);
+      label.textContent=u.name+'  ·  '+(wreck?'沈没':!size?'墜落':p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1));
+    }
+    markers.finish();
     let n=0;
-    for(const {curve,shot,b,i} of curves){
+    for(const {curve,shot,a,b,i} of curves){
+      if(!shot.skipFlash)fx.launch(a,scale,t,shot.underwater);
       if(impact>0&&shot.pendingImpact)continue;
       for(let j=0;j<count;j++){
         if(!impact){
@@ -94,6 +131,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
         position.setXYZ(n++,point.x,point.y,point.z);
       }
     }
+    fx.finish();
     particles.geometry.setDrawRange(0,n);position.needsUpdate=color.needsUpdate=true;schedule();
   }
   function names(){
@@ -109,5 +147,5 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       label.style.transform='translate('+x+'px,'+Math.max(0,y)+'px)';
     }
   }
-  return {paint,names,home,dispose:()=>{controls.dispose();renderer.dispose();renderer.forceContextLoss();}};
+  return {paint,names,home,dispose:()=>{fx.dispose();markers.dispose();controls.dispose();renderer.dispose();renderer.forceContextLoss();}};
 }

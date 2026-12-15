@@ -1,4 +1,5 @@
-import {unitGeometry,setUnitMatrix} from './unit-marker.js';
+import {unitLayer} from './unit-marker.js';
+import {effects} from './effects.js';
 import { createLargeWorld, readWorld, sampleWorld } from "./world.js";
 import { createSurfaceLayer, surfaces, paintable } from "./surface.js";
 import * as T from "three";
@@ -516,7 +517,7 @@ el("export").onclick = () => {
     if(!toggle.checked)return;
     const occupied=[],w=view.clientWidth,h=view.clientHeight;
     for(const {unit,label} of labels){
-      const pt=new T.Vector3(unit.x,2,unit.y).project(camera);
+      const pt=new T.Vector3(unit.x,(unit.z??0)+2,unit.y).project(camera);
       const x=(pt.x+1)*w/2,y=(1-pt.y)*h/2-18;
       const right=x+Math.min(200,unit.name.length*14+10);
       const show=pt.z>=-1&&pt.z<=1&&x>=0&&x<w&&y>=0&&y<h&&!occupied.some(r=>r.x<right&&x<r.right&&Math.abs(y-r.y)<18);
@@ -558,44 +559,13 @@ if (new URLSearchParams(location.search).has("live")) {
       const paragraph = el("apply").previousElementSibling;
       if (paragraph?.tagName === "P") paragraph.hidden = true;
     }
-  let hulls,
-    smoke,
-    active = false;
-  const dummy = new T.Object3D(),
-    hullGeometry = unitGeometry(),
-    smokeGeometry = new T.IcosahedronGeometry(1);
-
-  const hullPaint = new T.MeshBasicMaterial(),
-    smokePaint = new T.MeshBasicMaterial({
-      color: 0x282c30,
-      transparent: true,
-      opacity: 0.8,
-    });
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let damaged = [];
-  function paintSmoke(time) {
-    damaged.forEach((u, j) => {
-      for (let i = 0; i < 3; i++) {
-        const phase = reduceMotion
-          ? (i + 0.5) / 3
-          : (time / 2400 + i / 3 + j * 0.17) % 1;
-        dummy.position.set(u.x + phase * 3, 2 + phase * 10, u.y);
-        dummy.scale.setScalar(0.7 + phase * 1.8);
-        dummy.updateMatrix();
-        smoke.setMatrixAt(j * 3 + i, dummy.matrix);
-      }
-    });
-    if (smoke) smoke.instanceMatrix.needsUpdate = true;
-  }
-  function animate(time) {
-    active = false;
-    if (!renderer || !damaged.length) return;
-    paintSmoke(time);
-    schedule();
-    if (!reduceMotion) {
-      active = true;
-      requestAnimationFrame(animate);
-    }
+  let markers,plumes,animation=0,damaged=[];
+  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function animate(ms){
+    plumes.begin();
+    for(const {pos,u} of damaged)plumes.damage(pos,1,ms/1000,u.heavy,u.fire);
+    plumes.finish();schedule();
+    if(damaged.length&&!reduceMotion&&renderer)animation=requestAnimationFrame(animate);
   }
   let initialized = false;
   window.amaRenderObservation = (source, units, name) => {
@@ -612,31 +582,22 @@ if (new URLSearchParams(location.search).has("live")) {
         if (selection) select(selection.x, selection.y);
       }
     }
-    if (hulls) {
-      scene.remove(hulls, smoke);
-      hulls.dispose();
-      smoke.dispose();
-    }
+    cancelAnimationFrame(animation);
+    markers?.dispose();plumes?.dispose();
     setNames(units);
-    damaged = units.filter((u) => u.heavy);
-    el("liveUnits").hidden = false;
-    el("liveUnits").textContent =
-      "表示中の艦船 " + units.length + " · 大破・発煙 " + damaged.length;
-    hulls = new T.InstancedMesh(hullGeometry, hullPaint, units.length);
-    smoke = new T.InstancedMesh(smokeGeometry, smokePaint, damaged.length * 3);
-    smoke.frustumCulled = false;
-    for (const [i, u] of units.entries()) {
-      dummy.position.set(u.x, 1, u.y);
-      hulls.setMatrixAt(i, setUnitMatrix(dummy.matrix,dummy.position,u.heading));
-      hulls.setColorAt(i, new T.Color(u.side === "ally" ? 0x68bdff : 0xf6a466));
+    damaged=[];
+    markers=unitLayer(scene,units);
+    markers.begin();
+    for(const [i,u] of units.entries()){
+      const pos=new T.Vector3(u.x,u.z??0,u.y);
+      markers.set(i,pos,1,0,u.wreck);
+      if(!u.wreck&&(u.heavy||u.fire))damaged.push({pos,u});
     }
-    scene.add(hulls, smoke);
-    paintSmoke(0);
-    schedule();
-    if (!active && damaged.length && renderer && !reduceMotion) {
-      active = true;
-      requestAnimationFrame(animate);
-    }
+    markers.finish();
+    plumes=effects(scene,damaged.length*14);
+    el("liveUnits").hidden=false;
+    el("liveUnits").textContent="表示中のユニット "+units.length+" · 大破・発煙 "+damaged.filter(d=>d.u.heavy).length+" · 火災 "+damaged.filter(d=>d.u.fire).length;
+    animate(0);
   };
 }
 

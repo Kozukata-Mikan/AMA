@@ -33,6 +33,7 @@ export async function checkReplay(page) {
   await page.waitForSelector('.replay-entry');
   await page.click('.replay-entry');
   await page.waitForFunction(()=>document.querySelector('.replay-player>small')?.textContent.includes('ドラッグ'));
+  assert.equal(await page.$eval('[aria-label="再生速度"]',select=>select.value),'2');
   const check=await page.evaluate(()=>{
     const seek=document.querySelector('[aria-label="再生位置"]');
     function move(value){
