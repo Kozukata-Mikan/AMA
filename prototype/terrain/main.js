@@ -640,3 +640,18 @@ if (new URLSearchParams(location.search).has("live")) {
     }
   };
 }
+
+import {mountReplay} from './replay.js';
+if(new URLSearchParams(location.search).has('replay')){
+  const style=document.createElement('style');
+  style.textContent='header,aside,#view output,#hint{display:none!important} main,#view{display:block;width:100vw;height:100dvh;min-height:0}body{overflow:hidden}';
+  document.head.append(style);
+  if(renderer)window.amaReplay=(terrainData,units,shots)=>{
+    load(readWorld(terrainData),'戦闘リプレイ',false);
+    ground.scale.y=1;
+    el('showGrid').checked=true;
+    const replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots});
+    drawNames=replay.names;
+    return {...replay,grid:()=>{el('showGrid').checked=!el('showGrid').checked;schedule();}};
+  };
+}

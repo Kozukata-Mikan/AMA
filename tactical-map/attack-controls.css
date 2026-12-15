@@ -28,3 +28,15 @@
 .attack-plan-radius { stroke-dasharray: 3 2; fill: #ffc47730; }
 .attack-weapon-card .attack-aim-target { justify-self: start; text-align: left; font-size: 12px; padding: 0 2px; min-height: 0; border-color: transparent; background: transparent; color: #b8d4e2; }
 .attack-aim-fields[hidden] { display: none; }
+.attack-desk h4{color:#97d9ff;margin:12px 0 6px;font-size:13px;letter-spacing:.04em}
+.attack-desk .attack-groups{max-height:clamp(180px,33vh,410px);overflow:auto;overscroll-behavior:contain;padding-right:4px}
+.attack-desk .attack-weapon-card:has(.attack-weapon-card-heading input:checked){background:#16394d;border-color:#6bc4ef}
+.attack-desk .attack-weapon-card .attack-aim-target{display:flex;width:100%;justify-content:space-between;gap:6px;align-items:center;color:#9cdeff;padding:3px 0}
+.attack-aim-target b{white-space:nowrap;color:#ffd292}
+.attack-weapon-card[data-saved=true] .attack-aim-target b{color:#89efd0}
+.attack-desk .attack-blocked{color:#ffad94}
+.attack-desk .attack-save{width:100%;background:#206282;border-color:#68b8de;margin:9px 0 0;font-weight:700}
+.attack-desk .attack-feedback:not(:empty){border-left:3px solid #7ad1ff;padding:7px;background:#102634;font-size:13px;overflow-wrap:anywhere}
+.attack-desk .attack-feedback:empty,.attack-desk [hidden]{display:none!important}
+.attack-desk small{color:#adc8d7;font-size:12px}
+.attack-plan-line,.attack-plan-arrow,.attack-plan-radius{stroke:#ffd079;stroke-width:2px}

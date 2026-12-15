@@ -1,3 +1,4 @@
+import {checkReplay} from "../baseline/replay-check.mjs";
 import {checkLoad} from "../baseline/integration-load.mjs";
 // Supply the executable path. For an unpackaged Electron runtime also supply the app directory.
 // Uses an isolated user profile and checks two independent desktop process launches.
@@ -155,6 +156,7 @@ try {
   await page.click(".battle-replay header button");
   await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
   await checkLoad(page);
+  await checkReplay(page);
   assert.deepEqual(rendererErrors,[]);
   console.log(
     "PASS desktop editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",

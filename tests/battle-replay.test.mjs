@@ -38,3 +38,14 @@ test('normal settlement returns read-only replay with exact committed phase and 
  const empty=await store.settleAttackPhase(store.getSceneSnapshot().revision);
  assert.deepEqual(empty.replay.battles,[]);assert.equal(empty.replay.phaseId,'order-4');
 });
+
+import {journalEntries} from '../tactical-map/replay-journal.js';
+test('journal orders attacks, incoming notifications and real outcomes for each observer',()=>{
+ const units=new Map([['a',ship('a')],['b',ship('b','enemy')]]);
+ const events=[{actorId:'a',targetId:'b',hits:2,weapon:'A'},{actorId:'b',targetId:'a',hits:0,weapon:'B'}];
+ const rows=journalEntries(events,units,'ally');
+ assert.deepEqual(rows.filter(r=>r.own).map(r=>r.title),['A','被攻撃 · a','命中 2','未命中']);
+ assert.deepEqual(rows.filter(r=>!r.own).map(r=>r.title),['B','被攻撃 · b','命中 2','未命中']);
+ assert.ok(rows.every((e,i)=>!i||e.t>=rows[i-1].t));
+ assert.equal(journalEntries([{...events[0],pendingImpact:true}],units,'ally').length,1);
+});

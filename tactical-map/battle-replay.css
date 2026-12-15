@@ -4,3 +4,20 @@
 .replay-player{height:calc(100% - 55px);display:flex;flex-direction:column;gap:10px}.replay-layout{display:grid;grid-template-columns:210px minmax(0,1fr) 210px;min-height:180px;flex:1;gap:12px}.replay-layout>aside{overflow:auto}.replay-map{min-width:0;background:#071722;overflow:hidden;border:1px solid #335464;border-radius:8px}.replay-map>svg{width:100%;height:100%;display:block;min-height:0}
 .replay-unit{display:flex;gap:7px;padding:10px;border-left:3px solid;margin-bottom:8px;background:#173242}.replay-unit>svg{width:34px;height:40px;flex:none}.replay-unit strong,.replay-unit span,.replay-unit small{display:block;overflow-wrap:anywhere}.replay-unit small{color:#a5c4d6;font-size:11px}.replay-unit strong{margin:6px 0}.replay-unit span{font-size:12px}.replay-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.replay-controls input{flex:1;min-width:100px}.replay-log{max-height:110px;overflow:auto;font-size:12px;background:#112b38;padding:8px}.replay-log p{margin:4px}
 @media(max-width:900px){.replay-layout{grid-template-columns:130px minmax(0,1fr) 130px;gap:4px}.replay-unit{padding:5px;font-size:12px}.replay-unit>svg{display:none}.replay-entry{flex-direction:column;align-items:flex-start}}
+.replay-layout{grid-template-columns:clamp(148px,18vw,238px) minmax(0,1fr) clamp(148px,18vw,238px);grid-template-rows:minmax(0,1fr)}
+.replay-layout>aside{display:grid;grid-template-rows:auto minmax(0,4fr) auto minmax(0,5fr);gap:8px;overflow:hidden;padding:0;border:0;min-height:0}
+.replay-layout>aside>strong{font-size:13px;letter-spacing:.08em;color:#88d9ff}
+.replay-layout>aside:last-child>strong{color:#ffb59b}
+.replay-roster,.replay-feed{overflow:auto;min-height:0}
+.replay-feed{background:#0a1923;scrollbar-width:thin}
+.replay-feed div{padding:9px;border-bottom:1px solid #223b48;overflow-wrap:anywhere;font-size:12px}
+.replay-feed b{display:block;color:#accede;margin-bottom:4px}
+.replay-feed .replay-hit{color:#ffbc72}
+.replay-map{position:relative;min-height:0}
+.replay-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.replay-player>small{color:#a7cadc;text-align:center}
+.replay-controls select{width:auto}
+.replay-controls [hidden]{display:none!important}
+.replay-list details{line-height:1.6;max-height:32vh;overflow:auto}
+.replay-list select{width:auto}
+@media(max-width:720px){.replay-layout{grid-template-columns:1fr 1fr;grid-template-rows:54% 46%}.replay-map{grid-area:1/1/2/3}.replay-layout>aside{grid-template-rows:auto 1fr;grid-template-columns:1fr 1fr}.replay-roster,.replay-feed{grid-row:2}}
