@@ -1,3 +1,4 @@
+import {journalEntries,mountJournal,roundJournal} from './replay-journal.js';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1';
@@ -16,7 +17,7 @@ function svgNode(tag,attrs={}){
 const colors={ally:'#75cfff',enemy:'#ff926c',neutral:'#ddd5a2'};
 
 export function mountBattleReplay(store){
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css',import.meta.url);document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=222',import.meta.url);document.head.append(style);
   const dialog=node('dialog');dialog.className='battle-replay';dialog.setAttribute('aria-label','戦闘リプレイ');
   const title=node('h2'),content=node('div'),header=node('header');
   const close=button('×',()=>dialog.close());close.setAttribute('aria-label','この段階の再生を終了');
@@ -24,7 +25,8 @@ export function mountBattleReplay(store){
   const reopen=button('直前の戦闘を再生',()=>{if(saved){showList();dialog.showModal();}});
   reopen.disabled=true;document.querySelector('.toolbar')?.append(reopen);
   let saved=null,frame=null,generation=0;
-  function stop(){generation++;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
+  let release=null;
+  function stop(){generation++;release?.();release=null;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
   dialog.addEventListener('close',stop);
   function captureMap(){
     const group=svgNode('g');
@@ -38,6 +40,7 @@ export function mountBattleReplay(store){
   function showList(){
     stop();content.className='replay-list';content.replaceChildren();
     title.textContent='戦闘一覧 · R'+saved.data.turnNumber+' · '+getPhaseLabel(saved.data.phaseId);
+    content.append(roundJournal(store));
     content.append(node('p','再生する交戦を選択してください。×で地図に戻ります。'));
     if(!saved.data.battles.length)content.append(node('p','この段階に表示できる交戦はありません。'));
     saved.data.battles.forEach((battle,index)=>{
@@ -58,19 +61,29 @@ export function mountBattleReplay(store){
     const map=svgNode('svg',{'aria-label':'交戦地点','role':'img'});
     map.append(saved.map.cloneNode(true));center.append(map);
     layout.append(left,center,right);content.append(layout);
-    const points=new Map(),cards=[];
+    const points=new Map(),cards=[],spatial=[];
+    function column(aside,title){
+      const list=node('div'),feed=node('div');
+      list.className='replay-roster';feed.className='replay-feed';
+      aside.append(node('strong',title),list,node('strong','戦闘記録'),feed);
+      return {list,feed};
+    }
+    const own=column(left,'観察側'),other=column(right,'相手側');
+    const journal=mountJournal(own.feed,other.feed,journalEntries(battle.events,saved.units,saved.side));
     for(const u of units){
       const sample=sampleTerrain(saved.terrain,u.x,u.y);
       const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
       points.set(u.instanceId,projectMap(u.x,u.y,height));
+      const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
+      spatial.push({id:u.instanceId,x:u.x,y:u.y,z:height,name:u.name,level,color:colors[u.side]});
       const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];
       const hp=node('span'),identity=node('div');
-      identity.append(node('small',u.formation),node('strong',u.name),hp);
+      identity.append(node('small',u.formation),node('strong',u.name),node("small",level),hp);
       card.append(counterIcon(u),identity);
-      (u.side===saved.side?left:right).append(card);cards.push({u,hp});
+      (u.side===saved.side?own:other).list.append(card);cards.push({u,hp});
     }
-    if(!left.childElementCount)left.append(node('p','観察側の参加なし'));
-    if(!right.childElementCount)right.append(node('p','相手側の参加なし'));
+    if(!own.list.childElementCount)own.list.append(node('p','観察側の参加なし'));
+    if(!other.list.childElementCount)other.list.append(node('p','相手側の参加なし'));
     const positions=[...points.values()];
     const x0=Math.min(...positions.map(p=>p.x)),x1=Math.max(...positions.map(p=>p.x));
     const y0=Math.min(...positions.map(p=>p.y)),y1=Math.max(...positions.map(p=>p.y));
@@ -110,11 +123,39 @@ export function mountBattleReplay(store){
     const restart=button('最初から',()=>{elapsed=0;paused=false;pause.textContent='一時停止';last=null;schedule();});
     seek.oninput=()=>{elapsed=Number(seek.value)*6;last=null;paint();if(!paused)schedule();};
     controls.append(pause,restart,speed,seek,state,button('戦闘一覧に戻る',showList));content.append(controls);
-    const log=node('div');log.className='replay-log';
-    for(const event of battle.events){
-      log.append(node('p',saved.units.get(event.actorId).name+' → '+saved.units.get(event.targetId).name+'　'+event.weapon+(event.pendingImpact?'　飛翔中':'　命中 '+event.hits)));
+    let viewer=null,ready=false;
+    const screen=node('iframe'),hint=node('small','3D 観察室を読み込み中…');
+    screen.title='3D 戦闘観察室';
+    const home=button('視点リセット',()=>viewer?.home()),grid=button('グリッド',()=>viewer?.grid());
+    home.hidden=grid.hidden=true;
+    controls.prepend(home,grid);
+    content.insertBefore(hint,controls);
+    function start(){
+      if(token!==generation||ready||!dialog.open)return;
+      ready=true;
+      if(viewer){
+        map.remove();home.hidden=grid.hidden=false;
+        hint.textContent='3D 観察室 · ドラッグで回転 / 右ドラッグで移動 / ホイールで拡大・縮小 · 高度・深度は Z 値';
+      }else{
+        screen.remove();
+        hint.textContent='3D 表示を利用できないため、平面図で再生しています。';
+      }
+      last=null;paint();if(!paused)schedule();
     }
-    content.append(log);
+    const timeout=setTimeout(start,12000);
+    release=()=>{clearTimeout(timeout);viewer?.dispose();screen.remove();};
+    screen.onload=()=>{
+      if(token!==generation||ready)return;
+      try {
+        viewer=screen.contentWindow.amaReplay?.(saved.terrain,spatial,shots.map(({event,kind})=>({
+          ...event,kind:kind.id,underwater:kind.underwater,large:kind.large
+        })));
+      } catch(error){console.warn('3D replay',error);}
+      clearTimeout(timeout);start();
+    };
+    screen.onerror=start;
+    screen.src=new URL('./terrain-3d.html?replay=222',import.meta.url);
+    center.append(screen);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
       seek.value=String(Math.round(t*1000));state.textContent=t>=1?'再生終了':Math.round(t*100)+'%';
@@ -123,6 +164,8 @@ export function mountBattleReplay(store){
         hp.textContent=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
         if(t>=.75&&u.status)hp.textContent+=' · '+({intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
       }
+      journal(t);
+      if(viewer){viewer.paint(t);return;}
       for(const s of shots){
         const {a,b,kind,line,dot,burst}=s;
         const bend=kind.underwater?0:['lobbed','inertial'].includes(kind.id)?-span*.22:['radar','computer'].includes(kind.id)?span*.08:0;
@@ -138,16 +181,16 @@ export function mountBattleReplay(store){
         burst.setAttribute('r',String((s.event.hits?24:12)*scale*impact));
         burst.setAttribute('opacity',String(impact>0&&!s.event.pendingImpact?1-impact:0));
       }
-      log.hidden=t<.75;
+
     }
-    function schedule(){if(frame===null&&dialog.open)frame=requestAnimationFrame(tick);}
+    function schedule(){if(ready&&frame===null&&dialog.open)frame=requestAnimationFrame(tick);}
     function tick(now){
       frame=null;
       if(token!==generation||!dialog.open)return;
       if(last!==null&&!paused)elapsed=Math.min(6000,elapsed+(now-last)*Number(speed.value));
       last=now;paint();if(!paused&&elapsed<6000)schedule();
     }
-    paint();frame=requestAnimationFrame(tick);
+    paint();
   }
   const unsubscribe=store.subscribe(()=>{
     if(saved&&store.getSceneSnapshot().controls.observationSide!==saved.side){stop();dialog.close();saved=null;reopen.disabled=true;}

@@ -1,5 +1,5 @@
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=222";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -58,6 +58,7 @@ export function mountAttackUI(store) {
   }
 
   const panel = element("details");
+  panel.className="attack-desk";
   panel.append(element("summary", "攻撃装備・一括確認"));
 
 
@@ -113,6 +114,7 @@ export function mountAttackUI(store) {
   const equipmentList = element("div");
   equipmentList.setAttribute("role", "group");
   equipmentList.setAttribute("aria-label", "使用する装備組");
+  equipmentList.className="attack-groups";
   const rangeEditors = new Map();
   const aimModes = new Map();
   const clearedAims = new Set();
@@ -183,7 +185,9 @@ function selectableGroups() {
       `選択中：${selectedGroups().length}組` +
       ` / ${selectableGroups().length}組`;
 
-    selectAll.disabled = selectableGroups().length === 0;
+    selectAll.disabled = !selectableGroups().some(g=>!g.issues.length);
+    target.disabled=!selectedGroupIds.size;
+    saveCommands.disabled=!selectedGroupIds.size;
     clearAll.disabled = selectedGroupIds.size === 0;
   }
 
@@ -327,7 +331,7 @@ function selectableGroups() {
         const modifiers = getHitModifiers({
           guidance: profile?.guidance,
           environment,
-          targetIlluminated:store.getSceneSnapshot().instances.find(u=>u.instanceId===target.value)?.searchlightIlluminated===true
+          targetIlluminated:store.getSceneSnapshot().instances.find(u=>u.instanceId===assignedTargets.get(group.groupId))?.searchlightIlluminated===true
         });
 
         const detail = modifiers.breakdown;
@@ -521,7 +525,10 @@ function selectableGroups() {
       fields.hidden = openAim !== id;
       openFields.set(id, fields);
       const refreshLabel = ref => {
-        destination.textContent = "目標 " + (targetName(ref) ?? "未指定");
+        const same = ref && (rangeScope(group)?.mode!=="specified" || !rangeEditors.has(id) || JSON.stringify(current?.specifiedTargetIds)===JSON.stringify([...fields.querySelectorAll("input:checked")].map(c=>c.value))) && current?.targetRef && ["kind","id","x","y","z"].every(k=>ref[k]===current.targetRef[k]);
+        const status = same ? "保存済 · "+getPhaseLabel(current.phaseId) : ref ? "未保存" : current?.requiresReselection ? "再指定" : "";
+        row.dataset.saved=String(!!same);
+        destination.replaceChildren(element("span","目標　"+(targetName(ref) ?? "選択する")),element("b",status));
       };
       function showFields() {
         fields.replaceChildren();
@@ -531,7 +538,7 @@ function selectableGroups() {
           : current?.targetRef?.kind === kind ? current.targetRef : null;
         if (kind !== "unit" && rangeEditors.has(id)) ref = rangeEditors.get(id).preview();
         refreshLabel(ref);
-        if (!checkbox.checked) return;
+        if (!checkbox.checked || (fields.hidden && !ref)) return;
         if(kind === "unit") {
           // A collapsed card only needs its draft ID, never a copy of every target.
           if (fields.hidden) return;
@@ -560,9 +567,11 @@ function selectableGroups() {
           rangeEditors.set(id,editor);
         }
         fields.append(editor.element);
+        refreshLabel(editor.preview());
         editor.element.oninput = editor.element.onchange = () => refreshLabel(editor.preview());
       }
       checkbox.onchange = () => {
+        saveFeedback.textContent="";
         if (checkbox.checked) {
           selectedGroupIds.add(id);
           focusAim(id);
@@ -574,6 +583,7 @@ function selectableGroups() {
         renderReport();
       };
       mode.onchange = () => {
+        saveFeedback.textContent="";
         aimModes.set(id,mode.value);
         rangeEditors.delete(id);
         selectedGroupIds.add(id);
@@ -583,6 +593,9 @@ function selectableGroups() {
         renderReport();
       };
       row.append(heading,meta,destination,fields);
+      if(group.issues.length) {
+        const note=element("small",group.issues[0]); note.className="attack-blocked";row.append(note);
+      }
       equipmentList.append(row);
       showFields();
     }
@@ -590,9 +603,10 @@ function selectableGroups() {
     updateSelectionInfo();
   }
 
-  const selectAll = button("武器組を全選択", () => {
+  const selectAll = button("使用可能な組を全選択", () => {
+    selectedGroupIds.clear();
     for (const group of selectableGroups()) {
-      selectedGroupIds.add(group.groupId);
+      if (!group.issues.length) selectedGroupIds.add(group.groupId);
     }
 
     renderEquipmentList();
@@ -606,26 +620,26 @@ function selectableGroups() {
     renderReport();
   });
 
-    const assignTarget = button("単体武器に目標を割り当て", () => {
-    const groups = selectedGroups();
-
-    if (!groups.length) {
-      saveFeedback.textContent = "装備組を選択してください。";
-      return;
+  function applyCommonTarget() {
+    if (!target.value) return;
+    let applied=0;
+    for (const group of selectedGroups()) {
+      if (group.profile?.large || (rangeScope(group) && group.profile?.targetScope?.trim() !== "集群")) continue;
+      const id=group.groupId;
+      aimModes.set(id,"unit");
+      rangeEditors.delete(id);
+      assignedTargets.set(id,target.value);
+      clearedAims.delete(id);
+      applied++;
     }
-
-    if (!target.value) {
-      saveFeedback.textContent = "割り当てる目標を選択してください。";
-      return;
-    }
-
-    for (const group of groups) {
-      if(!isRangeAim(group))assignedTargets.set(group.groupId, target.value);
-    }
-
+    openAim=null;
     renderEquipmentList();
     renderReport();
-  });
+    const rest=selectedGroups().length-applied;
+    saveFeedback.textContent=applied ? "未保存 · "+applied+"組に割り当て済み"+(rest?"　個別指定が必要 "+rest+"組":"") :
+      (rest?"各組の目標を個別に指定してください。":"先に装備組を選択してください。");
+    target.value="";
+  }
 
   const removeAssignment = button("選択した組の目標を解除", () => {
     for (const group of selectedGroups()) {
@@ -654,14 +668,22 @@ function selectableGroups() {
       return;
     }
 
-    let assignments;
-    try{assignments=groups.map(group=>({groupId:group.groupId,...(isRangeAim(group)?rangeEditors.get(group.groupId).read():{targetId:assignedTargets.get(group.groupId)})}));}
-    catch(error){saveFeedback.textContent=error.message;return;}
-
-    if (assignments.some(item => !item.targetId&&!item.targetRef)) {
-      saveFeedback.textContent =
-        "選択したすべての装備組に目標を割り当ててください。";
-      return;
+    const assignments=[];
+    for (const group of groups) {
+      const id=group.groupId;
+      try {
+        if(group.issues.length) throw Error(group.issues[0]);
+        if(isRangeAim(group)&&!rangeEditors.has(id)) throw Error("目標を指定してください。");
+        const data=isRangeAim(group)?rangeEditors.get(id).read():{targetId:assignedTargets.get(id)};
+        if(!data.targetId&&!data.targetRef) throw Error("目標を指定してください。");
+        assignments.push({groupId:id,...data});
+      } catch(error) {
+        openAim=id;
+        renderEquipmentList();
+        equipmentList.children[selectableGroups().indexOf(group)]?.scrollIntoView({block:"nearest"});
+        saveFeedback.textContent=group.position+" 第"+(group.groupIndex+1)+"組 · "+error.message;
+        return;
+      }
     }
 
     // 保存通知会同步刷新report，因此先保留此次提交的标签。
@@ -677,6 +699,7 @@ function selectableGroups() {
     const submittedActorId = report.unitId;
     const submittedRevision = report.revision;
 
+    saveCommands.disabled=true;
     try {
       const receipt = await store.saveAttackCommands({
         unitId: submittedActorId,
@@ -780,22 +803,19 @@ function selectableGroups() {
         "保存された計画も、実行段階で条件を再確認します。"
       );
 
-      saveFeedback.textContent = lines.join("\n");
+      receiptDetails.textContent=lines.join("\n");
+      const phases=[...new Set(saved.map(item=>getPhaseLabel(item.phaseId)))];
+      saveFeedback.textContent="保存済 "+saved.length+"組 · 実行 "+phases.join(" / ")+
+        (skipped.length?"　除外 "+skipped.length+"組 · "+skipped[0].reason:"");
+      openAim=null;
+      selectedGroupIds.clear();
+      assignedTargets.clear();
+      refreshReport();
     } catch (error) {
-      console.error(error);
-
-      saveFeedback.textContent =
-        error.message + "\n" +
-        "今回の登録変更は保存していません。" +
-        "以前に保存された計画は、この失敗では変更されません。";
-      if (error.code === "ATTACK_SELECTION_INELIGIBLE") {
-        saveFeedback.textContent += "\n射距などの条件を満たす目標・装備組を選び直してください。" +
-          "攻撃を登録せずに「現在の攻撃段階を一括結算」で段階を進めることもできます。";
-      }
-    }
+      receiptDetails.textContent=error.message;
+      saveFeedback.textContent="未保存 · "+error.message.split("\n").slice(0,2).join(" ");
+    } finally {updateSelectionInfo();}
   });
-
-
 
   const cancelCommands = button(
     "選択した組の保存計画を取消",
@@ -939,31 +959,22 @@ executeBatch.id = "attackExecuteBatch";
 finishPhase.id = "attackFinishPhase";
 phaseOutput.id = "phaseCommandFeedback";
 
+selectAll.id="attackSelectAll";
 toolbar.append(selectAll, clearAll);
 
+const advanced=element("details"),receiptDetails=element("p");
+advanced.append(element("summary","オプション · PAS / 編隊追随 / 取消"),manualPasControl,manualPasNote,followControl,followNote,removeAssignment,cancelCommands);
+diagnostics.append(receiptDetails);
+saveCommands.className="attack-save";
+saveFeedback.className="attack-feedback";
+target.id="attackCommonTarget";
+actor.id="attackActor";
 panel.append(
-  fleetPicker.field,
-  labeled("行動する単艦", actor),
-  attackMethodControl,
-  element("p", "使用する装備組"),
-  toolbar,
-  manualPasControl,
-  manualPasNote,
-  selectionInfo,
-  equipmentList,
-  labeled("単体武器の一括割り当て先", target),
-  assignTarget,
-  removeAssignment,
-  followControl,
-  followNote,
-  saveCommands,
-  cancelCommands,
-  executeBatch,
-  finishPhase,
-  saveFeedback,
-  diagnostics,
-  phaseOutput
-
+  element("h4","01　攻撃元"),fleetPicker.field,labeled("ユニット",actor),attackMethodControl,
+  element("h4","02　装備を選択"),toolbar,selectionInfo,equipmentList,
+  element("h4","03　目標を指定"),labeled("選択中の組を単体目標に一括変更",target),
+  element("small","個別指定は各組の「目標」から。保存後、表示された次序で結算します。"),
+  saveCommands,saveFeedback,advanced,diagnostics,executeBatch,finishPhase,phaseOutput
 );
 
 aside.append(panel);
@@ -1050,7 +1061,6 @@ aside.append(panel);
 
   function sync() {
     const scene = store.getSceneSnapshot();
-    const previous = actor.value;
     const attackPhase = /^(order-[1-5]|pas)$/.test(
   scene.turn.phaseId
 );
@@ -1068,7 +1078,9 @@ finishPhase.textContent = scene.turn.phaseId === "end"
     fleetPicker.sync(scene, scene.instances.filter(unit =>
       !unit.aviationStored && unit.observationOwn === true && unit.observationLevel === "identified"));
 
-    if (selectedActorId !== actor.value) {
+    if (selectedActorId !== actor.value || report?.phaseId !== scene.turn.phaseId) {
+      saveFeedback.textContent = receiptDetails.textContent = "";
+      openAim=null;
       // 组ID只在单位内唯一，不跨单位沿用。
       selectedGroupIds.clear();
       assignedTargets.clear();
@@ -1086,6 +1098,7 @@ finishPhase.textContent = scene.turn.phaseId === "end"
   }
 
  actor.addEventListener("change", () => {
+  receiptDetails.textContent="";
   saveFeedback.textContent = "";
   selectedGroupIds.clear();
   openAim = null;
@@ -1104,7 +1117,7 @@ finishPhase.textContent = scene.turn.phaseId === "end"
 });
 
 
-  target.addEventListener("change", renderReport);
+  target.addEventListener("change", applyCommonTarget);
 
   const unsubscribe = store.subscribe(sync);
   sync();
