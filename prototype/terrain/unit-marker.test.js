@@ -44,3 +44,16 @@ test('water emits bubbles only, and replay effects reset on seek',()=>{
   fx.begin();fx.finish();assert.equal(m.count,0);
   fx.dispose();assert.equal(root.children.length,0);
 });
+
+test('size 4 and size 1 ships retain the map length ratio and common beam',()=>{
+  const dimensions=[4,1].map(sizeLevel=>{
+    const geometry=unitGeometry(spatialSymbol({branch:'navy',sizeLevel}));
+    geometry.computeBoundingBox();
+    const size=geometry.boundingBox.getSize(new Vector3());
+    geometry.dispose();
+    return size;
+  });
+  const [large,small]=dimensions;
+  assert.ok(Math.abs(large.z/small.z-2.5)<1e-5);
+  assert.ok(Math.abs(large.x-small.x)<1e-5);
+});

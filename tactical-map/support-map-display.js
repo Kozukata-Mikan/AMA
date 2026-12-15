@@ -1,5 +1,6 @@
 import {balloonActive,balloonObserver} from './support-effects.js?v=visual-support-bridge-1';
-import {supportCapacity,supportRadius} from './support-equipment.js?v=visual-support-bridge-1';
+import {SUPPORT_NAMES,supportCapacity,supportRadius} from './support-equipment.js?v=visual-support-bridge-1';
+import {blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {sampleTerrain} from './terrain-data.js';
 export function drawSupportOverlay(parent,scene,project,highlightId=''){
  const ns='http://www.w3.org/2000/svg',layer=document.createElementNS(ns,'g');layer.setAttribute('class','support-overlay');layer.setAttribute('pointer-events','none');parent.append(layer);
@@ -7,7 +8,7 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
  for(const mine of scene.fieldSupportRuntime?.mines??[]){const p=project(mine.x,mine.y,0);add('circle',{cx:p.x,cy:p.y,r:5,fill:'#eac867',stroke:'#102a35','stroke-width':1});const label=add('text',{x:p.x,y:p.y+3,'text-anchor':'middle','font-size':9,fill:'#102a35'});label.textContent='✳';}
  for(const u of scene.instances){if(!u.observationOwn||!balloonActive(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;const observer=balloonObserver(scene,u),top=project(u.x,u.y,observer.reconnaissanceAltitude),bottom=project(u.x,u.y,observer.reconnaissanceAltitude-30);add('line',{x1:bottom.x,y1:bottom.y,x2:top.x,y2:top.y,stroke:'#eac867','stroke-width':1});add('ellipse',{cx:top.x,cy:top.y,rx:7,ry:5,fill:'#eac867',stroke:'#102a35','stroke-width':1});}
  const active=(scene.supportRuntime?.tasks??[]).filter(t=>t.status==='active'),participants=new Set(active.map(t=>t.providerId));
- const point=u=>project(u.x,u.y,sampleTerrain(scene.terrain,u.x,u.y).surface);
+
  for(const unit of scene.instances){
   if(unit.x==null||unit.y==null||unit.branch==='building'||unit.observationLevel==='shadow')continue;
   if(unit.instanceId!==highlightId&&!participants.has(unit.instanceId)&&!['repair-station','damage-control-station','supply-station'].some(role=>supportCapacity(unit,role)>0))continue;
@@ -15,6 +16,38 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
   const pts=Array.from({length:64},(_,i)=>{const a=i*Math.PI/32,p=project(unit.x+Math.cos(a)*radius,unit.y+Math.sin(a)*radius,z);return `${p.x},${p.y}`;}).join(' ');
   add('polygon',{points:pts,class:'unit-support-circle',fill:'none',stroke:unit.side==='enemy'?'#ff8d68':'#75cfff','stroke-width':'1.3','stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'});
  }
- const links=[...active,...(scene.rescueTasks??[]).filter(t=>t.status==='active').map(t=>({...t,providerId:t.rescuerId}))];
- for(const task of links){const a=scene.instances.find(u=>u.instanceId===task.providerId),b=scene.instances.find(u=>u.instanceId===task.targetId);if(!a||!b||a.observationLevel==='shadow'||b.observationLevel==='shadow')continue;const p=point(a),q=point(b),x=(p.x+q.x)/2,y=(p.y+q.y)/2;add('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,stroke:'#a6d8ca','stroke-width':'1','stroke-dasharray':'3 3','vector-effect':'non-scaling-stroke'});add('circle',{cx:x,cy:y,r:9,fill:'#102a35',stroke:'#a6d8ca','stroke-width':'1'});const logo=add('text',{x,y:y+4,'text-anchor':'middle','font-size':'13',class:'support-handshake',role:'img','aria-label':'支援中'});logo.textContent='🤝';}
+ for(const {a,b,kind,planned} of supportLinks(scene)){
+   const point=u=>{const {x,y,z}=blastUnitPoint(scene,u);return project(x,y,z);};
+   const p=point(a),q=point(b),dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy);
+   const color=planned?'#b4dec9':'#50ffd0';
+   const description=a.name+' → '+b.name+' · '+(SUPPORT_NAMES[kind]??'支援')+(planned?'（予定）':'');
+   const attrs={fill:'none','vector-effect':'non-scaling-stroke','stroke-linejoin':'round','stroke-linecap':'round'};
+   // Very close providers and recipients need a visible loop, not a zero-length segment.
+   const lift=len<32?22:0;
+   const d='M '+p.x+' '+p.y+' Q '+((p.x+q.x)/2+lift)+' '+((p.y+q.y)/2-2*lift)+' '+q.x+' '+q.y;
+   add('path',{...attrs,d,stroke:'#062c31','stroke-width':4,opacity:.8});
+   const line=add('path',{...attrs,d,class:'support-plan-line',stroke:color,'stroke-width':2,'stroke-dasharray':planned?'2 5':'8 4','aria-label':description});
+   const title=document.createElementNS(ns,'title');title.textContent=description;line.append(title);
+   const t=.6,x=p.x+dx*t+2*t*(1-t)*lift,y=p.y+dy*t-4*t*(1-t)*lift;
+   const angle=Math.atan2(dy-4*(1-2*t)*lift,dx+2*(1-2*t)*lift)*180/Math.PI;
+   add('path',{class:'support-direction',d:'M -7 -6 L 6 0 L -7 6 L -4 0 Z',transform:'translate('+x+' '+y+') rotate('+angle+')',fill:color,stroke:'#073332','stroke-width':1,'vector-effect':'non-scaling-stroke'});
+ }
+}
+
+export function supportLinks(scene){
+ const units=new Map(scene.instances.filter(u=>u.observationOwn&&u.observationLevel==='identified'&&Number.isFinite(u.x)&&Number.isFinite(u.y)).map(u=>[u.instanceId,u]));
+ const links=new Map();
+ function collect(tasks,planned=false){
+   for(const task of tasks??[]){
+     if(!planned&&task.status!=='active')continue;
+     const a=units.get(task.providerId??task.rescuerId),b=units.get(task.targetId);
+     if(!a||!b||a===b||a.side!==b.side)continue;
+     const key=JSON.stringify([a.instanceId,b.instanceId]);
+     if(!links.has(key))links.set(key,{a,b,kind:task.kind,planned});
+   }
+ }
+ collect(scene.supportRuntime?.tasks);
+ collect(scene.rescueTasks);
+ collect(scene.rescuePlans,true);
+ return [...links.values()];
 }

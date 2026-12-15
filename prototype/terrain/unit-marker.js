@@ -30,7 +30,7 @@ export function unitGeometry(symbol) {
   const geo=new T.ExtrudeGeometry(shapes,{depth:1,bevelEnabled:false});
   geo.computeBoundingBox();
   const size=geo.boundingBox.getSize(new T.Vector3());
-  const scale=5/Math.max(1,size.x,size.y);
+  const scale=symbol?.mapScale??(5/Math.max(1,size.x,size.y));
   return geo.center().scale(scale,scale,.85).rotateX(Math.PI/2);
 }
 

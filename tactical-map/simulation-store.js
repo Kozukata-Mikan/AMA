@@ -1,6 +1,6 @@
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet} from './fleet-codec.js';
-import {buildPhaseReplay} from "./battle-replay-data.js";
+import {buildPhaseReplay} from "./battle-replay-data.js?v=225";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
@@ -2109,10 +2109,12 @@ if (equipmentPower) {
       }
 
       const replayBefore = observedScene();
+      const pointOrders=new Set(state.attackRuntime.commands
+        .filter(c=>c.targetRef?.kind==="point").map(c=>c.id));
       const receipt = await commitBackground('attack');
       let replay = null;
       try {
-        replay = buildPhaseReplay(state, replayBefore, observedScene());
+        replay = buildPhaseReplay(state, replayBefore, observedScene(),pointOrders);
       } catch (error) {
         console.error("保存済み戦闘のリプレイを作成できませんでした。", error);
       }

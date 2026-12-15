@@ -2,7 +2,7 @@
 export function splitEngagements(events) {
   const byUnit = new Map();
   for (const event of events) {
-    for (const id of [event.actorId, event.targetId]) {
+    for (const id of [event.actorId, event.targetId].filter(Boolean)) {
       if (!byUnit.has(id)) byUnit.set(id, []);
       byUnit.get(id).push(event);
     }
@@ -16,7 +16,7 @@ export function splitEngagements(events) {
       for (const event of byUnit.get(current)) {
         shots.add(event);
         ids.add(event.actorId);
-        ids.add(event.targetId);
+        if(event.targetId)ids.add(event.targetId);
       }
     }
     battles.push({unitIds: [...ids], events: [...shots]});
@@ -24,27 +24,44 @@ export function splitEngagements(events) {
   return battles;
 }
 
-export function buildPhaseReplay(state, before, after) {
+export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   const turnNumber = before.turn.number, phaseId = before.turn.phaseId;
   const visible = new Map([...before.instances, ...after.instances].map(u => [u.instanceId, u]));
   const old = new Map(before.instances.map(u => [u.instanceId, u]));
   const raw = new Map(state.instances.map(u => [u.instanceId, u]));
   const record = state.settlementRuntime.attackRecords.findLast(r => r.turnNumber === turnNumber && r.phaseId === phaseId);
   const events = [];
-  function add(actorId, targetId, groupId, hits, override) {
-    if (!visible.has(actorId) || !visible.has(targetId)) return;
+  function add(actorId, targetId, groupId, hits, override, blast) {
+    if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
     const actor = visible.get(actorId);
     const known = actor.observationLevel !== 'shadow';
     const source = raw.get(actorId);
     const group = source?.equipmentState?.groups.find(g => g.id === groupId);
     const weapon = source?.snapshot?.equipmentSnapshots?.find(e => e.id === group?.equipmentId);
     events.push({
-      actorId, targetId, hits: Number(hits) || 0,
+      actorId, targetId, ...(blast?{blast}:{}), hits: Number(hits) || 0,
       weapon: known ? override ?? weapon?.name ?? '攻撃' : '未識別兵装',
       guidance: known ? weapon?.guidance ?? '平射' : '平射'
     });
   }
-  for (const hit of record?.hitReports ?? []) add(hit.unitId, hit.targetId, hit.groupId, hit.hit?.hitCount);
+  // Keep target reports separate, but give each visible manual order just
+  // one visual impact. Never expose candidate lists or hidden contacts.
+  const blasts=new Map(),shown=new Set();
+  for(const selection of record?.rangeSelections??[]){
+    if(!selection.blast||!pointOrders.has(selection.commandId))continue;
+    const {center,radius}=selection.blast;
+    blasts.set(selection.commandId,{center:{...center},radius,index:blasts.size});
+  }
+  for(const hit of record?.hitReports??[]){
+    const blast=visible.get(hit.unitId)?.observationOwn?blasts.get(hit.commandId):null;
+    add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,null,blast);
+    if(blast&&visible.has(hit.targetId))shown.add(hit.commandId);
+  }
+  for(const r of record?.resourceReports??[]){
+    if(!blasts.has(r.commandId)||shown.has(r.commandId)||!visible.get(r.unitId)?.observationOwn)continue;
+    add(r.unitId,null,r.groupId,0,null,blasts.get(r.commandId));
+    shown.add(r.commandId);
+  }
   for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, '体当たり');
   for (const combat of state.airCombatRuntime?.records ?? []) {
     if (combat.turnNumber !== turnNumber || combat.phaseId !== phaseId) continue;
@@ -60,7 +77,7 @@ export function buildPhaseReplay(state, before, after) {
       event.pendingImpact = true;
     }
   }
-  const involved = new Set(events.flatMap(e => [e.actorId, e.targetId]));
+  const involved = new Set(events.flatMap(e => [e.actorId, e.targetId]).filter(Boolean));
   const formations = new Map([...before.groups, ...after.groups].map(g => [g.id, g]));
   const units = [...involved].map(id => {
     const unit = visible.get(id), previous = old.get(id) ?? unit;
@@ -88,4 +105,18 @@ export function buildPhaseReplay(state, before, after) {
     };
   });
   return {turnNumber, phaseId, units, battles: splitEngagements(events)};
+}
+
+// A blast may have several observed outcomes. Its visual trajectory is shared.
+export function replayShots(events){
+  const shots=[],byBlast=new Map();
+  for(const event of events){
+    if(!event.blast){shots.push(event);continue;}
+    const key=event.blast.index;
+    if(byBlast.has(key)){byBlast.get(key).hits+=event.hits;continue;}
+    const shot={...event};
+    byBlast.set(key,shot);
+    shots.push(shot);
+  }
+  return shots;
 }
