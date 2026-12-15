@@ -30,10 +30,10 @@ test('cartographic geometry changes with factor but source heights remain exact'
  globalThis.document={createElementNS:(_,tag)=>new Element(tag),createDocumentFragment:()=>new Element('fragment')};const terrain=createDemoTerrain(),grid=makeTerrainRenderGrid(terrain),before=JSON.stringify(terrain),layer=new Element('g');
  try{setVerticalExaggeration(1);drawSimulationCartography(layer,terrain,grid);const a=JSON.stringify(layer.children[0].children.map(n=>n.attributes));setVerticalExaggeration(5);drawSimulationCartography(layer,terrain,grid);const b=JSON.stringify(layer.children[0].children.map(n=>n.attributes));assert.notEqual(a,b);assert.equal(JSON.stringify(terrain),before)}finally{setVerticalExaggeration(1)}
 });
-test('control defaults to 5x, writes only a display preference, and blocks mid-edit changes',()=>{
+test('control defaults to 2x, writes only a display preference, and blocks mid-edit changes',()=>{
  const scene='original unmodified scene',data=new Map([['junqi-battle-scene-v2',scene]]);globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};globalThis.document={createElement:tag=>new Element(tag)};
  const host=new Element('div');let allowed=false,renders=0;const dispose=mountReliefControls(host,{canChange:()=>allowed,onChange:()=>renders++}),select=host.children[0].children[1];
- try{assert.equal(getVerticalExaggeration(),5);select.value='20';select.listeners.get('change')();assert.equal(getVerticalExaggeration(),5);assert.equal(renders,0);assert.equal(data.size,1);
+ try{assert.equal(getVerticalExaggeration(),2);select.value='20';select.listeners.get('change')();assert.equal(getVerticalExaggeration(),2);assert.equal(renders,0);assert.equal(data.size,1);
  allowed=true;select.value='10';select.listeners.get('change')();assert.equal(renders,1);assert.equal(getVerticalExaggeration(),10);assert.equal(data.get(RELIEF_PREFERENCE_KEY),'10');assert.equal(data.get('junqi-battle-scene-v2'),scene);assert.equal(data.size,2);
  dispose();assert.equal(host.children.length,0);const again=mountReliefControls(host);assert.equal(getVerticalExaggeration(),10);again();
  }finally{setVerticalExaggeration(1)}

@@ -1,5 +1,5 @@
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
-import { drawBuildingIcon } from "./building-runtime.js?v=facility-rules-1";
+import { drawBuildingIcon, buildingSymbolParts } from "./building-runtime.js?v=facility-rules-1";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import { projectMap as project } from "./map-display.js?v=day-catalog-pas-1";
 
@@ -328,3 +328,15 @@ function drawUnitIcon(unit, parent) {
 }
 
 export { drawUnitIcon };
+
+// Send the actual local map paths to the 3D viewer, before projection.
+export function spatialSymbol(unit) {
+  if(unit.observationLevel==='shadow')return {shadow:true};
+  if(unit.branch==='building') return {parts:buildingSymbolParts(unit.snapshot.building)};
+  const parts=[{d:getUnitIconPath(unit),fill:'currentColor'}];
+  if(unit.branch==='army'){
+    parts[0].fill='none';
+    parts.push({d:'M -12 12 L 12 12 '+makeArmyLevelPath(unit.sizeLevel)});
+  }
+  return {parts};
+}

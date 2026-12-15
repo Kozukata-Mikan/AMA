@@ -1,3 +1,4 @@
+import {spatialSymbol} from './unit-icon-renderer.js?v=224';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
@@ -75,7 +76,9 @@ export function mountBattleReplay(store){
       const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
       points.set(u.instanceId,projectMap(u.x,u.y,height));
       const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
-      spatial.push({id:u.instanceId,x:u.x,y:u.y,z:height,name:u.name,level,color:colors[u.side]});
+      spatial.push({branch:u.branch,symbol:spatialSymbol(u),surface:sample.surface,
+        beforeStatus:u.beforeStatus,status:u.status,beforeFire:u.beforeFire,fire:u.fire,
+        id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:colors[u.side]});
       const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];
       const hp=node('span'),identity=node('div');
       identity.append(node('small',u.formation),node('strong',u.name),node("small",level),hp);
@@ -116,7 +119,7 @@ export function mountBattleReplay(store){
     });
     const controls=node('div');controls.className='replay-controls';
     const state=node('span'),speed=node('select');speed.setAttribute('aria-label','再生速度');
-    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value='1';
+    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value='2';
     const seek=node('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','再生位置');
     let elapsed=0,last=null,paused=false;
     const pause=button('一時停止',()=>{paused=!paused;pause.textContent=paused?'再生':'一時停止';last=null;if(!paused)schedule();});
@@ -148,13 +151,15 @@ export function mountBattleReplay(store){
       if(token!==generation||ready)return;
       try {
         viewer=screen.contentWindow.amaReplay?.(saved.terrain,spatial,shots.map(({event,kind})=>({
-          ...event,kind:kind.id,underwater:kind.underwater,large:kind.large
+          ...event,kind:kind.id,
+          skipFlash:saved.units.get(event.actorId).observationLevel==='shadow'||event.weapon==='体当たり',
+          underwater:kind.underwater||/[（(]水下[）)]/.test(event.guidance),large:kind.large
         })));
       } catch(error){console.warn('3D replay',error);}
       clearTimeout(timeout);start();
     };
     screen.onerror=start;
-    screen.src=new URL('./terrain-3d.html?replay=222',import.meta.url);
+    screen.src=new URL('./terrain-3d.html?replay=224',import.meta.url);
     center.append(screen);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);

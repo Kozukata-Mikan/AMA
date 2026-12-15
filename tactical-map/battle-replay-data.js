@@ -64,6 +64,10 @@ export function buildPhaseReplay(state, before, after) {
   const formations = new Map([...before.groups, ...after.groups].map(g => [g.id, g]));
   const units = [...involved].map(id => {
     const unit = visible.get(id), previous = old.get(id) ?? unit;
+    // Destroyed aircraft leave the observed list immediately. Carry only the
+    // terminal flag of an already identified participant, never its hidden state.
+    const lostAircraft=unit.branch==='air' && previous.observationLevel==='identified' &&
+      unit.observationLevel==='identified' && raw.get(id)?.aircraftState?.status==='destroyed';
     const names = [], seen = new Set();
     let group = formations.get(unit.groupId);
     while (group && !seen.has(group.id)) {
@@ -72,12 +76,15 @@ export function buildPhaseReplay(state, before, after) {
     return {
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
-      x: previous.x, y: previous.y, altitude: previous.altitude, depth: previous.depth,
+      x: previous.x, y: previous.y, heading: previous.observationLevel==='shadow' ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
+      sizeLevel:unit.sizeLevel,projectileState:unit.projectileState?{visible:true}:undefined,
+      beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
+      beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,
       underwater: previous.underwater, snapshot: {
         naval: unit.snapshot?.naval, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },
-      beforeHp: previous.currentHp, afterHp: unit.currentHp,
-      status: unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
+      beforeHp: previous.currentHp, afterHp: lostAircraft ? 0 : unit.currentHp,
+      status: lostAircraft ? "destroyed" : unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
     };
   });
   return {turnNumber, phaseId, units, battles: splitEngagements(events)};

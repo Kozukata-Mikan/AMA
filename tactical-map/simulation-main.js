@@ -38,7 +38,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon } from "./unit-icon-renderer.js?v=electronic-ballistic-1";
+import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=224";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=visual-support-bridge-1";
@@ -55,7 +55,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-222";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-224";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -133,16 +133,23 @@ let sentTerrain=null;
 function updateTerrainWindow(){
   if(!terrainDialog.open||!store||!terrainFrame.contentWindow?.amaRenderObservation)return;
   const scene=getRenderScene();
-  const ships=scene.instances.filter(u=>u.branch==="navy"&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.shipState?.status!=="sunk").map(u=>({
-    x:u.x,y:u.y,name:u.observationLevel==="shadow"?"未識別艦":u.name,side:u.side,heavy:u.observationLevel!=="shadow"&&u.shipState?.status==="heavy"&&!u.underwater
-  }));
+  const ships=scene.instances.filter(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)).map(u=>{
+    const shadow=u.observationLevel==="shadow";
+    return {
+      x:u.x,y:u.y,z:unitHeight(u,scene.terrain),branch:u.branch,symbol:spatialSymbol(u),
+      heading:shadow?null:u.heading,name:u.name,side:u.side,
+      wreck:!shadow&&u.shipState?.status==="sunk",
+      fire:!shadow&&!!u.observedEffects?.fire,
+      heavy:!shadow&&u.shipState?.status==="heavy"&&!u.underwater
+    };
+  });
   terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name);
   sentTerrain=scene.terrain;
 }
 terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
 $("showTerrain3d").onclick=()=>{
   terrainDialog.showModal();
-  terrainFrame.src="./terrain-3d.html?live";
+  terrainFrame.src="./terrain-3d.html?live&v=224";
 };
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});

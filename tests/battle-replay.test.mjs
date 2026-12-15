@@ -49,3 +49,18 @@ test('journal orders attacks, incoming notifications and real outcomes for each 
  assert.ok(rows.every((e,i)=>!i||e.t>=rows[i-1].t));
  assert.equal(journalEntries([{...events[0],pendingImpact:true}],units,'ally').length,1);
 });
+
+test('identified aircraft removed after settlement retain the crash cue without private data',()=>{
+ const a={...ship('a'),observationLevel:'identified',shipState:{status:'heavy'},observedEffects:{fire:true}};
+ const plane={instanceId:'b',branch:'air',name:'b',observationLevel:'identified',altitude:12,x:1,y:2,side:'enemy',currentHp:1};
+ const before={turn:{number:1,phaseId:'order-3'},instances:[a,plane],groups:[]};
+ const after={...before,instances:[{...a,shipState:{status:'sunk'},observedEffects:{fire:false}}]};
+ const state={instances:[a,{...plane,aircraftState:{status:'destroyed',privateData:'hidden'}}],
+ settlementRuntime:{attackRecords:[{turnNumber:1,phaseId:'order-3',hitReports:[{unitId:'a',targetId:'b',hit:{hitCount:1}}]}]}};
+ const result=buildPhaseReplay(state,before,after);
+ assert.equal(result.units[0].beforeFire,true);
+ assert.equal(result.units[0].status,'sunk');
+ assert.equal(result.units[1].status,'destroyed');
+ assert.equal(result.units[1].altitude,12);
+ assert.ok(!JSON.stringify(result).includes('hidden'));
+});

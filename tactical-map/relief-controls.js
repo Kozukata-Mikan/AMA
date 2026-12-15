@@ -1,7 +1,7 @@
 import {VERTICAL_EXAGGERATIONS,getVerticalExaggeration,setVerticalExaggeration} from './relief-display.js';
 export const RELIEF_PREFERENCE_KEY='ama-display-vertical-exaggeration-v1';
 export function mountReliefControls(container,{onChange=()=>{},canChange=()=>true}={}){
- let initial=5;try{const saved=localStorage.getItem(RELIEF_PREFERENCE_KEY);if(saved!==null&&VERTICAL_EXAGGERATIONS.includes(Number(saved)))initial=Number(saved)}catch{}
+ let initial=2;try{const saved=localStorage.getItem(RELIEF_PREFERENCE_KEY);if(saved!==null&&VERTICAL_EXAGGERATIONS.includes(Number(saved)))initial=Number(saved)}catch{}
  setVerticalExaggeration(initial);
  const label=document.createElement('label');label.className='relief-control';
  const title=document.createElement('span');title.textContent='地形の高さ（表示）';
