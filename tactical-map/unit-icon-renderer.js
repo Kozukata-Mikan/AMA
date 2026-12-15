@@ -338,5 +338,9 @@ export function spatialSymbol(unit) {
     parts[0].fill='none';
     parts.push({d:'M -12 12 L 12 12 '+makeArmyLevelPath(unit.sizeLevel)});
   }
-  return {parts};
+  // Naval paths already encode the hull length. Use a common conversion
+  // for every ship so increasing its size never makes its beam narrower.
+  const mapScale=unit.branch==="navy"&&!unit.projectileState ? 2.8/24 :
+    unit.branch==="air" ? getUnitScale(unit)/6 : undefined;
+  return {parts,mapScale};
 }

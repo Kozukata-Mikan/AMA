@@ -1,3 +1,4 @@
+import {supportLines} from './support-lines.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
 import { createLargeWorld, readWorld, sampleWorld } from "./world.js";
@@ -559,7 +560,7 @@ if (new URLSearchParams(location.search).has("live")) {
       const paragraph = el("apply").previousElementSibling;
       if (paragraph?.tagName === "P") paragraph.hidden = true;
     }
-  let markers,plumes,animation=0,damaged=[];
+  let clearLinks,markers,plumes,animation=0,damaged=[];
   const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
   function animate(ms){
     plumes.begin();
@@ -568,7 +569,7 @@ if (new URLSearchParams(location.search).has("live")) {
     if(damaged.length&&!reduceMotion&&renderer)animation=requestAnimationFrame(animate);
   }
   let initialized = false;
-  window.amaRenderObservation = (source, units, name) => {
+  window.amaRenderObservation = (source, units, name, links=[]) => {
     if (source) {
       if (!initialized) {
         load(readWorld(source), name ?? "演習", false);
@@ -583,7 +584,8 @@ if (new URLSearchParams(location.search).has("live")) {
       }
     }
     cancelAnimationFrame(animation);
-    markers?.dispose();plumes?.dispose();
+    markers?.dispose();plumes?.dispose();clearLinks?.();
+    clearLinks=supportLines(scene,units,links);
     setNames(units);
     damaged=[];
     markers=unitLayer(scene,units);

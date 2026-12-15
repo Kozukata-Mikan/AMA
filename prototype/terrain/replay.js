@@ -1,3 +1,4 @@
+import {blastWaves} from './wave.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
 import * as T from 'three';
@@ -6,6 +7,12 @@ import * as T from 'three';
 export function mountReplay({scene,camera,controls,view,renderer,schedule,units,shots}) {
   const positions=new Map(units.map(u=>[u.id,new T.Vector3(u.x,u.z,u.y)]));
   const bounds=new T.Box3().setFromPoints([...positions.values()]);
+  const centerOf=({x,y,z})=>new T.Vector3(x,z,y);
+  for(const {blast} of shots)if(blast){
+    const c=centerOf(blast.center);
+    bounds.expandByPoint(c.clone().addScalar(blast.radius));
+    bounds.expandByPoint(c.clone().subScalar(blast.radius));
+  }
   const span=Math.max(6,bounds.getSize(new T.Vector3()).length());
   const root=new T.Group();
   scene.add(root);
@@ -30,7 +37,12 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   });
   // A single line buffer for all paths, including submerged paths below the sea plane.
   const curves=shots.map((shot,i)=>{
-    const a=positions.get(shot.actorId),b=positions.get(shot.targetId);
+    const a=positions.get(shot.actorId),b=shot.blast?centerOf(shot.blast.center):positions.get(shot.targetId);
+    if(shot.blast){
+      const tint=new T.Color(0xffcb71),s=span*.018;
+      for(const step of [new T.Vector3(s,0,0),new T.Vector3(0,s,0),new T.Vector3(0,0,s)])
+        segment(b.clone().sub(step),b.clone().add(step),tint);
+    }
     const mid=a.clone().lerp(b,.5);
     const length=Math.max(a.distanceTo(b),span*.04);
     const color=new T.Color(shot.underwater?0x70ecff:shot.kind==='ray'?0xe4acff:0xffd078);
@@ -48,6 +60,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     });
     return {curve,shot,a,b,i};
   });
+  const wave=blastWaves(root,curves,span);
   function geometry(points,colors){
     const geom=new T.BufferGeometry();
     geom.setAttribute('position',new T.Float32BufferAttribute(points,3));
@@ -73,6 +86,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function paint(t){
     const {position,color}=particles.geometry.attributes;
     const flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
+    wave(impact);
     const sink=Math.min(1,impact/.91),motion=sink*sink*(3-2*sink);
     markers.begin(1-motion);fx.begin();
     for(const [index,{label,p,origin,u}] of labels.entries()){

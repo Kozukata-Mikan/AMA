@@ -1,5 +1,6 @@
-import {spatialSymbol} from './unit-icon-renderer.js?v=224';
-import {journalEntries,mountJournal,roundJournal} from './replay-journal.js';
+import {replayShots} from './battle-replay-data.js?v=225';
+import {spatialSymbol} from './unit-icon-renderer.js?v=225';
+import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=225';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1';
@@ -48,7 +49,7 @@ export function mountBattleReplay(store){
       const participants=battle.unitIds.map(id=>saved.units.get(id));
       const entry=button('',()=>play(battle,index));
       entry.className='replay-entry';
-      entry.append(node('strong',participants.map(u=>u.name).join(' ・ ')),node('span',battle.events.length+' 攻撃　'+participants.length+' ユニット　▶ 再生'));
+      entry.append(node('strong',participants.map(u=>u.name).join(' ・ ')),node('span',replayShots(battle.events).length+' 攻撃　'+participants.length+' ユニット　▶ 再生'));
       content.append(entry);
     });
   }
@@ -87,7 +88,10 @@ export function mountBattleReplay(store){
     }
     if(!own.list.childElementCount)own.list.append(node('p','観察側の参加なし'));
     if(!other.list.childElementCount)other.list.append(node('p','相手側の参加なし'));
+    const visual=replayShots(battle.events);
     const positions=[...points.values()];
+    const epicenter=({x,y,z})=>projectMap(x,y,z);
+    for(const {blast} of visual)if(blast)positions.push(epicenter(blast.center));
     const x0=Math.min(...positions.map(p=>p.x)),x1=Math.max(...positions.map(p=>p.x));
     const y0=Math.min(...positions.map(p=>p.y)),y1=Math.max(...positions.map(p=>p.y));
     const span=Math.max(x1-x0,y1-y0,120),padding=span*.3;
@@ -106,14 +110,18 @@ export function mountBattleReplay(store){
       name.textContent=u.name;marker.append(name);map.append(marker);
     }
     const effects=svgNode('g',{'pointer-events':'none'});map.append(effects);
-    const shots=battle.events.map(event=>{
-      const a=points.get(event.actorId),b=points.get(event.targetId),kind=getGuidanceKind(event.guidance)??{id:'direct'};
+    const shots=visual.map(event=>{
+      const a=points.get(event.actorId),b=event.blast?epicenter(event.blast.center):points.get(event.targetId),kind=getGuidanceKind(event.guidance)??{id:'direct'};
       const line=svgNode('path',{fill:'none',stroke:kind.underwater?'#73e7fa':kind.id==='ray'?'#dca5ff':'#ffd98c','stroke-width':2*scale,opacity:.8});
       const dot=svgNode('g');
       if(['radar','computer'].includes(kind.id))dot.append(svgNode('path',{d:'M 7 0 L -5 -3 L -2 0 L -5 3 Z',fill:'#fff6c6'}));
       else if(kind.id==='inertial')dot.append(svgNode('ellipse',{rx:3,ry:6,fill:'#ffe5a1',stroke:'#fff'}));
       else dot.append(svgNode('path',{d:'M -7 0 L 3 0',stroke:kind.underwater?'#d6ffff':'#fff6c6','stroke-width':2}));
-      const burst=svgNode('circle',{cx:b.x,cy:b.y,r:0,fill:'none',stroke:event.hits?'#ffad55':'#9db8c9','stroke-width':2*scale});
+      const burst=svgNode('circle',{cx:b.x,cy:b.y,r:0,fill:'none',stroke:event.blast?'#ffd58c':event.hits?'#ffad55':'#9db8c9','stroke-width':2*scale});
+      if(event.blast) {
+        const mark=svgNode('path',{d:'M -7 0 H 7 M 0 -7 V 7',stroke:'#ffcc74','stroke-width':1.5,transform:'translate('+b.x+' '+b.y+') scale('+scale+')'});
+        effects.append(mark);
+      }
       effects.append(line,dot,burst);
       return {event,a,b,kind,line,dot,burst};
     });
@@ -159,7 +167,7 @@ export function mountBattleReplay(store){
       clearTimeout(timeout);start();
     };
     screen.onerror=start;
-    screen.src=new URL('./terrain-3d.html?replay=224',import.meta.url);
+    screen.src=new URL('./terrain-3d.html?replay=225',import.meta.url);
     center.append(screen);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
@@ -183,7 +191,7 @@ export function mountBattleReplay(store){
         line.setAttribute('opacity',String(kind.id==='ray'?(t<.7?.65+.25*Math.sin(elapsed*.02):0):t<.7?.3:0));
         const angle=Math.atan2(2*(1-flight)*(cy-a.y)+2*flight*(b.y-cy),2*(1-flight)*(cx-a.x)+2*flight*(b.x-cx))*180/Math.PI;
         dot.setAttribute('transform','translate('+x+' '+y+') rotate('+angle+') scale('+scale+')');dot.setAttribute('opacity',String(t<.7&&kind.id!=='ray'?1:0));
-        burst.setAttribute('r',String((s.event.hits?24:12)*scale*impact));
+        burst.setAttribute('r',String(s.event.blast?s.event.blast.radius*Math.sqrt(impact):(s.event.hits?24:12)*scale*impact));
         burst.setAttribute('opacity',String(impact>0&&!s.event.pendingImpact?1-impact:0));
       }
 

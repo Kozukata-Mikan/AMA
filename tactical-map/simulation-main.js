@@ -38,7 +38,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=224";
+import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=225";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=visual-support-bridge-1";
@@ -50,12 +50,12 @@ import {
 import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=electronic-ballistic-1";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay } from "./support-map-display.js?v=visual-support-bridge-1";
+import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=225";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-224";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-225";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -136,20 +136,20 @@ function updateTerrainWindow(){
   const ships=scene.instances.filter(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)).map(u=>{
     const shadow=u.observationLevel==="shadow";
     return {
-      x:u.x,y:u.y,z:unitHeight(u,scene.terrain),branch:u.branch,symbol:spatialSymbol(u),
+      id:u.instanceId,x:u.x,y:u.y,z:unitHeight(u,scene.terrain),branch:u.branch,symbol:spatialSymbol(u),
       heading:shadow?null:u.heading,name:u.name,side:u.side,
       wreck:!shadow&&u.shipState?.status==="sunk",
       fire:!shadow&&!!u.observedEffects?.fire,
       heavy:!shadow&&u.shipState?.status==="heavy"&&!u.underwater
     };
   });
-  terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name);
+  terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name,supportLinks(scene).map(({a,b})=>[a.instanceId,b.instanceId]));
   sentTerrain=scene.terrain;
 }
 terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
 $("showTerrain3d").onclick=()=>{
   terrainDialog.showModal();
-  terrainFrame.src="./terrain-3d.html?live&v=224";
+  terrainFrame.src="./terrain-3d.html?live&v=225";
 };
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});

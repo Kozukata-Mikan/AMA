@@ -48,3 +48,18 @@ test('settled surface change survives reopening and preserves deployment terrain
  const saved=JSON.parse(await restored.exportSaveJSON()).simulation;
  assert.equal(sampleTerrain(saved.initialScene.terrain,150,0).height,before);
 });
+
+test('manual replay keeps the true epicenter, groups outcomes and plays empty ground',async()=>{
+ const {replayShots}=await import('../tactical-map/battle-replay-data.js');
+ for(const x of [50,150]){
+   const {store}=await open(scenario());
+   await fire(store,{kind:'point',x,y:0,z:0});
+   const {replay}=await store.settleAttackPhase(store.getSceneSnapshot().revision);
+   const shots=replayShots(replay.battles.flatMap(b=>b.events));
+   assert.equal(shots.length,1);
+   assert.deepEqual(shots[0].blast.center,{x,y:0,z:0});
+   assert.equal(shots[0].blast.radius,5);
+   assert.ok(!JSON.stringify(replay).includes('unseen-sub'));
+   if(x===150)assert.equal(shots[0].targetId,null);
+ }
+});

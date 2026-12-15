@@ -6,6 +6,12 @@ export function journalEntries(events,units,side){
   const entries=[];
   for(const [i,event] of events.entries()){
     const a=units.get(event.actorId),b=units.get(event.targetId);
+    if(!b&&event.blast){
+      const {x,y,z}=event.blast.center;
+      entries.push({own:a.side===side,t:.02,title:event.weapon,text:a.name+' → X '+x+' / Y '+y+' / Z '+z},
+        {own:a.side===side,t:.7,title:'爆心',text:'確認できた対象なし'});
+      continue;
+    }
     const own=a.side===side,recipient=b.side===side;
     const pair=a.name+' → '+b.name;
     const result=event.hits?'命中 '+event.hits:'未命中';
