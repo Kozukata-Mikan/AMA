@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {source,ship} from './fixtures.mjs';
 import {resetDatabase} from './save-test-environment.mjs';
 import {createSimulation,openSimulation} from '../tactical-map/simulation-store.js';
-import {weapon} from './scenarios/carrier-air-strike.mjs';
+import {weapon,aircraft} from './scenarios/carrier-air-strike.mjs';
 import {ensureArmy,armyHits,nextArmyRound} from '../tactical-map/army-runtime.js';
 import {groundRoute} from '../tactical-map/army-route.js';
 import {applyBrush,sampleTerrain,validateTerrain} from '../tactical-map/terrain-data.js';
@@ -53,7 +53,7 @@ test('army layout, command transfer, morale loss and city recovery',()=>{
 });
 test('distinct symbols, forward sectors and cargo size',()=>{
  assert.equal(new Set(ARMY_TYPES.map(([type])=>armyPath({army:{type}}))).size,12);
- const a=army();a.sizeLevel=4;a.snapshot.maxHp=15;assert.equal(cargoSize(a),60);
+ const a=army();a.sizeLevel=4;a.currentHp=a.snapshot.maxHp=15;assert.equal(cargoSize(a),60);
  assert.throws(()=>readFiringArc(a,{position:'打撃'},{x:1,y:0}));
  readFiringArc(a,{position:'火力支援'},{x:1,y:0});
  readFiringArc(a,{position:'指揮'},{x:0,y:1});
@@ -124,4 +124,69 @@ test('disruption cancels previously queued manual commands before automatic plan
   const result=filterUnreachableAttackCommands(scene,[{unitId:unit.instanceId,id:'queued'}]);
   assert.equal(result.skipped[0].commandId,'queued');
  }
+});
+test('damaged army takes 48 spaces aboard ship and aircraft through save, transfer and drop',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const scene=source(),a=army('troops','ally',1,'assault'),h=ship('ship'),p=ship('plane','ally',5);
+ const t=scene.terrain;h.x=-5;
+ for(let i=0;i<t.heights.length;i++)t.heights[i]=(i%t.cols)<(t.cols-1)/2?-3:3;
+ a.sizeLevel=4;a.currentHp=a.snapshot.maxHp=15;ensureArmy(a);
+ assert.equal(cargoSize(a),60);
+ armyHits(a,[{damage:3}],{turnNumber:1},()=>0);
+ assert.equal(cargoSize(a),48);
+ p.branch='air';p.snapshot=aircraft('plane');p.currentHp=p.snapshot.maxHp;
+ for(const host of [h,p]){
+  host.snapshot.mounts.push({position:host===p?'ポッド':'後部',equipmentId:'hold',count:48});
+  host.snapshot.equipmentSnapshots.push({id:'hold',name:'輸送庫',kind:'support',supportEffect:'transport-hold'});
+ }
+ scene.instances=[a,h,p,army('enemy','enemy',80)];
+ const id=await createSimulation(scene,()=>({valid:true}));
+ let store=await openSimulation(id);
+ await store.beginMovement();await store.resolveMovement();
+ for(let i=0;i<6;i++)await store.settleAttackPhase(store.getSceneSnapshot().revision);
+ const get=id=>store.getSceneSnapshot().instances.find(u=>u.instanceId===id);
+ const run=(operation,hostId)=>store.operateTransport({operation,hostId,unitIds:['troops'],receiverId:'plane'});
+ await run('load','ship');store=await openSimulation(id);
+ assert.equal(get('ship').transportManifest[0].space,48);
+ await run('transfer','ship');store=await openSimulation(id);
+ assert.equal(get('plane').transportManifest[0].space,48);
+ await run('drop','plane');store=await openSimulation(id);
+ assert.equal(get('troops').currentHp,12);assert.equal(get('troops').x,5);
+});
+test('army and naval or air units can exchange orders and settle on a coast',async()=>{
+ for(const domain of ['navy','air'])for(const outgoing of [true,false]){
+  await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+  const scene=source(),t=scene.terrain;
+  for(let i=0;i<t.heights.length;i++)t.heights[i]=(i%t.cols)<(t.cols-1)/2?-3:1;
+  const a=army('ground',outgoing?'ally':'enemy',0),b=ship('other',outgoing?'enemy':'ally',-10);
+  if(domain==='air'){
+   b.branch='air';b.altitude=5;b.snapshot=aircraft('other');b.currentHp=b.snapshot.maxHp;
+  }else{
+   b.snapshot.mounts=[{position:'中部①',equipmentId:'demo',count:1}];
+   b.snapshot.equipmentSnapshots=[weapon('demo',1,1,5)];
+  }
+  const [actor,target]=scene.instances=outgoing?[a,b]:[b,a];
+  const id=await createSimulation(scene,()=>({valid:true})),store=await openSimulation(id);
+  await store.beginMovement();await store.resolveMovement();
+  const group=store.getAttackGroupReport(actor.instanceId).groups[0];
+  await store.saveAttackCommands({unitId:actor.instanceId,assignments:[{groupId:group.groupId,targetId:target.instanceId,attackMethod:actor.branch==='air'?'dive':null}]},store.getSceneSnapshot().revision);
+  await store.settleAttackPhase(store.getSceneSnapshot().revision);
+  const saved=JSON.parse(await store.exportSaveJSON()).simulation;
+  assert.ok(saved.settlementRuntime.attackRecords.flatMap(r=>r.hitReports).some(r=>r.unitId===actor.instanceId&&r.targetId===target.instanceId),domain+' '+outgoing);
+ }
+});
+test('damage releases capacity and rejected transfers keep the original manifest',()=>{
+ const scene=source(),a=army(),h=ship('h'),r=ship('r');
+ a.sizeLevel=4;a.currentHp=a.snapshot.maxHp=15;ensureArmy(a);
+ scene.controls={observationSide:'ally'};scene.turn={phaseId:'special',number:1};
+ for(const host of [h,r]){
+  host.snapshot.mounts=[{equipmentId:'hold',count:host===h?48:47}];
+  host.snapshot.equipmentSnapshots=[{id:'hold',kind:'support',supportEffect:'transport-hold'}];
+ }
+ scene.instances=[a,h,r];
+ const run=operation=>operateTransport(scene,{operation,hostId:'h',unitIds:['a'],receiverId:'r'});
+ assert.throws(()=>run('load'));
+ armyHits(a,[{damage:3}],{turnNumber:1},()=>0);
+ run('load');assert.throws(()=>run('transfer'));assert.equal(a.transportHostId,'h');
+ r.snapshot.mounts[0].count=48;run('transfer');assert.equal(a.transportHostId,'r');
 });

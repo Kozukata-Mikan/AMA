@@ -1766,7 +1766,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
         }
       } else {
         // 普通舰船武器保持现有向下攻击限制。
-        if (relativeHeight < -tolerance && !airborneUnit(actor)) {
+        if (relativeHeight < -tolerance && !airborneUnit(actor) && actor.branch!=="army") {
           issues.push(
             "通常の艦船武器は下方の目標を攻撃できません。"
           );

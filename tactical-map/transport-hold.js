@@ -6,7 +6,7 @@ import {sampleTerrain} from './terrain-data.js';
 export const passiveArmy=u=>u.branch==='army'&&(Boolean(u.transportHostId)||!(u.snapshot?.mounts??[]).some(m=>
  (u.snapshot.equipmentSnapshots??[]).some(e=>e.id===m.equipmentId&&e.kind==='weapon')));
 export const isCargoPort=u=>u?.branch==='building'&&u.snapshot?.building?.kind==='port';
-export const cargoSize=u=>u.snapshot?.army?u.snapshot.maxHp*(u.sizeLevel??u.snapshot.sizeLevel):1;
+export const cargoSize=u=>u.snapshot?.army?u.currentHp*(u.sizeLevel??u.snapshot.sizeLevel):1;
 export const usedSpace=items=>items.reduce((n,item)=>n+(item.space??cargoSize(item)),0);
 export const airborneHost=u=>u.branch==='air'&&u.aircraftState?.mission==='airborne'||u.branch==='navy'&&u.snapshot.naval.kind==='air'&&!['sunk','sinking'].includes(u.shipState?.status);
 export const holdSize=u=>supportCapacity(u,'transport-hold');
