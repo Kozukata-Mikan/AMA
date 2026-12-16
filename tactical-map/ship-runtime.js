@@ -1,3 +1,4 @@
+import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {rangeLabel} from './recon-range.js';
 import {resolveNumericDamage} from './numeric-damage-runtime.js?v=car-return-1';
 import { supportCapacity } from "./support-equipment.js?v=visual-support-bridge-1";
@@ -400,7 +401,7 @@ export function getShipDetailLines(unit, environment) {
   if (unit.observationOwn === false) {
     return [
       `艦種：${profile.type}`,
-      `損傷状態：${SHIP_STATUS_LABELS[unit.shipState?.status] ?? "未確認"}`,
+      `損傷状態：${navalLossLabel(unit)??SHIP_STATUS_LABELS[unit.shipState?.status] ?? "未確認"}`,
       `火災：${unit.observedEffects?.fire ? "あり" : "なし"}`,
       `強度：${profile.strength}`,
       `装甲：${profile.armor || "未登録"}`,
@@ -444,7 +445,7 @@ const equipmentLines = EQUIPMENT_HIT_ITEMS.map(item => {
 
   return [
     `艦種：${profile.type}`,
-    `損傷状態：${SHIP_STATUS_LABELS[state.status]}`,
+    `損傷状態：${navalLossLabel(unit)??SHIP_STATUS_LABELS[state.status]}`,
     `強度：${profile.strength}`,
     `水中攻撃への強度効果：残り${strengthRemaining}回`,
     `慣性攻撃に使用する装甲：${profile.strengthArmor}`,

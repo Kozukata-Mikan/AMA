@@ -1,3 +1,4 @@
+import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {drawCatalogSymbol} from "./catalog-symbols.js?v=visual-support-bridge-1";
 import {drawBuildingIcon,transformBuildingPath} from "./building-runtime.js?v=facility-rules-1";
 import {navalSymbolPath} from "../js/naval-symbols.js?v=naval-formation-2";
@@ -68,7 +69,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
     const order=["normal","moderate","heavy","sinking","lost"];
     const states=members.map(counterState);
     const state=states.every(s=>s==="lost")?"lost":states.filter(s=>s!=="lost").reduce((a,b)=>order.indexOf(a)>order.indexOf(b)?a:b,"normal");
-    const tile=el("div");tile.className="fb-tile "+state+(stack?" stacked":"");tile.title=name+" · "+labels[state];tile.dataset.unitId=u.instanceId;
+    const tile=el("div");tile.className="fb-tile "+state+(stack?" stacked":"");tile.title=name+" · "+(navalLossLabel(u)??labels[state]);tile.dataset.unitId=u.instanceId;
     const btn=el("button");btn.className="fb-face";btn.append(counterIcon(u),el("span",name));
     if(stack)btn.append(el("b","×"+members.length));
     if(state==="lost")btn.append(Object.assign(el("strong","×"),{className:"fb-cross"}));
@@ -140,7 +141,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
     status.textContent="選択 "+selected.size+"　"+(receipt||"地図で選択中の算子をドラッグして一括移動");
     cancel.disabled=scene.turn.phaseId!=="movement"||!selected.size;
     const u=byId.get(focus);detail.hidden=!u;
-    if(u)detail.textContent=[u.name,labels[counterState(u)],"耐性 "+(u.currentHp??"？")+" / "+(u.snapshot?.maxHp??"？"),effects(u),u.aircraftState?.mission,gLabel(u.groupId),Number.isFinite(u.x)?"X "+u.x+"　Y "+u.y:""].filter(Boolean).join("　");
+    if(u)detail.textContent=[u.name,navalLossLabel(u)??labels[counterState(u)],"耐性 "+(u.currentHp??"？")+" / "+(u.snapshot?.maxHp??"？"),effects(u),u.aircraftState?.mission,gLabel(u.groupId),Number.isFinite(u.x)?"X "+u.x+"　Y "+u.y:""].filter(Boolean).join("　");
     function gLabel(id){return groups.get(id)?.name;}
   }
   async function command(delta){

@@ -1,3 +1,4 @@
+import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=225';
 import {spatialSymbol} from './unit-icon-renderer.js?v=225';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=225';
@@ -77,7 +78,7 @@ export function mountBattleReplay(store){
       const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
       points.set(u.instanceId,projectMap(u.x,u.y,height));
       const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
-      spatial.push({branch:u.branch,symbol:spatialSymbol(u),surface:sample.surface,
+      spatial.push({branch:u.branch,navalKind:u.projectileState?undefined:u.snapshot?.naval?.kind,symbol:spatialSymbol(u),surface:sample.surface,
         beforeStatus:u.beforeStatus,status:u.status,beforeFire:u.beforeFire,fire:u.fire,
         id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:colors[u.side]});
       const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];
@@ -167,7 +168,7 @@ export function mountBattleReplay(store){
       clearTimeout(timeout);start();
     };
     screen.onerror=start;
-    screen.src=new URL('./terrain-3d.html?replay=225',import.meta.url);
+    screen.src=new URL('./terrain-3d.html?replay=231',import.meta.url);
     center.append(screen);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
@@ -175,7 +176,7 @@ export function mountBattleReplay(store){
       for(const {u,hp} of cards){
         const value=t>=.75?u.afterHp:u.beforeHp;
         hp.textContent=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
-        if(t>=.75&&u.status)hp.textContent+=' · '+({intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
+        if(t>=.75&&u.status)hp.textContent+=' · '+(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
       }
       journal(t);
       if(viewer){viewer.paint(t);return;}

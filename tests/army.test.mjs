@@ -190,3 +190,16 @@ test('damage releases capacity and rejected transfers keep the original manifest
  run('load');assert.throws(()=>run('transfer'));assert.equal(a.transportHostId,'h');
  r.snapshot.mounts[0].count=48;run('transfer');assert.equal(a.transportHostId,'r');
 });
+
+test('airship may drop assault infantry only in flight',()=>{
+ const scene=source(),a=army('x','ally',1,'assault'),h=ship('h');
+ h.snapshot.naval.kind='air';h.altitude=20;
+ Object.assign(a,{transportHostId:'h',x:null,y:null});ensureArmy(a);
+ scene.instances=[a,h];scene.controls={observationSide:'ally'};scene.turn={phaseId:'special',number:1};
+ scene.terrain.heights.fill(3);
+ const drop=()=>operateTransport(scene,{operation:'drop',hostId:'h',unitIds:['x']});
+ for(const mission of ['landing','parked','ready','launching']){
+  h.airshipBaseState={mission};assert.throws(drop);assert.equal(a.transportHostId,'h');
+ }
+ h.airshipBaseState.mission='airborne';drop();assert.equal(a.x,h.x);assert.equal(a.y,h.y);assert.ok(a.currentHp>0);
+});
