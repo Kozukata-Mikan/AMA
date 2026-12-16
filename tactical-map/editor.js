@@ -1,7 +1,7 @@
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=visual-support-bridge-1';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
-import { navalKind } from "./naval-kind.js?v=catalog-layout-2";
+import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
 import { appendFleetOptions, fleetSideSections } from "./fleet-affiliation.js?v=fleet-cohesion-6";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=fleet-cohesion-6";
 import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
@@ -870,8 +870,8 @@ introSection.append(
       depth.min="0";
     }
     if (unit.branch === "navy" && navalKind(unit)==="air") {
-      altitude = field(form,"空中艦の高度（1以上）",input(unit.altitude ?? 1,"number"));
-      altitude.min="1";
+      altitude = field(form,`空中艦の高度（1～${airshipCeiling(unit)}）`,input(unit.altitude ?? 1,"number"));
+      altitude.min="1";altitude.max=String(airshipCeiling(unit));
     }
 
     if (unit.branch === "air" || unit.branch === "special") {

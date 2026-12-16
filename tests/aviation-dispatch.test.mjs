@@ -64,3 +64,17 @@ test('fresh preparation refills fixed weapons, defensive weapons, loadout and co
  command(s,'prepare',{loadoutId:'B'});groups=p.equipmentState.groups;
  assert.equal(groups[1].remainingAmmo,0);assert.ok(groups[2].consumed);
 });
+
+test('airship carrier launches a squadron above the deck and recovers it within ceiling',()=>{
+ const s=scene({count:3}),host=s.instances[0],planes=s.instances.slice(1);
+ host.snapshot.naval.kind='air';host.snapshot.naval.ceiling=150;host.altitude=100;
+ const runwayId=aviationRunways(host)[0].id;
+ command(s,'stage',{zone:'preparation'});command(s,'prepare');
+ command(s,'stage',{zone:'runway',runwayId});
+ assert.throws(()=>command(s,'takeoff'),/上昇限度/);
+ host.altitude=40;command(s,'takeoff');s.turn.number++;advanceAviationStart(s);
+ assert.ok(planes.every(p=>p.aircraftState.mission==='airborne'&&p.altitude===41));
+ host.altitude=101;assert.throws(()=>command(s,'landing',{runwayId}),/上昇限度/);
+ host.altitude=40;command(s,'landing',{runwayId});s.turn.number++;advanceAviationStart(s);
+ assert.ok(planes.every(p=>p.aircraftState.mission==='parked'&&p.aircraftState.hostId==='host'));
+});

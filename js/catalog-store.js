@@ -271,6 +271,7 @@ function normalizeUnit(value) {
       iconType: normalizeNavalSymbol(naval.iconType),
       ...(naval.kind === undefined || naval.kind === "" ? {} : {kind:normalizeNavalKind(naval.kind)}),
       aswRecon: text(naval.aswRecon ?? "", "対潜偵察"),
+      ...(naval.kind==='air'?{ceiling:number(naval.ceiling??100,'空中艦の上昇限度',{min:1})}:{}),
       submergedSpeedKnots: number(naval.submergedSpeedKnots ?? null,"水中航速",{nullable:true,min:0}),
 
       strength: number(

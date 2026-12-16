@@ -146,3 +146,42 @@ test('deployed net blocks underwater damage and flooding after a confirmed game 
  assert.equal(raw.instances[1].currentHp,10);assert.equal(raw.instances[1].shipState.effects.flooding,null);
  assert.equal(raw.instances[0].equipmentState.groups[0].remainingAmmo,19);
 });
+
+test('airship ceiling applies to placement and movement, with legacy altitude preserved',async()=>{
+ const {navalPlacement,navalLossLabel}=await import('../tactical-map/naval-kind.js');
+ const s=source(),u=ship('a');s.instances=[u];u.snapshot.naval.kind='air';u.snapshot.naval.ceiling=12;u.altitude=13;
+ assert.equal(navalPlacement(u,{inside:true,height:0}).valid,false);
+ u.altitude=5;
+ const {store}=await simulation(s);await store.beginMovement();
+ await assert.rejects(store.planMovement({kind:'unit',id:'a'},5,0,{altitude:13}),/上昇限度/);
+ await store.planMovement({kind:'unit',id:'a'},5,0,{altitude:12});await store.resolveMovement();
+ assert.equal(store.getSceneSnapshot().instances[0].altitude,12);
+ assert.equal(navalLossLabel(u,'sunk'),'墜落');
+ delete u.snapshot.naval.ceiling;u.altitude=140;
+ const old=await simulation(s);assert.equal(old.store.getSceneSnapshot().instances[0].snapshot.naval.ceiling,140);
+ u.snapshot.naval.kind='land';assert.equal(navalLossLabel(u,'sunk'),'損壊');
+ assert.match(navalPlacement(u,{inside:true,kind:'land',surface:3}).note,/高度 3/);
+});
+
+test('airship ceiling catalog round trip and invalid value',()=>{
+ globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const catalog=initializeCatalog([]),u=structuredClone(catalog.units.find(u=>u.branch==='navy'));
+ u.id='airship-test';u.protected=false;Object.assign(u.naval,{kind:'air',ceiling:46});
+ catalog.saveUnit(u);catalog.importJSON(catalog.exportJSON());
+ assert.equal(catalog.units.find(t=>t.id===u.id).naval.ceiling,46);
+ u.naval.ceiling=0;assert.throws(()=>catalog.saveUnit(u),/上昇限度/);
+});
+
+test('coastal land ship can resolve a lower sea-level order like an army unit',async()=>{
+ const s=source(),t=s.terrain;
+ for(let i=0;i<t.heights.length;i++)t.heights[i]=(i%t.cols)<(t.cols-1)/2?-3:1;
+ s.instances[0].snapshot.naval.kind='land';s.instances[1].x=-10;
+ arm(s.instances[0],[gun('demo','平射')]);
+ const {store}=await simulation(s);
+ await store.beginMovement();await store.resolveMovement();
+ const group=store.getAttackGroupReport('a').groups[0];
+ await store.saveAttackCommands({unitId:'a',assignments:[{groupId:group.groupId,targetId:'b'}]},store.getSceneSnapshot().revision);
+ await store.settleAttackPhase(store.getSceneSnapshot().revision);
+ const saved=JSON.parse(await store.exportSaveJSON()).simulation;
+ assert.ok(saved.settlementRuntime.attackRecords.flatMap(r=>r.hitReports).some(r=>r.unitId==='a'&&r.targetId==='b'));
+});

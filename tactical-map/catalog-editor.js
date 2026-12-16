@@ -213,7 +213,7 @@ function catalogFieldSections(fields, category) {
     ["basic", "基本情報", ["name","branch","army.type","defaultSide","naval.kind","faction","naval.type","naval.laidDown","naval.iconType","aircraft.type","protected"]],
     ["hull", "船体・防御", ["sizeLevel","maxHp","army.morale","aircraft.engines","aircraft.crew","aircraft.selfSealingTank","naval.strength","naval.armor"]],
     ["recon", "偵察・探測", ["naval.detection","naval.seaRecon","naval.airRecon","naval.aswRecon"]],
-    ["mobility", "航速・航続", ["naval.speedKnots","naval.submergedSpeedKnots","naval.endurance","aircraft.ceiling","aircraft.maneuverability","aircraft.remoteRange"]],
+    ["mobility", "航速・航続", ["naval.speedKnots","naval.ceiling","naval.submergedSpeedKnots","naval.endurance","aircraft.ceiling","aircraft.maneuverability","aircraft.remoteRange"]],
     ["facility", "施設設定", ["building.kind","building.cityType","building.permanence","building.airportType","building.runways","building.portType"]],
     ["traits", "練度・特殊能力", ["army.training","trainingTraits","aircraft.training","aircraft.acePilotName","aircraft.traits"]]
   ] : [
@@ -1149,6 +1149,12 @@ export function mountCatalogEditor({
       control.closest("label").dataset.field = field.key;
     }
 
+    if(controls.has('naval.ceiling')){
+      const kind=controls.get('naval.kind'),ceiling=controls.get('naval.ceiling');
+      ceiling.min='1';ceiling.placeholder='100';
+      const sync=()=>{ceiling.closest('label').hidden=kind.value!=='air';};
+      kind.addEventListener('change',sync);sync();
+    }
     if(controls.has('aircraft.traits')){
       const traits=controls.get('aircraft.traits'),training=controls.get('aircraft.training'),name=controls.get('aircraft.acePilotName'),boxes=[...traits.querySelectorAll('input[type="checkbox"]')];
       const sync=()=>{const eligible=['elite','ace'].includes(training.value);for(const [i,b]of boxes.entries())if(!eligible||AIR_TRAITS[i][0]==='sifu'&&training.value!=='ace')b.checked=false;const count=boxes.filter(b=>b.checked).length;for(const [i,b]of boxes.entries()){const permitted=eligible&&(AIR_TRAITS[i][0]!=='sifu'||training.value==='ace');b.disabled=!permitted||!b.checked&&count>=3;}name.closest('label').hidden=training.value!=='ace';};

@@ -10,6 +10,20 @@ export function navalKind(unit) {
 export function isSubmerged(unit) {
   return unit.branch === 'navy' && navalKind(unit)==='submarine' && (unit.depth ?? 12)>0;
 }
+export const airshipCeiling = unit => unit.snapshot?.naval?.ceiling ?? 100;
+export function navalLossLabel(unit,status=unit.shipState?.status){
+  const kind=unit.snapshot?.naval?.kind;
+  if(unit.branch!=='navy'||unit.projectileState)return;
+  if(kind==='land')return ({sinking:'損壊寸前',sunk:'損壊'})[status];
+  if(kind==='air'&&status==='sunk')return '墜落';
+}
+// Upgrade legacy snapshots once, before the first edit or movement order.
+export function migrateAirshipCeiling(unit){
+  const naval=unit.snapshot?.naval;
+  if(!unit.projectileState&&unit.branch==='navy'&&naval?.kind==='air'&&naval.ceiling==null)
+    naval.ceiling=Math.max(100,unit.altitude??1);
+  return unit;
+}
 export function normalizeNavalPosition(unit) {
   if (unit.branch !== 'navy') return unit;
   const naval=unit.snapshot.naval;
@@ -29,6 +43,8 @@ export function normalizeNavalPosition(unit) {
   }
   if (kind==='air') {
     unit.altitude ??= 1;
+    const limit=airshipCeiling(unit);
+    if(!unit.projectileState&&(!Number.isFinite(limit)||limit<1||unit.altitude>limit))throw new Error('空中艦の上昇限度（'+limit+'）を確認してください。');
     if (!Number.isFinite(unit.altitude)||unit.altitude<1)throw new Error('空中艦の高度は1以上で指定してください。');
   }
   return unit;
@@ -51,7 +67,7 @@ export function navalHeight(unit, sample) {
 export function navalCanTraverse(unit,sample) {
   if(!sample.inside)return false;
   const kind=navalKind(unit);
-  if(kind==='air')return Number.isFinite(unit.altitude) && unit.altitude>=1 && unit.altitude>sample.height;
+  if(kind==='air')return Number.isFinite(unit.altitude) && unit.altitude>=1 && (unit.projectileState||unit.altitude<=airshipCeiling(unit)) && unit.altitude>sample.height;
   if(kind==='land')return ['land','river','shallow'].includes(sample.kind);
   if(sample.kind==='land')return false;
   if(['river','shallow'].includes(sample.kind))return !isSubmerged(unit) && unit.sizeLevel<=2;
@@ -62,6 +78,6 @@ export function navalPlacement(unit,sample) {
     const copy={...unit,snapshot:{...unit.snapshot,naval:{...unit.snapshot?.naval}}};
     normalizeNavalPosition(copy);
     if(!navalCanTraverse(copy,sample))return {valid:false,reason:'艦船の種類・現在の高度／深度では、この地形に配置できません。'};
-    return {valid:true,height:navalHeight(copy,sample),ground:sample.surface,note:`${NAVAL_KINDS.find(([id])=>id===navalKind(copy))[1]} · ${isSubmerged(copy)?'深度 '+copy.depth:navalKind(copy)==='air'?'高度 '+copy.altitude:'高度 0'}`};
+    return {valid:true,height:navalHeight(copy,sample),ground:sample.surface,note:`${NAVAL_KINDS.find(([id])=>id===navalKind(copy))[1]} · ${isSubmerged(copy)?'深度 '+copy.depth:navalKind(copy)==='air'?'高度 '+copy.altitude:'高度 '+navalHeight(copy,sample)}`};
   }catch(error){return {valid:false,reason:error.message};}
 }

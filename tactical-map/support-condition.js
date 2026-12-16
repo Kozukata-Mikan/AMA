@@ -1,3 +1,4 @@
+import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {EQUIPMENT_HIT_ITEMS} from './equipment-damage-runtime.js?v=visual-support-bridge-1';
 import {positionItemId} from './equipment-item-runtime.js?v=visual-support-bridge-1';
 import {SHIP_STATUS_LABELS} from './ship-runtime.js?v=visual-support-bridge-1';
@@ -10,7 +11,7 @@ export function conditionLabel(unit){
  if(unit.armyState)return ({confused:'混乱',retreat:'撤退',destroyed:'壊滅'})[unit.armyState.status]??(unit.currentHp<unit.snapshot.maxHp?'損傷':'健全');
  const state=unit.shipState?.status??unit.buildingState?.status??unit.aircraftState?.status;
  if(unit.buildingState?.status==='intact')return unit.currentHp<unit.snapshot.maxHp?'損傷':'健全';
- return SHIP_STATUS_LABELS[state]??({rebuilding:'中心再建中',destroyed:'喪失',operational:'行動可能'})[state]??(unit.currentHp<unit.snapshot.maxHp?'損傷':'健全');
+ return navalLossLabel(unit)??SHIP_STATUS_LABELS[state]??({rebuilding:'中心再建中',destroyed:'喪失',operational:'行動可能'})[state]??(unit.currentHp<unit.snapshot.maxHp?'損傷':'健全');
 }
 export function unitNeedsAttention(unit){
  return unit.armyState?.morale<unit.snapshot?.army?.morale || unit.currentHp<unit.snapshot.maxHp || unit.shipState?.effects?.fire || unit.shipState?.effects?.flooding ||

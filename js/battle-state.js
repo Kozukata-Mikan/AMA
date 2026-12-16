@@ -3,7 +3,7 @@ import {aircraftFacilityCompatible} from './aircraft-template.js?v=self-sealing-
 import {supportCapacity} from '../tactical-map/support-equipment.js?v=visual-support-bridge-1';
 import {normalizeAircraftPosition} from '../tactical-map/aircraft-runtime.js?v=electronic-ballistic-1';
 import { normalizeBuildingUnit } from "../tactical-map/building-runtime.js?v=facility-rules-1";
-import { normalizeNavalPosition } from "../tactical-map/naval-kind.js?v=catalog-layout-2";
+import { normalizeNavalPosition, migrateAirshipCeiling } from "../tactical-map/naval-kind.js?v=catalog-layout-2";
 import { normalizeFormationEmblem } from "../tactical-map/flagship-display.js?v=fleet-cohesion-6";
 import {normalizeFormation, formationOffset, formationMembers, formationCenter, validateFormationMembers} from "../tactical-map/formation-layout.js?v=fleet-cohesion-6";
 import { readSave, writeSave, subscribeSaveChanges } from "./save-database.js";
@@ -197,6 +197,7 @@ export async function createBattleStore(units) {
       unitId
     );
 
+    migrateAirshipCeiling({...item,branch:snapshot.branch,snapshot});
     const spatial = normalizeAircraftPosition(normalizeBuildingUnit(normalizeNavalPosition({...item,branch:snapshot.branch,snapshot})));
     const name = requireText(item.name ?? snapshot.name, "ユニット名");
     const side = item.side ?? "ally";

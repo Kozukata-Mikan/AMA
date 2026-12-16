@@ -1,6 +1,6 @@
 import {groundRoute} from './army-route.js';
 import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
-import { navalKind } from "./naval-kind.js?v=catalog-layout-2";
+import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 export function mountSimulationFeatures(store, context) {
   const {
@@ -106,9 +106,10 @@ export function mountSimulationFeatures(store, context) {
     verticalLabel.hidden = !unit || !["air","submarine"].includes(kind);
     vertical.disabled = scene.turn.phaseId!=="movement" || verticalLabel.hidden;
     if (!verticalLabel.hidden) {
-      verticalTitle.textContent = hasAircraftTemplate(unit) ? `航空機の高度（1～${unit.snapshot.aircraft.ceiling}）` : kind==="air" ? "空中艦の高度（1以上）" : "潜深（0＝水面、1以上＝潜航）";
+      verticalTitle.textContent = hasAircraftTemplate(unit) ? `航空機の高度（1～${unit.snapshot.aircraft.ceiling}）` : kind==="air" ? `空中艦の高度（1～${airshipCeiling(unit)}）` : "潜深（0＝水面、1以上＝潜航）";
       const pending=scene.movementPlans?.find(plan=>plan.vertical?.id===unit.instanceId)?.vertical;
       vertical.value=kind==="air" ? pending?.altitude ?? unit.altitude : pending?.depth ?? unit.depth;
+      vertical.max=kind==="air"?String(hasAircraftTemplate(unit)?unit.snapshot.aircraft.ceiling:airshipCeiling(unit)):"";
       vertical.min=kind==="air" ? "1" : "0";
     }
   }

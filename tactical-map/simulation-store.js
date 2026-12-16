@@ -24,7 +24,7 @@ import {ensureBuildingCombatRuntime} from './combat-target-runtime.js?v=visual-s
 import {initializeAviationRuntime,prepareAircraft,launchAircraft,landAircraft,reconcileAviation,operateAirshipBase} from './aviation-operations.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate,aircraftCanAct,ensureAircraftRuntime} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { initializeSupportRuntime, startSupport, endSupport, reconcileSupports } from "./simulation-support.js?v=visual-support-bridge-1";
-import { navalHeight, isSubmerged } from "./naval-kind.js?v=catalog-layout-2";
+import { navalHeight, isSubmerged, migrateAirshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
 import { normalizeFormationEmblem } from "./flagship-display.js?v=fleet-cohesion-6";
 import {readObservedRoundReport, visibleRoundNumbers} from "./simulation-round-report.js?v=visual-support-bridge-1";
 import {copySceneWithSpecialHistory,freezeSpecialHistory} from './special-history-snapshot.js';
@@ -445,6 +445,7 @@ async function readSaved(id, raw) {
     };
   }
 
+  value.instances.forEach(migrateAirshipCeiling);
   initializeCombatRuntime(value);
   initializeProjectiles(value);initializeElectronicRuntime(value);refreshElectronicEffects(value);reconcileVisualSupport(value);
 
@@ -678,6 +679,7 @@ export async function createSimulation(scene, spatialState) {
     view: copy(scene.view)
   };
 
+  value.instances.forEach(migrateAirshipCeiling);
   initializeCombatRuntime(value);
   initializeProjectiles(value);initializeElectronicRuntime(value);refreshElectronicEffects(value);reconcileVisualSupport(value);
   enforceRemoteControl(value);
@@ -1766,7 +1768,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
         }
       } else {
         // 普通舰船武器保持现有向下攻击限制。
-        if (relativeHeight < -tolerance && !airborneUnit(actor) && actor.branch!=="army") {
+        if (relativeHeight < -tolerance && !airborneUnit(actor) && actor.branch!=="army" && !(actor.branch==="navy" && actor.snapshot.naval.kind==="land")) {
           issues.push(
             "通常の艦船武器は下方の目標を攻撃できません。"
           );

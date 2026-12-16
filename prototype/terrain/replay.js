@@ -25,7 +25,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   const scale=span*.013;
   units.forEach(u=>{
     const p=positions.get(u.id);
-    if(u.status==='destroyed'&&u.branch==='air')bounds.expandByPoint(new T.Vector3(p.x,u.surface??0,p.z));
+    if((u.status==='destroyed'&&u.branch==='air')||(u.status==='sunk'&&u.navalKind==='air'))bounds.expandByPoint(new T.Vector3(p.x,u.surface??0,p.z));
     if(p.y!==0) {
       const base=new T.Vector3(p.x,0,p.z);
       segment(p,base,new T.Color(0x7eafbd));bounds.expandByPoint(base);
@@ -94,14 +94,17 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       const status=t<.7?u.beforeStatus:u.status;
       const fire=t<.7?u.beforeFire:u.fire;
       let size=scale,pitch=0,wreck=false;
-      if(status==='sunk'){
+      const crashed=status==='sunk'&&u.navalKind==='air';
+      if(status==='sunk'&&u.navalKind==='land'){
+        wreck=true;
+      }else if(status==='sunk'&&!crashed){
         wreck=sink>=1||u.beforeStatus==='sunk';
         if(!wreck){
           p.y-=motion*scale*5;
           size*=1-motion*.35;
           pitch=-.9*motion;
         }
-      }else if(status==='destroyed'&&u.branch==='air'){
+      }else if(crashed||status==='destroyed'&&u.branch==='air'){
         const ground=u.surface??0;
         const fall=(where,f)=>{
           const a=(u.heading??0)*Math.PI/180;
@@ -118,12 +121,12 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
           fall(point,f);
           fx.puff(point.x,point.y,point.z,scale*(.34+k*.055)*(1-impact),k%2?0x343940:0x515359);
         }
-        if(sink>=1)size=0;
+        if(sink>=1){if(crashed)wreck=true;else size=0;}
       }else if(p.y>=0){
         fx.damage(p,scale,t*6,status==='heavy',fire);
       }
       markers.set(index,p,size,pitch,wreck);
-      label.textContent=u.name+'  ·  '+(wreck?'沈没':!size?'墜落':p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1));
+      label.textContent=u.name+'  ·  '+(wreck?(crashed?'墜落':u.navalKind==='land'?'損壊':'沈没'):!size?'墜落':p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1));
     }
     markers.finish();
     let n=0;
