@@ -90,7 +90,7 @@ export function mountFormationEditor(store, parent) {
         units.length &&
         units.every(
           (unit) =>
-            unit.branch === "navy" &&
+            ["navy","army"].includes(unit.branch) &&
             (unit.observationOwn === undefined || unit.observationOwn),
         )
       );

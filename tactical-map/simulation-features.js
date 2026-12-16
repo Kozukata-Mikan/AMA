@@ -1,3 +1,5 @@
+import {isArmy,armyAvailable,armySpeed,retreatRoutes} from './army-runtime.js';
+import {groundRoute} from './army-route.js';
 import {reconRange} from './recon-range.js';
 import {passiveArmy,transportManifests} from './transport-hold.js';
 import {smokeBlocks,observedVisualSupport,extendSmokeRoutes} from './visual-support.js?v=visual-support-bridge-1';
@@ -80,6 +82,7 @@ function setUnitVertical(unit,value){
 }
 function operational(unit) {
   if (unit.projectileState || !positioned(unit)) return false;
+  if(isArmy(unit))return armyAvailable(unit);
 
   if(unit.airshipBaseState&&unit.airshipBaseState.mission!=='airborne')return false;
   if(unit.branch==='building')return buildingAlive(unit);
@@ -292,10 +295,10 @@ function getNormalObserverVisibility(scene, observer, target, conditions) {
 
   const distance = Math.hypot(observer.x-target.x,observer.y-target.y);
   const submerged=isSubmerged(target);
-  if (submerged && (!["navy","building","air"].includes(observer.branch) || navalGrade(observer,"aswRecon") === null)) return null;
+  if (submerged && (!["navy","building","air","army"].includes(observer.branch) || navalGrade(observer,"aswRecon") === null)) return null;
   if(distance>100){
-    if(!["navy","building","air"].includes(observer.branch) ||
-       !["navy","building","air"].includes(target.branch) || observer.electronicState?.reconDisabled)return null;
+    if(!["navy","building","air","army"].includes(observer.branch) ||
+       !["navy","building","air","army"].includes(target.branch) || observer.electronicState?.reconDisabled)return null;
     const air=airborneUnit(target);
     const detection=target.electronicState?.detectionGradeE?1:navalGrade(target,"detection");
     const recon=observer.electronicState?.seaAirGradeE&&!submerged?1:
@@ -393,7 +396,7 @@ function sideVisibility(scene,side,targetIds){
   };
 
   for (const target of scene.instances) {
-    if(target.transportHostId)continue;
+    if(target.transportHostId||isArmy(target)&&!target.currentHp)continue;
     if(hasAircraftTemplate(target)&&target.aircraftState?.status==='destroyed')continue;
     if (targetIds && !targetIds.has(target.instanceId)) continue;
     if(hasAircraftTemplate(target)&&target.side!==side&&!['airborne','landing'].includes(target.aircraftState?.mission))continue;
@@ -460,6 +463,7 @@ export function updateReconMemory(scene,prior){
     const records=[];
     for(const u of scene.instances){
       if(u.side===side||u.projectileState)continue;
+      if(isArmy(u)&&!u.currentHp&&prior&&prior.instances.some(t=>t.instanceId===u.instanceId&&t.currentHp>0)&&old.get(u.instanceId)?.turn===turn)continue;
       const id=u.instanceId,level=visible.get(id);
       if(level){
         const known=level==='identified';
@@ -521,6 +525,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
 
       if (!observationOwn) {
         // 外方识别只开放可识别资料，不开放内部运行状态。
+        delete observed.armyState;
         delete observed.equipmentState;
         delete observed.trainingState;
         observed.acePilotMarker=unit.aircraftState?.acePilot&&unit.aircraftState.status!=='destroyed'?unit.aircraftState.acePilotName:null;
@@ -753,6 +758,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
 }
 
 export function assertManualControl(scene, members) {
+  if(members.some(u=>isArmy(u)&&!armyAvailable(u)))fail('混乱・撤退・輸送中または壊滅した陸軍は操作できません。');
   if(members.some(u=>u.projectileState))fail("弾道弾の飛行経路は発射時に固定され、手動行動は指定できません。");
   const side = getObservationSide(scene);
 
@@ -824,7 +830,7 @@ function movementMembers(scene, ref, supportPreview=false) {
     fail("移動計画は移動段階でのみ指定できます。");
   }
 
-  if (members.some(unit => unit.branch !== "navy" && !hasAircraftTemplate(unit)) || (ref.kind==='group' && members.some(hasAircraftTemplate) && !scene.groups.find(g=>g.id===ref.id)?.aviationCluster)) {
+  if (members.some(unit => !isArmy(unit)&&unit.branch !== "navy" && !hasAircraftTemplate(unit)) || (ref.kind==='group' && members.some(hasAircraftTemplate) && !scene.groups.find(g=>g.id===ref.id)?.aviationCluster)) {
     fail("この移動処理は艦船専用です。混合軍種の移動は未定義です。");
   }
 
@@ -837,6 +843,7 @@ function movementMembers(scene, ref, supportPreview=false) {
 
 function limitFor(members) {
   return Math.min(...members.map(unit => {
+    if(isArmy(unit))return Math.min(armySpeed(unit),unit.armyState.remainingEndurance);
     if(hasAircraftTemplate(unit))return Math.min(readAircraftProfile(unit).movementLimit,unit.aircraftState.remainingEndurance);
     const profile = readShipProfile(unit);
 
@@ -886,6 +893,10 @@ function validateRoute(scene, unit, to) {
     fail("移動先が地図の範囲外です。");
   }
 
+  if(isArmy(unit)){
+    if(groundRoute(scene.terrain,unit,[unit,to],scene.turn.number)>armySpeed(unit)+EPSILON)fail('地形による移動力の上限を超えています。');
+    return;
+  }
   if(hasAircraftTemplate(unit))return;
   for (const wreck of scene.instances) {
     if (
@@ -1177,7 +1188,7 @@ function createAutonomousMovementPlans(
   const autonomousUnits = planning.instances
     .filter(unit =>
     !unit.projectileState && ["enemy", "neutral"].includes(unit.side) &&
-    !passiveArmy(unit) && unit.branch !== "building" && !hasAircraftTemplate(unit) && (unit.branch === "navy" || !hasSupportEquipment(unit)) &&
+    !isArmy(unit)&&!passiveArmy(unit) && unit.branch !== "building" && !hasAircraftTemplate(unit) && (unit.branch === "navy" || !hasSupportEquipment(unit)) &&
     !excludedIds.has(unit.instanceId)
   )
 
@@ -1770,6 +1781,7 @@ validationScene.controls.enemyAutonomy = false;
           }))
         );
 
+        routes.push(...retreatRoutes(scene));
         ensureRetreatMissions(scene);
         const ramRoutes=martyrRoutes(scene,new Set(routes.map(r=>r.instanceId)));routes.push(...ramRoutes);
         const missionRoutes=flightMissionRoutes(scene,new Set(routes.map(r=>r.instanceId)));
@@ -1783,6 +1795,12 @@ validationScene.controls.enemyAutonomy = false;
         // 航空機の直線移動。空戦・空中衝突規則は後続更新で接続する。
         for(const destination of routes){
           const unit=scene.instances.find(u=>u.instanceId===destination.instanceId);
+          if(isArmy(unit)){
+            const route=destination.route,last=route.at(-1);
+            if(groundRoute(scene.terrain,unit,route,scene.turn.number)>armySpeed(unit)+EPSILON||routeLength(route)>unit.armyState.remainingEndurance+EPSILON)fail('陸軍の経路が移動上限を超えています。');
+            movement.destinations.push({instanceId:unit.instanceId,x:last.x,y:last.y,distance:routeLength(route),route});
+            continue;
+          }
           if(!hasAircraftTemplate(unit))continue;
           const proxy={...unit,branch:'navy',snapshot:{...unit.snapshot,naval:{...unit.snapshot.naval,kind:'air'}}};
           const clipped=clipLandRoute(scene.terrain,proxy,destination.route);
@@ -1809,7 +1827,7 @@ validationScene.controls.enemyAutonomy = false;
               routeHeading(destination.route, unit.heading);
           }
 
-          const movingState=hasAircraftTemplate(unit)?unit.aircraftState:unit.shipState;
+          const movingState=isArmy(unit)?unit.armyState:hasAircraftTemplate(unit)?unit.aircraftState:unit.shipState;
           movingState.remainingEndurance=Math.max(0,movingState.remainingEndurance-destination.distance);
         }
 

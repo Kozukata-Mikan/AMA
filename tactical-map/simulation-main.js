@@ -1,3 +1,4 @@
+import {armyDetails} from './army-runtime.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {drawAttackPlanLines} from "./attack-plan-lines.js";
@@ -40,7 +41,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=225";
+import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=230";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=visual-support-bridge-1";
@@ -52,7 +53,7 @@ import {
 import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=electronic-ballistic-1";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=225";
+import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=230";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
@@ -75,7 +76,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=recon-226";
+} from "./simulation-store.js?v=army-230";
 
 import {
   gridPosition,
@@ -151,7 +152,7 @@ function updateTerrainWindow(){
 terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
 $("showTerrain3d").onclick=()=>{
   terrainDialog.showModal();
-  terrainFrame.src="./terrain-3d.html?live&v=225";
+  terrainFrame.src="./terrain-3d.html?live&v=230";
 };
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
@@ -536,6 +537,7 @@ if (unit.observationLevel === "shadow") {
   }
 
   if(hasAircraftTemplate(unit))$("unitInfo").textContent+="\n\n【航空機性能・状態】\n"+aircraftDetailLines(unit, scene.turn.number).join("\n");
+  if(unit.armyState)$("unitInfo").textContent+="\n\n"+armyDetails(unit).join("\n");
   if (unit.branch === "building") $("unitInfo").textContent += "\n\n" + buildingDetailLines(unit).join("\n");
 
   const combatLines = getOwnCombatDetailLines(

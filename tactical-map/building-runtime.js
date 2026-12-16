@@ -1,5 +1,6 @@
+export const CITY_TYPES=[['town','町'],['metro','大都市'],['fortress','要塞都市']];
 // 建筑只接入资料、部署、侦察与显示；不套用舰船的航行和损管规则。
-export const BUILDING_KINDS = [['airport','飛行場'],['port','港湾']];
+export const BUILDING_KINDS = [['airport','飛行場'],['port','港湾'],['city','都市']];
 export const AIRPORT_DURABILITY = [['temporary','臨時飛行場'],['permanent','恒久飛行場']];
 export const AIRPORT_TYPES = [['runway','滑走路飛行場'],['airship','空中艦基地'],['anchorage','泊地']];
 export const PORT_TYPES = [['trade','貿易港'],['cargo','貨物港'],['supply','補給港']];
@@ -19,7 +20,7 @@ export function normalizeBuilding(value={}) {
   const portType=option(value.portType??'cargo',PORT_TYPES,'港湾区分');
   const runways=value.runways??1;
   if(!Number.isInteger(runways)||runways<1||runways>3)throw new Error('滑走路数は1～3で指定してください。');
-  return {...value,kind,permanence,airportType,portType,runways};
+  return {...value,...(kind==='city'?{cityType:option(value.cityType??'town',CITY_TYPES,'都市形式')}:{}),kind,permanence,airportType,portType,runways};
 }
 export function normalizeBuildingUnit(unit) {
   if(unit.branch!=='building')return unit;
@@ -38,7 +39,7 @@ export function buildingDetailLines(unit) {
   return [
     `施設種別：${label(BUILDING_KINDS,b.kind)}`,
     `施設区分：${label(FACILITY_DURABILITY,b.permanence)}`,
-    ...(b.kind==='airport'?[`形式：${label(AIRPORT_TYPES,b.airportType)}`,...(b.airportType==='runway'?[`滑走路数：${b.runways}`]:[])]:[`港湾区分：${label(PORT_TYPES,b.portType)}`]),
+    ...(b.kind==='city'?['形式：'+label(CITY_TYPES,b.cityType)]:b.kind==='airport'?[`形式：${label(AIRPORT_TYPES,b.airportType)}`,...(b.airportType==='runway'?[`滑走路数：${b.runways}`]:[])]:[`港湾区分：${label(PORT_TYPES,b.portType)}`]),
     '直径：50マス / 高度：地形に追随',
     ...(unit.observationOwn&&unit.buildingState?.slots?[`施設状態：${({intact:'稼働',rebuilding:'中心再建中',destroyed:'破壊'})[unit.buildingState.status]}`,...unit.buildingState.slots.map(s=>`${s.position} / ${s.mountIndex===null?'中心':s.mountIndex+1}：耐性 ${s.hp}／${s.maxHp}${s.effects.fire?' / 火災':''}`)]:[]),
     ...[['装甲','armor'],['強度','strength'],['探測強度','detection'],['対海偵察','seaRecon'],['対空偵察','airRecon'],['対潜偵察','aswRecon']].map(([name,key])=>`${name}：${stats[key] === '' || stats[key] == null ? '未設定' : stats[key]}`)
@@ -52,7 +53,9 @@ export function buildingSymbolParts(value) {
   const add=(role,d,fill='none')=>parts.push({role,d,fill});
   if(b.permanence==='permanent')add('base',ellipse(0,0,22,22));
   add('ring',ellipse(0,0,25,25));
-  if(b.kind==='port') {
+  if(b.kind==='city'){
+    add('city','M -16 12 L -16 -4 L -6 -4 L -6 -15 L 6 -15 L 6 0 L 16 0 L 16 12 Z M -6 -4 L -6 12 M 6 0 L 6 12');
+  }else if(b.kind==='port') {
     // 锚与附加符号构成一组；附加符号不决定港口是否为永久设施。
     const anchor=[ellipse(0,-12,3.5,3.5,20),'M 0 -8.5 L 0 16 M -8 -3 L 8 -3 M -13 5 L -11 11 L -6 15 L 0 17 L 6 15 L 11 11 L 13 5 M -13 5 L -13 10 M -13 5 L -8 7 M 13 5 L 13 10 M 13 5 L 8 7'];
     for(const d of anchor)add('anchor',transformBuildingPath(d,(x,y)=>({x:x*.9-5,y:y})));

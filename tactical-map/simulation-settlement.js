@@ -1,3 +1,4 @@
+import {armyHits,sectionAlive} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
 import {harborNetProtectedUnits} from './support-equipment.js?v=visual-support-bridge-1';
 import {launchProjectiles,dueProjectiles,markProjectileImpacts,initializeProjectiles} from './ballistic-projectiles.js?v=visual-support-bridge-1';
@@ -614,7 +615,7 @@ function trainingModifiers(scene, actor, target, underwaterWeapon ,roundTraitOpt
   let penalties = 0;
 
   const period = getReconConditions(scene.environment).period.id;
-  const naval = actor.branch==='building'?actor.snapshot.naval:readShipProfile(actor);
+  const naval = ['building','army'].includes(actor.branch)?actor.snapshot.naval:readShipProfile(actor);
 
   for (const trait of traits) {
     switch (trait) {
@@ -863,7 +864,7 @@ try {
     }
   } else if (
     (entry.area?to.z<0:target.underwater === true) ||
-    relativeHeight < -EPSILON && !airborneUnit(actor)
+    relativeHeight < -EPSILON && !airborneUnit(actor) && actor.branch!=="army"
   ) {
     ineligible(
       "通常武器は水中・下方の目標を攻撃できません。"
@@ -1129,7 +1130,7 @@ function assertEffectAlgorithms(scene, start, entries) {
         ? "flooding"
         : null;
 
-    if (type === null || target.branch==='building'||hasAircraftTemplate(target)) continue;
+    if (type === null || target.armyState||target.branch==='building'||hasAircraftTemplate(target)) continue;
 
     // 隔离副本上的确定性支持检查，不消耗正式随机数。
     applyShipEffectAcquisition(
@@ -1357,6 +1358,24 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
     }
 
 
+    if(target.armyState){
+      const hits=[];
+      for(const a of attacks)for(let i=0;i<a.hitCount;i++){
+        if(a.rule.kind==='cannon'){
+          const impact=resolveAircraftCannonImpact({penetration:a.entry.profile.penetration,armor:a.entry.profile.guidance==='inertial'?naval.strengthArmor:naval.armor},coinSource);
+          cannonImpacts.push({commandId:a.entry.commandId,impactIndex:i,impact});
+          hits.push({normalCredits:impact.normalCredits,impact});
+        }else if(a.rule.kind!=='equipment'){
+          const damage=resolveNumericDamage({powerRule:a.entry.profile.powerRule,hitCount:1,penetration:a.entry.profile.penetration,armor:naval.armor,inertial:a.entry.profile.guidance==='inertial',strength:naval.strength,strengthRemaining});
+          if(a.rule.underwater)strengthRemaining=damage.strengthRemainingAfter;
+          numericReports.push({commandId:a.entry.commandId,occurrenceIndex:a.entry.occurrenceIndex,damage});
+          hits.push({damage:damage.hpDamage});
+        }else hits.push({damage:1});
+      }
+      const applied=armyHits(target,hits,context);
+      target.armyState.underwaterStrengthUses=naval.strength-strengthRemaining;
+      targetReports.push({version:2,targetId,hpDamage:applied.hpDamage,applied,cannonImpacts,numericReports,equipmentReports:[],cannonSummary:summarizeCannonImpacts(cannonImpacts.map(i=>i.impact),0),sinkingStarted:null});continue;
+    }
     if(target.branch==='building'){targetReports.push(settleBuildingHits(scene,startTarget,target,attacks,context,coinSource));continue;}
 
     for (const attack of attacks) {
@@ -1561,7 +1580,8 @@ for (const attack of attacks) {
  */
 function appendAutonomousAttackCommands(scene) {
   const automaticPas=scene.turn.phaseId==='pas';
-  if (!scene.controls?.enemyAutonomy&&!automaticPas) return;
+  const confused=u=>u.armyState?.disorder==='confused'&&u.currentHp>0&&!u.transportHostId;
+  if (!scene.controls?.enemyAutonomy&&!automaticPas&&!scene.instances.some(confused)) return;
 
   initializeAttackRuntime(scene);
   if(automaticPas)scene.attackRuntime.commands=scene.attackRuntime.commands.filter(c=>{const u=scene.instances.find(u=>u.instanceId===c.unitId),g=u?.equipmentState.groups.find(g=>g.id===c.groupId),e=u?.snapshot.equipmentSnapshots.find(e=>e.id===g?.equipmentId);return !e||!readWeaponProfile(e,g).pasOnly||manualPasEnabled(scene,u.side);});
@@ -1569,7 +1589,7 @@ function appendAutonomousAttackCommands(scene) {
   const start = getAttackPhaseStartScene(scene);
 
   // 不静默删除开启自主行动前保存的外方手动计划。
-  if (!automaticPas && scene.attackRuntime.commands.some(command => {
+  if (scene.controls.enemyAutonomy&&!automaticPas && scene.attackRuntime.commands.some(command => {
     const actor = unitFor(start, command.unitId);
     return actor.side !== "ally";
   })) {
@@ -1602,7 +1622,7 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
   const actors = start.instances
     .filter(unit => !unit.projectileState && !passiveArmy(unit) &&
       (!automaticPas||!manualPasEnabled(scene,unit.side)) &&
-      (!hasAircraftTemplate(unit)||automaticPas&&aircraftCanAct(unit,'defend')&&aircraftMayFly(start,unit)) && (!automaticPas||(unit.snapshot.equipmentSnapshots??[]).some(e=>e.kind==='weapon'&&String(e.maxOrder).toUpperCase()==='PAS')) && (["navy","building"].includes(unit.branch) || automaticPas&&hasAircraftTemplate(unit) || !hasSupportEquipment(unit)) && (automaticPas || unit.side === "enemy" || unit.side === "neutral")
+      (!hasAircraftTemplate(unit)||automaticPas&&aircraftCanAct(unit,'defend')&&aircraftMayFly(start,unit)) && (!automaticPas||(unit.snapshot.equipmentSnapshots??[]).some(e=>e.kind==='weapon'&&String(e.maxOrder).toUpperCase()==='PAS')) && (["army","navy","building"].includes(unit.branch) || automaticPas&&hasAircraftTemplate(unit) || !hasSupportEquipment(unit)) && (automaticPas || confused(unit)||scene.controls.enemyAutonomy&&unit.side!=='ally')
     )
     .sort((a, b) =>
       compareText(a.instanceId, b.instanceId)
@@ -1626,7 +1646,8 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
   // All actors plan from the same phase-start state. Plans do not mutate start.
   const visibilityBySide=new Map();
   for (const actor of actors) {
-    if (!["navy","building"].includes(actor.branch)&&!(automaticPas&&hasAircraftTemplate(actor))) {
+    if(actor.armyState&&(!actor.currentHp||actor.armyState.disorder==='retreat'||confused(actor)&&Math.random()<.5))continue;
+    if (!["army","navy","building"].includes(actor.branch)&&!(automaticPas&&hasAircraftTemplate(actor))) {
       fail("海軍以外の自律攻撃は未接続です。");
     }
 
@@ -1675,6 +1696,7 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
     });
 
     if (!targets.length) continue;
+    if(confused(actor))targets.splice(0,targets.length,targets[Math.floor(Math.random()*targets.length)]);
 
     const targetIds = new Set(
       targets.map(target => target.instanceId)
@@ -1692,6 +1714,7 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
       continue;
       }
 
+      if(actor.armyState&&!sectionAlive(actor,group.position))continue;
       if (group.damaged || group.destroyed || !buildingMountAvailable(actor,group.mountIndex)) continue;
 
       if (
@@ -2093,7 +2116,13 @@ export function filterUnreachableAttackCommands(
     });
   }
 
+  // Discard player orders before generating any automatic confusion actions.
+  const disrupted = new Set(scene.instances.filter(u => u.armyState?.disorder).map(u => u.instanceId));
   for (const command of ordered) {
+    if (disrupted.has(command.unitId)) {
+      skip(command, '混乱・撤退中のため、登録済みの命令を解除しました。');
+      continue;
+    }
     let checked;
     try {
       validateDeferredAttackPlans(

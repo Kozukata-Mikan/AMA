@@ -46,7 +46,7 @@ export function setNavalVertical(unit, value) {
   return normalizeNavalPosition(unit);
 }
 export function navalHeight(unit, sample) {
-  return navalKind(unit)==='air' ? unit.altitude ?? 1 : isSubmerged(unit) ? -(unit.depth ?? 12) : navalKind(unit)==='land' ? sample.surface : 0;
+  return unit.branch==='army'?sample.surface:navalKind(unit)==='air' ? unit.altitude ?? 1 : isSubmerged(unit) ? -(unit.depth ?? 12) : navalKind(unit)==='land' ? sample.surface : 0;
 }
 export function navalCanTraverse(unit,sample) {
   if(!sample.inside)return false;

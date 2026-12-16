@@ -1,3 +1,4 @@
+import {armyDetails} from './army-runtime.js';
 import {indexSupportRoster,filterSupportRoster} from './support-roster.js';
 import {conditionLabel,effectLabel,equipmentStatus,supportCompartments} from './support-condition.js';
 import {SUPPORT_NAMES} from './support-equipment.js?v=visual-support-bridge-1';
@@ -78,7 +79,7 @@ export function mountSupportBoard(store,sections){
  actions.append(el('h3','支援操作'),tabs,actionBody,activeTasks);
  grid.append(fleet,detail,actions);dialog.append(header,stats,grid);document.body.append(dialog);
  let selected='',tab=0,mountedKey=null,unmount=null,visibleCount=80;
- const tabButtons=['救助・損管・補給・防雷網','機雷・気球','電子戦・フレア','発煙・照明','輸送庫'].map((label,i)=>{
+ const tabButtons=['救助・損管・補給・防雷網','機雷・気球','電子戦・フレア','発煙・照明','輸送庫・浮橋・空挺降下'].map((label,i)=>{
   const b=button(label,()=>{tab=i;refresh();});tabs.append(b);return b;
  });
  function renderActions(unit,scene){
@@ -135,6 +136,7 @@ export function mountSupportBoard(store,sections){
    if(unit.shipState?.effects){const block=el('div','','support-effects');effects(block,unit.shipState.effects);condition.append(block);}
    const names=new Map((unit.snapshot.equipmentSnapshots??[]).map(e=>[e.id,e.name]));
    const compartments=supportCompartments(unit);
+   if(unit.armyState)parts.append(el('p',armyDetails(unit).join(' ／ '),'support-wide'));
    if(unit.branch==='navy')parts.append(el('small','耐性・火災・浸水は艦全体、設備の損傷は部位別に表示します。','support-wide'));
    for(const part of compartments)parts.append(partCard(part,names));
    if(!compartments.length)parts.append(el('small','部位別の配置設備なし'));

@@ -9,6 +9,7 @@ export const surfaces = {
   beach: ["砂浜", "#cfbe92"],
   sea: ["海面", "#326079"],
   shallow: ["浅瀬", "#568e99"],
+  road: ["道路", "#e7bc77"],
   river: ["河川", "#6096a2"],
 };
 export const paintable = ["grass", "forest", "rock", "snow", "desert", "beach"];
@@ -51,6 +52,7 @@ export function createSurfaceLayer(t, saved) {
     const height = base.height + delta;
     let surface = cover;
     if (height <= 0) surface = base.kind === "shallow" ? "shallow" : "sea";
+    else if (base.road) surface = "road";
     else if (base.kind === "river") surface = "river";
     else if (!surface)
       surface =

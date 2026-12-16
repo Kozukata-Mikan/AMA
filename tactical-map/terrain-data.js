@@ -228,7 +228,7 @@ export function validateTerrain(value, depth = 0, reuseImmutable = false) {
       const copied={};
       for(const [local,v] of Object.entries(chunk)){
         const i=Number(local), col=cx*TERRAIN_CHUNK_SIZE+i%TERRAIN_CHUNK_SIZE,row=cy*TERRAIN_CHUNK_SIZE+Math.floor(i/TERRAIN_CHUNK_SIZE);
-        if(!Number.isInteger(i)||String(i)!==local||i<0||i>=TERRAIN_CHUNK_SIZE**2||col>=value.cols||row>=value.rows||!Array.isArray(v)||v.length!==3||!Number.isFinite(v[0])||v[0]<-200||v[0]>600||![0,1].includes(v[1])||![0,1].includes(v[2]))throw new Error('地形区画内の頂点が不正です。');
+        if(!Number.isInteger(i)||String(i)!==local||i<0||i>=TERRAIN_CHUNK_SIZE**2||col>=value.cols||row>=value.rows||!Array.isArray(v)||v.length!==3||!Number.isFinite(v[0])||v[0]<-200||v[0]>600||![0,1,4,5].includes(v[1])||![0,1].includes(v[2]))throw new Error('地形区画内の頂点が不正です。');
         copied[local]=v.slice();
       }
       if(Object.keys(copied).length)chunks[key]=copied;
@@ -244,7 +244,7 @@ export function validateTerrain(value, depth = 0, reuseImmutable = false) {
       const index = Number(key);
       if (!Number.isSafeInteger(index) || index < 0 || index >= count || String(index) !== key ||
           !Array.isArray(v) || v.length !== 3 || !Number.isFinite(v[0]) ||
-          v[0] < -200 || v[0] > 600 || ![0, 1].includes(v[1]) || ![0, 1].includes(v[2])) {
+          v[0] < -200 || v[0] > 600 || ![0, 1, 4, 5].includes(v[1]) || ![0, 1].includes(v[2])) {
         throw new Error("精細地形の頂点が範囲外です。");
       }
       vertices[key] = v.slice();
@@ -287,7 +287,7 @@ export function validateTerrain(value, depth = 0, reuseImmutable = false) {
       throw new Error("地形高度は -200～600 の範囲で指定してください。");
     }
 
-    if (river !== 0 && river !== 1) {
+    if (![0,1,4,5].includes(river)) {
       throw new Error("河川マスクの値が不正です。");
     }
         if (shallow !== 0 && shallow !== 1) {
@@ -357,7 +357,8 @@ export function sampleTerrain(terrain, x, y) {
   const nearestCol = Math.min(terrain.cols - 1, Math.round(gx));
   const nearestRow = Math.min(terrain.rows - 1, Math.round(gy));
   const marker = readTerrainVertex(terrain, nearestCol, nearestRow);
-  const river = marker[1] === 1;
+  // Bit 0 is river, bit 2 is road. Both flags can occupy the same vertex.
+  const river = Boolean(marker[1]&1);
   const shallow = marker[2] === 1;
 
   const kind = height <= 0
@@ -369,7 +370,7 @@ export function sampleTerrain(terrain, x, y) {
     inside: true,
     height,
     surface: Math.max(0, height),
-    kind
+    kind,...(height>0&&(marker[1]&4)?{road:true}:{})
   };
 }
 
@@ -424,7 +425,7 @@ export function resizeTerrain(source, settings) {
 
       // 新增范围默认是海洋，不复制旧地图边缘。
       result.heights.push(sample.inside ? sample.height : -20);
-      result.rivers.push(sample.kind === "river" ? 1 : 0);
+      result.rivers.push((sample.kind === "river" ? 1 : 0)+(sample.road?4:0));
       result.shallows.push(sample.kind === "shallow" ? 1 : 0);
     }
   }
@@ -453,7 +454,7 @@ export function applyBrush(terrain, point, brush) {
     "land",
     "sea",
     "river",
-    "eraseRiver",
+    "eraseRiver","road","eraseRoad",
     "shallow",
     "eraseShallow"
   ];
@@ -537,11 +538,17 @@ export function applyBrush(terrain, point, brush) {
 
         case "river":
           // 河流不强制降低到海平面。
-          if (height > 0) vertex[1] = 1;
+          if (height > 0) vertex[1] |= 1;
           break;
 
+        case "road":
+          if(height>0)vertex[1]|=4;
+          break;
+        case "eraseRoad":
+          vertex[1]&=1;
+          break;
         case "eraseRiver":
-          vertex[1] = 0;
+          vertex[1] &= 4;
           break;
 
         case "shallow":

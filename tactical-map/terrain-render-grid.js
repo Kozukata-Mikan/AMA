@@ -41,6 +41,6 @@ export function makeTerrainRenderGrid(terrain, window = terrainRenderWindow(terr
     const vertex = readTerrainVertex(terrain, col, row);
     const z = vertex[0];
     return { ...gridPosition(terrain, col, row), z, col, row,
-      kind: z <= 0 ? vertex[2] ? 'shallow' : 'sea' : vertex[1] ? 'river' : 'land' };
+      road:z>0&&!!(vertex[1]&4),kind: z <= 0 ? vertex[2] ? 'shallow' : 'sea' : (vertex[1]&1) ? 'river' : 'land' };
   }));
 }

@@ -26,7 +26,7 @@ export function createFleetUnitSelector(actor, {label, encodeUnit = id => id,
     const group = model.groups.find(item => item.group.id === fleet.value);
     available = group?.units ?? model.loose;
     actor.replaceChildren(new Option(group && wholeGroups && group.whole
-      ? '編隊全体を操作（単艦も選択可）' : '単艦を選択してください',
+      ? '編隊全体を操作（個別選択可）' : 'ユニットを選択してください',
       group && wholeGroups && group.whole ? encodeGroup(group.group.id) : ''));
     for (const unit of available)
       actor.append(new Option(getFlagshipDisplayName(unit), encodeUnit(unit.instanceId)));
