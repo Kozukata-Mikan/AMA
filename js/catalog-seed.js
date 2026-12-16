@@ -171,9 +171,17 @@ export const BUILDING_FIELDS = [
   {key:'building.permanence',label:'施設区分',type:'airport-durability',definition:'飛行場・港湾ともに臨時／恒久を選択します。恒久施設は二重の円で表示します。'},
   {key:'building.airportType',label:'飛行場形式',type:'airport-type',definition:'滑走路・空中艦・泊地から選択します。'},
   {key:'building.runways',label:'滑走路数（アイコン専用）',type:'runway-count',definition:'1～3本。表示のみ。実際の起降には装備配置の滑走路・カタパルトが必要です。'},
+  {key:'building.cityType',type:'city-type',label:'都市形式',definition:'市内の陸軍は士気回復時に10回復します。'},
   {key:'building.portType',label:'港湾区分',type:'port-type',definition:'貿易港（$）・貨物港（積み荷）・補給港（フック）。施設区分とは独立しています。'}
 ];
-export const AIRCRAFT_FIELDS = [
+const relation={key:'defaultSide',type:'relation',label:'作戦関係',definition:'配置時に変更できます。'};
+export const ARMY_FIELDS=[
+ ...UNIT_FIELDS.filter(f=>!['naval.type','naval.kind','naval.iconType','naval.submergedSpeedKnots','trainingTraits'].includes(f.key)),
+ relation,{key:'army.type',type:'army-type',label:'兵種',definition:'兵種に応じて地図記号と移動条件が変わります。'},
+ {key:'army.morale',type:'number',label:'最大士気',definition:'耐性を1失うごとに−5、攻撃を受けたラウンドに−5。'},
+ {key:'army.training',type:'text',label:'練度',definition:'任意。現在は記録のみ。'}
+];
+export const AIRCRAFT_FIELDS = [relation,
   ...UNIT_FIELDS.filter(field=>['name','branch','faction','sizeLevel','protected','naval.armor','naval.detection','naval.seaRecon','naval.airRecon','naval.aswRecon'].includes(field.key)).map(field=>field.key==='naval.detection'?{...field,label:'探測難度'}:field.key==='naval.armor'?{...field,definition:'艦船と同じ装甲等級を使用します。空戦とPAS対空攻撃では、命中後に装甲・耐性の規則で被害を処理します。'}:field),
   {key:'aircraft.type',label:'種別',type:'aircraft-type',definition:'艦載機・陸上機・水上機・無人機・陸上無人機。起降可能な母艦・施設の区分です。'},
   {key:'aircraft.engines',label:'発動機数 / 最大耐性',type:'number',definition:'発動機数が最大耐性です。耐性0は大破、その後の被攻撃で撃墜。小破・中破はありません。'},
@@ -189,7 +197,7 @@ export const AIRCRAFT_FIELDS = [
   {key:'aircraft.training',label:'練度 / 反応力',type:'air-training',definition:'反応力は見習い0・普通1・精鋭2・エース3。機動判定は見習いが裏1枚、精鋭が表1枚、エースが表2枚を固定（R上限）。恐慌閾値は順に1・2・3・4です。'},
 ];
 const navalCatalogFields = [...UNIT_FIELDS, {key:"naval.laidDown", label:"起工年月日", type:"text", definition:"艦種内の標準順に使用します。YYYY-MM-DD、年のみ、または空欄。"}];
-export const getUnitFields = unit => unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
+export const getUnitFields = unit => unit.branch==='army'?ARMY_FIELDS: unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
 
 export const EQUIPMENT_FIELDS = [
   {

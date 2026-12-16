@@ -76,7 +76,7 @@ export function mountTerrainEditor({
     ["level", "指定標高に近づける"],
     ["land", "陸地を描く"],
     ["sea", "海域を描く"],
-    ["river", "河川を描く"],
+    ["road","道路を描く"],["eraseRoad","道路を消す"],["river", "河川を描く"],
     ["eraseRiver", "河川を消す"],
     ["shallow", "浅海を描く"],
     ["eraseShallow", "浅海を消す"]

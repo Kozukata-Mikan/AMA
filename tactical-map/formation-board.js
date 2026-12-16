@@ -6,7 +6,7 @@ import {FACTION_OPTIONS} from "../js/faction-data.js";
 const svgNS="http://www.w3.org/2000/svg";
 const el=(tag,text="")=>Object.assign(document.createElement(tag),{textContent:text});
 export function counterState(u) {
-  const status=u.shipState?.status ?? u.aircraftState?.status ?? u.buildingState?.status;
+  const status=u.armyState?.status??u.shipState?.status ?? u.aircraftState?.status ?? u.buildingState?.status;
   if (["sunk","destroyed","rebuilding"].includes(status)) return "lost";
   return ["sinking","heavy","moderate"].includes(status)?status:"normal";
 }
@@ -43,7 +43,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
   }
   const side=filter("観察陣営",[["ally","味方"],["enemy","敵"],["neutral","中立"]]);
   const faction=filter("色陣営",[["*","すべて"],...FACTION_OPTIONS]);
-  const kind=filter("種別",[["*","すべて"],["surface","水上艦"],["submarine","水中艦"],["land","陸上艦"],["airship","空中艦"],["air","航空機"],["building","施設"],["special","特殊"]]);
+  const kind=filter("種別",[["*","すべて"],["army","陸軍"],["surface","水上艦"],["submarine","水中艦"],["land","陸上艦"],["airship","空中艦"],["air","航空機"],["building","施設"],["special","特殊"]]);
   const clear=el("button","選択解除"),cancel=el("button","選択分の移動計画を取消");
   bar.append(clear,cancel);body.className="fb-tree";detail.className="fb-detail";
   dialog.append(header,bar,status,detail,body);document.body.append(dialog);

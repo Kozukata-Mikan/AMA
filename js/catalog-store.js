@@ -1,3 +1,4 @@
+import {normalizeArmy,armySections,SECTIONS,RELATIONS} from './army.js';
 import {supportEffectOf} from '../tactical-map/support-equipment.js?v=visual-support-bridge-1';
 import {normalizeAviationComplement} from './equipment-options.js?v=aviation-operations-1';
 import {normalizeAircraft,aircraftMounts,aircraftAirTime,AIRCRAFT_WEAPON_ROLES} from './aircraft-template.js?v=self-sealing-1';
@@ -333,6 +334,11 @@ function normalizeUnit(value) {
   // 此字段由当前装备资料重新生成，不接受导入文件中的旧副本。
   delete result.equipmentSnapshots;
   delete result.aircraftSnapshots;
+  if(value.branch==='army'&&value.army){
+    result.army=normalizeArmy(value.army);
+    armySections(result);
+  }
+  if(['army','air'].includes(value.branch)&&value.defaultSide&&!RELATIONS.some(([v])=>v===value.defaultSide))throw Error('作戦関係が不正です。');
   if(aircraft){
     if(result.mounts.some(m=>!AIRCRAFT_WEAPON_ROLES.some(([,label])=>label===m.position)))throw new Error('航空機の固定装備は主動武器・自衛武器・ポッドで指定してください。');
     aircraftAirTime(result.naval.endurance,result.naval.speedKnots);
@@ -385,6 +391,10 @@ function normalizeCatalog(value) {
     unitIds.add(unit.id);
 
     for(const entry of unit.aviationComplement){if(!['navy','building'].includes(unit.branch)||!aircraftById.has(entry.unitId))throw new Error(`${unit.name}：搭載航空機の図鑑参照が不正です。`);}
+    if(unit.branch==='army'&&unit.army)for(const m of unit.mounts){
+      const k=equipmentById.get(m.equipmentId)?.kind;
+      if(!SECTIONS.includes(m.position)||m.position!=='指揮'&&k!==(m.position==='支援センター'?'support':'weapon'))throw Error(unit.name+'：装備区画が不正です。');
+    }
     for (const mount of aircraftMounts(unit)) {
       if (!equipmentIds.has(mount.equipmentId)) {
         throw new Error(
@@ -471,6 +481,11 @@ export function initializeCatalog(baseUnits) {
     const equipment = data.equipment.some(e => e.id === tank.id) ? data.equipment : [...data.equipment, tank];
     data = normalizeCatalog({...data, supportStationsVersion: 10, equipment});
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+  if(!recoveryError&&data.supportStationsVersion<11){
+    const extra=supportEquipmentSeed().filter(e=>e.supportEffect==='pontoon'&&!data.equipment.some(i=>i.id===e.id));
+    data=normalizeCatalog({...data,equipment:[...data.equipment,...extra],supportStationsVersion:11});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   }
   const units = [];
   const listeners = new Set();
@@ -677,6 +692,9 @@ export function initializeCatalog(baseUnits) {
 
             // 先完整验证，导入失败不改变当前图鉴。
       const next = normalizeCatalog(parsed);
+      if(next.supportStationsVersion<11&&!next.equipment.some(e=>e.supportEffect==='pontoon'||e.id==='eq-support-pontoon')){
+        next.equipment.push(supportEquipmentSeed().find(e=>e.supportEffect==='pontoon'));
+      }
 
       const nextUnits = new Map(
         next.units.map(unit => [unit.id, unit])

@@ -1,3 +1,4 @@
+import {drawRoads} from './roads.js';
 import { projectMap } from './map-display.js?v=day-catalog-pas-1';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -117,6 +118,7 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
   for (const [level, segments] of contours) node('path', {
     d: segments.join(''), fill: 'none', class: level % (interval*3) === 0 ? 'chart-contour chart-contour-major' : 'chart-contour'
   }, fragment);
+  drawRoads(fragment,grid);
   if (rivers.length) node('path', {d:rivers.join(''), fill:'none', class:'chart-river'}, fragment);
   if (coast.length) {
     const d = coast.join('');

@@ -1,12 +1,13 @@
+import {armyHits} from './army-runtime.js';
 import {hasAircraftTemplate,readAircraftProfile,ensureAircraftRuntime,applyAircraftHit} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {readShipProfile,applyShipDamageAttack} from './ship-runtime.js?v=visual-support-bridge-1';
 import {compareArmorGrades} from './armor-runtime.js?v=car-return-1';
 export {ensureBuildingState as ensureBuildingCombatRuntime} from './building-state.js?v=visual-support-bridge-1';
 import {ensureBuildingState,applyBuildingHits,chooseBuildingSlot} from './building-state.js?v=visual-support-bridge-1';
-export function combatTargetState(unit){return hasAircraftTemplate(unit)?unit.aircraftState:unit.branch==='building'?unit.buildingState??{status:unit.currentHp===0?'destroyed':'intact',normalHitRemainder:0,underwaterStrengthUses:0}:unit.shipState;}
+export function combatTargetState(unit){return unit.armyState??( hasAircraftTemplate(unit)?unit.aircraftState:unit.branch==='building'?unit.buildingState??{status:unit.currentHp===0?'destroyed':'intact',normalHitRemainder:0,underwaterStrengthUses:0}:unit.shipState);}
 export function readCombatTargetProfile(unit){
  if(hasAircraftTemplate(unit)){const profile=readAircraftProfile(unit);compareArmorGrades('F',unit.snapshot.naval.armor);return{maxHp:profile.maxHp,strength:0,strengthArmor:'F',armor:unit.snapshot.naval.armor};}
- if(unit.branch!=='building')return readShipProfile(unit);
+ if(!unit.armyState&&unit.branch!=='building')return readShipProfile(unit);
  const n=unit.snapshot.naval??{},strength=n.strength;
  if(!Number.isSafeInteger(strength)||strength<0||strength>7)throw Error(`${unit.name}：建築の強度は0～7で登録してください。`);
  compareArmorGrades('F',n.armor);
@@ -15,6 +16,7 @@ export function readCombatTargetProfile(unit){
 export function applyCombatTargetDamage(unit,event,context){
  if(hasAircraftTemplate(unit)){ensureAircraftRuntime(unit);const beforeHp=unit.currentHp,beforeState=structuredClone(unit.aircraftState);const applications=(event.aircraftApplications??[{hit:event.hitCount>0,durabilityDamage:event.hpDamage}]).map(event=>{const applied=applyAircraftHit(unit,event);if(event.normalHitRemainder!==undefined)unit.aircraftState.normalHitRemainder=event.normalHitRemainder;return{...applied,...(event.commandId?{commandId:event.commandId,occurrenceIndex:event.occurrenceIndex}:{})};});
  const hit=applications.length===1?applications[0]:{targetId:unit.instanceId,before:{currentHp:beforeHp,status:beforeState.status},after:{currentHp:unit.currentHp,status:unit.aircraftState.status},applications};unit.aircraftState.normalHitRemainder=event.normalHitRemainder??unit.aircraftState.normalHitRemainder;return{version:1,targetId:unit.instanceId,attackId:event.attackId,turnNumber:context.turnNumber,phaseId:context.phaseId,beforeHp,afterHp:unit.currentHp,beforeState,afterState:structuredClone(unit.aircraftState),hpDamage:beforeHp-unit.currentHp,hasDamageEffect:event.hasDamageEffect,sinkingStarted:null,aircraftHit:hit};}
+ if(unit.armyState)return armyHits(unit,event.armyHits??[{damage:event.hpDamage}],context);
  if(unit.branch!=='building')return applyShipDamageAttack(unit,event,context);
  ensureBuildingState(unit);const beforeHp=unit.currentHp,beforeState=structuredClone(unit.buildingState);
  const hits=event.buildingHits??[{mountId:chooseBuildingSlot(unit).id,damage:event.hpDamage}];

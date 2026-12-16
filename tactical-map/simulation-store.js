@@ -1,3 +1,4 @@
+import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet} from './fleet-codec.js';
 import {buildPhaseReplay} from "./battle-replay-data.js?v=225";
@@ -35,12 +36,12 @@ import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=day-catalog-pas-1";
 import { ensureShipRuntime } from "./ship-runtime.js?v=visual-support-bridge-1";
-import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=recon-226";
+import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=army-230";
 
 import {initializeRescueState,createRescueFeatures,reconcileActiveRescues} from "./simulation-rescue.js?v=visual-support-bridge-1";
 import { ensureUnitCombatRuntime } from "./equipment-runtime.js?v=visual-support-bridge-1";
 import { readWeaponProfile, readWeaponTargetScope } from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
-import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=recon-226";
+import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=army-230";
 
 import {traceAttackTerrainLine,entersTerrainInterior} from "./attack-terrain-runtime.js";
 
@@ -237,6 +238,7 @@ function initializeCombatRuntime(scene) {
   initializeVisualSupport(scene);
   initializeAirCombat(scene);
   for (const unit of scene.instances) {
+    ensureArmy(unit);
     ensureShipRuntime(unit);
     ensureBuildingCombatRuntime(unit);
     const aircraft=ensureAircraftRuntime(unit);
@@ -1478,6 +1480,8 @@ mountEquipmentRepairPanel(container, rescuerId) {
         }
       } else if(hasAircraftTemplate(unit)){
         if(!(aircraftCanAct(unit,'attack')||manualPasEnabled(state,unit.side)&&aircraftCanAct(unit,'defend'))||!aircraftMayFly(state,unit))unitIssues.push('この航空機は現在攻撃できません。');
+      } else if(isArmy(unit)){
+        if(!armyAvailable(unit))unitIssues.push('行動不能の陸軍です。');
       } else if(unit.branch==='building'){
         if(!buildingAlive(unit))unitIssues.push('中心が停止している建築は攻撃できません。');
       } else {
@@ -1494,6 +1498,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
     : null;
 
         const issues = [...unitIssues];
+        if(isArmy(unit)&&!sectionAlive(unit,group.position))issues.push('区画耐性が0です。');
         if(!buildingMountAvailable(unit,group.mountIndex))issues.push("この装備配置の耐性が0です。");
 
         if (!profile) {
@@ -1644,7 +1649,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
         boundaries.push("同一陣営への攻撃ルールは未接続です。");
       }
 
-      if ((!["navy","building"].includes(actor.branch)&&!hasAircraftTemplate(actor)) || (!["navy","building"].includes(target.branch)&&!hasAircraftTemplate(target))) {
+      if ((!["army","navy","building"].includes(actor.branch)&&!hasAircraftTemplate(actor)) || (!["army","navy","building"].includes(target.branch)&&!hasAircraftTemplate(target))) {
         return {
           revision: state.revision,
           distance3D: null,
@@ -2761,7 +2766,7 @@ if (equipmentPower) {
 
     getRosterLosses() {
       return state.instances.filter(unit => unit.side === getObservationSide(state) &&
-        unit.aircraftState?.status === "destroyed").map(unit => ({...copy(unit),observationOwn:true}));
+        (unit.aircraftState?.status === "destroyed"||unit.armyState?.status==="destroyed")).map(unit => ({...copy(unit),observationOwn:true}));
     },
 
     async transferRosterUnit(id, destination) {

@@ -1,3 +1,4 @@
+import {armyPath,ARMY_TYPES} from '../js/army.js';
 import {getGuidanceKind,getGuidanceLabel} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {AIRCRAFT_TYPES} from '../js/aircraft-template.js?v=self-sealing-1';
 const shape=d=>({tag:'path',d,fill:'currentColor',stroke:'none'});
@@ -17,6 +18,7 @@ const WEAPONS={
 };
 /** Catalog-only vector symbols. Never infer weapon rules from the appearance. */
 export function catalogSymbol(item){
+ if(item?.branch==='army')return {label:ARMY_TYPES.find(([k])=>k===item.army?.type)?.[1]??'歩兵',parts:[{...line(armyPath(item)),transform:'scale(2.5)','stroke-width':1.25}]};
  if(item.branch==='air'){
   const type=item.aircraft?.type??'carrier',parts=[shape(type==='drone'||type==='land-drone'?DRONE:PLANE)];
   if(type==='rotorcraft')return {label:'回転翼機',parts:[line(ROTORCRAFT_PATH)]};

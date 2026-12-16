@@ -15,6 +15,6 @@ export function blastCenter(scene,ref){
 }
 export function blastArea(scene,ref,penetration){
  const {x,y,z}=blastCenter(scene,ref),radius=blastRadius(penetration);
- const memberIds=scene.instances.filter(u=>['navy','building','air'].includes(u.branch)&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.shipState?.status!=='sunk'&&u.aircraftState?.status!=='destroyed'&&(u.branch!=='building'||u.currentHp>0)&&(u.branch!=='air'||['airborne','landing'].includes(u.aircraftState?.mission))).filter(u=>{const p=blastUnitPoint(scene,u);return Math.hypot(p.x-x,p.y-y,p.z-z)<=radius+1e-7;}).map(u=>u.instanceId).sort();
+ const memberIds=scene.instances.filter(u=>(['navy','building','air'].includes(u.branch)||u.armyState&&u.currentHp>0)&&Number.isFinite(u.x)&&Number.isFinite(u.y)&&u.shipState?.status!=='sunk'&&u.aircraftState?.status!=='destroyed'&&(u.branch!=='building'||u.currentHp>0)&&(u.branch!=='air'||['airborne','landing'].includes(u.aircraftState?.mission))).filter(u=>{const p=blastUnitPoint(scene,u);return Math.hypot(p.x-x,p.y-y,p.z-z)<=radius+1e-7;}).map(u=>u.instanceId).sort();
  return{center:{x,y,z},radius,memberIds};
 }

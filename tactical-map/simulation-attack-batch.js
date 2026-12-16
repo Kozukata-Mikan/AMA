@@ -1,3 +1,4 @@
+import {sectionAlive} from './army-runtime.js';
 import {flareBlocks} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {blastArea} from './blast-area.js?v=visual-support-bridge-1';
 import {applyAirDisruption,airDisruptionPenalty} from './air-disruption.js?v=car-return-1';
@@ -362,13 +363,16 @@ function prepareCommand(startScene, command, visibilityBySide) {
 );
 
 
-  if (!["navy","building"].includes(actor.branch)&&!(hasAircraftTemplate(actor))) {
+  if (!["army","navy","building"].includes(actor.branch)&&!(hasAircraftTemplate(actor))) {
     fail("この軍種の正式な攻撃批次処理は未接続です。");
   }
 
     // 同时供正式阶段检查和当前状态预览使用，
   // 因此不把所有错误都描述成“阶段开始时”。
   if(hasAircraftTemplate(actor)&&(!aircraftCanAct(actor,profile.pasOnly&&group.position==='自衛武器'?'defend':'attack')||!aircraftMayFly(startScene,actor)))fail('行動不能の航空機は射撃できません。');
+  if(actor.branch==='army'&&(!actor.currentHp||actor.transportHostId||actor.armyState?.disorder==='retreat'||!sectionAlive(actor,group.position))){
+    const error=Error('陸軍または配置区画が行動不能です。');error.code='ATTACK_WEAPON_UNAVAILABLE';throw error;
+  }
   if(actor.branch==='building'&&(!buildingAlive(actor)||!buildingMountAvailable(actor,group.mountIndex))){const error=new Error('中心または武器配置の耐性が0のため攻撃できません。');error.code='ATTACK_WEAPON_UNAVAILABLE';throw error;}
   if(actor.airshipBaseState&&actor.airshipBaseState.mission!=='airborne')fail('基地作業中の空中艦は攻撃できません。');
   if (["sinking", "sunk"].includes(actor.shipState?.status)) {
@@ -452,7 +456,7 @@ let memberIds;
   const members = memberIds.map(id => findUnit(startScene, id));
 
   // 未接入军种不能当作“不合格成员”静默跳过。
-  if (members.some(unit => !["navy","building"].includes(unit.branch)&&!hasAircraftTemplate(unit))) {
+  if (members.some(unit => !["army","navy","building"].includes(unit.branch)&&!hasAircraftTemplate(unit))) {
     fail("範囲に未対応の軍種が含まれているため、結算できません。");
   }
 
@@ -490,7 +494,7 @@ let memberIds;
       fail("自分自身または同一陣営への攻撃は結算できません。");
     }
 
-        if (singleTarget.aircraftState?.status==='destroyed'||singleTarget.shipState?.status === "sunk" || singleTarget.branch==='building'&&singleTarget.currentHp===0) {
+        if (singleTarget.aircraftState?.status==='destroyed'||singleTarget.shipState?.status === "sunk" || ['army','building'].includes(singleTarget.branch)&&singleTarget.currentHp===0) {
       // 目标已经沉没：本条计划失效，允许筛选层跳过。
       // 不扣弹、不改使用记录，也不自动换目标。
       const error = new Error(

@@ -1,3 +1,4 @@
+import {groundRoute} from './army-route.js';
 import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
@@ -340,7 +341,7 @@ if (!confirm(
 
     const ships = scene.instances.filter(unit =>
       unit.side === currentSide &&
-      (hasAircraftTemplate(unit)?aircraftCanAct(unit,"move"):unit.branch === "navy" &&
+      (hasAircraftTemplate(unit)?aircraftCanAct(unit,"move"):unit.branch==="army"?unit.armyState&&!unit.armyState.disorder&&unit.currentHp>0:unit.branch === "navy" &&
       !["sinking", "sunk"].includes(unit.shipState?.status) &&
       unit.shipState?.rescueTaskId === null)
     );
@@ -435,7 +436,7 @@ if (!movement) {
 
     if (
       scene.turn.phaseId !== "movement" ||
-      (unit?.branch !== "navy" && !hasAircraftTemplate(unit)) ||
+      (!unit?.armyState&&unit?.branch !== "navy" && !hasAircraftTemplate(unit)) ||
       unit.side !== scene.controls.observationSide
     ) return;
 
@@ -456,6 +457,7 @@ if (!movement) {
         batch: roster?.selected.has(unit.instanceId) || movementRef.kind==="group" && info.memberIds.some(id=>roster?.selected.has(id)),
         ref: movementRef,
         followFormationMovement: follow.checked,
+        army:unit.armyState?unit:null,
         limit:info.limit,
         unitX: info.x,
         unitY: info.y,
@@ -495,11 +497,18 @@ if (!movement) {
 
     x.value = (drag.unitX + mapDX).toFixed(6);
     y.value = (drag.unitY + mapDY).toFixed(6);
-    const distance=Math.hypot(mapDX,mapDY);
+    let distance=Math.hypot(mapDX,mapDY),warning='';
+    if(drag.army){
+      const s=store.getSceneSnapshot();
+      try{
+        const end={x:drag.army.x+mapDX,y:drag.army.y+mapDY};
+        distance=groundRoute(s.terrain,drag.army,[drag.army,end],s.turn.number);
+      }catch(e){warning=e.message}
+    }
     route.setAttribute("visibility","visible");
-    for(const [key,value] of Object.entries({x1:drag.startX,y1:drag.startY,x2:point.x,y2:point.y,stroke:distance>drag.limit?"#ff9977":"#74d6eb"}))guide.setAttribute(key,value);
+    for(const [key,value] of Object.entries({x1:drag.startX,y1:drag.startY,x2:point.x,y2:point.y,stroke:warning||distance>drag.limit?"#ff9977":"#74d6eb"}))guide.setAttribute(key,value);
     cost.setAttribute("x",point.x+9);cost.setAttribute("y",point.y-9);
-    cost.textContent="移動力 "+distance.toFixed(1)+" / "+drag.limit+" 格　"+(distance*.4/1.852).toFixed(1)+" kt";
+    cost.textContent=warning||"移動力 "+distance.toFixed(1)+" / "+drag.limit+" 格　"+(distance*.4/1.852).toFixed(1)+" kt";
 
     event.preventDefault();
     event.stopImmediatePropagation();

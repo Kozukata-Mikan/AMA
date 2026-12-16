@@ -85,6 +85,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     // terminal flag of an already identified participant, never its hidden state.
     const lostAircraft=unit.branch==='air' && previous.observationLevel==='identified' &&
       unit.observationLevel==='identified' && raw.get(id)?.aircraftState?.status==='destroyed';
+    const lostArmy=unit.branch==='army'&&previous.observationLevel==='identified'&&raw.get(id)?.armyState?.status==='destroyed';
     const names = [], seen = new Set();
     let group = formations.get(unit.groupId);
     while (group && !seen.has(group.id)) {
@@ -98,10 +99,10 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
       beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,
       underwater: previous.underwater, snapshot: {
-        naval: unit.snapshot?.naval, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
+        naval: unit.snapshot?.naval, army:unit.snapshot?.army, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },
-      beforeHp: previous.currentHp, afterHp: lostAircraft ? 0 : unit.currentHp,
-      status: lostAircraft ? "destroyed" : unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
+      beforeHp: previous.currentHp, afterHp: lostAircraft||lostArmy ? 0 : unit.currentHp,
+      status: lostAircraft||lostArmy ? "destroyed" : unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
     };
   });
   return {turnNumber, phaseId, units, battles: splitEngagements(events)};

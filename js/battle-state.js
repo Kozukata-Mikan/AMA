@@ -673,7 +673,7 @@ export async function createBattleStore(units) {
       name: options.name ?? base.name,
       candidateName: options.name ?? base.name,
       groupId: options.groupId ?? null,
-      side: options.side ?? "ally",
+      side: options.side ?? base.defaultSide ?? "ally",
 
       faction: normalizeFaction(
         options.faction ?? base.faction ?? ""

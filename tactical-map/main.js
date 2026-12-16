@@ -1,3 +1,5 @@
+import {drawRoads} from './roads.js';
+import {armyPath} from '../js/army.js';
 import {mountAssemblyBoard} from "./assembly-board.js";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
@@ -381,6 +383,7 @@ function drawTerrain(force = true) {
 
   drawWaterMask("shallow", "shallow-surface");
   drawWaterMask("river", "river-surface");
+  drawRoads(layers.terrain,grid);
 
   const contours = new Map();
   for (let row = 0; row < grid.length - 1; row++) {
@@ -569,7 +572,7 @@ function getUnitIconPath(unit) {
       return makeAirPath(unit.sizeLevel);
 
     case "army":
-      return makeArmyPath();
+      return armyPath(unit);
 
     case "special":
     default:
@@ -666,7 +669,7 @@ function makeProjectedCenterDot(unit) {
 
 function drawUnitIcon(unit, parent) {
   if (unit.branch === "building") return drawBuildingIcon(unit,parent,path=>projectIconPath(unit,path));
-  const filled = unit.filled === true;
+  const filled = unit.branch!=='army'&&unit.filled === true;
   const underwater =
     unit.branch === "navy" && unit.underwater === true;
 
@@ -684,28 +687,7 @@ function drawUnitIcon(unit, parent) {
     class: "unit-symbol"
   }, icon);
 
-  if (unit.branch === "army") {
-    // 方框尾部：单独绘制为虚线。
-    createSVG("path", {
-      d: projectIconPath(
-        unit,
-        "M -12 12 L 12 12"
-      ),
-      class: "army-rear"
-    }, icon);
-
-    // 内部等级标记：无、Ⅰ、Ⅱ、Ⅲ、Ⅴ。
-    const levelPath = makeArmyLevelPath(unit.sizeLevel);
-
-    if (levelPath) {
-      createSVG("path", {
-        d: projectIconPath(unit, levelPath),
-        class: "army-level-mark"
-      }, icon);
-    }
-  }
-
-  if (!filled) {
+  if (!filled&&unit.branch!=='army') {
     createSVG("path", {
       d: makeProjectedCenterDot(unit),
       class: "unit-center-dot"
@@ -773,7 +755,7 @@ function getUnitSpatialState(unit) {
       case "navy": return navalPlacement(unit,sample);
 
       case "army":
-      if (sample.kind !== "land") {
+      if (sample.kind !== "land"&&!(sample.road&&sample.kind==='river')&&!(unit.snapshot?.army?.type==='marine'&&['river','shallow'].includes(sample.kind))) {
         const waterName = {
           sea: "海域",
           river: "河川",

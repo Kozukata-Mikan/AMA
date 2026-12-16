@@ -26,7 +26,9 @@ function groupFor(unit, id) {
   return group;
 }
 
+const armyHalf=p=>p==='火力支援'?90:['打撃','防空'].includes(p)?60:180;
 function positionKind(value,branch) {
+  if(branch==='army')return armyHalf(value)===180?'middle':'front';
   if(branch==='air'&&['主動武器','自衛武器','掛載'].includes(value))return 'middle';
   if(branch==='building'&&['露天','地下','中心'].includes(value))return 'middle';
   const key = String(value ?? "")
@@ -136,7 +138,7 @@ export function readFiringArc(actor, group, target) {
   const bowAngle = Math.abs(relativeDegrees);
   const sternAngle = 180 - bowAngle;
 
-  const allowed =
+  const allowed = actor.branch==="army"?bowAngle<=armyHalf(group.position)+EPSILON:
     kind === "middle" ||
     kind === "sides" ||
     (kind === "front" && bowAngle <= 120 + EPSILON) ||
@@ -336,6 +338,7 @@ export function assertBroadsideQuotas(
 
 export function firingArcDefinition(actor,position){
  const kind=actor.branch==='air'?'middle':positionKind(position,actor.branch);
+ if(actor.branch==='army')return {kind,center:0,half:armyHalf(position)};
  return {kind,center:kind==='rear'||kind==='tail'?180:0,half:kind==='front'||kind==='rear'?120:kind==='tail'?90:180};
 }
 
