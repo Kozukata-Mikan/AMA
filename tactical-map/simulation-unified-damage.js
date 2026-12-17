@@ -1,3 +1,4 @@
+import {impactSections,numericSections} from './ship-sections.js';
 import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
 import {
   ensureShipRuntime,
@@ -352,7 +353,7 @@ function prepareTarget(startUnit, attacks) {
       ) {
         acquisitions.push({
           attackId: attack.attackId,
-          type: "fire",
+          position: impact.position?.id, type: "fire",
           hitIndex: index
         });
       }
@@ -375,6 +376,14 @@ function prepareTarget(startUnit, attacks) {
     }
   }
 
+  const sectionHits=impactSections(cannonImpacts);
+  for(const report of numericReports){
+    const local=numericSections(report,[],report.attackId);
+    sectionHits.push(...local);
+    if(report.kind==='underwater')for(const req of acquisitions){
+      if(req.attackId===report.attackId)req.position=local[req.hitIndex].id;
+    }
+  }
   acquisitions.sort(
     (a, b) =>
       compareText(a.attackId, b.attackId) ||
@@ -386,7 +395,7 @@ function prepareTarget(startUnit, attacks) {
     targetId: checked.instanceId,
     attackIds: attacks.map(attack => attack.attackId),
     beforeHp: checked.currentHp,
-    beforeShipState: copy(checked.shipState),
+    sectionHits, beforeShipState: copy(checked.shipState),
     hpDamage,
     hasDamageEffect,
     normalHitRemainder: cannon.normalHitRemainder,
@@ -522,7 +531,7 @@ export function applyUnifiedDamageStep(
       {
         attackId: `${batchId}:${prepared.targetId}`,
         kind: "cannon",
-        hpDamage: prepared.hpDamage,
+        sectionHits:prepared.sectionHits, hpDamage: prepared.hpDamage,
         hasDamageEffect: prepared.hasDamageEffect,
         normalHitRemainder: prepared.normalHitRemainder
       },
@@ -563,7 +572,7 @@ export function applyUnifiedDamageStep(
         unit,
         {
           attackId: request.attackId,
-          type: request.type
+          position:request.position, type: request.type
         },
         context,
         coinSource
