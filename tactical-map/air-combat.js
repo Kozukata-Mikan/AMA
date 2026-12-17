@@ -1,3 +1,4 @@
+import {specialDuel} from '../js/special.js';
 import {flareBlocks} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {spottingBonus} from './support-effects.js?v=visual-support-bridge-1';
 import {airDisruptionPenalty} from './air-disruption.js?v=car-return-1';
@@ -23,11 +24,19 @@ export function maneuverDice(aircraft){const match=String(aircraft?.maneuverabil
 export function splitAirSquadrons(planes,coin=randomCoin){const shuffled=shuffle(planes,coin),count=Math.floor(shuffled.length/3),squads=[];for(let i=0;i<count;i++)squads.push(shuffled.slice(i*3,i*3+3));for(const plane of shuffled.slice(count*3))squads.push([plane]);return squads;}
 export function buildAirEngagements(left,right,coin=randomCoin){const a=splitAirSquadrons(left,coin),b=splitAirSquadrons(right,coin),edges=new Map();if(!a.length||!b.length)return{squads:[a,b],edges:[]};for(let i=0;i<a.length;i++){const j=indexOfRandom(b.length,coin);edges.set(`${i}:${j}`,{left:i,right:j});}for(let j=0;j<b.length;j++){const i=indexOfRandom(a.length,coin);edges.set(`${i}:${j}`,{left:i,right:j});}return{squads:[a,b],edges:shuffle([...edges.values()],coin)};}
 export function initializeAirCombat(scene){scene.airCombatRuntime??={version:1,commands:[],records:[]};const r=scene.airCombatRuntime;if(r.version!==1||!Array.isArray(r.commands)||!Array.isArray(r.records))fail('空戦の保存形式が不正です。');const ids=new Set();for(const c of r.commands){if(typeof c.id!=='string'||ids.has(c.id)||!Number.isSafeInteger(c.turnNumber)||c.turnNumber<1||!/^order-[1-5]$/.test(c.phaseId)||!Array.isArray(c.actorIds)||!Array.isArray(c.targetIds)||!c.actorIds.length||!c.targetIds.length||new Set(c.actorIds).size!==c.actorIds.length||new Set(c.targetIds).size!==c.targetIds.length)fail('空戦計画の保存状態が不正です。');ids.add(c.id);}return r;}
-function planesFor(scene,ids){if(!Array.isArray(ids)||!ids.length||ids.length>27||new Set(ids).size!==ids.length)fail('機体は重複なく1～27機で指定してください。');const map=new Map(scene.instances.map(u=>[u.instanceId,u]));return ids.map(id=>{const p=map.get(id);if(!hasAircraftTemplate(p))fail('航空機テンプレートのある機体を指定してください。');return p;});}
+import {applyShipDamageAttack} from './ship-runtime.js';
+// A transient duel view shares weapon groups but never writes aircraft state
+// into a ship save. Status is live so a second encounter sees previous hits.
+function duelView(p){
+ if(!specialDuel(p))return p;
+ return {...p,snapshot:{...p.snapshot,aircraft:{maneuverability:p.snapshot.special.maneuverability,training:'regular'}},
+  aircraftState:{mission:'airborne',get status(){return ['sinking','sunk'].includes(p.shipState.status)?'destroyed':p.shipState.status==='heavy'?'heavy':'operational';}}};
+}
+function planesFor(scene,ids){if(!Array.isArray(ids)||!ids.length||ids.length>27||new Set(ids).size!==ids.length)fail('機体は重複なく1～27機で指定してください。');const map=new Map(scene.instances.map(u=>[u.instanceId,u]));return ids.map(id=>{const p=map.get(id);if(specialDuel(p))return duelView(p);if(!hasAircraftTemplate(p))fail('航空機テンプレートのある機体を指定してください。');return p;});}
 function weaponGroups(plane,role,phase){const eq=new Map(plane.snapshot.equipmentSnapshots.map(e=>[e.id,e]));return plane.equipmentState.groups.filter(g=>g.position===role&&!g.damaged&&!g.destroyed&&g.remainingAmmo!==0).map(g=>({g,e:eq.get(g.equipmentId),p:readWeaponProfile(eq.get(g.equipmentId),g)})).filter(w=>w.p.kind==='weapon'&&!w.p.pasOnly&&Number(phase.slice(-1))<=w.p.maxOrder);}
 function validateBattle(scene,c,{manual=false}={}){
  const actors=planesFor(scene,c.actorIds),targets=planesFor(scene,c.targetIds),side=actors[0].side;
- if(actors.some(p=>p.side!==side||!aircraftCanAct(p,'attack')||!aircraftMayFly(scene,p))||targets.some(p=>p.side===side||p.aircraftState.mission!=='airborne'||p.aircraftState.status==='destroyed'))fail('空戦には行動可能な自陣営の航空機と飛行中の敵航空機が必要です。');
+ if(actors.some(p=>p.side!==side||(specialDuel(p)?p.aircraftState.status!=='operational':!aircraftCanAct(p,'attack')||!aircraftMayFly(scene,p)))||targets.some(p=>p.side===side||p.aircraftState.mission!=='airborne'||p.aircraftState.status==='destroyed'))fail('空戦には行動可能な自陣営の航空機と飛行中の敵航空機が必要です。');
  const visibility=getVisibility({...scene,controls:{...scene.controls,observationSide:side,enemyAutonomy:false}},new Set(c.targetIds));if(targets.some(p=>visibility.get(p.instanceId)!=='identified'))fail('空戦目標は自陣営で識別済みの機体だけを選択してください。');
  for(const p of [...actors,...targets]){maneuverDice(p.snapshot.aircraft);airTrainingRule(p).reaction;readArmorGrade(p.snapshot.naval.armor);for(const role of ['主動武器','自衛武器'])for(const w of weaponGroups(p,role,scene.turn.phaseId)){if(w.p.issues.length)fail(`${p.name} / ${w.p.label}：${w.p.issues.join(' / ')}`);const rule=parseDamageRule(w.e);if(w.p.guidance==='inertial')fail('航空機の固有強度による慣性防御は未定義です。航空機への慣性武器は後続規則が必要です。');if(w.p.large||rule.kind==='equipment'||rule.underwater)fail('この武器の航空機への専用被害規則は未接続です。通常数字威力・艦砲威力を使用してください。');if(rule.kind==='cannon')compareArmorGrades(w.p.penetration,p.snapshot.naval.armor);}}
  if(manual&&side!==(scene.controls.enemyAutonomy?'ally':scene.controls.observationSide))fail('操作中の陣営の航空機を指定してください。');
@@ -61,7 +70,13 @@ function fireWeapons(scene,shooters,opponents,role,coin){
  }return{shots,applications};
 }
 function applyFire(scene,fire){
- const applications=[];for(const hit of fire.applications){const p=scene.instances.find(p=>p.instanceId===hit.targetId),s=ensureAircraftRuntime(p),credits=(s.normalHitRemainder??0)+hit.normalCredits;const result=applyAircraftHit(p,{hit:hit.hit,durabilityDamage:hit.damage+Math.floor(credits/3)});s.normalHitRemainder=credits%3;applications.push(result);}return applications;
+ const applications=[];for(const hit of fire.applications){const p=scene.instances.find(p=>p.instanceId===hit.targetId);
+ if(p.snapshot.special){
+  const credits=p.shipState.normalHitRemainder+hit.normalCredits;
+  const result=applyShipDamageAttack(p,{attackId:crypto.randomUUID(),kind:'batch',hpDamage:hit.damage+Math.floor(credits/3),normalHitRemainder:credits%3,hasDamageEffect:!!(hit.damage||hit.normalCredits)}, {turnNumber:scene.turn.number,phaseId:scene.turn.phaseId});
+  applications.push(result);continue;
+ }
+ const s=ensureAircraftRuntime(p),credits=(s.normalHitRemainder??0)+hit.normalCredits;const result=applyAircraftHit(p,{hit:hit.hit,durabilityDamage:hit.damage+Math.floor(credits/3)});s.normalHitRemainder=credits%3;applications.push(result);}return applications;
 }
 function hiddenFrom(scene,squad,opponents,views){if(!squad.length||!opponents.length)return false;const view=views.get(opponents[0].side);return squad.every(p=>!view.get(p.instanceId));}
 export function resolveAirCombat(scene,coin=randomCoin,{prevalidated=false}={}){

@@ -7,7 +7,7 @@ import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-brid
 import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1';
 import {projectMap} from './map-display.js?v=day-catalog-pas-1';
 import {sampleTerrain} from './terrain-data.js';
-import {navalHeight} from './naval-kind.js?v=catalog-layout-2';
+import {navalHeight,navalKind} from './naval-kind.js?v=catalog-layout-2';
 
 const ns='http://www.w3.org/2000/svg';
 const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
@@ -78,7 +78,7 @@ export function mountBattleReplay(store){
       const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
       points.set(u.instanceId,projectMap(u.x,u.y,height));
       const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
-      spatial.push({branch:u.branch,navalKind:u.projectileState?undefined:u.snapshot?.naval?.kind,symbol:spatialSymbol(u),surface:sample.surface,
+      spatial.push({branch:u.branch,navalKind:u.projectileState||u.branch!=="navy"?undefined:navalKind(u),symbol:spatialSymbol(u),surface:sample.surface,
         beforeStatus:u.beforeStatus,status:u.status,beforeFire:u.beforeFire,fire:u.fire,
         id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:colors[u.side]});
       const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];

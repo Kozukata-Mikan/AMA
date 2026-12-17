@@ -99,7 +99,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
       beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,
       underwater: previous.underwater, snapshot: {
-        naval: unit.snapshot?.naval, army:unit.snapshot?.army, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
+        naval: unit.snapshot?.naval, special:unit.snapshot?.special, army:unit.snapshot?.army, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },
       beforeHp: previous.currentHp, afterHp: lostAircraft||lostArmy ? 0 : unit.currentHp,
       status: lostAircraft||lostArmy ? "destroyed" : unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status

@@ -28,6 +28,7 @@ function groupFor(unit, id) {
 
 const armyHalf=p=>p==='火力支援'?90:['打撃','防空'].includes(p)?60:180;
 function positionKind(value,branch) {
+  if(['主動武器','自衛武器','ポッド'].includes(value))return 'middle';
   if(branch==='army')return armyHalf(value)===180?'middle':'front';
   if(branch==='air'&&['主動武器','自衛武器','掛載'].includes(value))return 'middle';
   if(branch==='building'&&['露天','地下','中心'].includes(value))return 'middle';

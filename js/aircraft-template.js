@@ -77,7 +77,7 @@ export function aircraftFacilityCompatible(type,host) {
   if(!AIRCRAFT_TYPES.some(([id])=>id===type))return false;
   const branch=host.branch??host.snapshot?.branch,b=host.building??host.snapshot?.building;
   const water=type==='seaplane',land=['land','land-drone'].includes(type);
-  if(branch==='navy')return !land;
+  if(branch==='navy'||branch==='special')return !land;
   if(branch!=='building'||b?.kind!=='airport')return false;
   return water?b.airportType==='anchorage':b.airportType==='runway';
 }

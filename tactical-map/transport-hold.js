@@ -8,7 +8,7 @@ export const passiveArmy=u=>u.branch==='army'&&(Boolean(u.transportHostId)||!(u.
 export const isCargoPort=u=>u?.branch==='building'&&u.snapshot?.building?.kind==='port';
 export const cargoSize=u=>u.snapshot?.army?u.currentHp*(u.sizeLevel??u.snapshot.sizeLevel):1;
 export const usedSpace=items=>items.reduce((n,item)=>n+(item.space??cargoSize(item)),0);
-export const airborneHost=u=>u.branch==='air'&&u.aircraftState?.mission==='airborne'||u.branch==='navy'&&u.snapshot.naval.kind==='air'&&(!u.airshipBaseState||u.airshipBaseState.mission==='airborne')&&!['sunk','sinking'].includes(u.shipState?.status);
+export const airborneHost=u=>u.branch==='air'&&u.aircraftState?.mission==='airborne'||u.branch==='navy'&&(u.snapshot.special?u.altitude>0:u.snapshot.naval.kind==='air')&&(!u.airshipBaseState||u.airshipBaseState.mission==='airborne')&&!['sunk','sinking'].includes(u.shipState?.status);
 export const holdSize=u=>supportCapacity(u,'transport-hold');
 function available(u){
  if(!u||u.transportHostId||!Number.isFinite(u.x)||!Number.isFinite(u.y)||u.projectileState)return false;

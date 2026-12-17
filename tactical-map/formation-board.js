@@ -90,7 +90,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
     side.value=current;side.disabled=scene.controls.enemyAutonomy;
     const all=scene.instances.concat(store.getRosterLosses()),byId=new Map(all.map(u=>[u.instanceId,u]));
     const units=all.filter(u=>{
-      let k=u.branch==="navy"?u.snapshot?.naval?.kind??"surface":u.branch;
+      let k=u.snapshot?.special?"special":u.branch==="navy"?u.snapshot?.naval?.kind??"surface":u.branch;
       if(u.branch==="navy"&&k==="air")k="airship";
       return (faction.value==="*"||u.faction===faction.value)&&(kind.value==="*"||kind.value===k);
     });

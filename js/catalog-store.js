@@ -1,3 +1,4 @@
+import {normalizeSpecial} from './special.js';
 import {normalizeArmy,armySections,SECTIONS,RELATIONS} from './army.js';
 import {supportEffectOf} from '../tactical-map/support-equipment.js?v=visual-support-bridge-1';
 import {normalizeAviationComplement} from './equipment-options.js?v=aviation-operations-1';
@@ -339,7 +340,20 @@ function normalizeUnit(value) {
     result.army=normalizeArmy(value.army);
     armySections(result);
   }
-  if(['army','air'].includes(value.branch)&&value.defaultSide&&!RELATIONS.some(([v])=>v===value.defaultSide))throw Error('作戦関係が不正です。');
+  if(value.branch!=='special')delete result.special;
+  if(value.branch==='special'){
+    result.special=normalizeSpecial(value.special);
+    result.naval.type='特殊';
+    delete result.naval.kind;
+    delete result.naval.ceiling;
+    delete result.aircraft;
+    delete result.army;
+    delete result.building;
+    result.defaultSide=value.defaultSide??'ally';
+    if(!result.special.dive)result.naval.submergedSpeedKnots=null;
+    if(value.special&&result.mounts.some(m=>!AIRCRAFT_WEAPON_ROLES.some(([,label])=>label===m.position)))throw Error('特殊ユニットの装備位置が不正です。');
+  }
+  if(['army','air','special'].includes(value.branch)&&value.defaultSide&&!RELATIONS.some(([v])=>v===value.defaultSide))throw Error('作戦関係が不正です。');
   if(aircraft){
     if(result.mounts.some(m=>!AIRCRAFT_WEAPON_ROLES.some(([,label])=>label===m.position)))throw new Error('航空機の固定装備は主動武器・自衛武器・ポッドで指定してください。');
     aircraftAirTime(result.naval.endurance,result.naval.speedKnots);
@@ -391,7 +405,8 @@ function normalizeCatalog(value) {
 
     unitIds.add(unit.id);
 
-    for(const entry of unit.aviationComplement){if(!['navy','building'].includes(unit.branch)||!aircraftById.has(entry.unitId))throw new Error(`${unit.name}：搭載航空機の図鑑参照が不正です。`);}
+    for(const entry of unit.aviationComplement){if(!['navy','building','special'].includes(unit.branch)||!aircraftById.has(entry.unitId))throw new Error(`${unit.name}：搭載航空機の図鑑参照が不正です。`);}
+    if(unit.branch==='special')for(const m of unit.mounts)if(['主動武器','自衛武器'].includes(m.position)&&equipmentById.get(m.equipmentId)?.kind!=='weapon')throw Error('支援設備はポッドに配置してください。');
     if(unit.branch==='army'&&unit.army)for(const m of unit.mounts){
       const k=equipmentById.get(m.equipmentId)?.kind;
       if(!SECTIONS.includes(m.position)||m.position!=='指揮'&&k!==(m.position==='支援センター'?'support':'weapon'))throw Error(unit.name+'：装備区画が不正です。');

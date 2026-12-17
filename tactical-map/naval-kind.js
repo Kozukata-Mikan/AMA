@@ -1,18 +1,20 @@
+import {specialPosition,setSpecialZ} from '../js/special.js';
 export const NAVAL_KINDS = [['air','空中艦'],['surface','水上艦'],['submarine','水中艦'],['land','陸上艦']];
 export function normalizeNavalKind(value) {
   if (!NAVAL_KINDS.some(([id])=>id===value)) throw new Error('艦船の種類が不正です。');
   return value;
 }
 export function navalKind(unit) {
+  if(unit.snapshot?.special)return unit.depth>0?"submarine":unit.altitude>0?"air":"surface";
   const kind = unit.snapshot?.naval?.kind ?? unit.naval?.kind;
   return kind === undefined ? unit.underwater === true ? 'submarine' : 'surface' : normalizeNavalKind(kind);
 }
 export function isSubmerged(unit) {
-  return unit.branch === 'navy' && navalKind(unit)==='submarine' && (unit.depth ?? 12)>0;
+  return (unit.branch === 'navy'||unit.snapshot?.special!=null) && navalKind(unit)==='submarine' && (unit.depth ?? 12)>0;
 }
-export const airshipCeiling = unit => unit.snapshot?.naval?.ceiling ?? 100;
+export const airshipCeiling = unit => unit.snapshot?.special?.ceiling??unit.snapshot?.naval?.ceiling ?? 100;
 export function navalLossLabel(unit,status=unit.shipState?.status){
-  const kind=unit.snapshot?.naval?.kind;
+  const kind=navalKind(unit);
   if(unit.branch!=='navy'||unit.projectileState)return;
   if(kind==='land')return ({sinking:'損壊寸前',sunk:'損壊'})[status];
   if(kind==='air'&&status==='sunk')return '墜落';
@@ -25,6 +27,8 @@ export function migrateAirshipCeiling(unit){
   return unit;
 }
 export function normalizeNavalPosition(unit) {
+  if(unit.branch==='special'&&unit.snapshot?.special)return specialPosition(unit);
+  if(unit.branch==='navy'&&unit.snapshot?.special)return setSpecialZ(unit,unit.depth>0?-unit.depth:unit.altitude??0);
   if (unit.branch !== 'navy') return unit;
   const naval=unit.snapshot.naval;
   if (naval.surfaceSpeedKnots != null) {
@@ -50,6 +54,7 @@ export function normalizeNavalPosition(unit) {
   return unit;
 }
 export function setNavalVertical(unit, value) {
+  if(unit.snapshot?.special)return setSpecialZ(unit,value.depth!==undefined?-value.depth:value.altitude);
   const kind=navalKind(unit);
   if (value.depth!==undefined) {
     if(kind!=='submarine')throw new Error('潜深を変更できるのは水中艦だけです。');
@@ -62,12 +67,13 @@ export function setNavalVertical(unit, value) {
   return normalizeNavalPosition(unit);
 }
 export function navalHeight(unit, sample) {
-  return unit.branch==='army'?sample.surface:navalKind(unit)==='air' ? unit.altitude ?? 1 : isSubmerged(unit) ? -(unit.depth ?? 12) : navalKind(unit)==='land' ? sample.surface : 0;
+  return unit.snapshot?.special&&navalKind(unit)==='surface'?sample.surface:unit.branch==='army'?sample.surface:navalKind(unit)==='air' ? unit.altitude ?? 1 : isSubmerged(unit) ? -(unit.depth ?? 12) : navalKind(unit)==='land' ? sample.surface : 0;
 }
 export function navalCanTraverse(unit,sample) {
   if(!sample.inside)return false;
   const kind=navalKind(unit);
   if(kind==='air')return Number.isFinite(unit.altitude) && unit.altitude>=1 && (unit.projectileState||unit.altitude<=airshipCeiling(unit)) && unit.altitude>sample.height;
+  if(kind==='surface'&&unit.snapshot?.special)return true;
   if(kind==='land')return ['land','river','shallow'].includes(sample.kind);
   if(sample.kind==='land')return false;
   if(['river','shallow'].includes(sample.kind))return !isSubmerged(unit) && unit.sizeLevel<=2;
@@ -78,6 +84,6 @@ export function navalPlacement(unit,sample) {
     const copy={...unit,snapshot:{...unit.snapshot,naval:{...unit.snapshot?.naval}}};
     normalizeNavalPosition(copy);
     if(!navalCanTraverse(copy,sample))return {valid:false,reason:'艦船の種類・現在の高度／深度では、この地形に配置できません。'};
-    return {valid:true,height:navalHeight(copy,sample),ground:sample.surface,note:`${NAVAL_KINDS.find(([id])=>id===navalKind(copy))[1]} · ${isSubmerged(copy)?'深度 '+copy.depth:navalKind(copy)==='air'?'高度 '+copy.altitude:'高度 '+navalHeight(copy,sample)}`};
+    return {valid:true,height:navalHeight(copy,sample),ground:sample.surface,note:`${copy.snapshot.special?'特殊':NAVAL_KINDS.find(([id])=>id===navalKind(copy))[1]} · ${isSubmerged(copy)?'深度 '+copy.depth:navalKind(copy)==='air'?'高度 '+copy.altitude:'高度 '+navalHeight(copy,sample)}`};
   }catch(error){return {valid:false,reason:error.message};}
 }
