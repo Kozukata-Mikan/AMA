@@ -167,7 +167,7 @@ export function getEquipmentDamagePlan({
  *
  * 七不能整除32位随机数范围，因此使用拒绝采样避免取模偏差。
  */
-function randomHitItemIndex() {
+function randomHitItemIndex(count) {
   if (!globalThis.crypto?.getRandomValues) {
     fail("設備命中の抽選に必要な乱数機能を利用できません。");
   }
@@ -175,9 +175,9 @@ function randomHitItemIndex() {
   const value = new Uint32Array(1);
   globalThis.crypto.getRandomValues(value);
 
-  const limit=0x100000000-0x100000000%EQUIPMENT_HIT_ITEMS.length;
+  const limit=0x100000000-0x100000000%count;
   while(value[0]>=limit)globalThis.crypto.getRandomValues(value);
-  return value[0] % EQUIPMENT_HIT_ITEMS.length;
+  return value[0] % count;
 }
 
 /**
@@ -202,6 +202,7 @@ export function resolveEquipmentImpacts(
 
   const plan = getEquipmentDamagePlan(input);
   const draws = [];
+  let available=[];
 
   for (
     let allocationIndex = 0;
@@ -220,21 +221,23 @@ export function resolveEquipmentImpacts(
       powerIndex
     };
 
-    const candidateIndex = selectIndex === undefined
-      ? randomHitItemIndex()
+    if(powerIndex===0||!available.length)available=EQUIPMENT_HIT_ITEMS.map((_,i)=>i);
+    const selected = selectIndex === undefined
+      ? randomHitItemIndex(available.length)
       : selectIndex(
-          EQUIPMENT_HIT_ITEMS.length,
-          { ...context }
+          available.length,
+          { ...context, available:[...available] }
         );
 
     if (
-      !Number.isSafeInteger(candidateIndex) ||
-      candidateIndex < 0 ||
-      candidateIndex >= EQUIPMENT_HIT_ITEMS.length
+      !Number.isSafeInteger(selected) ||
+      selected < 0 ||
+      selected >= available.length
     ) {
       fail("設備命中の抽選結果が範囲外です。");
     }
 
+    const [candidateIndex]=available.splice(selected,1);
     const item = EQUIPMENT_HIT_ITEMS[candidateIndex];
 
     draws.push({

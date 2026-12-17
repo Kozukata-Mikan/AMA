@@ -247,8 +247,8 @@ export function ensureEquipmentItemRuntime(unit) {
 
     // 项目状态是正式来源，装备组状态用于现有武器资格检查。
     for (const group of groups) {
-      group.damaged = state.damaged;
-      group.destroyed = state.destroyed;
+      group.damaged = state.damaged || unit.shipState?.sections?.[itemId]===0;
+      group.destroyed = state.destroyed || unit.shipState?.sections?.[itemId]===0;
     }
   }
 
@@ -265,7 +265,9 @@ export function readEquipmentItemState(unit, itemId) {
   const working = copy(unit);
   const runtime = ensureEquipmentItemRuntime(working);
 
-  return copy(runtime.items[itemId]);
+  const item=copy(runtime.items[itemId]);
+  if(unit.shipState?.sections?.[itemId]===0)item.damaged=item.destroyed=true;
+  return item;
 }
 
 function writeWorkingEquipment(unit, working) {
@@ -414,7 +416,7 @@ export function getEquipmentControlCandidates(unit) {
 
   return ITEM_IDS.filter(itemId => {
     const state = runtime.items[itemId];
-    return state.damaged && !state.destroyed;
+    return state.damaged && !state.destroyed && working.shipState?.sections?.[itemId]!==0;
   });
 }
 
@@ -432,7 +434,7 @@ function applyItemResolution(
   const runtime = ensureEquipmentItemRuntime(working);
   const state = runtime.items[itemId];
 
-  if (!state.damaged || state.destroyed) {
+  if (!state.damaged || state.destroyed || working.shipState?.sections?.[itemId]===0) {
     fail("修復可能な損傷項目ではありません。");
   }
 

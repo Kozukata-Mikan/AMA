@@ -1,3 +1,4 @@
+import {impactSections,numericSections} from './ship-sections.js';
 import {armyHits,sectionAlive} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
 import {harborNetProtectedUnits} from './support-equipment.js?v=visual-support-bridge-1';
@@ -1301,7 +1302,7 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
     const attacks = grouped.get(targetId);
 
     const cannonImpacts = [];
-    const runwayPositions=[];
+    const runwayPositions=[],sectionHits=[];
     const targetRunways=queuedAircraftHosts.has(targetId)?aviationRunways(target):[];
     const numericReports = [];
     const equipmentReports = [];
@@ -1410,7 +1411,7 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
           effects.push({
             targetId,
             attackId: attack.entry.commandId,
-            type: "fire"
+            position:impact.position.id, type: "fire"
           });
         }
       }
@@ -1455,6 +1456,18 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
 
       hasDamageEffect ||= damage.hasDamageEffect;
 
+      const positions=[];
+      if(target.branch==="navy"&&!target.projectileState&&attack.hitCount){
+        const actor=unitFor(start,attack.entry.unitId);
+        const aimed=aimedAircraftPosition(actor,target,actor.equipmentState.groups.find(g=>g.id===attack.entry.groupId),attack.entry.profile);
+        if(aimed||targetRunways.length)for(let n=0;n<attack.hitCount;n++){
+          const pos=aimed??choosePosition(coinSource);
+          positions.push(pos);
+          if(targetRunways.length)runwayPositions.push(pos.label);
+        }
+      }
+      const local=target.branch==='navy'&&!target.projectileState?numericSections(damage,positions,attack.entry.commandId+"@"+targetId+"@"+attack.entry.occurrenceIndex):[];
+      sectionHits.push(...local);
       if (attack.rule.underwater) {
         strengthRemaining = damage.strengthRemainingAfter;
 
@@ -1463,12 +1476,12 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
           effects.push({
             targetId,
             attackId: attack.entry.commandId,
-            type: "flooding"
+            position:local[index]?.id, type: "flooding"
           });
         }
       }
 
-      if(targetRunways.length)for(let n=0;n<attack.hitCount;n++)runwayPositions.push(target.branch==='building'?buildingHitPosition(coinSource):(aimedAircraftPosition(unitFor(start,attack.entry.unitId),target,unitFor(start,attack.entry.unitId).equipmentState.groups.find(g=>g.id===attack.entry.groupId),attack.entry.profile)??choosePosition(coinSource)).label);
+
       numericReports.push({
         commandId: attack.entry.commandId,
         occurrenceIndex: attack.entry.occurrenceIndex,
@@ -1510,6 +1523,7 @@ for (const attack of attacks) {
 
     const detonation=explodeRunwayPayloads(scene,target,runwayPositions,coinSource,strengthRemaining);
     effects.push(...detonation.effects);
+    if(target.branch==="navy"&&!target.projectileState)sectionHits.push(...impactSections(cannonImpacts.map(c=>c.impact)),...(detonation.sectionHits??[]));
     const combinedRemainder=cannon.normalHitRemainder+detonation.normalHitRemainder-(combatTargetState(target).normalHitRemainder??0);
     hpDamage+=detonation.hpDamage+Math.floor(combinedRemainder/3);hasDamageEffect||=detonation.hasDamageEffect;strengthRemaining-=detonation.strengthConsumed??0;
     // Resolve optional self-sealing aircraft between weapon applications, not
@@ -1525,6 +1539,7 @@ for (const attack of attacks) {
     const applied = applyCombatTargetDamage(
       target,
       {
+        sectionHits,
         ...(aircraftApplications?{aircraftApplications}:{}),
         attackId: recordKey(context.turnNumber, context.phaseId) +
           ":" + targetId,
@@ -2492,7 +2507,7 @@ for (const report of resourceReports) {
       unitFor(working, effect.targetId),
       {
         attackId: effect.attackId,
-        type: effect.type
+        position:effect.position, type: effect.type
       },
       context,
       coinSource

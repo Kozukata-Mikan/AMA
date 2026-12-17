@@ -1,3 +1,4 @@
+import {sectionCondition,sectionHazards} from './ship-sections.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {EQUIPMENT_HIT_ITEMS} from './equipment-damage-runtime.js?v=visual-support-bridge-1';
 import {positionItemId} from './equipment-item-runtime.js?v=visual-support-bridge-1';
@@ -14,7 +15,7 @@ export function conditionLabel(unit){
  return navalLossLabel(unit)??SHIP_STATUS_LABELS[state]??({rebuilding:'中心再建中',destroyed:'喪失',operational:'行動可能'})[state]??(unit.currentHp<unit.snapshot.maxHp?'損傷':'健全');
 }
 export function unitNeedsAttention(unit){
- return unit.armyState?.morale<unit.snapshot?.army?.morale || unit.currentHp<unit.snapshot.maxHp || unit.shipState?.effects?.fire || unit.shipState?.effects?.flooding ||
+ return (unit.shipState?.sections&&Object.values(unit.shipState.sections).some(hp=>hp<unit.snapshot.maxHp))||unit.armyState?.morale<unit.snapshot?.army?.morale || unit.currentHp<unit.snapshot.maxHp || unit.shipState?.effects?.fire || unit.shipState?.effects?.flooding ||
   unit.buildingState?.slots?.some(s=>s.effects?.fire||s.hp<s.maxHp) ||
   Object.values(unit.equipmentState?.itemDamage?.items??{}).some(s=>s.damaged||s.destroyed) ||
   unit.equipmentState?.groups?.some(g=>g.damaged||g.destroyed);
@@ -26,7 +27,8 @@ export function supportCompartments(unit){
   return EQUIPMENT_HIT_ITEMS.map(({id,label})=>{
    const equipment=groups.filter(g=>positionItemId(g.position)===id);
    const state=items[id]??{destroyed:equipment.some(g=>g.destroyed),damaged:equipment.some(g=>g.damaged)};
-   return {label:id==='bridge'?'艦橋':label,status:equipmentStatus(state),equipment,damagedTurn:state.damagedTurn};
+   const condition=sectionCondition(unit,id);
+   return {condition,hazards:sectionHazards(unit,id),label:id==='bridge'?'艦橋':label,status:unit.shipState?.sections?.[id]===0?"機能停止":equipmentStatus(state),equipment,damagedTurn:state.damagedTurn};
   });
  }
  if(unit.armyState)return unit.armyState.sections.map(p=>({

@@ -33,8 +33,15 @@ function effects(container,state,includeFlood=true){
 function partCard(part,names){
  const card=el('article','','support-part'),head=el('header');
  head.append(el('strong',part.label));
- if(part.status)head.append(el('span',part.status,part.status==='正常'?'support-ok':'support-alert'));
+ if(part.status)head.append(el('span',(part.condition?'設備 · ':'')+part.status,part.status==='正常'?'support-ok':'support-alert'));
  card.append(head);
+ if(part.condition){
+  const row=el('p'),box=el('span','','section-chip');
+  box.style.backgroundColor=part.condition.color;
+  row.append(box,part.condition.label);
+  card.append(row);
+  if(part.hazards.length)card.append(el('p',part.hazards.join(' · '),'support-alert'));
+ }
  if(part.hp!=null){
   const bar=el('progress');bar.max=part.maxHp||1;bar.value=part.hp;
   card.append(el('p',`耐性 ${part.hp} / ${part.maxHp} · 損失 ${part.maxHp-part.hp}`),bar);
@@ -137,7 +144,7 @@ export function mountSupportBoard(store,sections){
    const names=new Map((unit.snapshot.equipmentSnapshots??[]).map(e=>[e.id,e.name]));
    const compartments=supportCompartments(unit);
    if(unit.armyState)parts.append(el('p',armyDetails(unit).join(' ／ '),'support-wide'));
-   if(unit.branch==='navy')parts.append(el('small','耐性・火災・浸水は艦全体、設備の損傷は部位別に表示します。','support-wide'));
+   if(unit.branch==='navy')parts.append(el('small','耐性は艦全体の値です。■ は区画の健全度を示します。損壊した区画の設備は復旧できません。','support-wide'));
    for(const part of compartments)parts.append(partCard(part,names));
    if(!compartments.length)parts.append(el('small','部位別の配置設備なし'));
   }

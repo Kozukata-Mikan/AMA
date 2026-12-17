@@ -311,6 +311,7 @@ function preflightSpecial(scene) {
   getEquipmentControlCandidates(unit).length;
 
 const context = {
+  preview: true,
   turnNumber: scene.turn.number,
   phaseId: "special"
 };

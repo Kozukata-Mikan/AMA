@@ -1,3 +1,4 @@
+import {validateSections,hullId,damageSections,advanceDisasters,sectionCondition,sectionHazards} from './ship-sections.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {rangeLabel} from './recon-range.js';
 import {resolveNumericDamage} from './numeric-damage-runtime.js?v=car-return-1';
@@ -326,6 +327,7 @@ export function ensureShipRuntime(unit) {
   } else {
     state.effects = validateShipEffectsState(state.effects);
   }
+  validateSections(unit);
 }
 
 
@@ -439,7 +441,7 @@ const equipmentLines = EQUIPMENT_HIT_ITEMS.map(item => {
       ? "損傷"
       : "正常";
 
-  return `${item.label}：${status}`;
+  return [item.label+"："+sectionCondition(unit,item.id).label,status,...sectionHazards(unit,item.id)].join(" · ");
 });
 
 
@@ -660,6 +662,10 @@ function applyShipDamageEvent(
     }
   }
 
+  if(!ignored && attack.hasDamageEffect && !working.projectileState){
+    const credits=3*attack.hpDamage+state.normalHitRemainder-beforeState.normalHitRemainder;
+    damageSections(working,attackValue.sectionHits??[{id:hullId(attackValue.position),credits}],context.turnNumber);
+  }
   // 变更后的耐性、状态及运行字段仍须符合现有保存约束。
   ensureShipRuntime(working);
 
@@ -712,6 +718,7 @@ function applyShipDamageEvent(
   // 所有验证成功后才写回事务工作副本。
   unit.currentHp = working.currentHp;
   unit.shipState = JSON.parse(JSON.stringify(state));
+  if(working.equipmentState)unit.equipmentState=working.equipmentState;
 
   return report;
 }
@@ -741,6 +748,7 @@ export function applyShipCollisionDamage(unit, hpDamage, context) {
   const state = working.shipState;
 
   if (beforeStatus !== "sunk" && hpDamage > 0) {
+    damageSections(working,[{id:"front",credits:hpDamage*3}],context.turnNumber);
     working.currentHp = Math.max(0, beforeHp - hpDamage);
     state.hasReceivedDamage = true;
 
@@ -757,6 +765,7 @@ export function applyShipCollisionDamage(unit, hpDamage, context) {
 
   unit.currentHp = working.currentHp;
   unit.shipState = JSON.parse(JSON.stringify(state));
+  if(working.equipmentState)unit.equipmentState=working.equipmentState;
 
   return {
     version: 1,
@@ -785,7 +794,7 @@ export function previewShipDamageAttack(
 
   const report = applyShipDamageAttack(
     working,
-    attack,
+    {position:"front",...attack},
     context
   );
 
@@ -868,6 +877,7 @@ function applyShipEffectEvent(
   );
 
   working.shipState.effects = result.state;
+  if(result.acquired)result.state[request.type].zones=[hullId(request.position??"front")];
 
   // 所有校验成功后，才修改事务工作副本。
   ensureShipRuntime(working);
@@ -1084,10 +1094,11 @@ if (!equipmentControl.skipped) {
   });
 }
 
+  // Repair candidates are fixed at the beginning of this control attempt.
+  // Fire damage can create a new candidate for the next (including external) attempt.
+  advanceDisasters(working,beforeEffects,context.turnNumber,context.preview?list=>list[0]:undefined);
   ensureShipRuntime(working);
   ensureEquipmentItemRuntime(working);
-
-
 
   const enteredSinking =
     beforeStatus !== "sinking" &&
@@ -1146,8 +1157,9 @@ export function applyShipMineDamage(unit,mineId,context,coin){
  if(!['movement','special'].includes(context?.phaseId)||typeof mineId!=='string'||!mineId)throw Error('機雷被害の適用条件が不正です。');
  const working=JSON.parse(JSON.stringify(unit));ensureShipRuntime(working);const p=readShipProfile(working),state=working.shipState;
  const damage=resolveNumericDamage({powerRule:'1（水下）',hitCount:1,penetration:'-',armor:p.armor,strength:p.strength,strengthRemaining:p.strength-state.underwaterStrengthUses,inertial:false});
- const attackId='mine:'+mineId,applied=applyShipDamageEvent(working,{attackId,kind:'underwater',hpDamage:damage.hpDamage,hasDamageEffect:true},context,true);
+ const position=hullId();
+ const attackId='mine:'+mineId,applied=applyShipDamageEvent(working,{attackId,position,kind:'underwater',hpDamage:damage.hpDamage,hasDamageEffect:true},context,true);
  working.shipState.underwaterStrengthUses+=damage.strengthConsumed;
- const flooding=applyShipEffectEvent(working,{attackId,type:'flooding'},context,coin,true);
- unit.currentHp=working.currentHp;unit.shipState=working.shipState;return{...applied,waterDamage:damage,flooding};
+ const flooding=applyShipEffectEvent(working,{attackId,position,type:'flooding'},context,coin,true);
+ unit.currentHp=working.currentHp;unit.shipState=working.shipState;unit.equipmentState=working.equipmentState;return{...applied,waterDamage:damage,flooding};
 }
