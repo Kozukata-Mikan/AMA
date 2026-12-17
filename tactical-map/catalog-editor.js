@@ -1,6 +1,7 @@
+import {STARS,normalizeSpecial} from '../js/special.js';
 import {ARMY_TYPES,RELATIONS,SECTIONS,normalizeArmy,armySections} from '../js/army.js';
 import {CITY_TYPES} from './building-runtime.js';
-const extraChoices={'city-type':CITY_TYPES,'army-type':ARMY_TYPES,relation:RELATIONS};
+const extraChoices={star:STARS,'city-type':CITY_TYPES,'army-type':ARMY_TYPES,relation:RELATIONS};
 import { compareNavalCatalogEntries } from "../js/naval-catalog-order.js";
 import {drawCatalogSymbol} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {AIR_TRAITS} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -210,12 +211,12 @@ const isBridgePosition = position => ["艦橋", "舰桥", "bridge"].includes(pos
 
 function catalogFieldSections(fields, category) {
   const sections = category === "units" ? [
-    ["basic", "基本情報", ["name","branch","army.type","defaultSide","naval.kind","faction","naval.type","naval.laidDown","naval.iconType","aircraft.type","protected"]],
+    ["basic", "基本情報", ["name","branch","army.type","special.star","special.regular","special.flight","special.dive","defaultSide","naval.kind","faction","naval.type","naval.laidDown","naval.iconType","aircraft.type","protected"]],
     ["hull", "船体・防御", ["sizeLevel","maxHp","army.morale","aircraft.engines","aircraft.crew","aircraft.selfSealingTank","naval.strength","naval.armor"]],
     ["recon", "偵察・探測", ["naval.detection","naval.seaRecon","naval.airRecon","naval.aswRecon"]],
-    ["mobility", "航速・航続", ["naval.speedKnots","naval.ceiling","naval.submergedSpeedKnots","naval.endurance","aircraft.ceiling","aircraft.maneuverability","aircraft.remoteRange"]],
+    ["mobility", "航速・航続", ["naval.speedKnots","naval.ceiling","naval.submergedSpeedKnots","naval.endurance","special.maneuverability","special.ceiling","aircraft.ceiling","aircraft.maneuverability","aircraft.remoteRange"]],
     ["facility", "施設設定", ["building.kind","building.cityType","building.permanence","building.airportType","building.runways","building.portType"]],
-    ["traits", "練度・特殊能力", ["army.training","trainingTraits","aircraft.training","aircraft.acePilotName","aircraft.traits"]]
+    ["traits", "練度・特殊能力", ["army.training","special.training","trainingTraits","aircraft.training","aircraft.acePilotName","aircraft.traits"]]
   ] : [
     ["basic", "基本情報", ["name","kind","faction","slot","supportEffect","remoteRange"]],
     ["weapon", "射撃・誘導", ["guidance","range","ceilingU","maxOrder","targetScope"]],
@@ -822,7 +823,7 @@ export function mountCatalogEditor({
     for (const section of catalogFieldSections(fields, category)) {
     detail.append(node("h4", section.title), table(
       ["項目", "値"],
-      section.fields.filter(field=>item.branch!=="building" || !field.key.startsWith("building.") || field.key==="building.kind" || field.key==="building.permanence" || (item.building.kind==='city'?field.key==='building.cityType':item.building.kind==="port"?field.key==="building.portType":field.key!=='building.cityType'&&field.key!=="building.portType" &&(field.key!=="building.runways"||item.building.airportType==="runway"))).map(field => {
+      section.fields.filter(f=>f.key==='naval.ceiling'?item.naval?.kind==='air':item.branch!=='special'||(!['special.ceiling','special.maneuverability'].includes(f.key)||item.special.flight)&&(f.key!=='naval.submergedSpeedKnots'||item.special.dive)).filter(field=>item.branch!=="building" || !field.key.startsWith("building.") || field.key==="building.kind" || field.key==="building.permanence" || (item.building.kind==='city'?field.key==='building.cityType':item.building.kind==="port"?field.key==="building.portType":field.key!=='building.cityType'&&field.key!=="building.portType" &&(field.key!=="building.runways"||item.building.airportType==="runway"))).map(field => {
         const value = getPath(item, field.key);
 
         return [
@@ -956,7 +957,7 @@ export function mountCatalogEditor({
         detail.append(node("h4", bridgeTitle), node("p", bridgeDescription));
         detail.append(bridgeRows.length ? table(["位置", "装備", "数量"], bridgeRows) : node("p", "支援設備未登録"));
       }
-      if (item.branch === "navy" || item.aviationComplement?.length) {
+      if (["navy","special"].includes(item.branch) || item.aviationComplement?.length) {
         const planes = (item.aviationComplement ?? []).map(entry => [
           store.units.find(unit => unit.id === entry.unitId)?.name ?? entry.unitId,
           entry.count, entry.groupId ?? "なし"
@@ -995,7 +996,13 @@ export function mountCatalogEditor({
       const n=draft.naval; n.strength??=0;n.armor||='0';n.speedKnots??=5;n.endurance||='10k';
       for(const k of ['detection','seaRecon','airRecon','aswRecon'])n[k]||='F';
     }
-    if(['army','air'].includes(draft.branch))draft.defaultSide??='ally';
+    if(draft.branch==='special'){
+      draft.special=normalizeSpecial(draft.special);
+      draft.naval.strength??=0;
+      draft.naval.detection||='F';draft.naval.seaRecon||='F';draft.naval.airRecon||='F';draft.naval.aswRecon||='F';
+      draft.naval.armor||='0';
+    }
+    if(['army','air','special'].includes(draft.branch))draft.defaultSide??='ally';
     if(draft.branch==="building")draft.building=normalizeBuilding(draft.building);
     if(draft.branch==="air")draft.aircraft=normalizeAircraft(draft.aircraft);
 
@@ -1149,6 +1156,13 @@ export function mountCatalogEditor({
       control.closest("label").dataset.field = field.key;
     }
 
+    if(controls.has('special.flight')){
+      for(const [key,keys] of [['special.flight',['special.ceiling','special.maneuverability']],['special.dive',['naval.submergedSpeedKnots']]]){
+        const control=controls.get(key);
+        const sync=()=>keys.forEach(k=>{controls.get(k).closest('label').hidden=!control.checked;});
+        control.addEventListener('change',sync);sync();
+      }
+    }
     if(controls.has('naval.ceiling')){
       const kind=controls.get('naval.kind'),ceiling=controls.get('naval.ceiling');
       ceiling.min='1';ceiling.placeholder='100';
@@ -1305,7 +1319,7 @@ export function mountCatalogEditor({
         const position = labeled(
           row,
           "位置",
-          draft.branch==='army'?select(SECTIONS.map(n=>[n,n]),SECTIONS.includes(value.position)?value.position:SECTIONS[0]):draft.branch === "building" ? select([["露天","露天"],["地下","地下"],["中心","中心"]], ["地下","中心"].includes(value.position) ? value.position : "露天") : draft.branch === "air" ? select(AIRCRAFT_WEAPON_ROLES.map(([,label])=>[label,label]),(AIRCRAFT_WEAPON_ROLES.some(([,label])=>label===value.position)?value.position:"主動武器")) : draft.branch==='navy'?select([...new Set(['前部','中部①','中部②','両舷','後部','尾部','艦橋',value.position].filter(Boolean))].map(p=>[p,p]),value.position||'前部'):input(value.position)
+          draft.branch==='army'?select(SECTIONS.map(n=>[n,n]),SECTIONS.includes(value.position)?value.position:SECTIONS[0]):draft.branch === "building" ? select([["露天","露天"],["地下","地下"],["中心","中心"]], ["地下","中心"].includes(value.position) ? value.position : "露天") : ["air","special"].includes(draft.branch) ? select(AIRCRAFT_WEAPON_ROLES.map(([,label])=>[label,label]),(AIRCRAFT_WEAPON_ROLES.some(([,label])=>label===value.position)?value.position:"主動武器")) : draft.branch==='navy'?select([...new Set(['前部','中部①','中部②','両舷','後部','尾部','艦橋',value.position].filter(Boolean))].map(p=>[p,p]),value.position||'前部'):input(value.position)
         );
 
         const equipmentSelect = labeled(
@@ -1332,10 +1346,10 @@ export function mountCatalogEditor({
         const preview = node("p", "", "catalog-muted");
 
         function updatePreview() {
-          if(['army','air'].includes(draft.branch)||compartment){
+          if(['army','air','special'].includes(draft.branch)||compartment){
             const previous=equipmentSelect.value;
             const restricted=position.value==='ポッド'||isBridgePosition(position.value)||position.value==='中心';
-            const available=equipment.filter(e=>draft.branch==='army'?(position.value==='指揮'||e.kind===(position.value==='支援センター'?'support':'weapon')):!restricted||e.kind==='support'||e.id===value.equipmentId&&value.position==='中心'&&position.value==='中心');
+            const available=equipment.filter(e=>draft.branch==='special'?(position.value==='ポッド'||e.kind==='weapon'):draft.branch==='army'?(position.value==='指揮'||e.kind===(position.value==='支援センター'?'support':'weapon')):!restricted||e.kind==='support'||e.id===value.equipmentId&&value.position==='中心'&&position.value==='中心');
             fillEquipmentOptions(equipmentSelect,available,previous,getEquipmentLabel);
             if(available.some(e=>e.id===previous))equipmentSelect.value=previous;
           }
@@ -1417,7 +1431,7 @@ export function mountCatalogEditor({
       );
 
       if(compartment){compartment.append(button('支援設備を'+(draft.branch==='navy'?'艦橋':'中心')+'に追加',()=>{const support=equipment.find(e=>e.kind==='support');if(!support){message('先に支援装備を登録してください。',true);return;}addMount({position:draft.branch==='navy'?'艦橋':'中心',equipmentId:support.id,count:1});}));form.append(compartment);}
-      if(['navy','building'].includes(draft.branch))readComplement=mountAviationComplementEditor(form,store.units,draft.aviationComplement??[]);
+      if(['navy','building','special'].includes(draft.branch))readComplement=mountAviationComplementEditor(form,store.units,draft.aviationComplement??[]);
       if(draft.branch==='air')readLoadouts=mountAircraftLoadoutEditor(form,equipment,draft.aircraft.loadouts);
 
       }

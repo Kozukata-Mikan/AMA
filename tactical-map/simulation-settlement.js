@@ -864,7 +864,7 @@ try {
     }
   } else if (
     (entry.area?to.z<0:target.underwater === true) ||
-    relativeHeight < -EPSILON && !airborneUnit(actor) && actor.branch!=="army" && !(actor.branch==="navy" && actor.snapshot.naval.kind==="land")
+    relativeHeight < -EPSILON && !airborneUnit(actor) && actor.branch!=="army" && !actor.snapshot?.special && !(actor.branch==="navy" && actor.snapshot.naval.kind==="land")
   ) {
     ineligible(
       "通常武器は水中・下方の目標を攻撃できません。"

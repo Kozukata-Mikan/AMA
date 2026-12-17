@@ -17,6 +17,7 @@ const reconAliases=new Set(["sea-recon","air-recon","asw-recon"]);
 const canonicalItem=id=>reconAliases.has(id)?"bridge":id;
 
 const POSITION_NAMES = new Map([
+  ["主動武器","front"],["自衛武器","rear"],["ポッド","middle-1"],
   ["艦橋","bridge"],["舰桥","bridge"],["bridge","bridge"],
   ["前部", "front"],
   ["中部1", "middle-1"],

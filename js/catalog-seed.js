@@ -196,8 +196,17 @@ export const AIRCRAFT_FIELDS = [relation,
   {key:'aircraft.acePilotName',label:'エース操縦士名',type:'text',definition:'エース機隊に1名。撃墜されると機隊は精鋭へ降格します。'},
   {key:'aircraft.training',label:'練度 / 反応力',type:'air-training',definition:'反応力は見習い0・普通1・精鋭2・エース3。機動判定は見習いが裏1枚、精鋭が表1枚、エースが表2枚を固定（R上限）。恐慌閾値は順に1・2・3・4です。'},
 ];
+const SPECIAL_FIELDS=[
+ ...ARMY_FIELDS.filter(f=>!f.key.startsWith('army.')),
+ {key:'special.star',label:'標識',type:'star',definition:'地図と編隊の星形。'},
+ ...[['regular','通常'],['flight','飛行可能'],['dive','潜水可能']].map(([key,label])=>({key:'special.'+key,label,type:'checkbox',definition:'複数選択可'})),
+ {key:'special.maneuverability',label:'機動性',type:'text',definition:'空欄は空戦不参加。0R以上で参加。'},
+ {key:'special.ceiling',label:'上昇限度',type:'optional-number',definition:'1マス＝100m、既定100。'},
+ UNIT_FIELDS.find(f=>f.key==='naval.submergedSpeedKnots'),
+ {key:'special.training',label:'練度',type:'text',definition:'記録のみ。'}
+];
 const navalCatalogFields = [...UNIT_FIELDS, {key:"naval.ceiling",label:"空中艦の上昇限度",type:"optional-number",definition:"海抜高度。1マス＝100m、空欄は100マス。"},  {key:"naval.laidDown", label:"起工年月日", type:"text", definition:"艦種内の標準順に使用します。YYYY-MM-DD、年のみ、または空欄。"}];
-export const getUnitFields = unit => unit.branch==='army'?ARMY_FIELDS: unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
+export const getUnitFields = unit => unit.branch==="special"?SPECIAL_FIELDS:unit.branch==='army'?ARMY_FIELDS: unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
 
 export const EQUIPMENT_FIELDS = [
   {

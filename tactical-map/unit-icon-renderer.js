@@ -1,3 +1,4 @@
+import {starPath} from '../js/special.js';
 import {armyPath} from '../js/army.js';
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import { drawBuildingIcon, buildingSymbolParts } from "./building-runtime.js?v=facility-rules-1";
@@ -33,10 +34,10 @@ function pathFromPoints(points) {
 // 后续调整尺寸与航空机角度，优先修改这里。
 const UNIT_ICON_RULES = {
  
-  displayScale: 0.5,
+  displayScale: NAVAL_ICON_SCALE,
 
   
-  scales: [1, 1.75, 2.5, 3.25, 4],
+  scales: [1, 1.5, 2, 2.5, 3],
 
   airAngles: [15, 30, 90, 120, 150],
 
@@ -71,7 +72,7 @@ function getIconScale(sizeLevel) {
 // 它的长度变化由舰船形状函数单独处理。
 function getUnitScale(unit) {
   if (unit.branch === "building") return 1;
-  if (unit.branch === "navy") {
+  if (unit.branch === "navy"&&!unit.snapshot?.special) {
     return NAVAL_ICON_SCALE;
   }
 
@@ -172,6 +173,7 @@ function makeSpecialPath() {
 }
 
 function getUnitIconPath(unit) {
+  if(unit.snapshot?.special||unit.branch==="special"&&unit.observationLevel!=="shadow")return starPath(unit);
   if(unit.projectileState)return "M 0 -22 Q 6 -16 6 -8 L 6 8 L 12 17 L 4 15 L 0 22 L -4 15 L -12 17 L -6 8 L -6 -8 Q -6 -16 0 -22 Z M -5 -6 L 5 -6";
   switch (unit.branch) {
     case "navy":
@@ -320,7 +322,7 @@ export function spatialSymbol(unit) {
   }
   // Naval paths already encode the hull length. Use a common conversion
   // for every ship so increasing its size never makes its beam narrower.
-  const mapScale=unit.branch==="navy"&&!unit.projectileState ? 2.8/24 :
-    unit.branch==="air" ? getUnitScale(unit)/6 : undefined;
+  const mapScale=unit.branch==="navy"&&!unit.snapshot?.special&&!unit.projectileState ? 2.8/24 :
+    (unit.snapshot?.special||["army","special","air"].includes(unit.branch)) ? getUnitScale(unit)/6 : undefined;
   return {parts,mapScale};
 }

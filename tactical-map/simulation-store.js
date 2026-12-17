@@ -1,3 +1,4 @@
+import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet} from './fleet-codec.js';
@@ -445,6 +446,7 @@ async function readSaved(id, raw) {
     };
   }
 
+  value.instances.forEach(initializeSpecialShip);
   value.instances.forEach(migrateAirshipCeiling);
   initializeCombatRuntime(value);
   initializeProjectiles(value);initializeElectronicRuntime(value);refreshElectronicEffects(value);reconcileVisualSupport(value);
@@ -679,6 +681,7 @@ export async function createSimulation(scene, spatialState) {
     view: copy(scene.view)
   };
 
+  value.instances.forEach(initializeSpecialShip);
   value.instances.forEach(migrateAirshipCeiling);
   initializeCombatRuntime(value);
   initializeProjectiles(value);initializeElectronicRuntime(value);refreshElectronicEffects(value);reconcileVisualSupport(value);
@@ -1768,7 +1771,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
         }
       } else {
         // 普通舰船武器保持现有向下攻击限制。
-        if (relativeHeight < -tolerance && !airborneUnit(actor) && actor.branch!=="army" && !(actor.branch==="navy" && actor.snapshot.naval.kind==="land")) {
+        if (relativeHeight < -tolerance && !airborneUnit(actor) && actor.branch!=="army" && !actor.snapshot?.special && !(actor.branch==="navy" && actor.snapshot.naval.kind==="land")) {
           issues.push(
             "通常の艦船武器は下方の目標を攻撃できません。"
           );

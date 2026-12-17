@@ -107,7 +107,7 @@ export function validateFormationMembers(members, formation) {
   if (
     !members.length ||
     members.some(
-      (unit) => !["navy","army"].includes(unit.branch)||unit.branch!==members[0].branch || unit.side !== members[0].side,
+      (unit) => !["navy","army","special"].includes(unit.branch)||unit.branch!==members[0].branch || unit.side !== members[0].side,
     ) ||
     !formation.positions.length ||
     (formation.membersOnly !== true && formation.positions.length !== members.length) ||
@@ -150,7 +150,7 @@ export function formationViews(scene) {
     )) {
     let members = formationParticipants(scene, group.id).filter(
       (unit) =>
-        ["navy","army"].includes(unit.branch) &&
+        ["navy","army","special"].includes(unit.branch) &&
         Number.isFinite(unit.x) &&
         Number.isFinite(unit.y) &&
         unit.observationLevel !== "shadow" &&

@@ -15,7 +15,7 @@ function getMemberHeight(unit, terrain) {
     return unit.altitude ?? 80;
   }
 
-  if (unit.branch === "navy") return navalHeight(unit,sample);
+  if (unit.branch === "navy"||unit.snapshot?.special) return navalHeight(unit,sample);
 
   if (unit.branch === "special") {
     return unit.altitude ?? sample.surface;

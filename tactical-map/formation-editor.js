@@ -1,3 +1,5 @@
+import {armyPath} from '../js/army.js';
+import {starPath} from '../js/special.js';
 import { appendFleetOptions } from "./fleet-affiliation.js?v=fleet-cohesion-6";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=fleet-cohesion-6";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
@@ -90,7 +92,7 @@ export function mountFormationEditor(store, parent) {
         units.length &&
         units.every(
           (unit) =>
-            ["navy","army"].includes(unit.branch) &&
+            ["navy","army","special"].includes(unit.branch) &&
             (unit.observationOwn === undefined || unit.observationOwn),
         )
       );
@@ -162,12 +164,15 @@ export function mountFormationEditor(store, parent) {
       const unit = members.find((item) => item.instanceId === point.id);
       icon.setAttribute("aria-label", unit.name);
       const body = document.createElementNS(ns, "path");
-      body.setAttribute("d", navalSymbolPath(navalSymbolFor(unit), unit.sizeLevel));
+      body.setAttribute("d", unit.snapshot?.special?starPath(unit):unit.branch==='army'?armyPath(unit):navalSymbolPath(navalSymbolFor(unit), unit.sizeLevel));
       body.setAttribute("transform", `rotate(${(Number(unit.heading) || 0) - heading}) scale(${NAVAL_ICON_SCALE})`);
       const hit = document.createElementNS(ns, "circle");
       hit.setAttribute("r", "2.6"); hit.setAttribute("fill", "transparent");
       icon.append(hit);
       body.setAttribute("fill", selected === point.id ? "#ffd27b" : "#a8d8f7");
+      if(unit.branch==='army'){
+        body.setAttribute("stroke",body.getAttribute("fill"));body.setAttribute("fill","none");
+      }
       icon.append(body);
       icon.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;

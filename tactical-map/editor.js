@@ -1,3 +1,4 @@
+import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=visual-support-bridge-1';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
@@ -874,7 +875,9 @@ introSection.append(
       altitude.min="1";altitude.max=String(airshipCeiling(unit));
     }
 
-    if (unit.branch === "air" || unit.branch === "special") {
+    if (unit.snapshot?.special) {
+      altitude=field(form,specialRange(unit.snapshot.special),input(specialZ(unit),'number'));
+    }else if (unit.branch === "air" || unit.branch === "special") {
       altitude = field(
         form,
         "海抜高度（地図高度単位）",
@@ -899,7 +902,7 @@ introSection.append(
       "editor-note"
     ));
 
-    const readAviation=['navy','building'].includes(unit.branch)?mountAviationComplementEditor(form,catalog,unit.snapshot.aviationComplement??[]):null;
+    const readAviation=['navy','building','special'].includes(unit.branch)?mountAviationComplementEditor(form,catalog,unit.snapshot.aviationComplement??[]):null;
     const refreshAviation=readAviation?input('','checkbox'):null;
     if(refreshAviation)field(form,'図鑑の最新航空支援設備を反映して保存',refreshAviation);
     if(readAviation)form.append(node('p','図鑑で機位・整備区・滑走路などを追加した場合は、上の項目を選択すると配置済み個体にも反映できます。武器・最大耐性は変更しません。','editor-note'));
@@ -962,6 +965,10 @@ introSection.append(
           patch.altitude = numberValue(altitude, "海抜高度", unit.branch !== "navy");
         }
 
+        if(unit.snapshot?.special){
+          const pos=setSpecialZ(structuredClone(unit),Number(altitude.value));
+          Object.assign(patch,{altitude:pos.altitude,depth:pos.depth,underwater:pos.underwater});
+        }
         // 已部署单位保存前检查海陆和高度条件。
         if (patch.x !== null) {
           const spatial = spatialState({ ...unit, ...patch });

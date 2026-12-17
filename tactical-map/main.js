@@ -1,3 +1,4 @@
+import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
 import {mountAssemblyBoard} from "./assembly-board.js";
@@ -424,7 +425,7 @@ let unitGroups = [];
 // 后续调整尺寸与航空机角度，优先修改这里。
 const UNIT_ICON_RULES = {
  
-  displayScale: 0.5,
+  displayScale: NAVAL_ICON_SCALE,
 
   
   scales: [1, 1.5, 2, 2.5, 3],
@@ -462,7 +463,7 @@ function getIconScale(sizeLevel) {
 // 它的长度变化由舰船形状函数单独处理。
 function getUnitScale(unit) {
   if (unit.branch === "building") return 1;
-  if (unit.branch === "navy") {
+  if (unit.branch === "navy"&&!unit.snapshot?.special) {
     return NAVAL_ICON_SCALE;
   }
 
@@ -563,6 +564,7 @@ function makeSpecialPath() {
 }
 
 function getUnitIconPath(unit) {
+  if(unit.snapshot?.special||unit.branch==="special"&&unit.observationLevel!=="shadow")return starPath(unit);
   switch (unit.branch) {
     case "navy":
       return navalSymbolPath(navalSymbolFor(unit), unit.sizeLevel);
@@ -671,7 +673,7 @@ function drawUnitIcon(unit, parent) {
   if (unit.branch === "building") return drawBuildingIcon(unit,parent,path=>projectIconPath(unit,path));
   const filled = unit.branch!=='army'&&unit.filled === true;
   const underwater =
-    unit.branch === "navy" && unit.underwater === true;
+    (unit.branch === "navy"||unit.snapshot?.special) && unit.underwater === true;
 
   const icon = createSVG("g", {
     class: [
@@ -753,6 +755,7 @@ function getUnitSpatialState(unit) {
   switch (unit.branch) {
       case "building": return buildingPlacement(sample);
       case "navy": return navalPlacement(unit,sample);
+      case "special": if(unit.snapshot?.special)return navalPlacement(unit,sample); return {valid:true,height:unit.altitude??ground,ground};
 
       case "army":
       if (sample.kind !== "land"&&!(sample.road&&sample.kind==='river')&&!(unit.snapshot?.army?.type==='marine'&&['river','shallow'].includes(sample.kind))) {
@@ -1161,7 +1164,7 @@ function pickUnitPlacement(event, unit) {
       ? Number(unit.altitude ?? 80)
       : unit.branch === "navy"
         ? navalHeight(unit,sampleTerrain(terrain,unit.x,unit.y))
-        : unit.branch === "special" && unit.altitude !== null
+        : unit.snapshot?.special&&unit.depth>0 ? -unit.depth : unit.branch === "special" && unit.altitude !== null
           ? Number(unit.altitude)
           : null;
 

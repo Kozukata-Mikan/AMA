@@ -1092,7 +1092,7 @@ function renderUnitList() {
   const sideFilter = $("sideFilter").value;
 
   const filtered = scene.instances.filter(unit =>
-    (!branchFilter || unit.branch === branchFilter) &&
+    (!branchFilter || (unit.snapshot?.special?"special":unit.branch) === branchFilter) &&
     (!sideFilter || unit.side === sideFilter)
   );
 
@@ -1103,7 +1103,7 @@ function renderUnitList() {
 
   for (const branch of Object.keys(BRANCH_LABELS)) {
     const branchMembers = filtered.filter(
-      unit => unit.branch === branch
+      unit => (unit.snapshot?.special?"special":unit.branch) === branch
     );
 
     if (!branchMembers.length) continue;
