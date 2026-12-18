@@ -1,7 +1,7 @@
 const CUSTOM_TABS = [
   ["operation", "作戦"],
   ["terrain", "地形"],
-  ["units", "艦船"],
+  ["units", "部隊"],
   ["formations", "編隊"],
   ["catalog", "図鑑"],
   ["simulation", "推演"],

@@ -1,4 +1,6 @@
-import {mountCommandDeck} from './command-deck.js';
+import {mountCards} from './unit-cards.js';
+let unitCards;
+import {mountCommandDeck} from './command-deck.js?v=322';
 import {armyDetails} from './army-runtime.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
@@ -16,7 +18,7 @@ import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=visual-support-bridge-1';
+import {mountAviationUI} from './aviation-ui.js?v=322';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight } from "./naval-kind.js?v=catalog-layout-2";
@@ -59,7 +61,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=replay-225";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=322";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -298,7 +300,7 @@ function unitHeight(unit, terrain) {
   if (unit.branch === "navy") return navalHeight(unit,sample);
 
   if (unit.branch === "special") {
-    return unit.altitude ?? sample.surface;
+    return unit.snapshot?.special?navalHeight(unit,sample):unit.altitude ?? sample.surface;
   }
 
   return sample.surface;
@@ -481,6 +483,7 @@ function getWeaponProfileDetailLines(unit) {
 
 function selectUnit(id) {
   selectedId = id;
+  unitCards?.select(id);
   const selected=getRenderScene().instances.find(u=>u.instanceId===id),g=getRenderScene().groups.find(g=>g.id===selected?.groupId);
   coverageSelection=g?.kind==='cluster'?{kind:'group',id:g.id}:{kind:'unit',id};
   renderWeaponCoverage();
@@ -524,7 +527,7 @@ if (unit.observationLevel === "shadow") {
     `作戦関係：${SIDE_LABELS[unit.side] ?? "不明"}`,
     `体型：${unit.sizeLevel}`,
     `耐性：${unit.currentHp} / ${unit.snapshot.maxHp}`,
-    `位置：X ${unit.x} / Y ${unit.y}`,
+    `位置：X ${unit.x} / Y ${unit.y} / Z ${unitHeight(unit,getRenderScene().terrain)}`,
     `方位：${unit.heading}°`,
     "観察専用です。自由な位置・生命・性能編集はできません。"
   ].join("\n");
@@ -947,7 +950,7 @@ function refillEntities(id) {
   const scene = getRenderScene();
   $("unitInfo").textContent = "";
   if (!scene.instances.some(unit => unit.instanceId === selectedId)) {
-    selectedId = "";
+    selectedId = "";unitCards?.select("");
     clearSelectedUnitPanels();
   }
   const actor = id === "attacker";
@@ -974,7 +977,7 @@ function actorText(actor) {
     `${actor.name}（${actor.members.length} 個体）`,
     ...actor.members.map(unit =>
       `・${unit.name} / 耐性 ${unit.currentHp}` +
-      ` / X ${unit.x}, Y ${unit.y}`
+      ` / X ${unit.x}, Y ${unit.y} / Z ${unitHeight(unit,getRenderScene().terrain)}`
     )
   ].join("\n");
 }
@@ -1531,7 +1534,10 @@ registerPageDisposer(store.subscribe(() => {
   refresh();
   fitMap();
   registerPageDisposer(mountBattleReportUI(store));
-  registerPageDisposer(mountFleetStatusUI(store,{onSelect:selectUnit}));
+  unitCards=mountCards(store,{svg,deck,select:selectUnit,height:u=>unitHeight(u,store.getSceneSnapshot().terrain),
+    locate(u,height){const pt=project(u.x,u.y,height);view.x=425-pt.x*view.scale;view.y=325-pt.y*view.scale;updateView()}});
+  registerPageDisposer(unitCards.destroy);
+  registerPageDisposer(mountFleetStatusUI(store,{onSelect:id=>{selectUnit(id);unitCards.show(id)}}));
   registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
 
 

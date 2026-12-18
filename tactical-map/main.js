@@ -1,13 +1,15 @@
+import {mountWorkbench} from './workbench.js';
+import {mountCards} from './unit-cards.js';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
-import {mountAssemblyBoard} from "./assembly-board.js";
+import {mountAssemblyBoard} from "./assembly-board.js?v=322";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=air-training-1";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=322";
 import {mountFormationEditor} from "./formation-editor.js?v=fleet-cohesion-6";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
@@ -17,7 +19,7 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
-import { createBattleStore } from "../js/battle-state.js?v=visual-support-bridge-1";
+import { createBattleStore } from "../js/battle-state.js?v=322";
 import { mountEditor } from "./editor.js?v=visual-support-bridge-1";
 import { mountUnitDeployment } from "./unit-deployment.js";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=day-catalog-pas-1";
@@ -1188,7 +1190,7 @@ function clearDeploymentPreview() {
   deploymentPreviewLayer?.replaceChildren();
 }
 
-function drawDeploymentPreview(unit, spatial) {
+function drawDeploymentPreview(unit, spatial, append=false) {
   if (!deploymentPreviewLayer) {
     deploymentPreviewLayer = createSVG("g", {
       id: "deploymentPreviewLayer",
@@ -1197,7 +1199,7 @@ function drawDeploymentPreview(unit, spatial) {
     }, viewport);
   }
 
-  clearDeploymentPreview();
+  if(!append)clearDeploymentPreview();
 
   const sample = sampleTerrain(terrain, unit.x, unit.y);
 
@@ -1507,6 +1509,7 @@ async function startEditor() {
       }
     });
 
+    let cards;
     let mappedInstances = null, mappedGroups = null, mappedTerrain = null;
     editorController = mountEditor({
       container,
@@ -1558,6 +1561,7 @@ async function startEditor() {
           unit => unit.instanceId === selectedId
         );
 
+        cards?.select(selectedId);
         const name = document.querySelector("#unitName");
         const description = document.querySelector("#unitDescription");
 
@@ -1641,7 +1645,7 @@ async function startEditor() {
       return getUnitSpatialState(candidate);
     }
 
-    const assembly = mountAssemblyBoard(store,catalog,container);
+    const assembly = mountAssemblyBoard(store,catalog,container,getUnitSpatialState);
     deploymentController = mountUnitDeployment({
       svg,
       editorContainer: container,
@@ -1699,12 +1703,27 @@ async function startEditor() {
     const disposeToolNavigation=mountToolNavigation(store,container,"custom");
     const disposeViewSettings=mountViewSettings(document.querySelector(".controls"),[axesButton,terrainColorButton,document.querySelector(".relief-control"),document.querySelector("#replay")]);
 
+    function focus(list){
+      const points=list.filter(u=>u.x!=null).map(u=>project(u.x,u.y,getUnitSpatialState(u).height??0));
+      if(!points.length)return;
+      const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+      const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+      if(points.length>1)view.scale=Math.min(6,300/Math.max(1,w),430/Math.max(1,h));
+      const center=getViewCenter();
+      view.x=center.x-(x+w/2)*view.scale;view.y=center.y-(y+h/2)*view.scale;updateView();
+      const ids=new Set(list.map(u=>u.instanceId));
+      for(const n of svg.querySelectorAll('[data-instance-id]'))n.classList.toggle('wb-highlight',ids.has(n.dataset.instanceId));
+    }
+    const select=id=>editorController.select(id);
+    const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select});
+    cards=mountCards(store,{svg,select,locate:u=>focus([u]),height:u=>getUnitSpatialState(u).height});
+    svg.addEventListener('pointerdown',()=>svg.querySelectorAll('.wb-highlight').forEach(n=>n.classList.remove('wb-highlight')));
     window.addEventListener("pagehide", async event => {
       if (event.persisted) return;
 
       if (terrainViewFrame !== null) cancelAnimationFrame(terrainViewFrame);
       deploymentController?.destroy();
-      assembly.destroy();
+      disposeWorkbench();cards.destroy();assembly.destroy();
       await terrainController?.destroy();
       unsubscribeTerrain();
       editorController?.destroy();

@@ -602,7 +602,17 @@ export async function createBattleStore(units) {
     }
   }
 
-  async function commit(candidate, allowRecovery = false) {
+  // Keep immutable previous scenes by reference. Only successful writes advance history.
+  const past=[],future=[];
+  function remember(stack,entry){
+    stack.push(entry);
+    let bytes=0;
+    for(let i=stack.length-1;i>=0;i--){
+      bytes+=stack[i].size;
+      if(stack.length-i>20||bytes>48*1024*1024&&i<stack.length-1){stack.splice(0,i+1);break;}
+    }
+  }
+  async function commit(candidate, allowRecovery = false, mode="edit") {
     if (saving) throw new Error("保存中です。完了してから次の操作を行ってください。");
     if (recoveryBlocked && !allowRecovery) {
       throw new Error("保存データを復元できませんでした。元データ保護のため編集を停止しています。バックアップと復元が必要です。");
@@ -613,6 +623,11 @@ export async function createBattleStore(units) {
       const raw = JSON.stringify(next);
       await writeSave(STORAGE_KEY, raw, {expectedRaw: savedRaw, name: next.name});
       // Only committed writes replace the visible scene.
+      const entry={scene,size:(savedRaw?.length??0)*2};
+      if(allowRecovery||mode==="reset")past.length=future.length=0;
+      else if(mode==="undo"){remember(future,entry);past.pop();}
+      else if(mode==="redo"){future.pop();remember(past,entry);}
+      else if(mode==="edit"){remember(past,entry);future.length=0;}
       savedRaw = raw;
       scene = next;
       recoveryBlocked = false;
@@ -626,10 +641,10 @@ export async function createBattleStore(units) {
     }
   }
 
-  async function change(callback) {
+  async function change(callback,mode) {
     const candidate = {...copy({...scene, terrain: null}), terrain: scene.terrain};
     callback(candidate);
-    await commit(candidate);
+    await commit(candidate,false,mode);
   }
 
   // ===== 起動時の復元 =====
@@ -655,7 +670,7 @@ export async function createBattleStore(units) {
     console.warn(error);
   }
 
-    async function addUnit(unitId, options = {}) {
+    function makeUnit(unitId, options = {}) {
     const base = catalog.get(unitId);
 
     if (!base) {
@@ -686,11 +701,34 @@ export async function createBattleStore(units) {
       altitude: base.branch === "air" ? Math.min(80,base.aircraft?.ceiling??80) : null
     });
 
-    await change(candidate => {
-      candidate.instances.push(instance);
-    });
-
+    return instance;
+  }
+  async function addUnits(entries){
+    if(!entries.length)throw Error("候補を選択してください。");
+    const batch=entries.map(({unitId,...options})=>makeUnit(unitId,options));
+    await change(candidate=>{for(const unit of batch)candidate.instances.push(unit);});
+    return copy(batch);
+  }
+  async function addUnit(unitId,options={}){
+    const instance=makeUnit(unitId,options);
+    await change(candidate=>candidate.instances.push(instance));
     return copy(instance);
+  }
+  async function duplicateGroup(id,name){
+    await change(c=>{
+      const ids=groupBranch(c,id),units=c.instances.filter(u=>ids.has(u.groupId));
+      const remap=new Map([...ids,...units.map(u=>u.instanceId)].map(k=>[k,newId()]));
+      for(const g of c.groups.filter(g=>ids.has(g.id))){
+        const clone={...g,id:remap.get(g.id),name:g.id===id?name:g.name,parentId:remap.get(g.parentId)??g.parentId};
+        if(g.formation)clone.formation={...g.formation,positions:g.formation.positions.filter(p=>remap.has(p.id)).map(p=>({...p,id:remap.get(p.id)}))};
+        c.groups.push(clone);
+      }
+      for(const u of units)c.instances.push({...u,instanceId:remap.get(u.instanceId),groupId:remap.get(u.groupId),x:null,y:null,isOverallFlagship:false});
+    });
+  }
+  async function restoreHistory(mode){
+    const saved=(mode==='undo'?past:future).at(-1);
+    if(saved)await commit({...saved.scene,view:scene.view},false,mode);
   }
 
     async function updateUnit(instanceId, patch) {
@@ -1136,7 +1174,7 @@ export async function createBattleStore(units) {
         ...candidate.view,
         ...patch
       };
-    });
+    },"view");
   }
 
   async function renameScene(name) {
@@ -1161,7 +1199,7 @@ export async function createBattleStore(units) {
     candidate.terrain.rivers.fill(0);
     candidate.terrain.shallows.fill(0);
 
-    await commit(candidate);
+    await commit(candidate,false,"reset");
   }
 
   
@@ -1289,6 +1327,7 @@ export async function createBattleStore(units) {
       if (destroyed || saving || text === savedRaw) return;
       if (text === null) throw new Error("別の画面で保存データが削除されました。");
       const next = normalizeScene(JSON.parse(text));
+      past.length=future.length=0;
       scene = next; savedRaw = text; recoveryBlocked = false; storageWarning = "";
       emit();
     } catch (error) {
@@ -1306,7 +1345,9 @@ export async function createBattleStore(units) {
   return {
     // 原页面已有接口。
     getAll,
-    addUnit,
+    addUnit, addUnits, duplicateGroup,
+    undo:()=>restoreHistory("undo"),redo:()=>restoreHistory("redo"),
+    historyState:()=>({undo:past.length,redo:future.length}),
     updateHp,
     setEnvironment,
     setCampaignIntro,

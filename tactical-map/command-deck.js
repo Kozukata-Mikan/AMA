@@ -57,6 +57,13 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
   }
   syncRail();
  }
+ deck.weapon=(u,id)=>{
+  reveal('attack',deck.actor);deck.aim(u);
+  const box=aside.querySelector('[data-weapon-group="'+CSS.escape(id)+'"]');
+  if(!box||box.disabled)throw Error('現在この装備は選択できません。');
+  if(!box.checked)box.click();
+  aside.querySelector('[data-weapon-group="'+CSS.escape(id)+'"]')?.scrollIntoView({block:'center'});
+ };
  const close=button('×',fold,'cd-close');close.setAttribute('aria-label','操作欄を閉じる');
  aside.querySelector('.tool-search').append(close);
  const support=aside.querySelector('[data-workflow-panel="support"] button');

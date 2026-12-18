@@ -496,6 +496,7 @@ function selectableGroups() {
       heading.className = "attack-weapon-card-heading";
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
+      checkbox.dataset.weaponGroup=id;
       checkbox.checked = selectedGroupIds.has(id);
       checkbox.setAttribute("aria-label", `${group.label} 第${group.groupIndex+1}組`);
       const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
