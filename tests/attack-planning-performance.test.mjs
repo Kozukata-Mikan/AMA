@@ -64,6 +64,8 @@ test('manual plan full preflight runs in a real worker before the atomic save',a
  try{
   const before=store.getSceneSnapshot();
   const receipt=await store.saveAttackCommands({unitId:'a',assignments:[{groupId:scene.instances[0].equipmentState.groups[0].id,targetId:'b'}]},before.revision);
+  assert.equal(store.getOwnPhaseOrders(),1);
+  assert.equal(store.getOwnPhaseOrders("order-4"),0);
   assert.equal(dispatched,1);assert.equal(receipt.commands.length,1);assert.equal(store.getSceneSnapshot().revision,before.revision+1);
   shutdownBackground();globalThis.Worker=class{constructor(){throw Error('unavailable')}};
   const saved=store.getSceneSnapshot();

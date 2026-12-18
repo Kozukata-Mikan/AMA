@@ -10,7 +10,7 @@ const SIMULATION_TABS = [
   ["progress", "進行"],
   ["movement", "移動"],
   ["attack", "攻撃"],
-  ["units", "艦船"],
+  ["units", "部隊"],
   ["formations", "編隊"],
   ["reference", "資料"],
 ];

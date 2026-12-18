@@ -153,6 +153,7 @@ export function mountSupportBoard(store,sections){
  function updateFilter(){visibleCount=80;roster.scrollTop=0;refresh();}
  search.addEventListener('input',updateFilter);check.addEventListener('change',updateFilter);
  formation.addEventListener('change',updateFilter);
+ open.addEventListener('deck-open',e=>{search.value='';formation.value='';check.checked=false;selected=e.detail;tab=0;dialog.showModal();refresh();});
  const unsubscribe=store.subscribe(refresh);
  dialog.addEventListener('close',()=>{if(dialog.open)return;unmount?.();unmount=null;mountedKey=null;});
  return ()=>{unsubscribe();unmount?.();dialog.remove();entry.remove();css.remove();};

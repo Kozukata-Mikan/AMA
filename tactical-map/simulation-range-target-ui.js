@@ -126,7 +126,11 @@ export function createRangeTargetEditor({options,scope,initial=null,penetration=
     if(saved.specifiedTargetIds.some(id=>!checks.some(c=>c.value===id))){requiresReselection=true;for(const c of checks)c.checked=false;}
   }else renderMembers();
   if(requiresReselection)errorBox.textContent='以前の目標を表示できません。目標を再指定してください。';
-  return{element:root,preview(){try{return ref();}catch{return null;}},read(){if(requiresReselection)fail('目標を再指定してください。');return readRangeCommandTarget({targetRef:ref(),specifiedTargetIds:scope.mode==='specified'?checks.filter(c=>c.checked).map(c=>c.value):[]},scope);},setDisabled(value){root.disabled=Boolean(value);}};
+  return{element:root,setPoint(point){
+    mode.value='point';
+    for(const key of ['x','y','z'])inputs[key].value=String(point[key]);
+    requiresReselection=false;renderMembers();
+  },preview(){try{return ref();}catch{return null;}},read(){if(requiresReselection)fail('目標を再指定してください。');return readRangeCommandTarget({targetRef:ref(),specifiedTargetIds:scope.mode==='specified'?checks.filter(c=>c.checked).map(c=>c.value):[]},scope);},setDisabled(value){root.disabled=Boolean(value);}};
 }
 
 /**

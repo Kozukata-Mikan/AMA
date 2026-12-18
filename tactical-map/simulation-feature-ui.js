@@ -467,6 +467,7 @@ if (!movement) {
 
       drag = {
         pointerId: event.pointerId,
+        sourceId:unit.instanceId,
         batch: roster?.selected.has(unit.instanceId) || movementRef.kind==="group" && info.memberIds.some(id=>roster?.selected.has(id)),
         ref: movementRef,
         followFormationMovement: follow.checked,
@@ -540,7 +541,8 @@ if (!movement) {
       svg.releasePointerCapture(event.pointerId);
     }
 
-    if (cancelled || !current.moved) return;
+    if(cancelled)return;
+    if(!current.moved){context.selectUnit?.(current.sourceId);return;}
 
     suppressClickUntil = performance.now() + 400;
 
@@ -597,6 +599,26 @@ if (!movement) {
   document.addEventListener('formation-select',event=>{
     const value=JSON.stringify({kind:'group',id:event.detail});
     if(fleetPicker.select(value)){syncVertical(store.getSceneSnapshot());syncFollow(store.getSceneSnapshot());drawRange();
+    }
+  });
+  if(context.deck)Object.assign(context.deck,{
+    begin,resolve,movementStatus:status,
+    async move(unit,point,batch){
+      const scene=store.getSceneSnapshot();
+      const cluster=hasAircraftTemplate(unit)&&scene.groups.find(g=>g.id===unit.groupId)?.aviationCluster;
+      const member=cluster?{kind:'group',id:unit.groupId}:{kind:'unit',id:unit.instanceId};
+      if(batch){
+        const origin=store.getMovementInfo(member);
+        return roster.command(point?{x:point.x-origin.x,y:point.y-origin.y}:null);
+      }
+      if(!point){await store.cancelMovement(member);return '移動計画を取り消しました。';}
+      if(!fleetPicker.select(JSON.stringify(member)))throw Error('このユニットは移動できません。');
+      syncVertical(scene);syncFollow(scene);
+      x.value=point.x;y.value=point.y;
+      if(await planWithSupportConfirmation(member,point.x,point.y,{followFormationMovement:follow.checked,...verticalOptions()})){
+        drawRange();
+        return unit.name+' · 移動計画を保存しました。';
+      }
     }
   });
   store.subscribe(sync);
