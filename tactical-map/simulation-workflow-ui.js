@@ -1,4 +1,4 @@
-const STEPS = [
+export const STEPS = [
   { id: "start", label: "ラウンド開始", group: "start" },
   { id: "movement", label: "移動計画・移動処理", group: "movement" },
   { id: "order-5", label: "次序5", group: "attack" },
@@ -110,7 +110,7 @@ export function mountSimulationWorkflow(store) {
 
   const recover=element("button","中断原因の命令を取り消して段階を再実行");
   const recoveryNote=element("p");recoveryNote.setAttribute("role","status");
-  recover.type="button";recover.hidden=true;
+  recover.id="recoverPhase";recover.type="button";recover.hidden=true;
   recover.onclick=async()=>{
     recover.disabled=true;
     try{await store.recoverBlockedCommand();recoveryNote.textContent="中断命令を取り消し、段階を処理しました。";}
@@ -206,6 +206,7 @@ export function mountSimulationWorkflow(store) {
     end: endSection.root
   };
 
+  for(const [key,panel] of Object.entries(phaseSections))panel.dataset.stage=key;
   let previousPhase = null;
   let disposed = false;
 

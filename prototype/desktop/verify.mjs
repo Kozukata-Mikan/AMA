@@ -98,6 +98,8 @@ try {
   }, id);
   assert.deepEqual(state, ["order-5", 1]);
   await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
+  await page.waitForSelector(".cd-footer .cd-next", {visible:true});
+  assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
   await page.click("#openFormationBoard");
   await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] input');

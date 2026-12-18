@@ -1,3 +1,4 @@
+import {mountCommandDeck} from './command-deck.js';
 import {armyDetails} from './army-runtime.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
@@ -157,6 +158,7 @@ $("showTerrain3d").onclick=()=>{
 $("closeTerrain").onclick=()=>terrainDialog.close();
 terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
 let roster = null;
+const deck={};
 let selectedId = "";
 let coverageSelection=null;
 let selectedPanelKey = "";
@@ -1509,10 +1511,10 @@ registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside'
     }
   });
   registerPageDisposer(roster.dispose);
-  mountSimulationFeatures(store, {svg,viewport,view,project,screenPoint,roster});
+  mountSimulationFeatures(store, {deck,selectUnit,svg,viewport,view,project,screenPoint,roster});
 registerPageDisposer(mountSupportBoard(store, [mountSupportUI, mountFieldSupportUI, mountElectronicWarfareUI, mountVisualSupportUI, mountTransportUI]));
 registerPageDisposer(mountAviationUI(store));
-registerPageDisposer(mountAttackUI(store));
+registerPageDisposer(mountAttackUI(store,deck));
 registerPageDisposer(mountAirCombatUI(store));
 registerPageDisposer(mountSimulationWorkflow(store));
 registerPageDisposer(mountToolNavigation(store,document.querySelector("aside"),"simulation"));
@@ -1530,6 +1532,7 @@ registerPageDisposer(store.subscribe(() => {
   fitMap();
   registerPageDisposer(mountBattleReportUI(store));
   registerPageDisposer(mountFleetStatusUI(store,{onSelect:selectUnit}));
+  registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
 
 
      if (store.getSimulationStatus().ended) {
@@ -1543,10 +1546,7 @@ registerPageDisposer(store.subscribe(() => {
     }
   } else {
     show(
-      "対応済みの移動・攻撃・PAS・特殊段階・ラウンド終了を専用操作から処理できます。\n" +
-      "自艦を選択すると、設備状態と設備修復の面板を表示します。\n" +
-      "「推演を終了」から終了後の戦闘記録を確認できます。" +
-      "未対応の規則は結算前に停止します。"
+      "自軍をクリックして選択 · 地図を右クリックして命令 · 下部のボタンで段階を進めます。"
     );
   }
 

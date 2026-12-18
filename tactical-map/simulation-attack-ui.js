@@ -15,7 +15,7 @@ import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge
 // 保存计划不扣弹、不掷随机数、不执行伤害、不推进阶段。
 
 
-export function mountAttackUI(store) {
+export function mountAttackUI(store,deck={}) {
   const replay = mountBattleReplay(store);
   const aside = document.querySelector("aside");
 
@@ -851,7 +851,8 @@ function selectableGroups() {
     }
   );
 
-  const executeBatch = button("現在の攻撃段階を一括結算", async () => {
+  const executeBatch = button("現在の攻撃段階を一括結算",()=>settleOne());
+  async function settleOne(confirmed=false){
   const scene = store.getSceneSnapshot();
 
   if (!/^(order-[1-5]|pas)$/.test(scene.turn.phaseId)) {
@@ -860,7 +861,7 @@ function selectableGroups() {
     return;
   }
 
-  if (!window.confirm(
+  if (!confirmed&&!window.confirm(
     "実行段階が現在の段階である全陣営の攻撃計画を一括結算します。\n" +
     "未来の次序の計画は発射せず、そのまま保存します。\n" +
     "画面で選択した装備組だけの実行ではありません。\n" +
@@ -882,7 +883,11 @@ function selectableGroups() {
       result.message + "\n" +
       `次の段階：${getPhaseLabel(result.nextPhaseId)}`;
     try {
-      if(result.replay) replay.open(result.replay, map, scene.terrain);
+      if(result.replay){
+        const empty=!result.replay.battles.length;
+        if(!empty||(!confirmed&&!deck.skipEmpty?.checked))replay.open(result.replay,map,scene.terrain);
+        return {empty,revision:result.revision};
+      }
       else phaseOutput.textContent += "\nリプレイを表示できませんでした。結算結果は保存済みです。";
     } catch(replayError) {
       console.error(replayError);
@@ -910,7 +915,7 @@ phaseOutput.textContent =
         store.getSceneSnapshot().turn.phaseId
       );
   }
-});
+}
 
 const finishPhase = button("特殊段階・回合終了を処理", async () => {
   const scene = store.getSceneSnapshot();
@@ -1119,6 +1124,43 @@ finishPhase.textContent = scene.turn.phaseId === "end"
 
   target.addEventListener("change", applyCommonTarget);
 
+  Object.assign(deck,{settleOne,saveFeedback,actor,phaseOutput,executeBatch,finishPhase,
+    aim(unit,victim,point){
+      if(actor.value!==unit.instanceId){
+        if(selectedGroups().length&&!confirm("攻撃元を変更し、保存前の装備選択を解除しますか？"))return;
+        if(!fleetPicker.select(unit.instanceId))throw Error("攻撃元を選択できません。");
+        actor.dispatchEvent(new Event("change"));
+      }
+      if(!victim&&!point)return;
+      if(!selectedGroups().length){
+        if(victim)selectAll.click();
+        else for(const group of selectableGroups()){
+          if(!group.issues.length&&rangeScope(group))selectedGroupIds.add(group.groupId);
+        }
+      }
+      if(victim){
+        target.value=victim.instanceId;
+        if(!target.value)throw Error("この目標は現在指定できません。");
+        applyCommonTarget();
+      }else{
+        let count=0;
+        const available=store.getRangeAttackTargetOptions(unit.instanceId);
+        for(const group of selectedGroups()){
+          const scope=rangeScope(group);
+          if(!scope)continue;
+          const editor=createRangeTargetEditor({options:[],coordinateMembers:available.coordinateMembers,
+            penetration:group.profile.penetration,scope,fixedMode:'point',compact:true});
+          editor.setPoint(point);
+          const id=group.groupId;
+          clearedAims.delete(id);aimModes.set(id,'point');rangeEditors.set(id,editor);
+          assignedTargets.delete(id);count++;
+        }
+        renderEquipmentList();renderReport();
+        saveFeedback.textContent=count?'未保存 · '+count+'組の爆心を指定しました。':'手動指定が可能な装備を選択してください。';
+      }
+      return saveFeedback.textContent;
+    }
+  });
   const unsubscribe = store.subscribe(sync);
   sync();
 

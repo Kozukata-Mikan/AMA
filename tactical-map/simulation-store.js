@@ -1358,6 +1358,15 @@ mountEquipmentRepairPanel(container, rescuerId) {
 
     },
 
+    getOwnPhaseOrders(phaseId=state.turn.phaseId) {
+      const scene=observedScene();
+      if(phaseId==='movement')return scene.movementPlans?.length??0;
+      const own=new Set(scene.instances.filter(u=>u.observationOwn).map(u=>u.instanceId));
+      const current=c=>c.turnNumber===state.turn.number&&c.phaseId===phaseId;
+      return state.attackRuntime.commands.filter(c=>current(c)&&own.has(c.unitId)).length+
+        (state.airCombatRuntime?.commands??[]).filter(c=>current(c)&&own.has(c.actorIds[0])).length;
+    },
+
     getAttackPlanLines() {
       const scene = observedScene();
       if (attackLineScene === scene) return attackLineRecords;
