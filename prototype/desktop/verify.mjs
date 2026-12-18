@@ -43,6 +43,10 @@ async function start() {
 let browser, page, id;
 try {
   ({ browser, page } = await start());
+  await page.waitForSelector('.wb-tools',{visible:true});
+  await page.click('.wb-tools button:nth-child(2)');
+  await page.waitForSelector('.assembly-right',{visible:true});
+  await page.click('.wb-tools button:first-child');
   // Exercise the actual geographic form, including Chromium number input normalization.
   await page.waitForSelector(".terrain-generator",{visible:false});
   await page.evaluate(()=>{
@@ -100,6 +104,12 @@ try {
   await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
   await page.waitForSelector(".cd-footer .cd-next", {visible:true});
   assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
+  await page.$eval('.unit[data-instance-id="a"]',node=>node.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
+  await page.waitForSelector('.uc-card .uc-pos',{visible:true});
+  assert.match(await page.$eval('.uc-pos',n=>n.textContent),/X 1.*Y 0.*Z 0/);
+  await page.click('.uc-card nav button:nth-child(3)');
+  await page.waitForSelector('.uc-parts button',{visible:true});
+  await page.click('.uc-handle button:last-child');
   await page.click("#openFormationBoard");
   await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] input');

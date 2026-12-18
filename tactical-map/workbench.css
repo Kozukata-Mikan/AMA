@@ -1,0 +1,51 @@
+body.ui-custom .app{padding:0;gap:0;overflow:hidden}
+body.ui-custom .topbar{padding:6px 12px;background:#0a1824;align-items:center;flex-wrap:wrap}
+body.ui-custom .topbar h1{font-size:16px}
+body.ui-custom .controls{max-width:none;gap:4px}
+.ui-custom .controls button,.wb-tray button,.wb-tray select,.wb-tray input,.uc-card button,.wb-dialog button{padding:7px 9px;font-size:13px;border-radius:6px;line-height:1.35;background:#142c3f;border:1px solid #395969;color:#e3f4ff}
+body.ui-custom .workspace{display:block;position:relative;min-height:0}
+body.ui-custom .workspace>.map-panel{position:absolute;inset:0;height:100%;border:0;border-radius:0}
+body.ui-custom .editor-panel,.ui-custom .assembly-pane{position:absolute;z-index:6;top:10px;bottom:10px;left:10px;height:auto;width:min(390px,45vw);background:#0c1c2af7;border-radius:10px;box-shadow:0 6px 26px #0004}
+.ui-custom .assembly-right{left:auto;right:10px}
+.ui-custom .info-panel{display:none}
+.ui-custom .assembly-row button,.assembly-heading button{overflow-wrap:anywhere}
+.ui-custom .assembly-scroll>.assembly-row{margin:12px 0 5px}
+.ui-custom .assembly-counter[aria-pressed=true]{outline:2px solid #89efde;outline-offset:-3px}
+.ui-custom .compact-list .assembly-grid{display:block}
+.ui-custom .compact-list .assembly-counter{aspect-ratio:auto;max-width:none;flex-direction:row;gap:10px;height:38px;justify-content:flex-start;margin-bottom:3px}
+.ui-custom .compact-list .assembly-counter svg{width:30px;height:28px}
+.ui-custom .compact-list b{right:6px;font-size:16px}
+.wb-tools,.wb-tray,.uc-handle,.uc-title,.uc-card nav{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.wb-tray,.uc-card,.wb-dialog,.uc-mini{position:fixed;z-index:30;box-sizing:border-box;border:1px solid #416375;background:#0c1c2afa;color:#e4eff6;border-radius:12px;padding:12px;box-shadow:0 10px 30px #0006;font:14px/1.5 system-ui,sans-serif}
+.wb-tray{inset:auto 8px 8px;justify-content:center;z-index:100;gap:9px}
+.wb-tray input{width:80px}
+.wb-tray span{max-width:34vw}
+.wb-dialog{width:min(520px,92vw);max-height:80dvh;overflow:auto;margin:auto}
+.wb-dialog::backdrop{background:#020b13a3}
+.wb-dialog button{display:block;width:100%;text-align:left;margin:6px auto}
+.wb-dialog input{width:57%;margin-right:6px}
+.wb-dialog button.wb-error{color:#ff9681}
+.wb-dialog button.wb-note{color:#ffda87}
+.wb-highlight{filter:drop-shadow(0 0 5px #89efde) brightness(1.6)}
+.uc-mini{white-space:pre-line;padding:6px 12px;font-size:13px;max-width:min(380px,90vw);z-index:14;color:#adf7eb}
+.uc-card{width:min(412px,98vw);height:min(626px,80dvh);min-width:min(324px,95vw);min-height:min(360px,85dvh);max-height:98dvh;max-width:99vw;overflow:auto;resize:both;display:flex;flex-direction:column;gap:8px}
+.uc-card>*{flex:none}
+.uc-card .uc-body{flex:1;overflow:auto;min-height:80px}
+.uc-handle{cursor:move;touch-action:none;user-select:none;color:#a9c6d6}
+.uc-handle strong,.uc-title strong{margin-right:auto}
+.uc-title{font-size:19px;overflow-wrap:anywhere}
+.uc-title svg{width:42px;height:42px;background:#21516d;border-radius:6px;padding:6px}
+.uc-title span{font-size:15px;color:#ffcf88}
+.uc-pos{font-variant-numeric:tabular-nums;color:#8ae6dd;margin:6px 0}
+.uc-head progress{width:100%;display:block;accent-color:#6ce1cf;height:10px}
+.uc-card nav button{flex:1;white-space:nowrap}
+.wb-tray button:last-child,.uc-card button[aria-pressed=true],.wb-tools button:nth-child(2){color:#081e26;background:#83eadc}
+.uc-line,.uc-card details{padding:7px 4px;border-bottom:1px solid #233d50;overflow-wrap:anywhere}
+.uc-card summary{cursor:pointer;color:#b6dcf6}
+.uc-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:10px}
+.uc-parts button{min-height:64px}
+.uc-card button:hover,.wb-dialog button:hover,.wb-tray button:hover{border-color:#84e4d4}
+.cd-clean .uc-mini,.cd-clean .uc-card{display:none}
+@media(max-width:1050px){body.ui-custom .topbar>div:first-child{display:none}body.ui-custom .topbar{padding:4px}.ui-custom .controls button{font-size:11px;padding:6px}.ui-custom .assembly-pane{width:40vw}.ui-custom .assembly-right{width:39vw}}
+.uc-mini{pointer-events:none}
+.uc-mini b{pointer-events:auto;display:inline-block;margin-left:6px;padding:3px 7px;border-radius:4px;background:#84e4d4;color:#112636}
