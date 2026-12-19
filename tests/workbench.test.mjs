@@ -43,3 +43,20 @@ test('review distinguishes warnings and invalid placements and flags shortages',
  a.equipmentState={groups:[{initialAmmo:1,remainingAmmo:0,damaged:true}]};
  assert.deepEqual(flags(a),['設備故障','残弾なし']);
 });
+
+import {groupLabel,layoutSections,hazardCount} from '../tactical-map/card-layout.js';
+test('catalog quantities stay distinct from instantiated weapon groups',()=>{
+ assert.equal(groupLabel({count:null}),'数量未定');
+ assert.equal(groupLabel({count:1}),'×1');
+ assert.equal(groupLabel({count:4}),'×4');
+ assert.equal(groupLabel({groupIndex:0}),'第1組');
+ const u=ship('CL');
+ u.snapshot.mounts=[{position:'尾部',count:null},{position:'前部',count:2}];
+ const parts=layoutSections(u,false);
+ assert.equal(parts.length,7);
+ assert.equal(parts.find(p=>p.label==='尾部').equipment[0].count,null);
+ assert.equal(parts.find(p=>p.label==='前部').equipment[0].count,2);
+ assert.equal(hazardCount(u,'fire'),0);
+ u.shipState={effects:{fire:{zones:['front','rear']}}};
+ assert.equal(hazardCount(u,'fire'),2);
+});

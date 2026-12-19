@@ -107,6 +107,8 @@ try {
   await page.$eval('.unit[data-instance-id="a"]',node=>node.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
   await page.waitForSelector('.uc-card .uc-pos',{visible:true});
   assert.match(await page.$eval('.uc-pos',n=>n.textContent),/X 1.*Y 0.*Z 0/);
+  await page.waitForSelector(".uc-foot button",{visible:true});
+  assert.ok(await page.$$eval(".uc-track i", bars=>bars.length>0));
   await page.click('.uc-card nav button:nth-child(3)');
   await page.waitForSelector('.uc-parts button',{visible:true});
   await page.click('.uc-handle button:last-child');
