@@ -1,4 +1,4 @@
-import {mountCards} from './unit-cards.js';
+import {mountCards} from './unit-cards.js?v=323';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=322';
 import {armyDetails} from './army-runtime.js';

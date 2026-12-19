@@ -1,5 +1,5 @@
 import {mountWorkbench} from './workbench.js';
-import {mountCards} from './unit-cards.js';
+import {mountCards} from './unit-cards.js?v=323';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
