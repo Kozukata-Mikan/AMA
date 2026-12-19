@@ -44,6 +44,12 @@ let browser, page, id;
 try {
   ({ browser, page } = await start());
   await page.waitForSelector('.wb-tools',{visible:true});
+  await page.click('.map-view-settings summary');
+  await page.waitForSelector('.ml-panel',{visible:true});
+  await page.select('[data-layer="level"]','1');
+  await page.waitForFunction(()=>document.querySelector('.ml-level')?.textContent==='戦役');
+  await page.select('[data-layer="level"]','auto');
+  await page.click('.ml-panel header button:last-child');
   await page.click('.wb-tools button:nth-child(2)');
   await page.waitForSelector('.assembly-right',{visible:true});
   await page.click('.wb-tools button:first-child');

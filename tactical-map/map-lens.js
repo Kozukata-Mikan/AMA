@@ -1,0 +1,324 @@
+import {el,btn} from './workbench.js';
+import {unprojectDisplayPoint} from './relief-display.js';
+import {levels,mountLayers} from './map-layers.js';
+import {mapLevel,subtype,formations,aggregate,category,inBand,placeLabel} from './map-levels.js';
+import {formationCard} from './formation-card.js';
+import {counterIcon,counterState} from './formation-board.js';
+import {getFlagshipMarks} from './flagship-display.js?v=343';
+import {getReconConditions} from './ship-runtime.js?v=recon-226';
+import {reconRange} from './recon-range.js';
+import {drawAttackPlanLines} from './attack-plan-lines.js';
+const ns='http://www.w3.org/2000/svg';
+function add(parent,tag,attrs={},text){
+ const n=document.createElementNS(ns,tag);
+ for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+ if(text!=null)n.textContent=text;
+ parent.append(n);return n;
+}
+function status(members){
+ const flags=new Set();
+ for(const u of members){
+  if(u.observationLevel==='shadow')continue;
+  const fx=u.shipState?.effects??u.observedEffects;
+  if(fx?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire))flags.add('火');
+  if(fx?.flooding)flags.add('浸');
+  if(u.equipmentState?.groups?.some(g=>g.damaged||g.destroyed))flags.add('!');
+  if(u.armyState?.disorder)flags.add('乱');
+ }
+ return [...flags].join(' ');
+}
+function drawFlags(parent,members,p,y){
+ if(!p.flags)return;
+ const marks=getFlagshipMarks({clusterMembers:members});
+ if(marks){
+  const t=add(parent,'text',{x:0,y,'text-anchor':'middle',class:'ml-emblem'});
+  if(marks.includes('♚'))add(t,'tspan',{fill:'#ffd063'},'♚');
+  if(marks.replace('♚','').trim())add(t,'tspan',{fill:'currentColor'},marks.replace('♚',''));
+ }
+}
+const colors={ally:'#88d9ff',enemy:'#ff9879',neutral:'#c2cad7'};
+const round=n=>Math.round(n*10)/10;
+export function mountLens({store,svg,viewport,view,cards,height,project,updateView,roster,selectUnit}){
+ const units=svg.querySelector('#unitLayer'),sim=!!roster;
+ let lastClick,drag,pending,selection,previous,side,lastScale,rows=[],picked=new Set(),lastPicked;
+ const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
+ let filterChanged=false;
+ const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
+ const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
+ const card=formationCard({cards,roster,zoom,close,selectUnit});
+ const menu=el('div','','ml-menu');menu.hidden=true;document.body.append(menu);
+ function dismiss(e){if(!menu.contains(e.target))menu.hidden=true}
+ function escape(e){if(e.key==='Escape')menu.hidden=true}
+ document.addEventListener('pointerdown',dismiss,true);
+ document.addEventListener('keydown',escape);
+ function context(e,pile){
+  e.preventDefault();e.stopPropagation();
+  const u=pile.rep.u,group=pile.group;
+  const addAction=(label,fn)=>menu.append(btn(label,()=>{menu.hidden=true;return fn()}));
+  menu.replaceChildren(el('strong',group.name));
+  addAction('編隊情報',()=>pick(group,u));
+  addAction('この位置を拡大',()=>zoom(pile.rows));
+  if(sim&&batch(pile).length){
+   const select=()=>{const members=batch(pile);roster.pick(members);selectUnit(members[0].instanceId);pick(group,u)};
+   addAction('編隊を一括選択',select);
+   addAction('編隊管制',()=>{select();document.querySelector('#openFormationBoard').click()});
+   if(store.getSceneSnapshot().turn.phaseId==='movement')addAction('編隊の移動を取消',async()=>{
+    if(!confirm(group.name+' の移動計画を取り消しますか？'))return;
+    select();document.querySelector('#status').textContent=await roster.command(null);
+   });
+  }
+  menu.hidden=false;menu.style.left=Math.min(e.clientX,innerWidth-menu.offsetWidth-5)+'px';menu.style.top=Math.min(e.clientY,innerHeight-menu.offsetHeight-5)+'px';
+ }
+ function close(){selection=null;card.panel.hidden=true;schedule()}
+ function zoom(items){
+  if(!items.length)return;
+  const x=items.reduce((v,r)=>v+r.x,0)/items.length,y=items.reduce((v,r)=>v+r.y,0)/items.length;
+  const box=svg.viewBox.baseVal;
+  view.scale=Math.max(1.5,view.scale);view.x=box.width*.4-x*view.scale;view.y=box.height*.5-y*view.scale;
+  if(mapLevel(view.scale,p.level)<2){p.level='auto';document.querySelector('[data-layer=level]').value='auto'}
+  updateView();schedule();
+ }
+ function pick(group,u){
+  selection={group,side:u.side};
+  cards.select('');card.render(rows,group,u.side);schedule();
+ }
+ function matching(r){return selection&&r.u.side===selection.side&&r.path.some(g=>g.id===selection.group.id)}
+ function readRows(s){
+  const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s),result=[];
+  for(const node of units.querySelectorAll('.unit[data-instance-id]')){
+   const u=byId.get(node.dataset.instanceId);
+   if(!u||u.x==null||u.aviationStored||!node.transform.baseVal.length)continue;
+   const members=(node.rosterMembers??[u.instanceId]).map(id=>byId.get(id)).filter(Boolean);
+   const lost=counterState(u)==='lost',k=lost?'lost':category(u),z=height(u,s);
+   const opacity=p[subtype(u)]===false?0:p[k]*(inBand(u,z,p)?1:p.fade/100)/100;
+   const locked=!!p[k+'Lock']||!inBand(u,z,p);
+   node.classList.toggle('ml-locked',locked);
+   node.style.opacity=opacity===1?'':String(opacity);
+   node.style.display=opacity?'':'none';
+   node.setAttribute('tabindex',locked||!opacity?'-1':'0');
+   if(!opacity)continue;
+   const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
+   result.push({node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):''});
+  }
+  return result;
+ }
+ function batch(pile){
+  return rows.filter(r=>matchingPile(r,pile)&&!r.locked&&!r.lost).flatMap(r=>r.members).filter(u=>u.observationOwn);
+ }
+ function matchingPile(r,pile){return r.u.side===pile.rep.u.side&&r.path.some(g=>g.id===pile.group.id)}
+ function startDrag(e,pile){
+  e.stopPropagation();
+  if(e.button||!sim||store.getSceneSnapshot().turn.phaseId!=='movement'||!pile.rep.u.observationOwn)return;
+  const point=ev=>unprojectDisplayPoint(new DOMPoint(ev.clientX,ev.clientY).matrixTransform(viewport.getScreenCTM().inverse()));
+  const start=point(e),g=e.currentTarget;
+  const id=e.pointerId;g.setPointerCapture(id);
+  const guide=add(overlay,'line',{x1:pile.x,y1:pile.y,x2:pile.x,y2:pile.y,stroke:'#85e5df','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+  const info=add(overlay,'text',{class:'ml-guide'});
+  drag={id};
+  let delta;
+  g.onpointermove=m=>{
+   if(m.pointerId!==id||Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<5&&!delta)return;
+   const end=point(m);
+   delta={x:end.x-start.x,y:end.y-start.y};
+   const q=project(delta.x,delta.y),origin=project(0,0);
+   const x=pile.x+q.x-origin.x,y=pile.y+q.y-origin.y;
+   guide.setAttribute('x2',x);guide.setAttribute('y2',y);
+   info.setAttribute('transform','translate('+x+' '+y+') scale('+1/viewport.getScreenCTM().a+')');
+   info.textContent='　'+batch(pile).length+' 部隊 · '+round(Math.hypot(delta.x,delta.y))+' マス';
+  };
+  g.onlostpointercapture=()=>{drag=null;guide.remove();info.remove();g.onpointermove=null;g.onpointerup=null;schedule()};
+  g.onpointerup=async m=>{
+   if(!delta||m.pointerId!==id)return;
+   m.stopPropagation();g.onclick=null;
+   const members=batch(pile);
+   if(!members.length||previous!==store.getSceneSnapshot())return;
+   roster.pick(members);
+   try{const message=await roster.command(delta);document.querySelector('#status').textContent=message}
+   catch(err){alert(err.message)}
+  };
+ }
+ function pileMark(pile,scale){
+  const {rep,group,x,y}=pile,u=rep.u,members=pile.rows.flatMap(r=>r.members);
+  const g=add(overlay,'g',{class:'ml-pile',transform:'translate('+x+' '+y+') scale('+1/scale+')',color:colors[u.side],opacity:rep.opacity,role:'button',tabindex:rep.locked?-1:0,'aria-label':group.name,'data-group':group.id});
+  const active=pile.rows.some(matching);
+  if(active||members.some(m=>picked.has(m.instanceId)))add(g,'circle',{r:24,class:'ml-ring'});
+  if(members.length>1)add(g,'rect',{x:-12,y:-20,width:32,height:32,rx:6,fill:'#112e40',stroke:'currentColor'});
+  add(g,'rect',{x:-16,y:-16,width:32,height:32,rx:6,fill:active?'#1f5459':'#102b3f',stroke:'currentColor'});
+  const icon=counterIcon(u);for(const [k,v]of Object.entries({x:-13,y:-13,width:26,height:26}))icon.setAttribute(k,v);g.append(icon);
+  drawFlags(g,members,p,-24);
+  const alarm=p.status?status(members):'';
+  if(alarm)add(g,'text',{x:-18,y:-14,class:'ml-alert'},alarm);
+  if(p.count)add(g,'text',{x:12,y:19,class:'ml-number'},members.length);
+  if(!rep.locked){
+   g.style.pointerEvents='all';
+   g.onpointerdown=e=>startDrag(e,pile);
+   g.onclick=e=>{
+    e.stopPropagation();
+    if(lastClick?.id===group.id&&lastClick.side===u.side&&performance.now()-lastClick.time<380){
+     zoom(pile.rows);lastClick=null;return;
+    }
+    lastClick={id:group.id,side:u.side,time:performance.now()};pick(group,u);
+   };
+   g.onkeydown=e=>{if(e.key==='Enter')pick(group,u)};
+   g.oncontextmenu=e=>context(e,pile);
+  }
+  return {g,x,y,priority:active?5:2,label:p.groupNames?group.name:'',pile};
+ }
+ function single(r,scale,level){
+  const {node,u,x,y,members,alarm,z}=r;
+  node.onpointerenter=node.onpointerleave=null;
+  const focus=matching(r)||members.some(m=>picked.has(m.instanceId));
+  const g=add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:colors[u.side]});
+  if(focus)add(g,'circle',{r:20,class:'ml-ring'});
+  const state=counterState(u);
+  const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
+  if(p.status&&stroke)add(g,'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
+  if(alarm)add(g,'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
+  drawFlags(g,members,p,-20);
+  const detail=level===3,extra=[];
+  if(u.observationLevel!=='shadow'){
+   if(p.type)extra.push(u.snapshot?.name);
+   if((p.hp||detail)&&u.currentHp!=null)extra.push('耐 '+u.currentHp+'/'+u.snapshot.maxHp);
+   if(p.course||detail){
+    const speed=u.snapshot?.naval?.speedKnots??u.snapshot?.aircraft?.speedKnots;
+    if(speed)extra.push('最大 '+speed+'kt');
+    if(Number.isFinite(u.heading))extra.push(round(u.heading)+'°');
+   }
+   if(p.coords)extra.push('X '+round(u.x)+' Y '+round(u.y));
+   if(p.coords||detail)extra.push('Z '+round(z));
+  }
+  const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
+  if(tags.length)extra.push(...tags);
+  const name=members.length>1?(r.path[0]?.name??u.name)+(p.count?' ×'+members.length:''):u.name;
+  const sub=level>=2&&p.groupNames&&members.length===1?r.path[0]?.name:'';
+  const label=[p.names?name:'',sub].filter(Boolean).join(' · ');
+  return {g,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra:extra.filter(Boolean).join('　')};
+ }
+ function captions(items,scale){
+  const taken=items.map(({x,y})=>({a:x*scale-10,b:y*scale-10,w:20,h:20}));
+  if(!card.panel.hidden){
+   const b=card.panel.getBoundingClientRect(),matrix=viewport.getScreenCTM();
+   taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
+  }
+  for(const item of items.sort((a,b)=>b.priority-a.priority)){
+   const {x,y,g,label,extra,priority,pile}=item;
+   if(!label&&!extra)continue;
+   const text=add(g,'text',{class:'ml-name'},label||extra);
+   if(extra&&label)add(text,'tspan',{x:0,dy:16,class:'ml-sub'},extra);
+   const w=text.getBBox().width+12,h=extra&&label?36:21;
+   const pos=placeLabel(x*scale,y*scale,w,h,taken,priority>=4);
+   if(!pos&&!pile){
+    text.remove();
+    if(item.node){
+     const tip=add(g,'text',{x:15,y:-16,class:'ml-tip'},label||extra);
+     item.node.onpointerenter=()=>{tip.style.display='block'};
+     item.node.onpointerleave=()=>{tip.style.display='none'};
+    }
+    continue;
+   }
+   let [dx,dy]=pos??[22,10];if(pile)dx=dx<0?Math.min(dx,-w-25):Math.max(dx,25);
+   const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
+   if(item.node&&!item.node.classList.contains('ml-locked')){
+    box.style.pointerEvents='all';box.style.cursor='pointer';
+    box.onpointerdown=e=>e.stopPropagation();
+    for(const type of ['click','dblclick','contextmenu'])box.addEventListener(type,e=>{
+     e.stopPropagation();e.preventDefault();
+     item.node.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:e.clientX,clientY:e.clientY}));
+    });
+   }
+   add(box,'rect',{width:w,height:h,rx:4,fill:'#081a29','fill-opacity':.91});
+   text.setAttribute('transform','translate(6 15)');box.append(text);
+   const line=add(g,'path',{d:'M0 0L'+(dx>0?dx:dx+w)+' '+(dy+h/2),stroke:'currentColor','stroke-opacity':.45});
+   g.prepend(line);
+  }
+ }
+ function layers(s){
+  const activeIds=new Set([...picked,...rows.filter(matching).flatMap(r=>r.members.map(m=>m.instanceId))]);
+  const active=id=>activeIds.has(id);
+  const show=(selector,value)=>{for(const n of svg.querySelectorAll(selector))n.classList.toggle('ml-off',!value)};
+  for(const [key,selector]of Object.entries({formation:'.formation-overview',coverage:'.weapon-coverage-overlay',supportArea:'.unit-support-circle',altitude:'.altitude-label,.altitude-reference,.altitude-foot',road:'path[stroke="#f4c478"]',coast:'.chart-coast,.chart-coast-halo',contour:'.chart-contour',river:'.chart-river',lighting:'#sceneAtmosphereLayer'}))show(selector,p[key]);
+  document.body.classList.toggle('ml-no-link',!p.link);
+  for(const n of svg.querySelectorAll('#terrainLayer,#terrainOverviewLayer,#gridLayer'))n.style.opacity=p.terrain/100;
+  show('.attack-plan-overlay',p.attack==='all');
+  if(sim&&p.attack==='selected')drawAttackPlanLines(overlay,store.getAttackPlanLines().filter(line=>active(line.actorId)),project);
+  show('.attack-plan-radius',p.radius);
+  show('#movementFeatureLayer polygon',p.moveArea&&p.preset!=='地図のみ');
+  for(const node of svg.querySelectorAll('.attack-plan-overlay,.support-plan-line,.support-direction,.flight-mission-overlay,#movementFeatureLayer polyline,#movementFeatureLayer circle'))node.style.opacity=p.orderOpacity/100;
+  for(const [key,selector] of Object.entries({support:'.support-plan-line,.support-direction',flight:'.flight-mission-overlay>*',move:'#movementFeatureLayer polyline,#movementFeatureLayer circle,#routeLayer'})){
+   for(const n of svg.querySelectorAll(selector))n.classList.toggle('ml-off',p[key]==='off'||p[key]==='selected'&&!active(n.dataset.owner));
+  }
+  if(p.range==='off')return;
+  for(const r of rows){
+   const {u}=r;if(!picked.has(u.instanceId)||sim&&!u.observationOwn)continue;
+   const profile=u.snapshot.naval??u.snapshot.army??u.snapshot.aircraft??u.snapshot.special??{};
+   const grade=u.electronicState?.seaAirGradeE&&p.range!=='aswRecon'?'E':profile[p.range];
+   if(!grade&&!['close','flight'].includes(p.range))continue;
+   const radius=p.range==='flight'?u.aircraftState?.remainingEndurance/2:p.range==='close'?100:reconRange(grade,getReconConditions(s.environment));
+   if(!Number.isFinite(radius))continue;
+   const points=Array.from({length:96},(_,i)=>{
+    const a=i*Math.PI/48,q=project(u.x+radius*Math.cos(a),u.y+radius*Math.sin(a),r.z);
+    return q.x+','+q.y;
+   });
+   add(overlay,'polygon',{points:points.join(' '),fill:'#62ceff12',stroke:'#85e0f1','stroke-dasharray':'6 5','vector-effect':'non-scaling-stroke'});
+  }
+ }
+ function render(){
+  pending=null;if(drag)return;lastScale=view.scale;
+  const s=store.getSceneSnapshot(),level=mapLevel(view.scale,p.level);
+  tag.textContent=levels[level];
+  if(previous!==s)menu.hidden=true;
+  if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
+  overlay.replaceChildren();
+  rows=readRows(s);
+  if(filterChanged&&roster?.selected.size){
+   const eligible=rows.filter(r=>!r.locked).flatMap(r=>r.members).filter(u=>roster.selected.has(u.instanceId));
+   if(eligible.length!==roster.selected.size)roster.pick(eligible);
+  }
+  filterChanged=false;
+  picked=new Set(roster?.selected??[]);
+  for(const r of rows)if(r.node.classList.contains('selected'))picked.add(r.u.instanceId);
+  if(selection&&!card.panel.hidden){
+   const member=rows.find(matching);
+   if(!member)close();
+   else if(previous!==s||selection.rows!==rows.length||selection.layer!==JSON.stringify(p)){
+    selection.layer=JSON.stringify(p);
+    selection.group=member.path.find(g=>g.id===selection.group.id);
+    selection.rows=rows.length;card.render(rows,selection.group,selection.side);
+   }
+  }
+  previous=s;
+  layers(s);
+  const scale=viewport.getScreenCTM()?.a||view.scale;
+  svg.classList.toggle('ml-hide-names',!p.names);
+  const {singles,piles}=aggregate(rows,level);
+  for(const old of units.querySelectorAll('.formation-overview')){
+   const id=old.dataset.formationId;
+   old.classList.toggle('ml-off',!p.formation||level<2||!rows.some(r=>r.path.some(g=>g.id===id)));
+  }
+  const items=singles.map(r=>single(r,scale,level));
+  const positions=[];
+  for(const pile of piles){
+   for(const r of pile.rows)r.node.style.display='none';
+   const x=pile.x,y=pile.y;
+   for(let i=1;positions.some(v=>Math.hypot(x-v.x,pile.y-v.y)*scale<46);i++){
+    pile.y=y+(i%2?1:-1)*Math.ceil(i/2)*48/scale;
+   }
+   if(pile.y!==y)add(overlay,'line',{x1:x,y1:y,x2:x,y2:pile.y,stroke:'#aac6d6','vector-effect':'non-scaling-stroke'});
+   positions.push(pile);items.push(pileMark(pile,scale));
+  }
+  captions(items,scale);
+  lastPicked=selection;
+ }
+ const obs=new MutationObserver(entries=>{
+  if(entries.some(e=>e.target!==viewport||lastScale!==view.scale))schedule();
+ });
+ obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ obs.observe(viewport,{attributes:true,attributeFilter:['transform']});
+ const movement=svg.querySelector('#movementFeatureLayer');if(movement)obs.observe(movement,{childList:true});
+ const resize=new ResizeObserver(schedule);resize.observe(svg);
+ const clear=e=>{if(!e.target.closest('.ml-pile')&&lastPicked)close()};
+ svg.addEventListener('pointerdown',clear,true);
+ document.addEventListener('roster-selection-change',schedule);
+ svg.classList.add('ml-enabled');schedule();
+ return ()=>{menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
+}

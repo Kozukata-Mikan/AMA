@@ -1,0 +1,52 @@
+.ml-panel,.ml-card{box-sizing:border-box;position:fixed;top:72px;right:14px;z-index:96;width:min(354px,96vw);max-height:calc(100dvh - 148px);padding:15px;border:1px solid #38576b;border-radius:12px;color:#e1f1fc;background:#0c1c2afa;box-shadow:0 10px 30px #0006;font-size:14px;overflow:auto;scrollbar-width:thin;scrollbar-color:#355567 transparent}
+.ml-panel[hidden],.ml-card[hidden],.ml-off,.ml-no-link .uc-wire,.cd-clean .ml-panel,.cd-clean .ml-card{display:none!important}
+.ml-panel header,.ml-card header,.ml-card footer,.ml-panel label,.ml-unit,.ml-totals{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ml-panel header,.ml-card header,.ml-card footer{position:static;background:none;border:none;padding:0;margin:0 0 10px;min-height:0}
+.ml-card header{touch-action:none;cursor:move;user-select:none}
+.ml-panel header strong,.ml-card header strong{flex:1;font-size:16px}
+.ml-panel button,.ml-panel select,.ml-card button,.ml-panel input[type=number]{font:inherit;color:#e1f1fc;background:#142d3e;border:1px solid #314d60;padding:6px 9px;border-radius:6px;min-height:28px}
+.ml-panel label{margin:8px 0;min-height:26px;font-weight:400;flex:1;color:#c8dfed}
+.ml-panel input{accent-color:#82e4d7;max-width:120px}
+.ml-panel input[type=checkbox]{width:16px;height:16px}
+.ml-panel select{width:150px}
+.ml-unit label:last-child{flex:0}
+.ml-unit span{min-width:38px;text-align:right}
+.ml-panel details{border-top:1px solid #284252;padding:2px 1px}
+.ml-panel summary{font-weight:600;color:#d4e7f6;padding:10px 0;cursor:pointer}
+.ml-panel details[open] summary,.ml-level,.ml-card header strong{color:#84e8d9}
+.ml-level{margin-left:7px;font-size:12px}
+.ml-legacy{display:grid;gap:6px}
+.ml-legacy .relief-control{display:grid;gap:6px}
+.ml-card{right:18px;width:min(395px,96vw);z-index:34;display:flex;flex-direction:column;resize:both;min-width:min(300px,92vw);min-height:280px}
+.ml-list{overflow:auto;scrollbar-width:thin;flex:auto}
+.ml-list h4{margin:12px 0 5px;color:#9fbdcf}
+.ml-list button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;margin-bottom:4px}
+.ml-list button:hover,.ml-panel button:hover,.ml-card button:hover{border-color:#84e8d9}
+.ml-list svg{width:32px;height:32px}
+.ml-list button div{flex:1}
+.ml-list button small,.ml-panel small,.ml-summary small{display:block;color:#acccdc}
+.ml-list button span{color:#8ce7d7}
+.ml-list button[data-state=moderate] span{color:#ffd47d}
+.ml-list button:is([data-state=heavy],[data-state=sinking],[data-state=lost]) span{color:#ff9982}
+.ml-totals{justify-content:flex-start;flex-wrap:wrap;margin:10px 0}
+.ml-totals span{padding:5px 10px;background:#1d3649;border-radius:5px}
+.ml-card footer{margin:12px 0 0}
+.ml-card footer button{flex:1;padding:10px}
+.ml-card footer button:last-child{background:#81e3d6;color:#09212e;font-weight:bold}
+.ml-enabled .unit:is(.ml-locked),.ml-enabled .ml-locked *{pointer-events:none!important}
+.ml-enabled .unit :is(.unit-stem,.unit-dot,.formation-flagship-mark,.formation-flagship-leader,.ship-name,.unit-status-label){display:none}
+.ml-overlay text{font:600 13px system-ui;fill:currentColor;stroke:none;user-select:none}
+.ml-overlay .ml-sub{font-size:11px;fill:#c4d9e8}
+.ml-overlay .ml-pile{cursor:pointer}
+.ml-overlay .ml-ring{fill:#56e0d015;stroke:#81f9e6;stroke-width:2}
+.ml-overlay .ml-pile:hover>rect{stroke:#fff;stroke-width:2}
+.ml-overlay .ml-alert,.ml-overlay .ml-number,.ml-overlay .ml-emblem{fill:#ffd063;font-size:18px;stroke:#061520;stroke-width:3px;paint-order:stroke}
+.ml-overlay .ml-alert{font-size:13px;fill:#ff9478}
+.ml-overlay .ml-number{font-size:14px;fill:white}
+.ml-enabled.ml-hide-names .unit .ship-name{display:none!important}
+.ml-overlay .ml-guide{stroke:#102434;stroke-width:3px;paint-order:stroke;fill:#fff}
+.ml-menu{position:fixed;z-index:110;background:#102332;color:#92e4df;border:1px solid #375565;border-radius:9px;padding:10px;box-shadow:0 4px 24px #0006}
+.ml-menu button{display:block;text-align:left;width:100%;background:#173345;color:#e7f6ff;margin-top:5px;border:1px solid #27485e;padding:7px}
+.ml-menu button:hover{border-color:#8ce4d9}
+.ml-summary .ml-leader{color:#ffda7a;margin-top:6px}
+.ml-overlay .ml-tip{display:none;stroke:#071926;stroke-width:4px;paint-order:stroke}.ml-panel summary::marker{color:#88dcd2}

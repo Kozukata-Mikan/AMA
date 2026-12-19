@@ -274,12 +274,11 @@ if (!confirm(
     layer.replaceChildren();
 
     if (
-     store.getSceneSnapshot().turn.phaseId !== "movement" ||
-     !actor.value
+     store.getSceneSnapshot().turn.phaseId !== "movement"
     ) return;
 
 
-    try {
+    if(actor.value)try {
       const info = store.getMovementInfo(ref(),verticalOptions());
       const points = [];
 
@@ -302,6 +301,10 @@ if (!confirm(
         "vector-effect": "non-scaling-stroke"
       }, layer);
 
+    } catch {
+      // 非移动阶段或没有行动资格时不绘制范围。
+    }
+
       const scene = store.getSceneSnapshot();
 
       for (const plan of scene.movementPlans) {
@@ -318,6 +321,7 @@ if (!confirm(
           const to = projected[projected.length - 1];
 
           svgElement("polyline", {
+            "data-owner":destination.instanceId,
             points: projected
               .map(point => `${point.x},${point.y}`)
               .join(" "),
@@ -331,6 +335,7 @@ if (!confirm(
 
           svgElement("circle", {
             cx: to.x,
+            "data-owner":destination.instanceId,
             cy: to.y,
             r: 4,
             fill: "none",
@@ -339,9 +344,7 @@ if (!confirm(
           }, layer);
         }
       }
-    } catch {
-      // 非移动阶段或没有行动资格时不绘制范围。
-    }
+
   }
 
   function sync() {

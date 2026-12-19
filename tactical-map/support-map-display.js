@@ -26,11 +26,11 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
    const lift=len<32?22:0;
    const d='M '+p.x+' '+p.y+' Q '+((p.x+q.x)/2+lift)+' '+((p.y+q.y)/2-2*lift)+' '+q.x+' '+q.y;
    add('path',{...attrs,d,stroke:'#062c31','stroke-width':4,opacity:.8});
-   const line=add('path',{...attrs,d,class:'support-plan-line',stroke:color,'stroke-width':2,'stroke-dasharray':planned?'2 5':'8 4','aria-label':description});
+   const line=add('path',{...attrs,d,class:'support-plan-line','data-owner':a.instanceId,stroke:color,'stroke-width':2,'stroke-dasharray':planned?'2 5':'8 4','aria-label':description});
    const title=document.createElementNS(ns,'title');title.textContent=description;line.append(title);
    const t=.6,x=p.x+dx*t+2*t*(1-t)*lift,y=p.y+dy*t-4*t*(1-t)*lift;
    const angle=Math.atan2(dy-4*(1-2*t)*lift,dx+2*(1-2*t)*lift)*180/Math.PI;
-   add('path',{class:'support-direction',d:'M -7 -6 L 6 0 L -7 6 L -4 0 Z',transform:'translate('+x+' '+y+') rotate('+angle+')',fill:color,stroke:'#073332','stroke-width':1,'vector-effect':'non-scaling-stroke'});
+   add('path',{class:'support-direction','data-owner':a.instanceId,d:'M -7 -6 L 6 0 L -7 6 L -4 0 Z',transform:'translate('+x+' '+y+') rotate('+angle+')',fill:color,stroke:'#073332','stroke-width':1,'vector-effect':'non-scaling-stroke'});
  }
 }
 

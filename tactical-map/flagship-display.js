@@ -1,4 +1,4 @@
-export const FORMATION_EMBLEMS = [["queen","♛ 后"],["knight","♞ 馬"],["rook","♜ 車"],["bishop","♝ 主教"]];
+export const FORMATION_EMBLEMS = [["queen","♛ 后"],["knight","♞ 馬"],["rook","♜ 車"],["bishop","♝ 主教"],["pawn","♟ 兵"]];
 export function normalizeFormationEmblem(value = "knight") {
   if (!FORMATION_EMBLEMS.some(([key])=>key===value)) throw new Error("分艦隊徽章の指定が不正です。");
   return value;
@@ -26,7 +26,7 @@ export function getFlagshipMarks(unit) {
   const marks = [];
 
   if (ships.some(member => member.isOverallFlagship === true)) {
-    marks.push("👑");
+    marks.push("♚");
   }
 
   if (ships.some(member => member.isFormationFlagship === true)) {
