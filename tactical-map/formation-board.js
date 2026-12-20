@@ -149,6 +149,6 @@ export function mountFormationBoard(store,{inspect,highlight}){
     setReceipt("適用 "+result.applied+"　スキップ "+result.skipped);return receipt;
   }
   cancel.onclick=()=>run(()=>command(null));trigger.onclick=()=>{dialog.showModal();render();};
-  const unsub=store.subscribe(render);
-  return {selected,command,dispose(){unsub();dialog.remove();trigger.remove();}};
+  const unsub=store.subscribe(render);render();
+  return {selected,command,pick(units){selected.clear();for(const u of units)selected.add(u.instanceId);highlight(selected);render()},dispose(){unsub();dialog.remove();trigger.remove();}};
 }

@@ -4,7 +4,7 @@ import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
 import { appendFleetOptions, fleetSideSections } from "./fleet-affiliation.js?v=fleet-cohesion-6";
-import { FORMATION_EMBLEMS } from "./flagship-display.js?v=fleet-cohesion-6";
+import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
 import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=visual-support-bridge-1";
@@ -14,7 +14,7 @@ import { mountCatalogEditor } from "./catalog-editor.js?v=visual-support-bridge-
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
 import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=visual-support-bridge-1";
-import { getFlagshipDisplayName } from "./flagship-display.js?v=fleet-cohesion-6";
+import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
 
@@ -782,7 +782,7 @@ introSection.append(
     if (unit.branch === "navy") {
       overallFlagship = field(
         form,
-        "👑 総旗艦（表示のみ）",
+        "♚ 総旗艦（表示のみ）",
         input(unit.isOverallFlagship, "checkbox")
       );
 

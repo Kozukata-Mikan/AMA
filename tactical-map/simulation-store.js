@@ -26,7 +26,7 @@ import {initializeAviationRuntime,prepareAircraft,launchAircraft,landAircraft,re
 import {hasAircraftTemplate,aircraftCanAct,ensureAircraftRuntime} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { initializeSupportRuntime, startSupport, endSupport, reconcileSupports } from "./simulation-support.js?v=visual-support-bridge-1";
 import { navalHeight, isSubmerged, migrateAirshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
-import { normalizeFormationEmblem } from "./flagship-display.js?v=fleet-cohesion-6";
+import { normalizeFormationEmblem } from "./flagship-display.js?v=343";
 import {readObservedRoundReport, visibleRoundNumbers} from "./simulation-round-report.js?v=visual-support-bridge-1";
 import {copySceneWithSpecialHistory,freezeSpecialHistory} from './special-history-snapshot.js';
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
@@ -1400,7 +1400,7 @@ mountEquipmentRepairPanel(container, rescuerId) {
             continue;
           }
           const curved = entersTerrainInterior(traceAttackTerrainLine(scene.terrain, from, to));
-          lines.set(key, {from, to, curved, radius});
+          lines.set(key, {actorId:actor.instanceId,from, to, curved, radius});
         } catch {
           // Stale plans may remain queued until the next command or settlement validates them.
         }

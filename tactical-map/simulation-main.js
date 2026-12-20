@@ -1,4 +1,5 @@
-import {mountCards} from './unit-cards.js?v=323';
+import {mountLens} from "./map-lens.js";
+import {mountCards} from './unit-cards.js?v=343';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=322';
 import {armyDetails} from './army-runtime.js';
@@ -6,7 +7,7 @@ import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {drawAttackPlanLines} from "./attack-plan-lines.js";
 import {createChartPreview} from "./chart-camera-preview.js";
-import {mountFormationBoard} from "./formation-board.js";
+import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
@@ -24,7 +25,7 @@ import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=air-training-1";
-import {mountFormationEditor} from "./formation-editor.js?v=fleet-cohesion-6";
+import {mountFormationEditor} from "./formation-editor.js?v=343";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=fleet-cohesion-6";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
@@ -53,10 +54,10 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=recon-226";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=electronic-ballistic-1";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=343";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=230";
+import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=343";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
@@ -79,7 +80,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=army-230";
+} from "./simulation-store.js?v=343";
 
 import {
   gridPosition,
@@ -88,7 +89,7 @@ import {
 
 import { getFactionName } from "../js/faction-data.js";
 
-import { getFlagshipDisplayName } from "./flagship-display.js?v=fleet-cohesion-6";
+import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
 // ===== 推演页面 =====
@@ -1537,6 +1538,7 @@ registerPageDisposer(store.subscribe(() => {
   unitCards=mountCards(store,{svg,deck,select:selectUnit,height:u=>unitHeight(u,store.getSceneSnapshot().terrain),
     locate(u,height){const pt=project(u.x,u.y,height);view.x=425-pt.x*view.scale;view.y=325-pt.y*view.scale;updateView()}});
   registerPageDisposer(unitCards.destroy);
+  registerPageDisposer(mountLens({store,svg,viewport,view,cards:unitCards,height:(u,s)=>unitHeight(u,s.terrain),project,updateView,roster,selectUnit}));
   registerPageDisposer(mountFleetStatusUI(store,{onSelect:id=>{selectUnit(id);unitCards.show(id)}}));
   registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
 

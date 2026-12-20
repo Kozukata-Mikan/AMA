@@ -1,5 +1,5 @@
 import { formationMembers } from './formation-layout.js?v=fleet-cohesion-6';
-import { getFlagshipDisplayName } from './flagship-display.js?v=fleet-cohesion-6';
+import { getFlagshipDisplayName } from './flagship-display.js?v=343';
 
 export const NO_FLEET = '__none__';
 export function fleetSelectionModel(scene, units) {

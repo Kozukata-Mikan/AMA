@@ -57,7 +57,7 @@ function basic(u,s,sim){
   }
   if(u.branch==='building')return lines.concat(buildingDetailLines(u));
  }
- for(const [k,name] of Object.entries({type:'種別',speedKnots:'速力 kt',endurance:'航続',armor:'装甲',strength:'強度',detection:'探測',airRecon:'対空',seaRecon:'対海',aswRecon:'対潜',ceiling:'上限',morale:'士気'}))if(n[k]!=null)lines.push(name+'　'+n[k]);
+ for(const [k,name] of Object.entries({type:'種別',speedKnots:'速力 kt',endurance:'航続',armor:'装甲',strength:'強度',detection:'探測',airRecon:'対空',seaRecon:'対海',aswRecon:'対潜',ceiling:'上限',morale:'士気'}))if(n[k]!=null||k==="aswRecon"&&u.branch==="navy")lines.push(name+"　"+(String(n[k]??"").trim()||"未設定"));
  return lines;
 }
 export function mountCards(store,{svg,select,locate,height,deck}){

@@ -1,5 +1,6 @@
+import {mountLens} from "./map-lens.js";
 import {mountWorkbench} from './workbench.js';
-import {mountCards} from './unit-cards.js?v=323';
+import {mountCards} from './unit-cards.js?v=343';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
@@ -10,7 +11,7 @@ import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=fac
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=322";
-import {mountFormationEditor} from "./formation-editor.js?v=fleet-cohesion-6";
+import {mountFormationEditor} from "./formation-editor.js?v=343";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
@@ -19,11 +20,11 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
-import { createBattleStore } from "../js/battle-state.js?v=322";
-import { mountEditor } from "./editor.js?v=visual-support-bridge-1";
+import { createBattleStore } from "../js/battle-state.js?v=343";
+import { mountEditor } from "./editor.js?v=343";
 import { mountUnitDeployment } from "./unit-deployment.js";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=day-catalog-pas-1";
-import { getFlagshipDisplayName } from "./flagship-display.js?v=fleet-cohesion-6";
+import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
 import {
@@ -968,6 +969,7 @@ if (unit.branch === "air") {
 
    label.setAttribute("class","ship-name");
     label.textContent = getFlagshipDisplayName(unit);
+    group.rosterMembers=(unit.clusterMembers??[unit]).map(m=>m.instanceId);
 
     if (compactIds.has(unit.instanceId)) compactFormationIcon(group, unit);
 
@@ -1717,13 +1719,14 @@ async function startEditor() {
     const select=id=>editorController.select(id);
     const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select});
     cards=mountCards(store,{svg,select,locate:u=>focus([u]),height:u=>getUnitSpatialState(u).height});
+    const disposeLens=mountLens({store,svg,viewport,view,cards,height:u=>getUnitSpatialState(u).height,project,updateView});
     svg.addEventListener('pointerdown',()=>svg.querySelectorAll('.wb-highlight').forEach(n=>n.classList.remove('wb-highlight')));
     window.addEventListener("pagehide", async event => {
       if (event.persisted) return;
 
       if (terrainViewFrame !== null) cancelAnimationFrame(terrainViewFrame);
       deploymentController?.destroy();
-      disposeWorkbench();cards.destroy();assembly.destroy();
+      disposeLens();disposeWorkbench();cards.destroy();assembly.destroy();
       await terrainController?.destroy();
       unsubscribeTerrain();
       editorController?.destroy();

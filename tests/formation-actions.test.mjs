@@ -441,15 +441,15 @@ test("simulation formation edit excludes out-of-circle and foreign ships and app
   assert.equal((await openSimulation(id)).getSceneSnapshot().instances.find(u=>u.instanceId==='a').formationEmblem,'queen');
 });
 
-test("selectable squadron emblems persist in custom scenes and keep the overall crown unchanged",async()=>{
+test("squadron emblems including pawn persist alongside the overall chess king",async()=>{
   const {getFlagshipMarks}=await import('../tactical-map/flagship-display.js');
   await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
   const battle=await createBattleStore([]);
   await battle.importScene(JSON.stringify({...battle.getScene(),...fixture(),terrainId:'demo-islands-v1'}));
-  for(const [emblem,glyph] of [['queen','♛'],['knight','♞'],['rook','♜'],['bishop','♝']]){
+  for(const [emblem,glyph] of [['queen','♛'],['knight','♞'],['rook','♜'],['bishop','♝'],['pawn','♟']]){
     await battle.updateUnit('a',{isFormationFlagship:true,isOverallFlagship:true,formationEmblem:emblem});
     await battle.importScene(battle.exportScene());
-    assert.equal(getFlagshipMarks(battle.getScene().instances[0]),'👑 '+glyph);
+    assert.equal(getFlagshipMarks(battle.getScene().instances[0]),'♚ '+glyph);
   }
   const before=battle.exportScene();
   await assert.rejects(battle.updateUnit('a',{formationEmblem:'invalid'}),/徽章/);
