@@ -1,7 +1,9 @@
 export const ARMY_TYPES=[
  ['infantry','歩兵'],['motor','機動歩兵'],['mountain','山岳歩兵'],['marine','水陸両用歩兵'],
  ['tank','戦車'],['cavalry','騎兵'],['artillery','砲兵'],['heavy','重戦車'],
- ['cruiser','騎兵戦車'],['spg','自走砲'],['assault','空中突撃歩兵'],['at','対戦車兵器']
+ ['cruiser','騎兵戦車'],['spg','自走砲'],['assault','空中突撃歩兵'],['at','対戦車兵器'],
+ ['signal','通信兵器'],['medic','衛生兵'],['transport','輸送兵'],['sof','特殊作戦兵器'],
+ ['shortDrone','近距離無人兵器'],['ssm','地対地ミサイル'],['sam','地対空ミサイル']
 ];
 export const SECTIONS=['戦闘','火力支援','打撃','防空','指揮','支援センター'];
 export const RELATIONS=[['ally','味方'],['enemy','敵'],['neutral','中立']];
@@ -30,7 +32,17 @@ export function armyPath(unit){
   }).join(' ')+' Z ';
   const armor='M -5 -5 L 5 -5 L 8 -4 L 10 -1 L 10 1 L 8 4 L 5 5 L -5 5 L -8 4 L -10 1 L -10 -1 L -8 -4 Z ';
   const dot=ring(0,0,2.6,2.6)+ring(0,0,1.2,1.2);
-  const symbols={infantry:cross,motor:cross+armor,mountain:cross+'M -10 6 L -4 -3 L 0 3 L 5 -5 L 10 6',
+  // Shared by the map and the 3D line renderer. Keep lettering as paths.
+  const missile=y=>`M -3 ${y} L -3 -5 L -2 -8 L 0 -10 L 2 -8 L 3 -5 L 3 ${y} M 0 -10 L 0 ${y} `;
+  const symbols={
+    signal:'M -12 -12 L 1 3 L 0 -3 L 12 12',
+    medic:'M -12 0 L 12 0 M 0 -12 L 0 12',
+    transport:ring(0,0,8,8)+'M -8 0 L 8 0 M 0 -8 L 0 8 M -5.66 -5.66 L 5.66 5.66 M -5.66 5.66 L 5.66 -5.66',
+    sof:'M -4 -5 L -9 -5 L -9 0 L -4 0 L -4 5 L -9 5 M -1.5 -5 L 2.5 -5 L 2.5 5 L -1.5 5 Z M 6 5 L 6 -5 L 10 -5 M 6 0 L 9 0',
+    shortDrone:'M -10 -5 L 0 -1 L 10 -5 L 0 6 Z M -7 -3 L 0 1 L 7 -3 M -4 0 L 0 3 L 4 0',
+    ssm:missile(12),
+    sam:missile(6)+'M -12 11 L -8 8 L -4 6.5 L 0 6 L 4 6.5 L 8 8 L 12 11',
+    infantry:cross,motor:cross+armor,mountain:cross+'M -10 6 L -4 -3 L 0 3 L 5 -5 L 10 6',
     marine:cross+'M -11 7 L -7 5 L -3 7 L 1 5 L 5 7 L 9 5 L 11 7',tank:armor,cavalry:slash,
     artillery:dot,heavy:armor+'M -10 -12 L -10 12 M -8 -12 L -8 12',cruiser:armor+slash,
     spg:armor+dot,assault:cross+'M -7 -11 L 0 -6 L 7 -11 M -7 -8 L 0 -3 L 7 -8',at:armor+'M -12 12 L 0 -12 L 12 12'};

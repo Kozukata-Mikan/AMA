@@ -82,3 +82,13 @@ test('upright logo rendering is reduced and lifted without projecting it onto th
  try{const u=facility(),before=JSON.stringify(u),root=make();let projected=0;drawBuildingIcon(u,root,path=>{projected++;return transformBuildingPath(path,(x,y)=>({x:x-y,y:(x+y)*.43}));});assert.equal(projected,2);assert.equal(JSON.stringify(u),before);const parts=root.children[0].children;assert.equal(parts.filter(p=>p.attributes['data-plane']==='ground').length,2);assert.equal(parts.filter(p=>p.attributes['data-plane']==='upright').length,3);for(const part of buildingSymbolParts(u.snapshot.building)){const view=buildingPartPresentation(part);if(['ring','base'].includes(part.role))assert.deepEqual(view,{plane:'ground',scale:1,lift:0});else{assert.ok(view.scale<=.5);assert.ok(view.lift>0&&view.lift<25);}}}
  finally{globalThis.document=oldDocument;}
 });
+
+test('town, metropolis and fortress have distinct emblems with identical footprint and permanence rings',()=>{
+ for(const permanence of ['temporary','permanent']){
+  const icons=['town','metro','fortress'].map(cityType=>buildingSymbolParts({kind:'city',cityType,permanence}));
+  assert.equal(new Set(icons.map(parts=>parts.find(p=>p.role==='city').d)).size,3);
+  const bases=icons.map(parts=>parts.filter(p=>buildingPartPresentation(p).plane==='ground'));
+  assert.equal(bases[0].length,permanence==='permanent'?2:1);
+  assert.deepEqual(bases[1],bases[0]);assert.deepEqual(bases[2],bases[0]);
+ }
+});
