@@ -54,7 +54,10 @@ export function buildingSymbolParts(value) {
   if(b.permanence==='permanent')add('base',ellipse(0,0,22,22));
   add('ring',ellipse(0,0,25,25));
   if(b.kind==='city'){
-    add('city','M -16 12 L -16 -4 L -6 -4 L -6 -15 L 6 -15 L 6 0 L 16 0 L 16 12 Z M -6 -4 L -6 12 M 6 0 L 6 12');
+    const skyline='M -16 12 L -16 -4 L -6 -4 L -6 -15 L 6 -15 L 6 0 L 16 0 L 16 12 Z M -6 -4 L -6 12 M 6 0 L 6 12';
+    const house='M -16 0 L 0 -14 L 16 0 M -12 -3 L -12 12 L 12 12 L 12 -3 M -3 12 L -3 2 L 3 2 L 3 12';
+    const gate='M -16 -13 L -16 13 L -4 13 L -4 4 L 0 1 L 4 4 L 4 13 L 16 13 L 16 -13 L 9 -13 L 9 -6 L 3 -6 L 3 -13 L -3 -13 L -3 -6 L -9 -6 L -9 -13 Z';
+    add('city',{town:house,metro:skyline,fortress:gate}[b.cityType]);
   }else if(b.kind==='port') {
     // 锚与附加符号构成一组；附加符号不决定港口是否为永久设施。
     const anchor=[ellipse(0,-12,3.5,3.5,20),'M 0 -8.5 L 0 16 M -8 -3 L 8 -3 M -13 5 L -11 11 L -6 15 L 0 17 L 6 15 L 11 11 L 13 5 M -13 5 L -13 10 M -13 5 L -8 7 M 13 5 L 13 10 M 13 5 L 8 7'];

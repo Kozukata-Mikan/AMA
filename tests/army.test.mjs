@@ -52,7 +52,7 @@ test('army layout, command transfer, morale loss and city recovery',()=>{
  scene.turn.number=4;nextArmyRound(scene);assert.equal(s.morale,80);
 });
 test('distinct symbols, forward sectors and cargo size',()=>{
- assert.equal(new Set(ARMY_TYPES.map(([type])=>armyPath({army:{type}}))).size,12);
+ assert.equal(new Set(ARMY_TYPES.map(([type])=>armyPath({army:{type}}))).size,19);
  const a=army();a.sizeLevel=4;a.currentHp=a.snapshot.maxHp=15;assert.equal(cargoSize(a),60);
  assert.throws(()=>readFiringArc(a,{position:'打撃'},{x:1,y:0}));
  readFiringArc(a,{position:'火力支援'},{x:1,y:0});
@@ -272,4 +272,16 @@ test('training changes actual saved attack dice',async()=>{
  const saved=JSON.parse(await store.exportSaveJSON()).simulation;
  const result=saved.settlementRuntime.attackRecords.flatMap(r=>r.hitReports).find(r=>r.unitId==='a');
  assert.deepEqual([result.hit.bonuses,result.hit.penalties,result.hit.cancelled],[1,1,1]);
+});
+test('all 19 army categories survive normalization, catalog, map and type-only contact rendering',async()=>{
+ const {normalizeArmy}=await import('../js/army.js');
+ const {catalogSymbol}=await import('../tactical-map/catalog-symbols.js');
+ const {contactClass}=await import('../tactical-map/contact-class.js');
+ for(const [type,name] of ARMY_TYPES){
+  const item={branch:'army',army:normalizeArmy({type})};
+  const unit={branch:'army',snapshot:item};
+  assert.equal(item.army.type,type);
+  assert.equal(contactClass(unit),name);
+  assert.equal(catalogSymbol(item).parts[0].d,armyPath(unit));
+ }
 });

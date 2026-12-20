@@ -104,3 +104,12 @@ test('classified labels expose only aircraft category and army type',async()=>{
  assert.equal(contactClass({branch:'army',snapshot:{army:{type:'motor'}}}),'機動歩兵');
  assert.equal(contactClass({branch:'army',snapshot:{army:{type:'infantry'}}}),'歩兵');
 });
+test('all five naval categories stay anonymous at first sight',async()=>{
+ const {state:s}=await start(250),[a,b]=s.instances;
+ a.snapshot.naval.seaRecon='B';b.name='secret';
+ for(const [key,label] of Object.entries({combat:'戦闘艦',armored:'装甲艦',carrier:'航空艦',recon:'偵察艦',auxiliary:'補助艦'})){
+  b.snapshot.naval.iconType=key;updateReconMemory(s);
+  const u=getObservedScene(s).instances.find(u=>u.instanceId==='b');
+  assert.equal(u.observationLevel,'classified');assert.equal(u.name,label);assert.equal(u.currentHp,null);
+ }
+});
