@@ -1,3 +1,5 @@
+import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
+import {assess} from './autonomous-decisions.js';
 import {impactSections,numericSections} from './ship-sections.js';
 import {armyHits,sectionAlive} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
@@ -119,14 +121,6 @@ import {
 import {
   getVisibility
 } from "./simulation-features.js?v=visual-support-bridge-1";
-
-import {
-  expandFormationMemberIds
-} from "./formation-target-runtime.js?v=visual-support-bridge-1";
-
-import {
-  readRangeCommandTarget
-} from "./simulation-range-command.js?v=visual-support-bridge-1";
 
 import {
   readFiringArc,
@@ -1593,7 +1587,7 @@ for (const attack of attacks) {
  * - 候选命令经过原整批资源及命中预检。
  * - 不掷正式随机数、不扣弹、不保存。
  */
-function appendAutonomousAttackCommands(scene) {
+function appendAutonomousAttackCommands(scene,skipped) {
   const automaticPas=scene.turn.phaseId==='pas';
   const confused=u=>u.armyState?.disorder==='confused'&&u.currentHp>0&&!u.transportHostId;
   if (!scene.controls?.enemyAutonomy&&!automaticPas&&!scene.instances.some(confused)) return;
@@ -1606,7 +1600,10 @@ function appendAutonomousAttackCommands(scene) {
   // 不静默删除开启自主行动前保存的外方手动计划。
   if (scene.controls.enemyAutonomy&&!automaticPas && scene.attackRuntime.commands.some(command => {
     const actor = unitFor(start, command.unitId);
-    return actor.side !== "ally";
+    const mission=actor.aircraftState?.flightPlan;
+    const delegated=mission?.kind==='CAS'&&mission.behavior!=='escort'&&
+      command.id===`mission-cas:${actor.instanceId}:${start.turn.number}:${start.turn.phaseId}:${command.groupId}`;
+    return actor.side !== "ally"&&!delegated;
   })) {
     fail(
       "敵・中立の手動攻撃計画が残っています。" +
@@ -1620,13 +1617,17 @@ function appendAutonomousAttackCommands(scene) {
 const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight);
 
   const neutralAggressors = new Set();
+  const reservations=new Map(), threats=new Map();
+  const byId=new Map(start.instances.map(u=>[u.instanceId,u]));
 
   // 中立知道自身阵营遭到的攻击，不读取其他阵营私有计划。
   for (const record of scene.settlementRuntime.attackRecords) {
+    if(record.turnNumber<start.turn.number-1)continue;
     for (const hit of record.hitReports) {
-      const victim = start.instances.find(
-        unit => unit.instanceId === hit.targetId
-      );
+      const victim=byId.get(hit.targetId);
+      if(!victim)continue;
+      if(!threats.has(victim.side))threats.set(victim.side,new Set());
+      threats.get(victim.side).add(hit.unitId);
 
       if (victim?.side === "neutral") {
         neutralAggressors.add(hit.unitId);
@@ -1663,7 +1664,7 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
   for (const actor of actors) {
     if(actor.armyState&&(!actor.currentHp||actor.armyState.disorder==='retreat'||confused(actor)&&Math.random()<.5))continue;
     if (!["army","navy","building"].includes(actor.branch)&&!(automaticPas&&hasAircraftTemplate(actor))) {
-      fail("海軍以外の自律攻撃は未接続です。");
+      continue;
     }
 
     if (
@@ -1696,22 +1697,11 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
       (
         actor.side === "enemy" ? target.side === "ally" : actor.side==='ally'?target.side==='enemy':neutralAggressors.has(target.instanceId)
       )
-    ).sort((a, b) => {
-      // 优先完成击沉，再以距离和稳定ID排序。
-      const priority = unit =>
-        unit.shipState?.status === "sinking" ? 0 :
-        unit.shipState?.status === "heavy" ? 1 : 2;
-
-      return (
-        priority(a) - priority(b) ||
-        Math.hypot(a.x - actor.x, a.y - actor.y) -
-          Math.hypot(b.x - actor.x, b.y - actor.y) ||
-        compareText(a.instanceId, b.instanceId)
-      );
-    });
-
+    );
+    if(!reservations.has(actor.side))reservations.set(actor.side,new Map());
+    const reserved=reservations.get(actor.side);
     if (!targets.length) continue;
-    if(confused(actor))targets.splice(0,targets.length,targets[Math.floor(Math.random()*targets.length)]);
+
 
     const targetIds = new Set(
       targets.map(target => target.instanceId)
@@ -1741,12 +1731,16 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
 
       if (group.lastUsedTurn === start.turn.number) continue;
 
+      const skipGroup=reason=>skipped.push({
+        commandId:'autonomy:'+JSON.stringify([start.turn.number,start.turn.phaseId,actor.instanceId,group.id]),
+        unitId:actor.instanceId,groupId:group.id,turnNumber:start.turn.number,phaseId:start.turn.phaseId,reason
+      });
       const source = actor.snapshot.equipmentSnapshots.find(
         item => item.id === group.equipmentId
       );
 
       if (!source) {
-        fail("自律攻撃装備の性能スナップショットがありません。");
+        skipGroup("自律射撃：装備資料なし");continue;
       }
 
       // 支援装备不是攻击命令；原整批支援门禁仍保留。
@@ -1755,7 +1749,7 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
      const profile = readWeaponProfile(source, group);
 
 
-if (profile.kind !== "weapon" || profile.large) continue;
+if (profile.kind !== "weapon") continue;
 if(hasAircraftTemplate(actor)&&!aircraftCanAct(actor,profile.pasOnly&&group.position==='自衛武器'?'defend':'attack'))continue;
 
 const order = /^order-([1-5])$/.exec(start.turn.phaseId);
@@ -1773,31 +1767,16 @@ if (profile.pasOnly) {
     profile.maxOrder < 1 ||
     profile.maxOrder > 5
   ) {
-    fail("自律攻撃装備の最高次序が未登録、または不正です。");
+    skipGroup("自律射撃：最高次序が不正");continue;
   }
 
   if (Number(order[1]) > profile.maxOrder) continue;
 }
 
-// 只有属于本次序的装备，才继续检查完整攻击性能。
-// 缺失弹药、未支持规则等仍然明确拒绝，不伪造数据。
-if (profile.issues.length) {
-  fail(
-    "自律攻撃装備の性能を確認できません。\n" +
-    profile.issues.join("\n")
-  );
-}
-
-
-      if (
-        !Number.isSafeInteger(group.remainingAmmo) ||
-        group.remainingAmmo < 0 ||
-        !Number.isSafeInteger(profile.fullAmmoCost) ||
-        profile.fullAmmoCost < 1
-      ) {
-        fail("自律攻撃装備の残弾または投射率が不正です。");
+      if(profile.issues.length||!Number.isSafeInteger(group.remainingAmmo)||group.remainingAmmo<0||
+          !Number.isSafeInteger(profile.fullAmmoCost)||profile.fullAmmoCost<1){
+        skipGroup(profile.issues.join(' / ')||'自律射撃：残弾または投射率が不正');continue;
       }
-
       if (group.remainingAmmo === 0) continue;
 
       // 自主决策只选择能够完成正式投射的装备组。
@@ -1808,7 +1787,9 @@ if (profile.issues.length) {
       }
 
 
-      const scope = readWeaponTargetScope(profile.targetScope);
+      let scope;
+      try{scope=readWeaponTargetScope(profile.targetScope);parseDamageRule(profile)}
+      catch(error){skipGroup(error.message);continue}
       const candidates = [];
 
       const singleAllowed =
@@ -1837,62 +1818,43 @@ if (profile.issues.length) {
         }
       }
 
-      if (scope.kind === "range") {
-        for (const formation of [...start.groups].sort(
-          (a, b) => compareText(a.id, b.id)
-        )) {
-          const ref = { kind: "group", id: formation.id };
-          const members = expandFormationMemberIds(start, ref);
-
-          // 保留原主编队识别门禁：
-          // 不采用含己方、未识别或其他战略目标的编队。
-          if (
-            !members.length ||
-            members.some(id => !targetIds.has(id))
-          ) {
-            continue;
-          }
-
-          /*
-           * 用现有目标解析器确定合法指定人数。
-           * 不猜测scope的人数字段，不改变范围规则。
-           */
-          const specifications = [[]];
-
-          for (let count = 1; count <= members.length; count++) {
-            specifications.push(members.slice(0, count));
-          }
-
-          let validShape = null;
-
-          for (const specifiedTargetIds of specifications) {
-            const candidate = {
-              targetRef: ref,
-              specifiedTargetIds
-            };
-
-            try {
-              readRangeCommandTarget(candidate, scope);
-              validShape = candidate;
-              break;
-            } catch {
-              // 这里只尝试纯目标结构，不运行规则或随机算法。
-              // 若所有结构均失败，下面明确拒绝。
-            }
-          }
-
-          if (!validShape) {
-            fail(
-              "範囲武器の自律目標指定を構成できません。" +
-              "未対応の指定を省略して結算できません。"
-            );
-          }
-
-          candidates.push(validShape);
+      // Aim only from known positions. Hidden bystanders are resolved by the
+      // official blast transaction, never consulted to decide where to shoot.
+      const coverage=new Map();
+      if(scope.kind==='range'){
+        let radius;
+        try{radius=blastRadius(profile.penetration)}catch(error){skipGroup(error.message);continue}
+        const known=start.instances.filter(u=>visibility.get(u.instanceId)==='identified'&&
+          Number.isFinite(u.x)&&Number.isFinite(u.y)&&!u.transportHostId&&u.shipState?.status!=='sunk'&&
+          (!hasAircraftTemplate(u)||['airborne','landing'].includes(u.aircraftState.mission)));
+        const points=known.map(u=>[u.instanceId,blastUnitPoint(start,u)]);
+        for(const [id,center] of points){
+          if(!targetIds.has(id))continue;
+          const near=points.filter(([,p])=>Math.hypot(center.x-p.x,center.y-p.y,center.z-p.z)<=radius+EPSILON).map(([key])=>key);
+          if(near.some(key=>!targetIds.has(key))||singleAllowed&&near.length<2)continue;
+          const specifiedTargetIds=scope.mode==='specified'?near.slice(0,scope.maximumTargets):[];
+          const candidate={targetRef:{kind:'point',...center},specifiedTargetIds};
+          coverage.set(candidate,specifiedTargetIds.length?specifiedTargetIds:near);
+          candidates.push(candidate);
         }
       }
-
-      for (const target of candidates) {
+      const scores=new Map();
+      for(const t of targets){
+        try{
+          const n=t.snapshot.naval,armor={armor:n.armor,strength:n.strength??0,
+            strengthArmor:['F','E','D','C','B','A','S','U'][n.strength??0]};
+          scores.set(t.instanceId,assess(actor,t,profile,armor,reserved.get(t.instanceId)??0,threats.get(actor.side)?.has(t.instanceId)));
+        }catch{ /* unsupported estimates never bypass formal validation */ }
+      }
+      const ranked=candidates.map(candidate=>{
+        const ref=candidate.targetRef;
+        const ids=ref.kind==='unit'?[ref.id]:coverage.get(candidate);
+        const values=ids.map(id=>scores.get(id)?.score??0);
+        const score=values.reduce((sum,v)=>sum+v,0)/ids.length+Math.min(24,(ids.length-1)*9);
+        return {candidate,score:confused(actor)?Math.random():score,ids};
+      }).sort((a,b)=>b.score-a.score||compareText(a.candidate.targetRef.id,b.candidate.targetRef.id));
+      for (const {candidate:target,ids,score} of ranked) {
+        if(score<0&&!confused(actor)&&group.remainingAmmo<=profile.fullAmmoCost)continue;
         const command = {
           id: "autonomy:" + JSON.stringify([
             start.turn.number,
@@ -1937,13 +1899,13 @@ if (profile.issues.length) {
        continue;
       }
 
-       // 缺失历史、重复使用、坏数据、未实现效果等，
-       // 仍然停止整批，不静默跳过。
-      throw error;
+      // Baseline and final batch validation remain strict. Isolate only a
+      // rejected generated candidate, before the validator commits its entry.
+      skipGroup(error.message);break;
       }
 
-
         scene.attackRuntime.commands.push(command);
+        for(const id of ids)reserved.set(id,(reserved.get(id)??0)+(scores.get(id)?.expected??0));
 
         if (profile.guidance === "ray") {
           rayTargets.set(actor.instanceId, command.targetId);
@@ -2227,7 +2189,7 @@ export function prepareSettlementAttackPlan(scene) {
     );
   settlementStep(
   "自律攻撃計画の作成・候補照合を完了できませんでした。",
-  () => appendAutonomousAttackCommands(working)
+  () => appendAutonomousAttackCommands(working,filtered.skipped)
 );
 
 

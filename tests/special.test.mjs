@@ -90,3 +90,16 @@ test('map scale of army and air uses the same size curve, hidden contacts stay a
  }
  assert.deepEqual(spatialSymbol({...special(),observationLevel:'shadow'}),{shadow:true});
 });
+test('flying and diving autonomous special units can complete all orders and reload',async()=>{
+ for(const z of [5,-3]){
+  const u=special();u.side='enemy';u.x=70;u.heading=270;
+  if(z>0)u.altitude=z;else{u.depth=-z;u.underwater=true}
+  const {store,id}=await start([ship('a'),u]);await store.setEnemyAutonomy(true);
+  await store.beginMovement();await store.resolveMovement();
+  for(let i=0;i<6;i++)await store.settleAttackPhase(store.getSceneSnapshot().revision);
+  await store.finishSpecialPhase(store.getSceneSnapshot().revision);await store.finishTurn(store.getSceneSnapshot().revision);
+  const s=JSON.parse(await (await openSimulation(id)).exportSaveJSON()).simulation;
+  assert.equal(s.turn.number,2);assert.ok(s.instances[1].snapshot.special);
+  if(z>0)assert.ok(s.settlementRuntime.attackRecords.some(r=>r.hitReports.some(h=>h.unitId==='star')));
+ }
+});

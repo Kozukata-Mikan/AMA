@@ -48,7 +48,7 @@ import {
 import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=230";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
-import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=visual-support-bridge-1";
+import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=360";
 import {
   getShipDetailLines,
   getReconConditions
@@ -80,7 +80,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=350";
+} from "./simulation-store.js?v=360";
 
 import {
   gridPosition,

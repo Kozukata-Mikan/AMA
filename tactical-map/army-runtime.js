@@ -89,11 +89,15 @@ export function retreatRoutes(scene){
   const routes=[];
   for(const u of scene.instances){
     if(!isArmy(u)||u.armyState.disorder!=='retreat'||!u.currentHp||u.transportHostId)continue;
-    const a=Math.random()*Math.PI*2;
+    const start=Math.random()*Math.PI*2;
     for(let d=Math.min(armySpeed(u),u.armyState.remainingEndurance);d>=1;d/=2){
+      for(let i=0;i<12;i++){
+      const a=start+i*Math.PI/6;
       const route=[{x:u.x,y:u.y},{x:u.x+Math.sin(a)*d,y:u.y-Math.cos(a)*d}];
       try{if(groundRoute(scene.terrain,u,route,scene.turn.number)>armySpeed(u))continue}catch{continue}
       routes.push({instanceId:u.instanceId,route});break;
+      }
+      if(routes.at(-1)?.instanceId===u.instanceId)break;
     }
   }
   return routes;

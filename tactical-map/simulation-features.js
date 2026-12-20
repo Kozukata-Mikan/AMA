@@ -1,9 +1,12 @@
+import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
+import {urgency,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
+import {clipLandRoute as clipAutonomousRoute} from './simulation-movement-route.js?v=catalog-layout-2';
 import {contactClass} from './contact-class.js';
 import {groundRoute,groundPassage} from './army-route.js';
 import {armyHits} from './army-runtime.js';
 import {isArmy,armyAvailable,armySpeed,retreatRoutes} from './army-runtime.js';
 import {reconRange} from './recon-range.js';
-import {passiveArmy,transportManifests} from './transport-hold.js';
+import {transportManifests} from './transport-hold.js';
 import {smokeBlocks,observedVisualSupport,extendSmokeRoutes} from './visual-support.js?v=visual-support-bridge-1';
 import {resolveFieldMines,observedFieldSupport} from './field-support-runtime.js?v=visual-support-bridge-1';
 import {balloonObserver,balloonActive} from './support-effects.js?v=visual-support-bridge-1';
@@ -18,7 +21,7 @@ import {buildingAlive} from './building-state.js?v=visual-support-bridge-1';
 import {checkDroneRoute,enforceRemoteControl,remoteStations} from './aviation-services.js?v=visual-support-bridge-1';
 import {reconcileAviation} from './aviation-operations.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate,normalizeAircraftPosition,aircraftCanAct,readAircraftProfile} from './aircraft-runtime.js?v=electronic-ballistic-1';
-import { supportRadius, hasSupportEquipment } from "./support-equipment.js?v=visual-support-bridge-1";
+import { supportRadius } from "./support-equipment.js?v=visual-support-bridge-1";
 import { initializeSupportRuntime, interruptSupportForMovement, reconcileSupports } from "./simulation-support.js?v=visual-support-bridge-1";
 import { normalizeBuildingUnit } from "./building-runtime.js?v=facility-rules-1";
 import { normalizeNavalPosition, navalKind, navalHeight, isSubmerged, setNavalVertical } from "./naval-kind.js?v=catalog-layout-2";
@@ -1215,13 +1218,11 @@ function createAutonomousMovementPlans(
 
   const plans = [];
   const damageByProfile = new Map();
+  const previous=new Map((scene.autonomyMemory??[]).map(m=>[m.id,m]));
+  scene.autonomyMemory=[];
   const autonomousUnits = planning.instances
-    .filter(unit =>
-    !unit.projectileState && ["enemy", "neutral"].includes(unit.side) &&
-    !isArmy(unit)&&!passiveArmy(unit) && unit.branch !== "building" && !hasAircraftTemplate(unit) && (unit.branch === "navy" || !hasSupportEquipment(unit)) &&
-    !excludedIds.has(unit.instanceId)
-  )
-
+    .filter(u=>!u.projectileState&&['enemy','neutral'].includes(u.side)&&
+      (u.branch==='navy'||isArmy(u))&&!excludedIds.has(u.instanceId))
     .sort((a, b) =>
       a.instanceId < b.instanceId
         ? -1
@@ -1230,15 +1231,19 @@ function createAutonomousMovementPlans(
           : 0
     );
 
+  // Plan one rendezvous per recipient. Reserve a separate approach lane so
+  // two ships closing simultaneously do not cross each other's destination.
+  const assignedAid=new Set();
   const rigidActors=new Map();
   const rigidMembers=new Set();
   for(const group of planning.groups.filter(item=>item.formation && !item.parentId)
     .concat(planning.groups.filter(item=>item.formation && item.parentId))){
     const members=formationMovementMembers(planning,group.id);
-    if(!members.length || members.some(item=>rigidMembers.has(item.instanceId)))continue;
-    if(members.some(item=>!["enemy","neutral"].includes(item.side)))continue;
+    if(!members.length || members.some(item=>rigidMembers.has(item.instanceId)||hasAircraftTemplate(item)))continue;
+    if(members.some(u=>!operational(u)||u.supportLocked||excludedIds.has(u.instanceId)))continue;
+    if(members.some(item=>!["enemy","neutral"].includes(item.side)||item.side!==members[0].side))continue;
     for(const member of members)rigidMembers.add(member.instanceId);
-    if(members.some(item=>excludedIds.has(item.instanceId) || item.supportLocked || !operational(item)))continue;
+
     const anchor=members.find(item=>item.isFormationFlagship) ?? members[0];
     rigidActors.set(anchor.instanceId,{ref:{kind:"group",id:group.id},members});
   }
@@ -1249,13 +1254,6 @@ function createAutonomousMovementPlans(
     if(rigidMembers.has(unit.instanceId) && !rigid)continue;
     const moveRef=rigid?.ref ?? {kind:"unit",id:unit.instanceId};
     const origin=rigid ? formationCenter(rigid.members,planning.groups.find(group=>group.id===moveRef.id)?.formation) : unit;
-    if (unit.branch !== "navy") {
-      fail(
-        "海軍以外の自律移動は未接続です。" +
-        "未対応のユニットを省略して移動処理できません。"
-      );
-    }
-
     // 濒临沉没、沉没、正在执行任务的舰船不生成移动。
     if (unit.supportLocked || !operational(unit)) continue;
 
@@ -1264,14 +1262,14 @@ function createAutonomousMovementPlans(
     if(!visibilityBySide.has(unit.side))visibilityBySide.set(unit.side,getVisibility(planning));
     const visibility = visibilityBySide.get(unit.side);
 
-    const relevantTargets = planning.instances.filter(target => {
+    let relevantTargets = planning.instances.filter(target => {
       if (
         hasAircraftTemplate(target) ||
         target.instanceId === unit.instanceId ||
         target.side === unit.side ||
         !positioned(target) ||
-        target.shipState?.status === "sunk" ||
-        !visibility.has(target.instanceId)
+        !visibility.has(target.instanceId) ||
+        (visibility.get(target.instanceId)==="identified"&&["sinking","sunk"].includes(target.shipState?.status))
       ) {
         return false;
       }
@@ -1282,11 +1280,64 @@ function createAutonomousMovementPlans(
         : true;
     });
 
-    // 不使用未发现单位的真实位置。
-    // 暂无可见目标时保持位置，不伪造追踪情报。
-    if (!relevantTargets.length) continue;
-
-    const movementLimit = limitFor(rigid?.members ?? [unit]);
+    // Strip non-public fields before steering or evaluating arcs.
+    relevantTargets=relevantTargets.map(t=>visibility.get(t.instanceId)==='identified'?t:
+      {x:t.x,y:t.y,instanceId:t.instanceId});
+    const prior=previous.get(unit.instanceId);
+    const last=prior?.turn===scene.turn.number-1?prior:null;
+    const army=isArmy(unit), role=army?unit.snapshot.army.type:unit.snapshot.naval?.iconType;
+    const members=rigid?.members??[unit];
+    const batteries=members.map(u=>({u,guns:usableGuns(u,scene.turn.number)}));
+    const lead=batteries.find(b=>b.u===unit&&b.guns.length)??batteries.find(b=>b.guns.length);
+    const guns=lead?.guns??[];
+    const cautious=['carrier','auxiliary','recon','signal','medic','transport'].includes(role);
+    // Losing live contact allows only one search at the last recorded fix.
+    if(last&&!relevantTargets.length&&unit.side==='enemy'&&!cautious){
+      const fix=scene.reconMemory?.enemy?.find(m=>m.id===last.target&&!m.live&&m.turn===scene.turn.number-1);
+      if(fix)relevantTargets.push({instanceId:fix.id,x:fix.x,y:fix.y});
+    }
+    const threatDistance=Math.min(Infinity,...relevantTargets.map(t=>gap(origin,t)));
+    let aid=null,providing=false;
+    if(!army&&!rigid){
+      const own=planning.instances.filter(u=>u.side===unit.side&&u!==unit&&u.branch==='navy'&&
+        !u.supportLocked&&!excludedIds.has(u.instanceId)&&operational(u));
+      let score=0;
+      for(const kind of ['damage-control','supply']){
+        if(supportLimit(unit,kind)>0){
+          for(const t of own){
+            if(assignedAid.has(t.instanceId))continue;
+            const priority=urgency(t,kind);
+            if(priority<20)continue;
+            const value=priority/(1+gap(unit,t)/100);
+            if(value>score){aid=t;score=value;providing=true}
+          }
+        }
+        if(!guns.length||unit.shipState.status==='heavy'||unit.shipState.effects?.fire||unit.shipState.effects?.flooding||urgency(unit,kind)>=200){
+          if(urgency(unit,kind)<20)continue;
+          const provider=own.filter(t=>supportLimit(t,kind)>0).sort((a,b)=>gap(unit,a)-gap(unit,b))[0];
+          if(provider){aid=provider;providing=false;break}
+        }
+      }
+    }
+    if(aid&&gap(origin,aid)<=supportRadius(aid)){
+      if(providing)assignedAid.add(aid.instanceId);
+      continue;
+    }
+    const evade=unit.side==='neutral'||cautious||(!guns.length&&unit.shipState?.status==='heavy');
+    if(aid&&threatDistance<60&&relevantTargets.some(t=>gap(aid,t)<gap(origin,t)))aid=null;
+    if(aid){
+      relevantTargets=[aid];
+      if(providing)assignedAid.add(aid.instanceId);
+    }
+    if(!relevantTargets.length)continue;
+    const focus=selectContact(origin,relevantTargets,last?.target);
+    const retreat=!aid&&evade;
+    if(!retreat)relevantTargets=[focus];
+    const stalled=last?.target===focus.instanceId&&gap(last,origin)<.1&&last.mode!=='hold';
+    const mode=aid?'support':retreat?'evade':army?'ground':'approach';
+    const memo={id:unit.instanceId,turn:scene.turn.number,target:focus.instanceId,x:origin.x,y:origin.y,mode,moving:false};
+    scene.autonomyMemory.push(memo);
+    const movementLimit = limitFor(members);
 
     if (
       !Number.isFinite(movementLimit) ||
@@ -1306,19 +1357,33 @@ function createAutonomousMovementPlans(
     }
 
     const initialDistance = nearestDistance(origin.x, origin.y);
-    const holdsRange = unit.side === "enemy" &&
-      !["moderate", "heavy"].includes(unit.shipState.status);
-    const engagementRange = holdsRange
-      ? getAutonomousEngagementRange(unit, planning.turn.number, damageByProfile)
-      : 1;
+    const provoked=unit.side==='neutral'&&scene.settlementRuntime?.attackRecords.some(r=>
+      r.turnNumber>=scene.turn.number-1&&r.hitReports.some(h=>h.targetId===unit.instanceId));
+    if(retreat&&initialDistance>(unit.side==='neutral'&&!provoked?100:150)){
+      memo.mode='watch';continue;
+    }
+    const holdsRange = !retreat&&(!!aid||!["moderate","heavy"].includes(unit.shipState?.status));
+    const artillery=guns.filter(({p})=>!p.underwater);
+    const baseRange=guns.length?getAutonomousEngagementRange(lead.u,planning.turn.number,damageByProfile):null;
+    const gunRange=artillery.length&&guns.some(({p})=>p.underwater)&&!unit.underwater
+      ? Math.max(baseRange??0,...artillery.map(({p})=>p.range/2)):baseRange;
+    const engagementRange=aid?Math.min(initialDistance-.01,Math.max(supportRadius(aid)-.5,
+      (initialDistance+supportRadius(aid)-.5)/2)):retreat?1:
+      army&&['artillery','spg','ssm','sam'].includes(role)&&gunRange!==null?gunRange*1.5:
+      !holdsRange&&gunRange!==null?1:gunRange;
     if (engagementRange === null) continue;
 
     // Capping all sampled travel by the nearest starting gap also prevents a
     // straight path from crossing inside the engagement range en route.
-    const travelLimit = holdsRange
+    let travelLimit = holdsRange
       ? Math.min(movementLimit, initialDistance - engagementRange)
       : movementLimit;
-    if (travelLimit <= EPSILON) continue;
+    // Within standoff range, a ship with no bearing may turn by making
+    // a short legal lateral move; never rotate a stationary ship for free.
+    const sidestep=travelLimit<=EPSILON&&!aid&&initialDistance>1&&guns.length&&
+      !batteries.some(({u,guns})=>arcValue(u,u,u.heading,focus,guns)>0);
+    if(sidestep)travelLimit=Math.min(movementLimit,Math.max(1,initialDistance*.1));
+    else if(travelLimit<=EPSILON){memo.mode='hold';continue;}
 
     // 候选采样属于决策策略，不是新增移动规则。
     const candidates = [{ x: origin.x, y: origin.y }];
@@ -1367,57 +1432,41 @@ function createAutonomousMovementPlans(
       }
     }
 
-    let bestPlan = null;
-    let bestDistance = initialDistance;
-    let bestTravel = 0;
-
-    for (const destination of candidates) {
-      const distance = nearestDistance(destination.x, destination.y);
-      if (holdsRange && distance > bestDistance + EPSILON) continue;
+    let bestPlan=null;
+    const bearingWeight=retreat||aid?0:Math.min(3,movementLimit*.2);
+    const arcs=(dest,heading)=>batteries.reduce((total,{u,guns})=>total+arcValue(u,
+      {x:u.x+dest.x-origin.x,y:u.y+dest.y-origin.y},heading??u.heading,focus,guns),0)/members.length;
+    let bestScore=(retreat?1:-1)*initialDistance+
+      bearingWeight*arcs(origin,null)-(stalled?movementLimit*.5:0);
+    const memberMap=new Map(members.map(u=>[u.instanceId,u]));
+    for(const destination of candidates){
+      const travel=gap(origin,destination);
+      if(travel<EPSILON)continue;
+      const distance=nearestDistance(destination.x,destination.y);
+      if(holdsRange&&distance<Math.min(initialDistance,engagementRange)-EPSILON)continue;
+      const heading=routeHeading([origin,destination]);
+      let score=(retreat?1:-1)*distance+(!bearingWeight?0:bearingWeight*arcs(destination,heading));
+      if(score<=bestScore+EPSILON||sidestep&&arcs(destination,heading)<=0)continue;
       let plan;
-
-      try {
-        plan = buildPlan(
-          planning,
-          moveRef,
-          destination.x,
-          destination.y
-        );
-      } catch (error) {
-        // 只排除当前正式移动检查中明确非法的候选位置。
-        // 数据、装备、性能或未实现规则错误必须向上抛出。
-        const invalidDestination =
-          error.message === "移動先が地図の範囲外です。" ||
-          error.message === "この位置への移動は完了できません。" ||
-          error.message ===
-            "速力または残り航続距離の上限を超えています。";
-
-        if (invalidDestination) continue;
+      try{
+        plan=buildPlan(planning,moveRef,destination.x,destination.y);
+        let blocked=false;
+        for(const d of plan.destinations){
+          const member=memberMap.get(d.instanceId);
+          if(isArmy(member)){
+            const passage=groundPassage(scene.terrain,member,[member,d],scene.turn.number);
+            if(passage.crossings>=member.currentHp){blocked=true;break}
+            score-=passage.crossings*movementLimit*.6+(passage.cost-gap(member,d))*.15;
+          }else if(clipAutonomousRoute(scene.terrain,member,[{x:member.x,y:member.y},{x:d.x,y:d.y}]).blocked){blocked=true;break}
+        }
+        if(blocked||score<=bestScore+EPSILON)continue;
+      }catch(error){
+        if(/地図の範囲外|この位置への移動|移動力の上限|速力|通行|渡河|等高線|強渡|航続距離|陣形移動/.test(error.message))continue;
         throw error;
       }
-
-
-      const improved = unit.side === "enemy"
-        ? distance < bestDistance - EPSILON
-        : distance > bestDistance + EPSILON;
-
-      const equivalent =
-        Math.abs(distance - bestDistance) <= EPSILON;
-
-      if (
-        improved ||
-        (
-          bestPlan &&
-          equivalent &&
-          plan.distance < bestTravel - EPSILON
-        )
-      ) {
-        bestPlan = plan;
-        bestDistance = distance;
-        bestTravel = plan.distance;
-      }
+      bestPlan=plan;bestScore=score;
     }
-
+    memo.moving=!!bestPlan;
     if (bestPlan && bestPlan.distance > EPSILON) {
       plans.push(bestPlan);
     }
