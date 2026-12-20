@@ -10,7 +10,7 @@ import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=visual-support-bridge-1";
 import { mountSceneLibrary } from "./scene-library.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
-import { mountCatalogEditor } from "./catalog-editor.js?v=visual-support-bridge-1";
+import { mountCatalogEditor } from "./catalog-editor.js?v=350";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
 import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=visual-support-bridge-1";

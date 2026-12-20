@@ -18,7 +18,7 @@ function add(parent,tag,attrs={},text){
 function status(members){
  const flags=new Set();
  for(const u of members){
-  if(u.observationLevel==='shadow')continue;
+  if(['shadow','classified'].includes(u.observationLevel))continue;
   const fx=u.shipState?.effects??u.observedEffects;
   if(fx?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire))flags.add('火');
   if(fx?.flooding)flags.add('浸');
@@ -176,7 +176,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   if(alarm)add(g,'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
   drawFlags(g,members,p,-20);
   const detail=level===3,extra=[];
-  if(u.observationLevel!=='shadow'){
+  if(!['shadow','classified'].includes(u.observationLevel)){
    if(p.type)extra.push(u.snapshot?.name);
    if((p.hp||detail)&&u.currentHp!=null)extra.push('耐 '+u.currentHp+'/'+u.snapshot.maxHp);
    if(p.course||detail){

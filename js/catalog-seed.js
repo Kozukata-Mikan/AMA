@@ -179,7 +179,7 @@ export const ARMY_FIELDS=[
  ...UNIT_FIELDS.filter(f=>!['naval.type','naval.kind','naval.iconType','naval.submergedSpeedKnots','trainingTraits'].includes(f.key)),
  relation,{key:'army.type',type:'army-type',label:'兵種',definition:'兵種に応じて地図記号と移動条件が変わります。'},
  {key:'army.morale',type:'number',label:'最大士気',definition:'耐性を1失うごとに−5、攻撃を受けたラウンドに−5。'},
- {key:'army.training',type:'text',label:'練度',definition:'任意。現在は記録のみ。'}
+ {key:'army.training',type:'text',label:'練度',definition:'複数選択可。未選択は通常。'}
 ];
 export const AIRCRAFT_FIELDS = [relation,
   ...UNIT_FIELDS.filter(field=>['name','branch','faction','sizeLevel','protected','naval.armor','naval.detection','naval.seaRecon','naval.airRecon','naval.aswRecon'].includes(field.key)).map(field=>field.key==='naval.detection'?{...field,label:'探測難度'}:field.key==='naval.armor'?{...field,definition:'艦船と同じ装甲等級を使用します。空戦とPAS対空攻撃では、命中後に装甲・耐性の規則で被害を処理します。'}:field),

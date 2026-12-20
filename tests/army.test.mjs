@@ -203,3 +203,73 @@ test('airship may drop assault infantry only in flight',()=>{
  }
  h.airshipBaseState.mission='airborne';drop();assert.equal(a.x,h.x);assert.equal(a.y,h.y);assert.ok(a.currentHp>0);
 });
+
+import {applyArmyTraining} from '../tactical-map/army-engagement.js';
+import {groundPassage} from '../tactical-map/army-route.js';
+function veteran(...training){const u=army();u.snapshot.army.training=training;ensureArmy(u);return u}
+test('fanatic exempts HP loss only, charge and panic compound below half',()=>{
+ const u=veteran('fanatic'),s=u.armyState;s.firedTurn=1;
+ armyHits(u,[{damage:2}],{turnNumber:1},()=>0);assert.equal(s.morale,95);
+ armyHits(u,[{damage:1}],{turnNumber:2},()=>0);assert.equal(s.morale,85);
+ const v=veteran('charge','panic'),a=v.armyState;a.morale=50;a.chargeDice=3;
+ armyHits(v,[{damage:1}],{turnNumber:1},()=>0);assert.equal(a.morale,20);
+ armyHits(v,[{damage:1}],{turnNumber:1},()=>0);assert.equal(a.morale,0);assert.equal(a.chargeDice,0);
+});
+test('hold and green double recovery inside a city after four complete quiet turns',()=>{
+ const u=veteran('hold','green'),s=u.armyState;s.morale=30;s.lastLoss=1;
+ const b={branch:'building',currentHp:1,x:25,y:0,snapshot:{building:{kind:'city'}}};
+ const scene={turn:{number:5},instances:[u,b]};
+ nextArmyRound(scene);assert.equal(s.morale,30);scene.turn.number++;nextArmyRound(scene);assert.equal(s.morale,50);
+ b.snapshot.building.kind='port';scene.turn.number++;nextArmyRound(scene);assert.equal(s.morale,60);
+});
+test('leader prevents disorder, poor leader delays command transfer until heads',()=>{
+ const u=veteran('leader');armyHits(u,[{damage:5}],{turnNumber:1},()=>.9,()=>true);assert.equal(u.armyState.disorder,null);
+ const b=veteran('poor');armyHits(b,[{damage:5}],{turnNumber:1},()=>.9);
+ const scene={turn:{number:2},instances:[b]};
+ nextArmyRound(scene,()=>.9);assert.equal(b.armyState.disorder,'retreat');assert.equal(b.armyState.sections.at(-1).hp,0);
+ scene.turn.number++;nextArmyRound(scene,()=>.1);assert.equal(b.armyState.disorder,null);assert.equal(b.armyState.sections.at(-1).hp,1);
+});
+test('engagement counts distinct opponents and consecutive turns, surprise uses prior side intel',()=>{
+ const u=veteran('duel','multi','charge','surprise','raw'),b=army('b','enemy'),c=army('c','enemy');
+ const scene={turn:{number:2},instances:[u,b,c],lastRoundIntel:{turn:1,enemy:[]}};
+ function volley(pairs){
+  const checks=pairs.map(()=>({kind:'single',bonuses:0,penalties:0}));
+  applyArmyTraining(scene,pairs.map(([unitId,targetId])=>({unitId,targetId})),pairs.map(([,t])=>({targetIds:[t]})),checks);return checks;
+ }
+ const [first,,against]=volley([['a','b'],['a','b'],['b','a']]);
+ assert.equal(first.bonuses,3);assert.equal(first.penalties,1);assert.equal(against.penalties,2);
+ assert.deepEqual(u.armyState.opponents,['b']);scene.turn.number++;
+ scene.lastRoundIntel={turn:2,enemy:['a']};
+ assert.equal(volley([['a','b'],['c','a']])[0].bonuses,2);
+ assert.equal(u.armyState.opponents.length,2);
+ scene.turn.number++;assert.equal(volley([['a','b']])[0].bonuses,3);
+ scene.turn.number+=2;assert.equal(volley([['a','b']])[0].bonuses,1);
+});
+test('forced passage previews never charge, movement applies one loss per continuous stretch',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const s=source(),u=veteran('cross');u.snapshot.army.type='tank';s.instances=[u];
+ const route=[u,{x:5,y:0},{x:10,y:0}];assert.throws(()=>groundPassage(s.terrain,u,route,1),/海洋/);
+ s.terrain.heights.fill(3);assert.deepEqual(groundPassage(s.terrain,u,route,1),{cost:10,crossings:1});
+ const st=await openSimulation(await createSimulation(s,()=>({valid:true})));
+ await st.beginMovement();await st.planMovement({kind:'unit',id:'a'},10,0);
+ assert.equal(st.getSceneSnapshot().instances[0].currentHp,10);await st.resolveMovement();
+ const a=st.getSceneSnapshot().instances[0];assert.equal(a.currentHp,9);assert.equal(a.armyState.morale,95);
+});
+
+test('training changes actual saved attack dice',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const scene=source();scene.terrain.heights.fill(3);scene.instances=[army(),army('b','enemy',60)];
+ scene.instances[0].snapshot.army.training=["duel","raw"];
+ const id=await createSimulation(scene,()=>({valid:true}));
+ const store=await openSimulation(id);
+ await store.beginMovement();
+ await store.planMovement({kind:'unit',id:'a'},10,0);
+ await store.resolveMovement();
+ assert.equal(store.getSceneSnapshot().instances[0].x,10);
+ const group=store.getAttackGroupReport('a').groups[0];
+ await store.saveAttackCommands({unitId:'a',assignments:[{groupId:group.groupId,targetId:'b'}]},store.getSceneSnapshot().revision);
+ for(let i=0;i<6;i++)await store.settleAttackPhase(store.getSceneSnapshot().revision);
+ const saved=JSON.parse(await store.exportSaveJSON()).simulation;
+ const result=saved.settlementRuntime.attackRecords.flatMap(r=>r.hitReports).find(r=>r.unitId==='a');
+ assert.deepEqual([result.hit.bonuses,result.hit.penalties,result.hit.cancelled],[1,1,1]);
+});

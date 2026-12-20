@@ -1,3 +1,4 @@
+import {trained,trainingNames} from '../js/army-training.js';
 import {armySections,ARMY_TYPES,normalizeArmy} from '../js/army.js';
 import {parseShipEndurance} from './ship-runtime.js';
 import {groundRoute} from './army-route.js';
@@ -21,11 +22,24 @@ export function ensureArmy(u){
     s.sections.length!==sections.length||s.sections.some(({name,hp,max},i)=>name!==sections[i].name||max!==sections[i].max||!Number.isInteger(hp)||hp<0||hp>max)||
     s.sections.reduce((n,x)=>n+x.hp,0)!==u.currentHp)throw Error(u.name+'：陸軍の区画・士気が不正です。');
 }
-export function armyHits(u,hits,context,random=Math.random){
+function checkDisorder(u,turn,random,coin){
+ const s=u.armyState;
+ if(!u.currentHp){s.status='destroyed';s.disorder=null;return}
+ if(s.disorder||s.morale&&sectionAlive(u,'指揮')||s.ralliedTurn===turn)return;
+ if(trained(u,'leader')&&coin()){s.ralliedTurn=turn;return}
+ s.status=s.disorder=random()<.5?'confused':'retreat';
+}
+export function armyHits(u,hits,context,random=Math.random,coin=()=>random()<.5){
   ensureArmy(u);
   const s=u.armyState,beforeHp=u.currentHp,beforeState=structuredClone(s),turn=context.turnNumber;
-  let loss=s.attackedTurn===turn?0:5;
-  s.attackedTurn=turn;
+  function lower(){
+    const charge=trained(u,'charge')?2:1;
+    const panic=trained(u,'panic')&&s.morale*2<(u.snapshot.army.morale??100)?2:1;
+    s.morale=Math.max(0,s.morale-5*charge*panic);
+    s.lastLoss=turn;
+    if(!s.morale)s.chargeDice=0;
+  }
+  if(!context.crossing&&s.attackedTurn!==turn){lower();s.attackedTurn=turn}
   const applications=[];
   for(const hit of hits){
     const live=s.sections.filter(p=>p.hp);
@@ -38,32 +52,37 @@ export function armyHits(u,hits,context,random=Math.random){
     applications.push({section:slot.name,damage});
     if(hit.impact)hit.impact.position={id:slot.name,label:slot.name,mountId:slot.name,overpenetration:false};
   }
-  loss+=(beforeHp-u.currentHp)*5;
-  if(loss){s.morale=Math.max(0,s.morale-loss);s.lastLoss=turn}
-  if(!u.currentHp){s.status='destroyed';s.disorder=null}
-  else if(!s.morale||!sectionAlive(u,'指揮')){
-    s.disorder??=random()<.5?'confused':'retreat';
-    s.status=s.disorder;
+  if(!(trained(u,'fanatic')&&s.firedTurn===turn)){
+    for(let hp=beforeHp;hp>u.currentHp;hp--)lower();
   }
+  checkDisorder(u,turn,random,coin);
   return {version:2,targetId:u.instanceId,beforeHp,afterHp:u.currentHp,hpDamage:beforeHp-u.currentHp,
     beforeState,afterState:structuredClone(s),turnNumber:turn,phaseId:context.phaseId,sinkingStarted:null,applications};
 }
 export function nextArmyRound(scene,random=Math.random){
-  const cities=scene.instances.filter(c=>c.snapshot?.building?.kind==='city'&&buildingAlive(c));
+  const buildings=scene.instances.filter(buildingAlive);
+  const turn=scene.turn.number;
   for(const u of scene.instances){
     if(!isArmy(u)||!u.currentHp)continue;
     const s=u.armyState,cmd=s.sections.find(p=>p.name==='指揮');
     delete s.bridgeTurn;delete s.bridgeFrom;
+    if(s.engagedTurn!==turn-1)s.chargeDice=0;
+    if(turn-1-s.lastLoss>=(trained(u,'green')?4:2)){
+      const near=u.transportHostId?[]:buildings.filter(c=>Math.hypot(c.x-u.x,c.y-u.y)<=25);
+      const rate=near.some(c=>c.snapshot?.building?.kind==='city')?10:5;
+      s.morale=Math.min(u.snapshot.army.morale??100,s.morale+rate*(near.length&&trained(u,'hold')?2:1));
+    }
+    if(s.disorder&&trained(u,'poor')&&(!cmd.hp||s.morale>0)){
+      if(s.delayedTurn===turn)continue;
+      if(random()>=.5){s.delayedTurn=turn;continue}
+    }
     if(!cmd.hp){
       const donors=s.sections.filter(p=>p.hp);
       if(!donors.length){u.currentHp=0;s.status='destroyed';continue}
       donors[Math.floor(random()*donors.length)].hp--;cmd.hp++;
     }
-    if(scene.turn.number-1-s.lastLoss>=2){
-      const city=!u.transportHostId&&cities.some(c=>Math.hypot(c.x-u.x,c.y-u.y)<=25);
-      s.morale=Math.min(u.snapshot.army.morale??100,s.morale+(city?10:5));
-    }
     if(s.morale>0){s.disorder=null;s.status='intact'}
+    else checkDisorder(u,turn,random,()=>random()<.5);
   }
 }
 export function retreatRoutes(scene){
@@ -83,6 +102,8 @@ export function armyDetails(u){
   const s=u.armyState;
   if(!s)return [];
   return [ARMY_TYPES.find(([k])=>k===u.snapshot.army.type)?.[1],
+    '練度：'+trainingNames(u.snapshot.army.training),
+    ...(trained(u,'charge')?['突撃累積：'+(s.chargeDice??0)]:[]),
     '状態：'+({confused:'混乱',retreat:'撤退',destroyed:'壊滅',intact:'通常'}[s.status]),
     '士気：'+s.morale+' / '+u.snapshot.army.morale,'残り航続：'+Math.floor(s.remainingEndurance),
     ...s.sections.map(p=>p.name+'　'+p.hp+' / '+p.max),...(s.bridgeTurn?['浮橋使用可']:[])];

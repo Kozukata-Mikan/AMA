@@ -1,5 +1,5 @@
 import {mountLens} from "./map-lens.js";
-import {mountCards} from './unit-cards.js?v=343';
+import {mountCards} from './unit-cards.js?v=350';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=322';
 import {armyDetails} from './army-runtime.js';
@@ -54,10 +54,10 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=recon-226";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=343";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=350";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=343";
+import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=350";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
@@ -80,7 +80,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=343";
+} from "./simulation-store.js?v=350";
 
 import {
   gridPosition,
@@ -141,7 +141,7 @@ function updateTerrainWindow(){
   if(!terrainDialog.open||!store||!terrainFrame.contentWindow?.amaRenderObservation)return;
   const scene=getRenderScene();
   const ships=scene.instances.filter(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)).map(u=>{
-    const shadow=u.observationLevel==="shadow";
+    const shadow=u.observationLevel!=="identified";
     return {
       id:u.instanceId,x:u.x,y:u.y,z:unitHeight(u,scene.terrain),branch:u.branch,symbol:spatialSymbol(u),
       heading:shadow?null:u.heading,name:u.name,side:u.side,
@@ -515,9 +515,9 @@ for (const element of $("unitLayer").querySelectorAll(".unit")) {
   );
 }
 
-if (unit.observationLevel === "shadow") {
+if (unit.observationLevel !== "identified") {
     $("unitInfo").textContent =
-      "未識別の影です。名称・性能・損傷状態は確認できません。";
+      unit.observationLevel==="classified"?unit.name+" · 種別判明（再確認待ち）":"未識別の影です。名称・性能・損傷状態は確認できません。";
     return;
   }
 
@@ -759,7 +759,7 @@ function drawMap() {
     // 使用自定义模式原版图标，不再另写简化多边形。
         let scale;
 
-    if (unit.observationLevel === "shadow") {
+    if (unit.observationLevel !== "identified") {
       svgNode("ellipse", {
         cx: 0,
         cy: 0,
@@ -956,7 +956,7 @@ function refillEntities(id) {
   }
   const actor = id === "attacker";
   (actor ? draftActorPicker : draftTargetPicker).sync(scene, scene.instances.filter(unit =>
-    (!actor || unit.side === scene.controls.observationSide) && unit.observationLevel !== "shadow"));
+    (!actor || unit.side === scene.controls.observationSide) && unit.observationLevel === "identified"));
 }
 
 
@@ -1139,8 +1139,8 @@ function renderUnitList() {
 
       for (const unit of members) {
       const entry = button(
-          unit.observationLevel === "shadow"
-            ? "未識別の影"
+          unit.observationLevel !== "identified"
+            ? unit.name
             : `${getFlagshipDisplayName(unit)} / 体型 ${unit.sizeLevel}` +
               ` / 耐性 ${unit.currentHp}`,
           () => selectUnit(unit.instanceId)

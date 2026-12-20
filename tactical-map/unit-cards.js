@@ -125,7 +125,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   const u=unit(hover||current);mini.hidden=!u||!!u.aviationStored;anchor();
   if(mini.hidden)return;
   mini.dataset.id=u.instanceId;mini.disabled=!valid(u);
-  mini.replaceChildren(el('strong',valid(u)?u.name:'未識別'));
+  mini.replaceChildren(el('strong',valid(u)||u.observationLevel==='classified'?u.name:'未識別'));
   if(valid(u)){
    mini.style.setProperty('--state',accent(u));
    mini.append(el('span',hp(u)),el('em',fx(u).map(f=>f+' '+(hazardCount(u,f==='火災'?'fire':'flooding')||1)).join('　')||conditionLabel(u)),el('b','詳細 ›'));

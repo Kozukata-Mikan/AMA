@@ -1,5 +1,7 @@
+import {contactClass} from './contact-class.js';
+import {groundRoute,groundPassage} from './army-route.js';
+import {armyHits} from './army-runtime.js';
 import {isArmy,armyAvailable,armySpeed,retreatRoutes} from './army-runtime.js';
-import {groundRoute} from './army-route.js';
 import {reconRange} from './recon-range.js';
 import {passiveArmy,transportManifests} from './transport-hold.js';
 import {smokeBlocks,observedVisualSupport,extendSmokeRoutes} from './visual-support.js?v=visual-support-bridge-1';
@@ -380,7 +382,9 @@ export function getVisibility(scene, targetIds) {
   return sideVisibility(scene,getObservationSide(scene),targetIds);
 }
 
-function sideVisibility(scene,side,targetIds){
+function sideVisibility(scene,side,targetIds,updates){
+  const turn=scene.turn?.number??1;
+  const memory=new Map((scene.reconMemory?.[side]??[]).map(m=>[m.id,m]));
   const conditions=getReconConditions(scene.environment);
 
   const sources = scene.instances.filter(
@@ -406,6 +410,10 @@ function sideVisibility(scene,side,targetIds){
     }
 
     let visibility = null;
+    const last=memory.get(target.instanceId);
+    const continuous=last?.live===true&&last.turn>=turn-1&&last.turn<=turn;
+    const witnesses=new Set(continuous&&last.turn===turn?last.sources:[]);
+    let fresh=false;
 
     for (const observer of sources) {
       const level = observerVisibility(scene,observer,target,readRecon,conditions);
@@ -415,10 +423,25 @@ function sideVisibility(scene,side,targetIds){
         break;
       }
 
-      if (level === "shadow") visibility = level;
+      if(level==="shadow"){
+        visibility="shadow";
+        // A disabled bridge can retain a fix but cannot confirm it again.
+        if(observer.branch==="navy"&&readRecon(observer).damaged)continue;
+        fresh=true;
+        witnesses.add(observer.instanceId);
+        if(witnesses.size>1||continuous&&(last.level==="identified"||
+          last.turn===turn-1&&last.sources?.length)){
+          visibility="identified";break;
+        }
+      }
     }
 
     if (visibility) {
+      if(visibility==="shadow"){
+        if(!fresh&&continuous&&last.turn===turn)visibility=last.level;
+        else if(fresh&&contactClass(target))visibility="classified";
+      }
+      updates?.set(target.instanceId,[...witnesses]);
       result.set(target.instanceId, visibility);
     }
   }
@@ -456,9 +479,15 @@ export function updateReconMemory(scene,prior){
   const turn=scene.turn.number;
   const previous=scene.reconMemory;
   const next={};
+  if(prior&&prior.turn.number===turn-1){
+    scene.lastRoundIntel={turn:turn-1};
+    for(const side of SIDES)scene.lastRoundIntel[side]=(prior.reconMemory?.[side]??[])
+      .filter(m=>m.turn===turn-1&&m.level!=='shadow').map(m=>m.id);
+  }
   for(const side of SIDES){
     if(!scene.instances.some(u=>u.side===side))continue;
-    const visible=sideVisibility(scene,side);
+    const updates=new Map();
+    const visible=sideVisibility(scene,side,null,updates);
     const old=new Map((previous?.[side]??[]).map(m=>[m.id,m]));
     const records=[];
     for(const u of scene.instances){
@@ -468,13 +497,14 @@ export function updateReconMemory(scene,prior){
       if(level){
         const known=level==='identified';
         const z=known?reconnaissanceHeight(u,sampleTerrain(scene.terrain,u.x,u.y)):0;
-        records.push({id,x:u.x,y:u.y,z,turn,level,name:known?u.name:'未識別の影',moved:false});
+        records.push({id,x:u.x,y:u.y,z,turn,level,name:known?u.name:level==='classified'?contactClass(u):'未識別の影',
+          sources:updates.get(id),live:true,moved:false});
       }else{
         const m=old.get(id);
         if(!m)continue;
         const moved=m.moved||m.x!==u.x||m.y!==u.y||!!u.transportHostId||
           (hasAircraftTemplate(u)&&!['airborne','landing'].includes(u.aircraftState?.mission));
-        if(!moved||turn<=m.turn+1)records.push({...m,moved});
+        if(!moved||turn<=m.turn+1)records.push({...m,moved,live:false,sources:[]});
       }
     }
     next[side]=records;
@@ -563,7 +593,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
 
     instances.push({
       instanceId: unit.instanceId,
-      name: "未識別の影",
+      name: level==="classified"?contactClass(unit):"未識別の影",
       branch: "special",
       side: "neutral",
       faction: "",
@@ -577,10 +607,10 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
       currentHp: null,
       snapshot: { maxHp: null },
       groupId: null,
-      observationLevel: "shadow",
+      observationLevel: level,
       // 被发现的影也可见火焰，但不公开真实军种或内部状态。
       observedEffects: {
-        fire: (unit.branch === "navy" && unit.shipState?.effects?.fire != null)||unit.branch==='building'&&Boolean(unit.buildingState?.slots?.some(s=>s.effects.fire))
+        fire: level==='shadow'&&((unit.branch === "navy" && unit.shipState?.effects?.fire != null)||unit.branch==='building'&&Boolean(unit.buildingState?.slots?.some(s=>s.effects.fire)))
       }
     });
   }
@@ -1797,8 +1827,10 @@ validationScene.controls.enemyAutonomy = false;
           const unit=scene.instances.find(u=>u.instanceId===destination.instanceId);
           if(isArmy(unit)){
             const route=destination.route,last=route.at(-1);
-            if(groundRoute(scene.terrain,unit,route,scene.turn.number)>armySpeed(unit)+EPSILON||routeLength(route)>unit.armyState.remainingEndurance+EPSILON)fail('陸軍の経路が移動上限を超えています。');
+            const passage=groundPassage(scene.terrain,unit,route,scene.turn.number);
+            if(passage.cost>armySpeed(unit)+EPSILON||routeLength(route)>unit.armyState.remainingEndurance+EPSILON)fail('陸軍の経路が移動上限を超えています。');
             movement.destinations.push({instanceId:unit.instanceId,x:last.x,y:last.y,distance:routeLength(route),route});
+            if(passage.crossings)armyHits(unit,Array.from({length:Math.min(unit.currentHp,passage.crossings)},()=>({damage:1})),{turnNumber:scene.turn.number,phaseId:'movement',crossing:true});
             continue;
           }
           if(!hasAircraftTemplate(unit))continue;

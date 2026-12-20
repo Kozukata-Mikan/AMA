@@ -153,7 +153,7 @@ export function formationViews(scene) {
         ["navy","army","special"].includes(unit.branch) &&
         Number.isFinite(unit.x) &&
         Number.isFinite(unit.y) &&
-        unit.observationLevel !== "shadow" &&
+        !['shadow','classified'].includes(unit.observationLevel) &&
         !claimed.has(unit.instanceId),
     );
     if (!members.length) continue;

@@ -1,3 +1,4 @@
+import {contactClass} from './contact-class.js';
 import {advanceEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {getObservationSide, getVisibility} from './simulation-features.js?v=visual-support-bridge-1';
 
@@ -75,6 +76,7 @@ export function buildObservedRoundReports(scene, roundNumber) {
       const status = unit.shipState?.status ?? null;
       if (unit.side === side) ownUnits.push({name:unit.name, status, hp:unit.currentHp});
       else if (visibility.get(unit.instanceId) === 'identified') contacts.push({name:unit.name, status});
+      else if(visibility.get(unit.instanceId)==='classified')contacts.push({name:contactClass(unit),status:null});
       else if (visibility.get(unit.instanceId) === 'shadow') shadows++;
     }
 

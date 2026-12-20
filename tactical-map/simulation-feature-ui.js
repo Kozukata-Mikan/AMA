@@ -1,5 +1,5 @@
 import {specialZ,specialRange} from '../js/special.js';
-import {groundRoute} from './army-route.js';
+import {groundPassage} from './army-route.js';
 import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
@@ -519,7 +519,9 @@ if (!movement) {
       const s=store.getSceneSnapshot();
       try{
         const end={x:drag.army.x+mapDX,y:drag.army.y+mapDY};
-        distance=groundRoute(s.terrain,drag.army,[drag.army,end],s.turn.number);
+        const passage=groundPassage(s.terrain,drag.army,[drag.army,end],s.turn.number);
+        distance=passage.cost;
+        if(passage.crossings)warning='強渡 −'+passage.crossings+' 耐性 · '+distance.toFixed(1)+' マス';
       }catch(e){warning=e.message}
     }
     route.setAttribute("visibility","visible");
