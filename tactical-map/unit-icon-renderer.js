@@ -313,7 +313,7 @@ export { drawUnitIcon };
 
 // Send the actual local map paths to the 3D viewer, before projection.
 export function spatialSymbol(unit) {
-  if(unit.observationLevel==='shadow')return {shadow:true};
+  if(['shadow','classified'].includes(unit.observationLevel))return {shadow:true};
   if(unit.branch==='building') return {parts:buildingSymbolParts(unit.snapshot.building)};
   const parts=[{d:getUnitIconPath(unit),fill:'currentColor'}];
   if(unit.branch==='army'){

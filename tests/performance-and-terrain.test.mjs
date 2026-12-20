@@ -96,7 +96,7 @@ test('simulation cached snapshots preserve fog and mutable getScene contract',as
  data.clear();const s=source();s.instances[0].snapshot.naval.seaRecon='E';const id=await createSimulation(s,()=>({valid:true}));const store=await openSimulation(id);
  const a=store.getSceneSnapshot();assert.equal(a,store.getSceneSnapshot());assert(Object.isFrozen(a));
  const hidden=a.instances.find(u=>u.instanceId==='b');
- assert.equal(hidden.observationLevel,'shadow');assert.equal(hidden.currentHp,null);assert.equal(hidden.snapshot.maxHp,null);assert.notEqual(hidden.name,'b');
+ assert.equal(hidden.observationLevel,'classified');assert.equal(hidden.currentHp,null);assert.equal(hidden.snapshot.maxHp,null);assert.notEqual(hidden.name,'b');
  const mutable=store.getScene();mutable.name='private';assert.notEqual(store.getSceneSnapshot().name,'private');
  await store.setObservationSide('enemy');const b=store.getSceneSnapshot();assert.notEqual(a,b);assert.equal(b.controls.observationSide,'enemy');
  assert.equal(a.terrain,b.terrain);

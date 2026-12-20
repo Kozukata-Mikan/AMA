@@ -101,8 +101,8 @@ export function mountBattleReplay(store){
     const scale=span/400;
     for(const u of units){
       const p=points.get(u.instanceId),marker=svgNode('g',{transform:'translate('+p.x+' '+p.y+')'});
-      const symbol=u.observationLevel==='shadow'?svgNode('svg',{viewBox:'-20 -20 40 40'}):counterIcon(u);
-      if(u.observationLevel==='shadow'){const label=svgNode('text',{x:0,y:7,'text-anchor':'middle',fill:'#ddd','font-size':24});label.textContent='?';symbol.append(label);}
+      const symbol=['shadow','classified'].includes(u.observationLevel)?svgNode('svg',{viewBox:'-20 -20 40 40'}):counterIcon(u);
+      if(['shadow','classified'].includes(u.observationLevel)){const label=svgNode('text',{x:0,y:7,'text-anchor':'middle',fill:'#ddd','font-size':24});label.textContent='?';symbol.append(label);}
       symbol.setAttribute('x',-12*scale);symbol.setAttribute('y',-14*scale);
       symbol.setAttribute('width',24*scale);symbol.setAttribute('height',28*scale);
       symbol.style.color=colors[u.side];
@@ -161,7 +161,7 @@ export function mountBattleReplay(store){
       try {
         viewer=screen.contentWindow.amaReplay?.(saved.terrain,spatial,shots.map(({event,kind})=>({
           ...event,kind:kind.id,
-          skipFlash:saved.units.get(event.actorId).observationLevel==='shadow'||event.weapon==='体当たり',
+          skipFlash:['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)||event.weapon==='体当たり',
           underwater:kind.underwater||/[（(]水下[）)]/.test(event.guidance),large:kind.large
         })));
       } catch(error){console.warn('3D replay',error);}

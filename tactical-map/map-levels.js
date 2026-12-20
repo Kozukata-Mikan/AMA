@@ -6,7 +6,7 @@ export function formations(scene){
  const byId=new Map(scene.instances.map(u=>[u.instanceId,u]));
  const groups=new Map(scene.groups.map(g=>[g.id,g]));
  return u=>{
-  if(u.observationLevel==='shadow'||u.branch==='building')return [];
+  if(['shadow','classified'].includes(u.observationLevel)||u.branch==='building')return [];
   const a=u.aircraftState,host=byId.get(a?.hostId??a?.sortieHomeId),fid=a?.formationId;
   const path=[],seen=new Set();
   function chain(key){
@@ -66,7 +66,7 @@ export function inBand(u,z,p){
 }
 
 export function subtype(u){
- if(u.observationLevel==='shadow'||u.snapshot?.special)return null;
+ if(['shadow','classified'].includes(u.observationLevel)||u.snapshot?.special)return null;
  if(u.branch==='air')return 'plane-'+u.snapshot.aircraft?.type;
  if(u.branch==='navy')return 'ship-'+(u.snapshot.naval?.kind??(u.underwater?'submarine':'surface'));
  if(u.branch==='building')return 'site-'+u.snapshot.building?.kind;

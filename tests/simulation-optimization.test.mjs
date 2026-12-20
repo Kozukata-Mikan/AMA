@@ -24,15 +24,15 @@ test('only owned deep immutable history is shared; public mutable inputs stay in
  const shallowFrozen=Object.freeze(copy(original.specialRuntime.records[0]));const external={...original,specialRuntime:{...original.specialRuntime,records:[shallowFrozen]}};assert.notEqual(copySceneWithSpecialHistory(external).specialRuntime.records[0],shallowFrozen);
 });
 function scene(){const s=source();s.instances[0].snapshot.naval.seaRecon='E';s.turn={number:1,phaseId:'movement',elapsedMinutes:0};for(const u of s.instances){ensureShipRuntime(u);ensureUnitCombatRuntime(u)}initializeSimulationFeatures(s);return s}
-function uncachedVisibility(s){const side=s.controls.enemyAutonomy?'ally':s.controls.observationSide,result=new Map();for(const t of s.instances){if(t.side===side){result.set(t.instanceId,'identified');continue}let found=null;for(const o of s.instances.filter(o=>o.side===side)){const level=getObserverVisibility(s,o,t);if(level==='identified'){found=level;break}if(level==='shadow')found=level}if(found)result.set(t.instanceId,found)}return result}
+function uncachedVisibility(s){const side=s.controls.enemyAutonomy?'ally':s.controls.observationSide,result=new Map();for(const t of s.instances){if(t.side===side){result.set(t.instanceId,'identified');continue}let found=null;for(const o of s.instances.filter(o=>o.side===side)){const level=getObserverVisibility(s,o,t);if(level==='identified'){found=level;break}if(level==='shadow')found=found?'identified':'classified'}if(found)result.set(t.instanceId,found)}return result}
 test('query-local recon reuse matches per-observer results for all sides and leaves inputs untouched',()=>{
  const s=scene();s.instances.push(ship('c','neutral',150));ensureShipRuntime(s.instances[2]);ensureUnitCombatRuntime(s.instances[2]);
  for(const side of ['ally','enemy','neutral'])for(const time of ['04:30','12:00','23:00']){s.controls.observationSide=side;s.environment.time=time;const before=JSON.stringify(s);assert.deepEqual(getVisibility(s),uncachedVisibility(s));assert.equal(JSON.stringify(s),before)}
 });
 test('damage, retained discovery expiry, movement, terrain and observation changes invalidate naturally',()=>{
- const s=scene(),a=s.instances[0],b=s.instances[1];assert.equal(getVisibility(s).get('b'),'shadow');
+ const s=scene(),a=s.instances[0],b=s.instances[1];assert.equal(getVisibility(s).get('b'),'classified');
  const recon=a.equipmentState.itemDamage.items.bridge;recon.damaged=true;recon.damagedTurn=1;recon.discoveries=[{targetId:'b',level:'identified'}];assert.equal(getVisibility(s).get('b'),'identified');
- s.turn.number=2;assert(!getVisibility(s).has('b'));recon.damaged=false;recon.damagedTurn=null;recon.discoveries=[];assert.equal(getVisibility(s).get('b'),'shadow');b.x=1000;assert(!getVisibility(s).has('b'));b.x=50;assert.equal(getVisibility(s).get('b'),'identified');
+ s.turn.number=2;assert(!getVisibility(s).has('b'));recon.damaged=false;recon.damagedTurn=null;recon.discoveries=[];assert.equal(getVisibility(s).get('b'),'classified');b.x=1000;assert(!getVisibility(s).has('b'));b.x=50;assert.equal(getVisibility(s).get('b'),'identified');
  s.terrain.heights.fill(40);assert(!getVisibility(s).has('b'));s.terrain.heights.fill(-20);assert.equal(getVisibility(s).get('b'),'identified');
  a.shipState.status='sunk';assert(!getVisibility(s).has('b'));s.controls.observationSide='enemy';assert.equal(getVisibility(s).get('b'),'identified');
 });

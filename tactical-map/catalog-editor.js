@@ -1,3 +1,4 @@
+import {ARMY_TRAITS,traits,trainingNames} from '../js/army-training.js';
 import {STARS,normalizeSpecial} from '../js/special.js';
 import {ARMY_TYPES,RELATIONS,SECTIONS,normalizeArmy,armySections} from '../js/army.js';
 import {CITY_TYPES} from './building-runtime.js';
@@ -830,7 +831,7 @@ export function mountCatalogEditor({
           field.label,
           field.key === "branch"
             ? branchName(value)
-            : field.type === "air-traits" ? (value??[]).map(id=>AIR_TRAITS.find(t=>t[0]===id)?.slice(1).join("：")??id).join(" / ")
+            : field.key==="army.training" ? trainingNames(value) : field.type === "air-traits" ? (value??[]).map(id=>AIR_TRAITS.find(t=>t[0]===id)?.slice(1).join("：")??id).join(" / ")
             : field.type === "air-attack-modes" ? (value??[]).map(id=>AIR_ATTACK_MODES.find(m=>m[0]===id)?.[1]??id).join(" / ")
             : extraChoices[field.type]?extraChoices[field.type].find(([id])=>id===value)?.[1] : field.type === "aircraft-type" ? AIRCRAFT_TYPES.find(([id])=>id===value)?.[1]
             : field.type === "air-training" ? ({novice:'見習い（反応力0）',regular:'普通（反応力1）',elite:'精鋭（反応力2）',ace:'エース（反応力3）'}[value] ?? value ?? '普通（反応力1）')
@@ -1078,6 +1079,17 @@ export function mountCatalogEditor({
      if (field.type === "checkbox") {
         control = input("", "checkbox");
         control.checked = value === true;
+      } else if (field.key==="army.training") {
+        control=node("div");control.className="catalog-air-traits";
+        const prior=traits(value);
+        const boxes=ARMY_TRAITS.map(([id,name,note])=>{
+          const box=input("","checkbox");box.checked=prior.includes(id);
+          labeled(control,name,box,note);return [id,box];
+        });
+        control.read=()=>{
+          const ids=boxes.filter(([,b])=>b.checked).map(([id])=>id);
+          return !ids.length&&!prior.length?value??'':ids;
+        };
       } else if (field.type === "air-traits") {
         control=node("div");control.className="catalog-air-traits";const boxes=AIR_TRAITS.map(([id,name,note])=>{const box=input("","checkbox");box.checked=(value??[]).includes(id);labeled(control,name,box,note);return[id,box];});control.read=()=>boxes.filter(([,b])=>b.checked).map(([id])=>id);
       } else if (field.type === "air-attack-modes") {
@@ -1145,7 +1157,7 @@ export function mountCatalogEditor({
       }
 
       controls.set(field.key, control);
-      if(["air-attack-modes","air-traits"].includes(field.type)){const box=node("fieldset");box.dataset.field=field.key;box.append(node("legend",field.label),control,node("small",field.definition));sectionHosts.get(field.key).append(box);continue;}
+      if(field.key==="army.training"||["air-attack-modes","air-traits"].includes(field.type)){const box=node("fieldset");box.dataset.field=field.key;box.append(node("legend",field.label),control,node("small",field.definition));sectionHosts.get(field.key).append(box);continue;}
 
       labeled(
         sectionHosts.get(field.key),

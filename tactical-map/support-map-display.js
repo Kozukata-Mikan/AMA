@@ -10,7 +10,7 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
  const active=(scene.supportRuntime?.tasks??[]).filter(t=>t.status==='active'),participants=new Set(active.map(t=>t.providerId));
 
  for(const unit of scene.instances){
-  if(unit.x==null||unit.y==null||unit.branch==='building'||unit.observationLevel==='shadow')continue;
+  if(unit.x==null||unit.y==null||unit.branch==='building'||['shadow','classified'].includes(unit.observationLevel))continue;
   if(unit.instanceId!==highlightId&&!participants.has(unit.instanceId)&&!['repair-station','damage-control-station','supply-station'].some(role=>supportCapacity(unit,role)>0))continue;
   const radius=supportRadius(unit),z=sampleTerrain(scene.terrain,unit.x,unit.y).surface;
   const pts=Array.from({length:64},(_,i)=>{const a=i*Math.PI/32,p=project(unit.x+Math.cos(a)*radius,unit.y+Math.sin(a)*radius,z);return `${p.x},${p.y}`;}).join(' ');

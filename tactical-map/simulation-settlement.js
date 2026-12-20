@@ -1373,7 +1373,7 @@ function summarizeTargets(scene, start, prepared, hitStep, coinSource) {
           hits.push({damage:damage.hpDamage});
         }else hits.push({damage:1});
       }
-      const applied=armyHits(target,hits,context);
+      const applied=armyHits(target,hits,context,Math.random,coinSource);
       target.armyState.underwaterStrengthUses=naval.strength-strengthRemaining;
       targetReports.push({version:2,targetId,hpDamage:applied.hpDamage,applied,cannonImpacts,numericReports,equipmentReports:[],cannonSummary:summarizeCannonImpacts(cannonImpacts.map(i=>i.impact),0),sinkingStarted:null});continue;
     }

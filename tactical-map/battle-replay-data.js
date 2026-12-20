@@ -34,7 +34,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   function add(actorId, targetId, groupId, hits, override, blast) {
     if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
     const actor = visible.get(actorId);
-    const known = actor.observationLevel !== 'shadow';
+    const known = !['shadow','classified'].includes(actor.observationLevel);
     const source = raw.get(actorId);
     const group = source?.equipmentState?.groups.find(g => g.id === groupId);
     const weapon = source?.snapshot?.equipmentSnapshots?.find(e => e.id === group?.equipmentId);
@@ -94,7 +94,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     return {
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
-      x: previous.x, y: previous.y, heading: previous.observationLevel==='shadow' ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
+      x: previous.x, y: previous.y, heading: ['shadow','classified'].includes(previous.observationLevel) ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
       sizeLevel:unit.sizeLevel,projectileState:unit.projectileState?{visible:true}:undefined,
       beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
       beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,

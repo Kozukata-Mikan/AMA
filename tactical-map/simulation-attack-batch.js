@@ -1,3 +1,4 @@
+import {applyArmyTraining} from './army-engagement.js';
 import {sectionAlive} from './army-runtime.js';
 import {flareBlocks} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {blastArea} from './blast-area.js?v=visual-support-bridge-1';
@@ -336,6 +337,7 @@ for (const startUnit of start.instances) {
 
   return {
     terrain: scene.terrain,
+    reconMemory:scene.reconMemory,
     environment: start.environment,
     controls: start.controls,
     turn: {
@@ -1071,6 +1073,7 @@ const firingReports = assertBroadsideQuotas(
   scene.settlementRuntime?.attackRecords ?? []
 );
 
+  applyArmyTraining(scene,checked.prepared.entries,firingAssignments,checked.checks);
   const disruption = applyAirDisruption(scene, checked.prepared.entries, firingAssignments);
   // Existing-round penalties are already in finalPreflight. Add this phase's
   // barrage to every aircraft attack now, independent of command ordering.
