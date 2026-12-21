@@ -1,3 +1,4 @@
+import {mountForecast} from './weather-map.js';
 import {mountTacticalView} from './tactical-view.js';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js";
@@ -136,7 +137,7 @@ function getRenderScene() {
   return renderSceneCache;
 }
 
-let tactical;
+let tactical,forecast;
 let wakes=new Map();
 function trackMovement(before,after){
   wakes.clear();
@@ -604,6 +605,7 @@ function drawMap() {
 
   const unitLayer = $("unitLayer");
   tactical?.queue(true);
+  forecast?.render();
 
   renderSimulationTerrain(
     terrain,
@@ -1173,9 +1175,10 @@ function renderEnvironment(scene) {
     environment
   );
 
+  forecast?.badge($("environmentBadge"),environment);
   $("environmentInfo").textContent = [
     `シナリオ時刻：${environmentTimeLabel(environment)} / ${recon.period.label}`,
-    `天候：${recon.weather.label} / ${recon.weather.levelLabel}`,
+    `基本天候：${recon.weather.label} / ${recon.weather.levelLabel}`,
     "時刻と天候は自定義シナリオから継承しています。",
     "",
     `偵察距離の時刻補正：−${recon.timePenalty}`,
@@ -1537,7 +1540,9 @@ registerPageDisposer(store.subscribe(() => {
 
 
 
-  tactical=mountTacticalView({svg,view,scene:getRenderScene,draw:drawMap,update:updateView,show,colored:()=>terrainColorVisible});
+  forecast=mountForecast(svg,getRenderScene,()=>tactical?.queue());
+  registerPageDisposer(forecast.destroy);
+  tactical=mountTacticalView({svg,view,weatherEnabled:forecast.enabled,scene:getRenderScene,draw:drawMap,update:updateView,show,colored:()=>terrainColorVisible});
   registerPageDisposer(tactical.dispose);
   refresh();
   fitMap();

@@ -1,3 +1,4 @@
+import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=day-catalog-pas-1';
 import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
 import {urgency,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
 import {clipLandRoute as clipAutonomousRoute} from './simulation-movement-route.js?v=catalog-layout-2';
@@ -309,7 +310,7 @@ function getNormalObserverVisibility(scene, observer, target, conditions) {
     const recon=observer.electronicState?.seaAirGradeE&&!submerged?1:
       navalGrade(observer,submerged?"aswRecon":air?"airRecon":"seaRecon");
     if(detection===null||recon===null||recon<detection||
-       distance>reconRange(GRADES[recon],conditions??getReconConditions(scene.environment)))return null;
+       distance>reconRange(GRADES[recon],conditions?.along?.(observer,target)??conditions??getReconConditions(localEnvironment(scene.environment,observer,target))))return null;
     if(air&&(target.altitude??1)-sampleTerrain(scene.terrain,target.x,target.y).surface<=10)return null;
   }
 
@@ -389,6 +390,15 @@ function sideVisibility(scene,side,targetIds,updates){
   const turn=scene.turn?.number??1;
   const memory=new Map((scene.reconMemory?.[side]??[]).map(m=>[m.id,m]));
   const conditions=getReconConditions(scene.environment);
+  const fronts=weatherFronts(scene.environment);
+  if(fronts.length){
+    const byWeather=new Map();
+    conditions.along=(a,b)=>{
+      const weather=weatherAlong(scene.environment,a,b,fronts);
+      if(!byWeather.has(weather))byWeather.set(weather,getReconConditions({time:scene.environment.time,weather}));
+      return byWeather.get(weather);
+    };
+  }
 
   const sources = scene.instances.filter(
     unit => unit.side === side && operational(unit)
@@ -459,6 +469,7 @@ function sameObservationInputs(scene,prior){
   if(!prior?.reconMemory||scene.turn.number!==prior.turn.number||
      scene.terrain!==prior.terrain||scene.instances.length!==prior.instances.length||
      scene.environment.time!==prior.environment.time||scene.environment.weather!==prior.environment.weather||
+     JSON.stringify(scene.environment.climate)!==JSON.stringify(prior.environment.climate)||
      JSON.stringify(scene.visualSupportRuntime?.smokes)!==JSON.stringify(prior.visualSupportRuntime?.smokes))return false;
   const fields=['instanceId','name','side','branch','x','y','altitude','depth','underwater',
     'reconnaissanceAltitude','transportHostId'];
@@ -874,7 +885,7 @@ function movementMembers(scene, ref, supportPreview=false) {
   return members;
 }
 
-function limitFor(members) {
+function limitFor(members,scene) {
   return Math.min(...members.map(unit => {
     if(isArmy(unit))return Math.min(armySpeed(unit),unit.armyState.remainingEndurance);
     if(hasAircraftTemplate(unit))return Math.min(readAircraftProfile(unit).movementLimit,unit.aircraftState.remainingEndurance);
@@ -890,7 +901,7 @@ function limitFor(members) {
     // 减益始终基于原始最大移动力，不逐回合乘当前值。
     // 最终可移动格数向下取整。
     const effectiveMovementLimit = Math.floor(
-      profile.movementLimit * floodingFactor
+      profile.movementLimit * floodingFactor * (navalKind(unit)==="surface"&&!unit.snapshot?.special?seaSpeedFactor(scene.environment,unit):1)
     );
 
     return Math.min(
@@ -970,7 +981,7 @@ function buildPlan(scene, ref, x, y, {preserveOffsets = false, membersOverride =
   const dy = y - anchor.y;
   const distance = Math.hypot(dx, dy);
 
-  if (distance > limitFor(members) + EPSILON) {
+  if (distance > limitFor(members,scene) + EPSILON) {
     fail("速力または残り航続距離の上限を超えています。");
   }
 
@@ -980,7 +991,7 @@ function buildPlan(scene, ref, x, y, {preserveOffsets = false, membersOverride =
     const point = formation?.positions.find(point => point.id === unit.instanceId);
     const offset = point && !preserveOffsets ? formationOffset(point, formation) : null;
     const to = offset ? {x:x+offset.x,y:y+offset.y} : {x:unit.x+dx,y:unit.y+dy};
-    if (Math.hypot(to.x-unit.x,to.y-unit.y) > limitFor([unit])+EPSILON) fail("陣形移動が速力または航続距離を超えています。");
+    if (Math.hypot(to.x-unit.x,to.y-unit.y) > limitFor([unit],scene)+EPSILON) fail("陣形移動が速力または航続距離を超えています。");
     validateRoute(scene, unit, to);
 
     return {
@@ -1125,7 +1136,7 @@ function createAutonomousRescueApproachPlans(scene) {
         // 本回合必须能够到达救助有效距离，才登记配对。
         const travel = Math.max(0, distance - (supportRadius(rescuer) - .5));
 
-        if (travel > limitFor([rescuer]) + EPSILON) continue;
+        if (travel > limitFor([rescuer],scene) + EPSILON) continue;
 
         const destination = distance > EPSILON
           ? {
@@ -1337,7 +1348,7 @@ function createAutonomousMovementPlans(
     const mode=aid?'support':retreat?'evade':army?'ground':'approach';
     const memo={id:unit.instanceId,turn:scene.turn.number,target:focus.instanceId,x:origin.x,y:origin.y,mode,moving:false};
     scene.autonomyMemory.push(memo);
-    const movementLimit = limitFor(members);
+    const movementLimit = limitFor(members,scene);
 
     if (
       !Number.isFinite(movementLimit) ||
@@ -1491,7 +1502,7 @@ export function createSimulationFeatures(getState, commit, commitBackground = nu
       return {
         x: anchor.x,
         y: anchor.y,
-        limit: limitFor(members),
+        limit: limitFor(members,scene),
         memberIds: members.map(unit => unit.instanceId)
       };
     },
@@ -1868,7 +1879,7 @@ validationScene.controls.enemyAutonomy = false;
         const movement = resolveMovementRoutes(
           scene,
           routes,
-          unit => limitFor([unit])
+          unit => limitFor([unit],scene)
         );
 
         // 航空機の直線移動。空戦・空中衝突規則は後続更新で接続する。
@@ -1885,7 +1896,7 @@ validationScene.controls.enemyAutonomy = false;
           if(!hasAircraftTemplate(unit))continue;
           const proxy={...unit,branch:'navy',snapshot:{...unit.snapshot,naval:{...unit.snapshot.naval,kind:'air'}}};
           const clipped=clipLandRoute(scene.terrain,proxy,destination.route);
-          const route=trimRoute(clipped.route,limitFor([unit])),last=route.at(-1);
+          const route=trimRoute(clipped.route,limitFor([unit],scene)),last=route.at(-1);
           movement.destinations.push({instanceId:unit.instanceId,x:last.x,y:last.y,distance:routeLength(route),route});
         }
         const formationHeadings = new Map();

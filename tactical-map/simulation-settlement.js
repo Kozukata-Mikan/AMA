@@ -1,3 +1,4 @@
+import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {assess} from './autonomous-decisions.js';
 import {impactSections,numericSections} from './ship-sections.js';
@@ -1028,7 +1029,7 @@ try {
 
   const modifiers = getHitModifiers({
     guidance: profile.guidance,
-    environment: start.environment,
+    environment: localEnvironment(start.environment,actor,target),
     targetIlluminated:target.searchlightIlluminated===true,
     trainingBonuses: training.bonuses,
     trainingPenalties: training.penalties,

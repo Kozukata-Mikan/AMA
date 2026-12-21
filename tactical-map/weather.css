@@ -1,0 +1,19 @@
+.wx-edit,#wxForecast{font-size:13px;color:#c9dfe9;line-height:1.5}
+.wx-edit{grid-column:1/-1;margin:.5rem 0;padding:8px;border:1px solid #385568;border-radius:8px}
+.wx-edit summary{cursor:pointer;color:#94e9d6;font-weight:600}
+.wx-edit fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;border:0;border-top:1px solid #386174;margin:10px 0;padding:10px 0}
+.wx-edit fieldset select{grid-column:1/-1}
+.wx-edit fieldset label{display:grid;font-size:12px;gap:3px}
+.wx-edit fieldset input,.wx-edit select{min-width:0;width:100%;box-sizing:border-box}
+.wx-edit button,#wxForecast button,.map-environment-badge .wx-open{font-size:12px;padding:5px 7px;pointer-events:auto}
+.wx-presets{display:flex;gap:4px;flex-wrap:wrap}
+.wx-edit>label,#wxForecast label,#wxForecast>div{display:flex;align-items:center;gap:6px;margin:.4rem 0}
+.wx-edit input[type=range]{min-width:40px;flex:1}
+.wx-edit input[type=checkbox],#wxForecast input{width:auto}
+.wx-name{font-size:13px;stroke:#0c1b2a;stroke-width:3;paint-order:stroke}
+#weatherBadge .wx-open,.map-environment-badge .wx-open{color:#98e5db;margin-top:4px;width:100%;background:#123041;border:1px solid #345b67}
+#wxForecast{position:absolute;right:16px;top:calc(var(--bar,52px) + 122px);width:min(285px,80vw);max-height:calc(100% - 265px);overflow:auto;background:#0b1c2af7;border:1px solid #375362;border-radius:10px;z-index:5;padding:12px;box-shadow:0 10px 28px #0005}
+#wxForecast>div,#wxForecast label:first-of-type{justify-content:space-between}
+#wxForecast output{display:block;color:#88eddd;margin:10px 0}
+#wxForecast p{margin:7px 0;padding:5px 9px;white-space:pre-line;background:#142a39;border-left:2px solid #50889d}
+#wxForecast small,.wx-edit small{color:#a1baca}

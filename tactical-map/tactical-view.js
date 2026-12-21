@@ -1,8 +1,9 @@
+import {weatherScene} from './weather-map.js';
 import {tacticalCamera,setTacticalCamera,projectDisplayPoint,unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js';
 import {spatialSymbol} from './unit-icon-renderer.js?v=230';
 
-export function mountTacticalView({svg,view,scene,draw,update,show,colored}){
+export function mountTacticalView({svg,view,weatherEnabled,scene,draw,update,show,colored}){
  const host=document.querySelector('#tacticalSurface'),toggle=document.querySelector('#viewMode');
  const tools=document.querySelector('#cameraTools'),preset=tools.querySelector('select');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -63,7 +64,7 @@ export function mountTacticalView({svg,view,scene,draw,update,show,colored}){
       heavy:u.shipState?.status==='heavy'&&!u.underwater,fire:!!fx?.fire,flood:!!fx?.flooding,wreck:u.shipState?.status==='sunk'});
     }
    }
-   chart.update({items,grid,center,width,height,zoom,basis:tacticalCamera(),vertical:getVerticalExaggeration(),
+   chart.update({weather:weatherEnabled()?weatherScene(scene().environment,terrain):null,items,grid,center,width,height,zoom,basis:tacticalCamera(),vertical:getVerticalExaggeration(),
     colored:colored(),opacity:Number(document.querySelector('#terrainLayer').style.opacity||1),
     submerged:preset.value==='deep',motion:!reduced.matches&&!document.hidden&&!document.querySelector('.battle-replay[open]')});
   }catch(error){fail(error)}
@@ -79,7 +80,7 @@ export function mountTacticalView({svg,view,scene,draw,update,show,colored}){
   try{
    const entering=!chart;
    if(entering){
-    const module=await import('./tactical-gl.js?v=400');
+    const module=await import('./tactical-gl.js?v=410');
     if(closed)return;
     chart=module.chart(host);
     host.querySelector('canvas').addEventListener('webglcontextlost',event=>{if(chart&&!closed&&host.contains(event.target))fail(Error('WebGL context lost'))},{once:true});

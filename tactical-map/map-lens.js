@@ -1,3 +1,4 @@
+import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
@@ -253,10 +254,21 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const profile=u.snapshot.naval??u.snapshot.army??u.snapshot.aircraft??u.snapshot.special??{};
    const grade=u.electronicState?.seaAirGradeE&&p.range!=='aswRecon'?'E':profile[p.range];
    if(!grade&&!['close','flight'].includes(p.range))continue;
-   const radius=p.range==='flight'?u.aircraftState?.remainingEndurance/2:p.range==='close'?100:reconRange(grade,getReconConditions(s.environment));
+   const radius=p.range==='flight'?u.aircraftState?.remainingEndurance/2:p.range==='close'?100:reconRange(grade,getReconConditions(localEnvironment(s.environment,u)));
    if(!Number.isFinite(radius))continue;
    const points=Array.from({length:96},(_,i)=>{
-    const a=i*Math.PI/48,q=project(u.x+radius*Math.cos(a),u.y+radius*Math.sin(a),r.z);
+    const a=i*Math.PI/48,dx=Math.cos(a),dy=Math.sin(a);
+    let distance=radius;
+    if(s.environment?.climate?.fronts.length&&radius>100&&p.range!=='flight'){
+     let lo=100,hi=radius;
+     for(let j=0;j<14;j++){
+      const d=(lo+hi)/2;
+      const local=localEnvironment(s.environment,u,{x:u.x+d*dx,y:u.y+d*dy});
+      if(d<=reconRange(grade,getReconConditions(local)))lo=d;else hi=d;
+     }
+     distance=lo;
+    }
+    const q=project(u.x+distance*dx,u.y+distance*dy,r.z);
     return q.x+','+q.y;
    });
    add(overlay,'polygon',{points:points.join(' '),fill:'#62ceff12',stroke:'#85e0f1','stroke-dasharray':'6 5','vector-effect':'non-scaling-stroke'});
