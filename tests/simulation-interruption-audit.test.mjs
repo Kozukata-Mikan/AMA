@@ -24,11 +24,17 @@ test('rule-category matrix completes supported rounds and preserves deliberate u
  const rows=await auditSimulationRules({worker:true});
  for(const row of rows)await t.test(row.name,()=>assert.equal(row.outcome,row.expected,JSON.stringify(row.error)));
 });
-test('real worker sends internal settlement causes and failed settlement leaves the saved scene untouched',async()=>{
- await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};const s=source();s.instances[1].x=50;const actor=s.instances[1],gun=weapon('unsupported',1,1,5,{guidance:'未定義誘導',range:300});actor.snapshot.equipmentSnapshots=[gun];actor.snapshot.mounts=[{position:'中部①',equipmentId:gun.id,count:1}];
+test('real worker isolates an invalid autonomous battery without reroll or ammo use',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};const s=source();s.instances[1].x=50;const actor=s.instances[1],gun=weapon('unsupported',1,1,5,{guidance:'未定義誘導',range:300});actor.snapshot.equipmentSnapshots=[gun,weapon('valid',1,1,5,{guidance:'数控'})];actor.snapshot.mounts=[{position:'中部①',equipmentId:gun.id,count:1},{position:'中部②',equipmentId:'valid',count:1}];
  let calls=0;globalThis.Worker=class{constructor(){this.w=new NodeWorker(new URL('./worker-thread-adapter.mjs',import.meta.url));this.w.on('message',data=>this.onmessage?.({data}));this.w.on('error',error=>this.onerror?.(error));}postMessage(data){calls++;this.w.postMessage(data);}terminate(){this.w.terminate();}};
  try{const id=await createSimulation(s,()=>({valid:true})),store=await openSimulation(id);await store.setEnemyAutonomy(true);await store.beginMovement();await store.resolveMovement();const before=await readSave('junqi-simulation-v1:'+id),beforeCalls=calls;
-  await assert.rejects(store.settleAttackPhase(store.getSceneSnapshot().revision),e=>{assert.equal(e.name,'SimulationSettlementError');assert.match(e.publicMessage,/自律攻撃/);assert.match(e.cause.message,/引導方式/);assert.match(e.cause.stack,/appendAutonomousAttackCommands/);return true;});assert.equal(calls-beforeCalls,1,'failed random calculation must never be retried silently');assert.equal(await readSave('junqi-simulation-v1:'+id),before);
+  await store.settleAttackPhase(store.getSceneSnapshot().revision);
+  assert.equal(calls-beforeCalls,1);
+  const saved=JSON.parse(await readSave('junqi-simulation-v1:'+id)),report=saved.settlementRuntime.attackRecords.at(-1);
+  assert.equal(saved.turn.phaseId,'order-4');
+  assert.match(report.skippedCommands[0].reason,/引導方式/);
+  assert.equal(report.hitReports.length,1);
+  assert.equal(saved.instances[1].equipmentState.groups[0].remainingAmmo,JSON.parse(before).instances[1].equipmentState.groups[0].remainingAmmo);
  }finally{shutdownBackground();delete globalThis.Worker;}
 });
 test('a saved plan invalidated by weapon damage is skipped at execution, but a new damaged-weapon order is rejected',async()=>{

@@ -31,12 +31,13 @@ export function getAutonomousEngagementRange(unit, turnNumber, damageByProfile) 
   let bestRange = null;
 
   for (const group of unit.equipmentState.groups) {
+    if(unit.armyState&&!unit.armyState.sections.some(p=>p.name===group.position&&p.hp>0))continue;
     if (group.damaged || group.destroyed || group.lastUsedTurn >= turnNumber || group.remainingAmmo <= 0) continue;
     const equipment = equipmentById.get(group.equipmentId);
     if (equipment?.kind !== "weapon") continue;
 
     const profile = readWeaponProfile(equipment, group);
-    if (profile.issues.length || profile.large || profile.range <= 0 || group.remainingAmmo < profile.fullAmmoCost) continue;
+    if (profile.issues.length || profile.pasOnly || profile.large || profile.range <= 0 || group.remainingAmmo < profile.fullAmmoCost) continue;
 
     // Cache only equipment characteristics during this movement pass. Live ammo,
     // damage and use are checked per group before consulting the cache.

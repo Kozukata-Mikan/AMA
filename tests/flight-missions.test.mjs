@@ -41,3 +41,38 @@ test('short CAR sorties with 20 turns of air time return and land without waitin
 test('CAR stops at its final waypoint despite spare movement and returns next round',()=>{const s=scene();assignFlightMission(s,{aircraftIds:['p'],plan:{...car,waypoints:[{x:20,y:0}]}});const p=airborne(s),routes=flightMissionRoutes(s);assert.deepEqual(routes[0].route.at(-1),{x:20,y:0});Object.assign(p,{x:20,y:0});finishMissionMovement(s,[{instanceId:'p',distance:20}],routes);assert.equal(p.aircraftState.flightPlan.stage,'returning');assert.equal(p.aircraftState.remainingAirTime,20);assert.deepEqual(flightMissionRoutes(s)[0].route.at(-1),{x:0,y:0});});
 test('CAR resumes at its endpoint without waiting for the half-airtime trigger',()=>{const s=scene();assignFlightMission(s,{aircraftIds:['p'],plan:{...car,waypoints:[{x:30,y:0}]}});const p=airborne(s);p.x=30;const routes=flightMissionRoutes(s);assert.equal(routes[0].route.at(-1).x,0);Object.assign(p,routes[0].route.at(-1));finishMissionMovement(s,[{instanceId:'p',distance:30}],routes);assert.equal(p.aircraftState.flightPlan.stage,'returning');assert.equal(p.aircraftState.remainingAirTime,20);});
 test('zero armor accepts numeric and saved string values and uses the existing grade comparison',()=>{assert.equal(readArmorGrade(0).label,'0');assert.equal(readArmorGrade(' 0 ').rank,readArmorGrade('F--').rank-1);assert.equal(compareArmorGrades('0','0').category,'normal');assert.equal(compareArmorGrades('F--','0').category,'penetration');assert.equal(compareArmorGrades('A','0').category,'major');assert.throws(()=>readArmorGrade(-1));assert.throws(()=>readArmorGrade(''));});
+test('CAP starts home before remaining air time falls to one and diverts from a sunk carrier',()=>{
+ const s=scene();assignFlightMission(s,{aircraftIds:['p'],plan:{kind:'CAP',behavior:'engage',radius:20,altitude:10}});
+ const p=airborne(s);p.x=90;p.aircraftState.remainingAirTime=3;
+ assert.ok(flightMissionRoutes(s)[0].route.at(-1).x<90);assert.equal(p.aircraftState.flightPlan.stage,'returning');
+ const spare=structuredClone(s.instances[0]);spare.instanceId='backup';spare.x=110;s.instances.push(spare);
+ s.instances[0].shipState.status='sunk';
+ assert.equal(flightMissionRoutes(s)[0].route.at(-1).x,110);assert.equal(p.aircraftState.flightPlan.homeId,'backup');
+});
+test('CAR can pause for one fresh classification, never for a stale fix or twice on a sortie',()=>{
+ const s=scene();assignFlightMission(s,{aircraftIds:['p'],plan:car});
+ const p=airborne(s);s.reconMemory={ally:[{turn:1,x:-200,y:0,level:'classified',sources:['p'],live:true}]};
+ assert.equal(flightMissionRoutes(s).length,0);
+ assert.equal(p.aircraftState.flightPlan.cursor,0);
+ assert.ok(flightMissionRoutes(s)[0].route.length>1);
+ s.reconMemory.ally[0].live=false;delete p.aircraftState.flightPlan.observationStop;
+ assert.ok(flightMissionRoutes(s)[0].route.length>1);
+});
+test('delegated enemy CAS can settle under autonomy and recover without being mistaken for manual orders',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const input=scene();delete input.turn;delete input.controls;delete input.aviationRuntime;
+ for(const u of input.instances)u.side=u.side==='ally'?'enemy':'ally';
+ const id=await createSimulation(input,()=>({valid:true})),store=await openSimulation(id);
+ await store.setObservationSide('enemy');
+ await store.assignFlightMission({aircraftIds:['p'],plan:{kind:'CAS',behavior:'adjust',targetId:'target',attackMethod:'dive',altitude:10}});
+ await store.launchAircraft({hostId:'home',runwayId:'mount-0-group-0',aircraftIds:['p']});
+ await store.setEnemyAutonomy(true);
+ for(let round=1;round<=2;round++){
+  await store.beginMovement();await store.resolveMovement();
+  for(let phase=0;phase<6;phase++)await store.settleAttackPhase(store.getSceneSnapshot().revision);
+  await store.finishSpecialPhase(store.getSceneSnapshot().revision);await store.finishTurn(store.getSceneSnapshot().revision);
+ }
+ const saved=JSON.parse(await readSave('junqi-simulation-v1:'+id));
+ assert.equal(saved.instances.find(u=>u.instanceId==='p').aircraftState.mission,'parked');
+ assert.equal(saved.instances.find(u=>u.instanceId==='target').currentHp,9);
+});

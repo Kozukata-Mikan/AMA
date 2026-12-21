@@ -65,16 +65,38 @@ export function interruptSupportForMovement(scene,ids,confirmed){
  if(confirmed!==true){const error=new Error('支援中の艦船です。移動すると支援を中止します。完了済みの効果は保持されます。');error.code='SUPPORT_INTERRUPTION_REQUIRED';throw error;}
  for(const task of tasks)endSupport(scene,task,'移動指令により中止しました。');
 }
+export function urgency(u,kind){
+ if(!needsSupport(u,kind))return 0;
+ if(kind==='rescue')return 1000+(u.shipState.sinkingElapsedMinutes??0);
+ if(kind==='damage-control'){
+  const {fire,flooding}=u.shipState.effects??{};
+  return 500+100*Number(!!fire)+100*Number(!!flooding)+getEquipmentControlCandidates(u).length;
+ }
+ const fuel=u.shipState.remainingEndurance/Math.max(1,readShipProfile(u).enduranceBudget);
+ let ammo=1;
+ for(const g of u.equipmentState?.groups??[]){
+  if(g.damaged||g.destroyed)continue;
+  const max=readEffectiveInitialAmmo(g);
+  if(max>0)ammo=Math.min(ammo,g.remainingAmmo/max);
+ }
+ return Math.max(fuel<.25?300:0,ammo===0?200:0,100*(1-Math.min(fuel,ammo)));
+}
 export function planAutonomousSupports(scene){
  if(!scene.controls?.enemyAutonomy)return;
- const candidates=scene.instances.filter(u=>u.branch==='navy'&&u.shipState?.status!=='sunk');
- for(const provider of scene.instances){
-  if(!['enemy','neutral'].includes(provider.side)||!alive(provider))continue;
-  for(const kind of ['rescue','damage-control','supply']){
-   if(!supportLimit(provider,kind))continue;
-   for(const target of candidates){
-    if(target.side!==provider.side||!needsSupport(target,kind)||!inSupportRange(provider,target))continue;
-    try{startSupport(scene,{providerId:provider.instanceId,targetId:target.instanceId,kind},true);}catch{} // 已被占用或本类容量已满，保留其他合法任务。
+ const ships=scene.instances.filter(u=>u.branch==='navy'&&u.side!=='ally'&&u.shipState?.status!=='sunk');
+ const providers=scene.instances.filter(u=>u.side!=='ally'&&alive(u));
+ for(const kind of ['rescue','damage-control','supply']){
+  const capable=providers.filter(u=>supportLimit(u,kind)>0);
+  if(!capable.length)continue;
+  const needs=ships.map(target=>({target,priority:urgency(target,kind)}))
+   .filter(n=>n.priority>0&&(kind!=='supply'||n.priority>=20))
+   .sort((a,b)=>b.priority-a.priority||a.target.instanceId.localeCompare(b.target.instanceId));
+  for(const {target} of needs){
+   const dist=p=>Math.hypot(p.x-target.x,p.y-target.y);
+   const near=capable.filter(p=>p!==target&&p.side===target.side&&inSupportRange(p,target)).sort((a,b)=>dist(a)-dist(b));
+   for(const provider of near){
+    try{startSupport(scene,{providerId:provider.instanceId,targetId:target.instanceId,kind},true);break;}
+    catch{/* busy or incompatible provider, try the next one */}
    }
   }
  }
