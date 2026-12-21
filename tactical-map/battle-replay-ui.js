@@ -1,3 +1,4 @@
+import {makeTerrainRenderGrid} from './terrain-render-grid.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=225';
 import {spatialSymbol} from './unit-icon-renderer.js?v=225';
@@ -136,8 +137,8 @@ export function mountBattleReplay(store){
     seek.oninput=()=>{elapsed=Number(seek.value)*6;last=null;paint();if(!paused)schedule();};
     controls.append(pause,restart,speed,seek,state,button('戦闘一覧に戻る',showList));content.append(controls);
     let viewer=null,ready=false;
-    const screen=node('iframe'),hint=node('small','3D 観察室を読み込み中…');
-    screen.title='3D 戦闘観察室';
+    const screen=node('div'),hint=node('small','3D 戦術図を読み込み中…');
+    screen.style.cssText='position:absolute;inset:0';
     const home=button('視点リセット',()=>viewer?.home()),grid=button('グリッド',()=>viewer?.grid());
     home.hidden=grid.hidden=true;
     controls.prepend(home,grid);
@@ -147,7 +148,7 @@ export function mountBattleReplay(store){
       ready=true;
       if(viewer){
         map.remove();home.hidden=grid.hidden=false;
-        hint.textContent='3D 観察室 · ドラッグで回転 / 右ドラッグで移動 / ホイールで拡大・縮小 · 高度・深度は Z 値';
+        hint.textContent='3D 戦術図 · ドラッグで回転 / 右ドラッグで移動 / ホイールで拡大・縮小 · 高度・深度は Z 値';
       }else{
         screen.remove();
         hint.textContent='3D 表示を利用できないため、平面図で再生しています。';
@@ -156,20 +157,18 @@ export function mountBattleReplay(store){
     }
     const timeout=setTimeout(start,12000);
     release=()=>{clearTimeout(timeout);viewer?.dispose();screen.remove();};
-    screen.onload=()=>{
+    center.append(screen);
+    import('./tactical-gl.js?v=400').then(({play})=>{
       if(token!==generation||ready)return;
       try {
-        viewer=screen.contentWindow.amaReplay?.(saved.terrain,spatial,shots.map(({event,kind})=>({
+        viewer=play(screen,makeTerrainRenderGrid(saved.terrain),spatial,shots.map(({event,kind})=>({
           ...event,kind:kind.id,
           skipFlash:['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)||event.weapon==='体当たり',
           underwater:kind.underwater||/[（(]水下[）)]/.test(event.guidance),large:kind.large
         })));
       } catch(error){console.warn('3D replay',error);}
       clearTimeout(timeout);start();
-    };
-    screen.onerror=start;
-    screen.src=new URL('./terrain-3d.html?replay=231',import.meta.url);
-    center.append(screen);
+    }).catch(start);
     function paint(){
       const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
       seek.value=String(Math.round(t*1000));state.textContent=t>=1?'再生終了':Math.round(t*100)+'%';

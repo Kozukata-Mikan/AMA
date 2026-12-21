@@ -25,3 +25,8 @@ await writeFile(
   "../../tactical-map/terrain-3d.html",
   await readFile("dist/AMA-Terrain.html"),
 );
+
+await build({
+ entryPoints:['tactical.js'],bundle:true,minify:true,format:'esm',
+ outfile:'../../tactical-map/tactical-gl.js',legalComments:'inline'
+});

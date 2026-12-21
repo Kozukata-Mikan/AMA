@@ -1,4 +1,4 @@
-import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
+import {tacticalCamera,unprojectDisplayPoint} from './relief-display.js';
 import { gridPosition, readTerrainVertex, terrainMaximumHeight } from './terrain-data.js';
 import { projectMap as project } from './map-display.js?v=day-catalog-pas-1';
 
@@ -38,7 +38,8 @@ export function pickProjectedTerrainPoint(terrain, point) {
     const y = vertices[0].y * wa + vertices[1].y * wb + vertices[2].y * wc;
 
     // 多个坡面投影重叠时，选择朝观察者的一侧。
-    const depth = x + y;
+    const camera=tacticalCamera();
+    const depth = camera?camera.s*x+camera.c*y:x+y;
 
     if (depth > nearestDepth) {
       nearestDepth = depth;
@@ -49,8 +50,7 @@ export function pickProjectedTerrainPoint(terrain, point) {
   // 同一屏幕点反投影到不同高度时，x/y沿同一条线变化。
   // 按每个网格交点划分，只检查这条线经过的真实细网格三角面。
   const from = unprojectDisplayPoint(point);
-  const delta = terrainMaximumHeight(terrain) * 0.75 * getVerticalExaggeration() / 0.43 / 2;
-  const to = {x: from.x + delta, y: from.y + delta};
+  const to=unprojectDisplayPoint(point,terrainMaximumHeight(terrain));
   const gx = x => (x + terrain.width / 2) / terrain.width * (terrain.cols - 1);
   const gy = y => (y + terrain.height / 2) / terrain.height * (terrain.rows - 1);
   const times = [0, 1];
@@ -65,8 +65,8 @@ export function pickProjectedTerrainPoint(terrain, point) {
   const visited = new Set();
   for (let i = 0; i < times.length; i++) {
     const t = i ? (times[i-1] + times[i])/2 : times[i];
-    const col = Math.floor(gx(from.x + delta*t));
-    const row = Math.floor(gy(from.y + delta*t));
+    const col = Math.floor(gx(from.x + (to.x-from.x)*t));
+    const row = Math.floor(gy(from.y + (to.y-from.y)*t));
     for (const r of [row-1, row, row+1]) for (const c of [col-1, col, col+1]) {
       if (c < 0 || r < 0 || c >= terrain.cols-1 || r >= terrain.rows-1) continue;
       const key = r * terrain.cols + c;
