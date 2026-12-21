@@ -536,6 +536,7 @@ function lastContacts(scene,side,visible){
  * 返回页面可用的观察副本，而不是完整战场。
  * 普通发现不携带真实名称、耐性、军种、阵营或图鉴快照。
  */
+import {copyWithTemplates} from './read-only-snapshot.js';
 export function getObservedScene(scene, {shareTerrain = false} = {}) {
   const visibility = getVisibility(scene);
   const side = getObservationSide(scene);
@@ -550,7 +551,11 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
     if (!level) continue;
 
         if (level === "identified") {
-      const observed = clone(unit);
+      const observed = {...unit};
+      if(unit.side!==side){
+        observed.snapshot={...unit.snapshot};
+        if(unit.projectileState)observed.projectileState={...unit.projectileState};
+      }
       const observationOwn = unit.side === side;
       if(observationOwn&&manifests.has(unit.instanceId))observed.transportManifest=manifests.get(unit.instanceId);
             // 从完整运行状态生成白名单式公开词条。
@@ -704,7 +709,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
     record.target?.members?.every(unit => unit.side === side)
   );
 
-  const observedScene = clone({
+  const observedScene = (shareTerrain?copyWithTemplates:clone)({
     lastContacts:lastContacts(scene,side,visibility),
     version: scene.version,
     mode: scene.mode,

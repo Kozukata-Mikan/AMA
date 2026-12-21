@@ -1,7 +1,7 @@
 import {mountForecast} from './weather-map.js';
-import {mountTacticalView} from './tactical-view.js';
+import {mountTacticalView} from './tactical-view.js?v=420';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js";
+import {mountLens} from "./map-lens.js?v=420";
 import {mountCards} from './unit-cards.js?v=350';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=322';
@@ -330,7 +330,7 @@ function renderSimulationTerrain(terrain, colored) {
     overviewTerrain = terrain;
     overviewStyle = style;
   }
-  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal);
+  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal, 128, 8);
   const displayKey = `${window.key}:${getVerticalExaggeration()}`;
   if (renderedTerrain === terrain && renderedTerrainColored === colored && renderedWindowKey === displayKey) return;
   const layer = $("terrainLayer");

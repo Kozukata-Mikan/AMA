@@ -2,7 +2,7 @@ import {unprojectDisplayPoint} from './relief-display.js';
 import { gridPosition, readTerrainVertex, terrainMaximumHeight } from './terrain-data.js';
 
 // 仅供显示：原始地形不重采样保存，规则继续读取terrain-data的完整网格。
-export function terrainRenderWindow(terrain, view, box, maxCells = 128) {
+export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 1) {
   let x0 = -terrain.width / 2, x1 = terrain.width / 2;
   let y0 = -terrain.height / 2, y1 = terrain.height / 2;
   if (view && box && view.scale > 0) {
@@ -25,8 +25,10 @@ export function terrainRenderWindow(terrain, view, box, maxCells = 128) {
     const hi = Math.min(count - 1, Math.ceil((max + length / 2) / length * (count - 1)) + 1);
     const step = 2 ** Math.max(0, Math.ceil(Math.log2(Math.max(1, (hi - lo) / maxCells))));
     const values = [];
-    const start = Math.max(0, Math.floor(lo / step) * step);
-    const end = Math.min(count - 1, Math.ceil(hi / step) * step);
+    // Align only the window edges. Keep the sample spacing and original grid.
+    const block = step * chunk;
+    const start = Math.max(0, Math.floor(lo / block) * block);
+    const end = Math.min(count - 1, Math.ceil(hi / block) * block);
     for (let n = start; n < end; n += step) values.push(n);
     values.push(end);
     return values;

@@ -2,7 +2,7 @@ import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
-import {mapLevel,subtype,formations,aggregate,category,inBand,placeLabel} from './map-levels.js';
+import {mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=420';
 import {formationCard} from './formation-card.js';
 import {counterIcon,counterState} from './formation-board.js';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
@@ -201,13 +201,20 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const b=card.panel.getBoundingClientRect(),matrix=viewport.getScreenCTM();
    taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
   }
+  const index=labelIndex(taken),labels=[];
   for(const item of items.sort((a,b)=>b.priority-a.priority)){
    const {x,y,g,label,extra,priority,pile}=item;
    if(!label&&!extra)continue;
    const text=add(g,'text',{class:'ml-name'},label||extra);
    if(extra&&label)add(text,'tspan',{x:0,dy:16,class:'ml-sub'},extra);
-   const w=text.getBBox().width+12,h=extra&&label?36:21;
-   const pos=placeLabel(x*scale,y*scale,w,h,taken,priority>=4);
+   labels.push({item,text});
+  }
+  // Measure all text in a single layout pass before writing any boxes.
+  for(const row of labels)row.w=row.text.getBBox().width+12;
+  for(const {item,text,w} of labels){
+   const {x,y,g,label,extra,priority,pile}=item;
+   const h=extra&&label?36:21;
+   const pos=placeLabel(x*scale,y*scale,w,h,index,priority>=4);
    if(!pos&&!pile){
     text.remove();
     if(item.node){

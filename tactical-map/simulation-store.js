@@ -32,7 +32,7 @@ import {copySceneWithSpecialHistory,freezeSpecialHistory} from './special-histor
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
 import { readSave, writeSave, listSaveMetadata } from "../js/save-database.js";
 import { runBackgroundTask } from "./background-client.js?v=visual-support-bridge-1";
-import { freezeSnapshot, ownAircraftTemplates } from "./read-only-snapshot.js";
+import { freezeSnapshot, ownedTemplate, ownShipTemplates, ownAircraftTemplates } from "./read-only-snapshot.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=day-catalog-pas-1";
@@ -333,8 +333,9 @@ async function packSaved(value) {
         value[key] !== undefined &&
         value.initialScene[key] !== undefined &&
         (value[key] === value.initialScene[key] ||
-          ((key !== "instances" || value[key].length === value.initialScene[key].length) &&
-            JSON.stringify(value[key]) === JSON.stringify(value.initialScene[key])))
+          (key === "instances" && Array.isArray(value[key]) && Array.isArray(value.initialScene[key])
+            ? value[key].length===value.initialScene[key].length && value[key].every((u,i)=>JSON.stringify(u)===JSON.stringify(value.initialScene[key][i]))
+            : JSON.stringify(value[key]) === JSON.stringify(value.initialScene[key])))
       ) {
         delete packed.initialScene[key];
         references.push(key);
@@ -743,16 +744,17 @@ export async function openSimulation(id) {
   let state = freezeSpecialHistory(await readSaved(id, savedRaw));
   if(!state.reconMemory)updateReconMemory(state);
   ownAircraftTemplates(state.instances);
+  ownShipTemplates(state.instances);
   state.terrain = freezeTerrainSnapshot(state.terrain);
   if (state.initialScene?.terrain &&
       JSON.stringify(state.initialScene.terrain) === JSON.stringify(state.terrain)) {
     state.initialScene.terrain = state.terrain;
   }
   freezeSnapshot(state.initialScene);
-  const initialSceneText = JSON.stringify(state.initialScene);
-  const deploymentSnapshotText = JSON.stringify(state.instances.filter(u=>!u.projectileState).map(unit => ({
-    instanceId: unit.instanceId, snapshot: unit.snapshot
-  })));
+  const initialDeployment = state.initialScene;
+  const deployment = state.instances.filter(u=>!u.projectileState).map(u=>({
+    id:u.instanceId, template:ownedTemplate(u.snapshot)?u.snapshot:null, text:JSON.stringify(u.snapshot)
+  }));
   let blocked=null;
   let attackLineScene = null;
   let attackLineRecords = [];
@@ -825,8 +827,7 @@ export async function openSimulation(id) {
     const previousRevision = state.revision;
 
     // 初始场景包含原始部署资料与图鉴快照，禁止事务修改。
-    const initialSceneBefore = initialSceneText;
-    const snapshotBefore = deploymentSnapshotText;
+
 
     // Completed special-phase reports are immutable. The worker only checks
     // the most recent turn and appends one record during the special phase.
@@ -915,7 +916,7 @@ export async function openSimulation(id) {
 
     if (
       candidate.initialScene !== state.initialScene &&
-      JSON.stringify(candidate.initialScene) !== initialSceneBefore
+      JSON.stringify(candidate.initialScene) !== JSON.stringify(initialDeployment)
     ) {
       throw new Error(
         "初期場面のスナップショットは変更できません。"
@@ -923,18 +924,18 @@ export async function openSimulation(id) {
     }
 
     // 正式战斗通过运行状态记录损伤，不改部署图鉴快照。
-    const snapshotAfter = JSON.stringify(
-      candidate.instances?.filter(u=>!u.projectileState).map(unit => ({
-        instanceId: unit.instanceId,
-        snapshot: unit.snapshot
-      }))
-    );
+    const deployed=candidate.instances?.filter(u=>!u.projectileState);
+    const unchanged=deployed?.length===deployment.length && deployed.every((u,i)=>{
+      const old=deployment[i];
+      return u.instanceId===old.id && ((old.template && old.template===u.snapshot) ||
+        old.text===JSON.stringify(u.snapshot));
+    });
 
     // Only formal launches can add independent projectiles. Existing payload snapshots stay immutable.
     const oldProjectiles=new Map(state.instances.filter(u=>u.projectileState).map(u=>[u.instanceId,u]));
     for(const [id,old]of oldProjectiles){const next=candidate.instances.find(u=>u.instanceId===id);if(!next||JSON.stringify(next.snapshot)!==JSON.stringify(old.snapshot))throw Error('既存弾道弾の性能スナップショットは変更できません。');}
     for(const u of candidate.instances.filter(u=>u.projectileState&&!oldProjectiles.has(u.instanceId))){const launch=candidate.settlementRuntime?.attackRecords?.find(r=>r.turnNumber===previousTurn&&r.phaseId===previousPhase)?.ballisticLaunches?.find(r=>r.projectileId===u.instanceId);if(!backgroundOperation||!launch||u.projectileState.launchTurn!==previousTurn||u.projectileState.duePhase!==previousPhase)throw Error('正式発射記録のない弾道弾は追加できません。');}
-    if (snapshotAfter !== snapshotBefore) {
+    if (!unchanged) {
       throw new Error(
         "配置ユニットの一覧または図鑑スナップショットを変更できません。"
       );
@@ -1019,6 +1020,7 @@ export async function openSimulation(id) {
 
     // 保留原有压缩格式与存档键；IndexedDB原子比较后提交。
     // 写入失败会抛出错误，不更新内存、不通知界面。
+    ownShipTemplates(candidate.instances);
     freezeSpecialHistory(candidate);
     savedRaw = await writeSaved(candidate, expectedRaw);
 

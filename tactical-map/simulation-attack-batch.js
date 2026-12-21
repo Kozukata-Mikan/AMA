@@ -7,7 +7,7 @@ import {initializeAirTraining} from './air-training-runtime.js?v=electronic-ball
 import {hasAircraftTemplate,aircraftCanAct,ensureAircraftRuntime} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aircraftMayFly} from './aviation-time.js?v=visual-support-bridge-1';
 import {buildingAlive,buildingMountAvailable,ensureBuildingState} from './building-state.js?v=visual-support-bridge-1';
-import {freezeSnapshot,sealPhase,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
+import {ownedTemplate,freezeSnapshot,sealPhase,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
 import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
 import { readWeaponProfile ,readWeaponTargetScope} from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
 import { initializeAttackRuntime } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
@@ -169,7 +169,7 @@ export function initializeAttackBatchRuntime(scene) {
     ids.add(unit.instanceId);
     if (isSealedPhase(snapshot)) continue;
         // 在副本上校验，不能在加载校验时补写历史快照。
-    const checked = copy(unit);
+    const checked = ownedTemplate(unit.snapshot)?{...copy({...unit,snapshot:null}),snapshot:unit.snapshot}:copy(unit);
 
     ensureShipRuntime(checked);
     ensureUnitCombatRuntime(checked);
