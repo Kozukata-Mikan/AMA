@@ -1,3 +1,4 @@
+import {atmosphere} from './weather.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {unitLayer} from './unit-marker.js';
@@ -69,9 +70,11 @@ export function chart(host){
  const base=stage(host),{scene,renderer,canvas,ground,ocean}=base;
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
  const point=new T.Vector3();
+ const sky=atmosphere(scene);
+ let focus,span;
  let markers,fx,units=[],frame,animating=false;
  function paint(now=0){
-  frame=0;
+  frame=0;sky.paint(now/1000,focus,span);
   ocean.material.uniforms.clock.value=now*.0008;
   if(fx){
    fx.begin();
@@ -81,7 +84,8 @@ export function chart(host){
   renderer.render(scene,camera);
   if(animating)frame=requestAnimationFrame(paint);
  }
- function update({basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion}){
+ function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion}){
+  sky.configure(weather);focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
   if(grid)base.terrain(grid,colored);
   ground.scale.y=vertical;
   ground.material.transparent=opacity<1;ground.material.opacity=opacity;
@@ -110,14 +114,15 @@ export function chart(host){
   animating=motion;
   cancelAnimationFrame(frame);paint(performance.now());
  }
- return {update,dispose(){animating=false;cancelAnimationFrame(frame);markers?.dispose();fx?.dispose();base.dispose()}};
+ return {update,dispose(){sky.dispose();animating=false;cancelAnimationFrame(frame);markers?.dispose();fx?.dispose();base.dispose()}};
 }
 
-export function play(view,grid,units,shots){
+export function play(view,grid,units,shots,weather){
  const base=stage(view),{scene,renderer,canvas}=base;
  base.terrain(grid);
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
+ const sky=atmosphere(scene);sky.configure(weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
  guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
  let replay,frame,closed=false;
@@ -135,7 +140,10 @@ export function play(view,grid,units,shots){
  observer.observe(view);controls.addEventListener('change',schedule);
  try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots})}
  catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();base.dispose();throw e}
- return {...replay,grid(){guide.visible=!guide.visible;schedule()},dispose(){
-  closed=true;observer.disconnect();cancelAnimationFrame(frame);guide.dispose();replay.dispose();canvas.remove();
+ return {...replay,paint(t){
+  sky.paint(t*6,{x:controls.target.x,y:controls.target.z},camera.position.distanceTo(controls.target));
+  replay.paint(t);
+ },grid(){guide.visible=!guide.visible;schedule()},dispose(){
+  closed=true;observer.disconnect();cancelAnimationFrame(frame);guide.dispose();sky.dispose();replay.dispose();canvas.remove();
  }};
 }

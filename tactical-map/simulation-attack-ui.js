@@ -1,3 +1,4 @@
+import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
 import {mountBattleReplay} from "./battle-replay-ui.js?v=400";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
@@ -330,7 +331,8 @@ function selectableGroups() {
       try {
         const modifiers = getHitModifiers({
           guidance: profile?.guidance,
-          environment,
+          environment:localEnvironment(environment,store.getSceneSnapshot().instances.find(u=>u.instanceId===actor.value),
+            store.getSceneSnapshot().instances.find(u=>u.instanceId===assignedTargets.get(group.groupId))),
           targetIlluminated:store.getSceneSnapshot().instances.find(u=>u.instanceId===assignedTargets.get(group.groupId))?.searchlightIlluminated===true
         });
 

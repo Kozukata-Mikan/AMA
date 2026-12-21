@@ -1,3 +1,4 @@
+import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {validateSections,hullId,damageSections,advanceDisasters,sectionCondition,sectionHazards} from './ship-sections.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {rangeLabel} from './recon-range.js';
@@ -426,7 +427,7 @@ export function getShipDetailLines(unit, environment) {
     throw new Error("艦船の推演状態が初期化されていません。");
   }
 
-  const recon = getReconConditions(environment);
+  const recon = getReconConditions(localEnvironment(environment,unit));
   const strengthRemaining =
     profile.strength - state.underwaterStrengthUses;
 

@@ -1,3 +1,4 @@
+import {editWeather} from './weather-editor.js';
 import {
   WEATHER_GROUPS, environmentTimeLabel,
   normalizeEnvironment,
@@ -66,11 +67,12 @@ export function mountEnvironmentEditor({
 
   section.append(node(
     "p",
-    "時刻と天候は地図全体に適用されます。" +
+    "基本天候に局地天候を重ねられます。" +
     "自定義では開始日時を設定します。推演では1ラウンド30分進み、0時を越えるとDAYが増えます。時刻と天候は偵察などの規則にも適用されます。",
     "editor-note"
   ));
 
+  const fronts=svg.querySelector?.('#terrainLayer')?editWeather(section,svg,store,weatherSelect,canApply):null;
   const actions = node("div", "", "editor-actions");
 
   const apply = node("button", "時間と天候を適用");
@@ -214,6 +216,7 @@ export function mountEnvironmentEditor({
     dayInput.value = environment.day;
     timeInput.value = environment.time;
     weatherSelect.value = environment.weather;
+    fronts?.load(environment);
 
     updateTimePreview();
     drawBadge(environment);
@@ -237,7 +240,7 @@ export function mountEnvironmentEditor({
       await store.setEnvironment({
         day: Number(dayInput.value),
         time: timeInput.value,
-        weather: weatherSelect.value
+        weather: weatherSelect.value,...fronts?.value()
       });
 
       // 即使数值未变，也明确同步面板。
@@ -262,7 +265,7 @@ export function mountEnvironmentEditor({
 
     destroy() {
       unsubscribe();
-      section.remove();
+      fronts?.destroy();section.remove();
       badge.remove();
 
       if (addedHostClass) {

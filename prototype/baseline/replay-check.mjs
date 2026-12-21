@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 export async function checkReplay(page) {
   const scene=source();
+  scene.environment.climate={fronts:[{weather:'light-rain',radius:120,x:0,y:0,speed:10}]};
   scene.instances[1].x=60;
   const a=scene.instances[0];
   a.snapshot.mounts=[{equipmentId:'fixture',position:'前部',count:2}];
@@ -19,6 +20,8 @@ export async function checkReplay(page) {
   },scene);
   await page.goto(url);
   await page.waitForSelector('#attackActor');
+  await page.waitForSelector('.wx-open');
+  assert.match(await page.$eval('.wx-layer',n=>n.textContent),/小雨/);
   await page.click('#viewMode');
   await page.waitForSelector('#tacticalSurface canvas[data-units]');
   await page.select('#attackActor','a');

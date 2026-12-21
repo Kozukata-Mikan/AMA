@@ -1,3 +1,4 @@
+import {weatherScene} from './weather-map.js';
 import {makeTerrainRenderGrid} from './terrain-render-grid.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=225';
@@ -158,14 +159,14 @@ export function mountBattleReplay(store){
     const timeout=setTimeout(start,12000);
     release=()=>{clearTimeout(timeout);viewer?.dispose();screen.remove();};
     center.append(screen);
-    import('./tactical-gl.js?v=400').then(({play})=>{
+    import('./tactical-gl.js?v=410').then(({play})=>{
       if(token!==generation||ready)return;
       try {
         viewer=play(screen,makeTerrainRenderGrid(saved.terrain),spatial,shots.map(({event,kind})=>({
           ...event,kind:kind.id,
           skipFlash:['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)||event.weapon==='体当たり',
           underwater:kind.underwater||/[（(]水下[）)]/.test(event.guidance),large:kind.large
-        })));
+        })),document.querySelector('#wxEffects')?.checked?weatherScene(saved.environment,saved.terrain):null);
       } catch(error){console.warn('3D replay',error);}
       clearTimeout(timeout);start();
     }).catch(start);
@@ -211,7 +212,7 @@ export function mountBattleReplay(store){
   return {
     captureMap,
     open(data,map,terrain){
-      saved={data,map,terrain,side:store.getSceneSnapshot().controls.observationSide,units:new Map(data.units.map(u=>[u.instanceId,u]))};
+      saved={data,map,terrain,environment:store.getSceneSnapshot().environment,side:store.getSceneSnapshot().controls.observationSide,units:new Map(data.units.map(u=>[u.instanceId,u]))};
       reopen.disabled=false;showList();if(!dialog.open)dialog.showModal();
     },
     destroy(){stop();unsubscribe();dialog.remove();reopen.remove();style.remove();}

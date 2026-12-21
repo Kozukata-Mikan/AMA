@@ -109,7 +109,7 @@ export function normalizeEnvironment(value) {
 
   const day=value.day??1;
   if(!Number.isSafeInteger(day)||day<1)throw Error("日数は1以上の整数で指定してください。");
-  return { day, time, weather };
+  return { day, time, weather, ...climateData(value.climate) };
 }
 
 export function getTimePeriod(time) {
@@ -150,7 +150,79 @@ export function advanceEnvironment(environment,minutes){
   const [h,m]=value.time.split(':').map(Number),total=h*60+m+minutes;
   const day=value.day+Math.floor(total/1440);
   if(!Number.isSafeInteger(total)||!Number.isSafeInteger(day))throw Error('日数の上限を超えています。');
+  if(value.climate){
+    value.climate.age+=minutes;
+    if(!Number.isSafeInteger(value.climate.age))throw Error('気象経過時間の上限を超えています。');
+  }
   const clock=total%1440;
   return {...value,day,time:String(Math.floor(clock/60)).padStart(2,'0')+':'+String(clock%60).padStart(2,'0')};
 }
 export const environmentTimeLabel=environment=>{const value=normalizeEnvironment(environment);return `DAY${value.day} ${value.time}`;};
+
+// An authored front is anchored at its first active turn. Age is stored in
+// simulation minutes, never derived from wall time or from animation frames.
+const ranks=['white','blue','yellow','orange','red'];
+export const maxFronts=24;
+function frontData(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!WEATHER_BY_ID.has(raw.weather)||raw.weather==='clear')
+    throw Error('局地天候の種類が不正です。');
+  const front={weather:raw.weather};
+  for(const [key,min,max,initial] of [
+    ['x',-50000,50000],['y',-50000,50000],['radius',1,30000],
+    ['bearing',0,360,90],['speed',0,3000,0],['growth',-3000,3000,0],
+    ['delay',0,10000,0],['duration',1,10000,12]
+  ]){
+    const n=raw[key]===undefined?initial:raw[key];
+    if(!Number.isFinite(n)||n<min||n>max||(['duration','delay'].includes(key)&&!Number.isInteger(n)))
+      throw Error('局地天候の数値が範囲外です（'+key+'）');
+    front[key]=n;
+  }
+  return front;
+}
+function climateData(c){
+  if(c===undefined)return {};
+  if(!c||!Array.isArray(c.fronts)||c.fronts.length>maxFronts||
+    (c.slowShips!==undefined&&typeof c.slowShips!=='boolean'))throw Error('局地天候の設定が不正です。');
+  const age=c.age===undefined?0:c.age;
+  if(!Number.isSafeInteger(age)||age<0)throw Error('気象経過時間が不正です。');
+  return {climate:{age,slowShips:c.slowShips===true,fronts:c.fronts.map(frontData)}};
+}
+
+export function weatherFronts(env,ahead=0){
+  const climate=env?.climate;
+  if(!climate)return [];
+  const active=[];
+  for(const [index,f] of climate.fronts.entries()){
+    const t=Math.floor(climate.age/30)+ahead-f.delay;
+    if(t<0||t>=f.duration)continue;
+    const radius=Math.min(30000,f.radius+f.growth*t);
+    if(radius<=0)continue;
+    const angle=f.bearing*Math.PI/180,dx=Math.sin(angle)*f.speed,dy=-Math.cos(angle)*f.speed;
+    active.push({...f,index,radius,x:f.x+t*dx,y:f.y+t*dy,dx,dy,left:f.duration-t});
+  }
+  return active;
+}
+
+function strength(id){
+  return id==='high-temperature'||id==='icing'?0:ranks.indexOf(WEATHER_BY_ID.get(id)?.level);
+}
+export function weatherAlong(env,a,b=a,fronts=weatherFronts(env)){
+  let result=env?.weather??'clear';
+  if(!fronts.length||![a?.x,a?.y,b?.x,b?.y].every(Number.isFinite))return result;
+  const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+  for(const f of fronts){
+    const t=d2?Math.min(1,Math.max(0,((f.x-a.x)*dx+(f.y-a.y)*dy)/d2)):0;
+    if((a.x+dx*t-f.x)**2+(a.y+dy*t-f.y)**2<=f.radius**2&&strength(f.weather)>=strength(result))
+      result=f.weather;
+  }
+  return result;
+}
+export function localEnvironment(env,a,b=a){
+  if(!env?.climate)return env;
+  return {day:env.day,time:env.time,weather:weatherAlong(env,a,b)};
+}
+export function seaSpeedFactor(env,unit){
+  if(!env?.climate?.slowShips)return 1;
+  const rank=strength(weatherAlong(env,unit));
+  return rank===4?.5:rank===3?.75:1;
+}
