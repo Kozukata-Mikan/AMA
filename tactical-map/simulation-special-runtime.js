@@ -367,8 +367,19 @@ export function applyFireFloodingSpecialStep(
 
 
   const working = copySceneWithSpecialHistory(scene);
+  const report = resolveFireFloodingInDraft(working, coinSource, selectRepairIndex);
+  // 仅在整个子流程成功后写回事务候选副本。
+  scene.instances = working.instances;
+  scene.rescueTasks = working.rescueTasks;
+  scene.specialRuntime = working.specialRuntime;
 
-    initializeSpecialRuntime(working);
+  return copy(report);
+
+}
+
+// finishSpecialPhase already owns a rollback boundary.
+export function resolveFireFloodingInDraft(working, coinSource, selectRepairIndex) {
+  initializeSpecialRuntime(working);
 
   if (
     working.specialRuntime.lastFireFloodingTurn >=
@@ -431,17 +442,11 @@ export function applyFireFloodingSpecialStep(
   // 仅在整个子流程成功后写回。
     // 报告和状态属于同一次处理。
   // 后续正式commit会把它们一起保存。
-  working.specialRuntime.records.push(copy(report));
+  working.specialRuntime.records.push(report);
   working.specialRuntime.lastFireFloodingTurn =
     working.turn.number;
 
   initializeSpecialRuntime(working);
 
-  // 仅在整个子流程成功后写回事务候选副本。
-  scene.instances = working.instances;
-  scene.rescueTasks = working.rescueTasks;
-  scene.specialRuntime = working.specialRuntime;
-
-  return copy(report);
-
+  return report;
 }

@@ -34,7 +34,7 @@ import {
 
 import {
   ensureEquipmentItemRuntime,
-  applyEquipmentItemDamageControl
+  controlEquipmentInDraft
 } from "./equipment-item-runtime.js?v=visual-support-bridge-1";
 
 
@@ -915,6 +915,14 @@ export function applyShipFireFloodingPhase(
   selectRepairIndex
 ) {
 
+  return runShipControl(unit, context, coinSource, selectRepairIndex, false);
+}
+
+export function previewShipControl(unit, context, coinSource, selectRepairIndex) {
+  runShipControl(unit, {...context, preview:true}, coinSource, selectRepairIndex, true);
+}
+
+function runShipControl(unit, context, coinSource, selectRepairIndex, trial) {
   if (
     !context ||
     !Number.isSafeInteger(context.turnNumber) ||
@@ -951,7 +959,7 @@ export function applyShipFireFloodingPhase(
   ensureEquipmentItemRuntime(working);
 
 
-  const beforeEquipmentState = JSON.parse(
+  const beforeEquipmentState = trial ? null : JSON.parse(
     JSON.stringify(working.equipmentState)
   );
 
@@ -1069,7 +1077,7 @@ const result = resolveShipDamageControlPhase(
 
 
   const equipmentControl =
-  applyEquipmentItemDamageControl(
+  controlEquipmentInDraft(
     working,
     {
       coinSource,
@@ -1101,6 +1109,7 @@ if (!equipmentControl.skipped) {
   ensureShipRuntime(working);
   ensureEquipmentItemRuntime(working);
 
+  if (trial) return;
   const enteredSinking =
     beforeStatus !== "sinking" &&
     state.status === "sinking";
@@ -1142,10 +1151,8 @@ if (!equipmentControl.skipped) {
 
     // 所有处理及校验成功后才写回。
   unit.currentHp = working.currentHp;
-  unit.shipState = JSON.parse(JSON.stringify(state));
-  unit.equipmentState = JSON.parse(
-    JSON.stringify(working.equipmentState)
-  );
+  unit.shipState = state;
+  unit.equipmentState = working.equipmentState;
 
   return report;
 

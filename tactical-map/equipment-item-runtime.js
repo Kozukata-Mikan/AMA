@@ -415,9 +415,11 @@ export function applyEquipmentAttack(
  * 生成内部损管候选，不抽选、不掷币。
  */
 export function getEquipmentControlCandidates(unit) {
-  const working = copy(unit);
-  const runtime = ensureEquipmentItemRuntime(working);
+  return controlCandidates(equipmentWorkingCopy(unit));
+}
 
+function controlCandidates(working) {
+  const runtime = ensureEquipmentItemRuntime(working);
   return ITEM_IDS.filter(itemId => {
     const state = runtime.items[itemId];
     return state.damaged && !state.destroyed && working.shipState?.sections?.[itemId]!==0;
@@ -471,12 +473,17 @@ export function applyEquipmentItemDamageControl(
   unit,
   sources = {}
 ) {
-  const working = copy(unit);
-  ensureEquipmentItemRuntime(working);
+  const working = equipmentWorkingCopy(unit);
+  const result = controlEquipmentInDraft(working, sources);
+  writeWorkingEquipment(unit, working);
+  return result;
+}
 
+// Only call on a private transaction copy. Caller owns rollback.
+export function controlEquipmentInDraft(working, sources) {
   const report = resolveEquipmentItemDamageControl(
     {
-      candidateIds: getEquipmentControlCandidates(working)
+      candidateIds: controlCandidates(working)
     },
     sources
   );
@@ -491,7 +498,6 @@ export function applyEquipmentItemDamageControl(
         report.success
       );
 
-  writeWorkingEquipment(unit, working);
 
   return {
     ...report,

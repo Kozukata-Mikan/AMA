@@ -143,6 +143,13 @@ export function applyRescueSpecialStep(scene) {
 
   const working = copySceneWithSpecialHistory(scene);
 
+  const report = resolveRescueInDraft(working);
+  writeBack(scene, working);
+  return copy(report);
+}
+
+// The full phase and standalone wrapper both supply an isolated draft.
+export function resolveRescueInDraft(working) {
   initializeRescueRuntime(working);
 
   if (
@@ -183,9 +190,7 @@ export function applyRescueSpecialStep(scene) {
 
   initializeRescueRuntime(working);
 
-  writeBack(scene, working);
-
-  return copy(report);
+  return report;
 }
 
 /**

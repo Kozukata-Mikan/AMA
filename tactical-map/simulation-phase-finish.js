@@ -1,3 +1,4 @@
+import {resolveShipDamageControlPhase} from "./ship-effects-runtime.js?v=support-stations-1";
 import {occupyFacilities} from './occupation.js';
 import {nextArmyRound} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
@@ -24,7 +25,7 @@ import {
 import {
   ensureShipRuntime,
   readShipProfile,
-  applyShipFireFloodingPhase
+  previewShipControl
 } from "./ship-runtime.js?v=visual-support-bridge-1";
 
 import {
@@ -33,12 +34,12 @@ import {
 
 import {
   initializeSpecialRuntime,
-  applyFireFloodingSpecialStep
+  resolveFireFloodingInDraft
 } from "./simulation-special-runtime.js?v=visual-support-bridge-1";
 
 import {
   initializeRescueRuntime,
-  applyRescueSpecialStep,
+  resolveRescueInDraft,
   applySinkingEndStep
 } from "./simulation-rescue-runtime.js?v=visual-support-bridge-1";
 
@@ -308,51 +309,26 @@ function preflightSpecial(scene) {
       );
     }
 
-      const damagedCount =
-  getEquipmentControlCandidates(unit).length;
-
-const context = {
-  preview: true,
-  turnNumber: scene.turn.number,
-  phaseId: "special"
-};
-
-if (
-  damagedCount === 0 ||
-  unit.shipState.status === "sunk"
-) {
-  for (const heads of [false, true]) {
-    applyShipFireFloodingPhase(
-      copy(unit),
-      context,
-      () => heads,
-      () => {
-        fail("損管対象がない状態で設備抽選が呼ばれました。");
-      }
-    );
-  }
-} else {
-  // 成功和失败都必须先选择同一个项目。
-  // 每个候选的两个硬币分支均在隔离副本验证。
-  for (let index = 0; index < damagedCount; index++) {
-    for (const heads of [false, true]) {
-      applyShipFireFloodingPhase(
-        copy(unit),
-        context,
-        () => heads,
-        candidateCount => {
-          if (candidateCount !== damagedCount) {
-            fail("設備損管の候補数が事前検査と一致しません。");
-          }
-
-          return index;
-        }
-      );
+    const count = getEquipmentControlCandidates(unit).length;
+    if (unit.shipState.status === "sunk") continue;
+    const context = {turnNumber:scene.turn.number, phaseId:"special"};
+    const state = unit.shipState.effects;
+    if (!count && !state.fire && !state.flooding) {
+      // Keep the per-ship duplicate-turn guard even when there is no dice branch.
+      resolveShipDamageControlPhase({
+        state, turnNumber:context.turnNumber, damagedEquipmentIds:[]
+      }, {coinSource:()=>fail("損管対象がありません。")});
+      continue;
     }
-  }
-}
-
-
+    for (let index = 0; index < Math.max(1,count); index++) {
+      for (const heads of [false,true]) {
+        previewShipControl(unit, context, () => heads, candidateCount => {
+          if (!count || candidateCount !== count)
+            fail("設備損管の候補数が事前検査と一致しません。");
+          return index;
+        });
+      }
+    }
   }
 
   // 救助抽签前验证所有即将到期的救助舰性能。
@@ -451,7 +427,7 @@ export function finishSpecialPhase(scene, coinSource) {
   // 使用特殊阶段开始状态，不受随后火灾、浸水、救助影响。
   resolveRoundTraits(working, working);
 
-  const fireFlooding = applyFireFloodingSpecialStep(working);
+  const fireFlooding = resolveFireFloodingInDraft(working);
 
   // 即使随后救助协调使舰船沉没，也保留进入时刻。
   recordSinkingStarts(working, fireFlooding.shipReports);
@@ -460,7 +436,7 @@ export function finishSpecialPhase(scene, coinSource) {
   const electronicReports=resolveElectronicSpecial(working);
   const externalSupport = resolveSupportsAtSpecial(working);
   recordSinkingStarts(working, externalSupport.filter(item=>item.report).map(item=>item.report));
-  const rescue = applyRescueSpecialStep(working);
+  const rescue = resolveRescueInDraft(working);
   const airNavigationReports=resolveAirNavigationLosses(working,coinSource);
   if(electronicReports.length||airNavigationReports.some(r=>r.crashed))rebuildAircraftClusters(working);
 
