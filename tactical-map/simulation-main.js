@@ -1,3 +1,5 @@
+import {mountTacticalView} from './tactical-view.js';
+import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js";
 import {mountCards} from './unit-cards.js?v=350';
 let unitCards;
@@ -45,7 +47,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon, spatialSymbol } from "./unit-icon-renderer.js?v=230";
+import { drawUnitIcon } from "./unit-icon-renderer.js?v=230";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=360";
@@ -54,15 +56,15 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=recon-226";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=350";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=400";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay, supportLinks } from "./support-map-display.js?v=350";
+import { drawSupportOverlay } from "./support-map-display.js?v=350";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=322";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=400";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -134,32 +136,21 @@ function getRenderScene() {
   return renderSceneCache;
 }
 
-const terrainDialog=$("terrainDialog");
-const terrainFrame=$("terrainFrame");
-let sentTerrain=null;
-function updateTerrainWindow(){
-  if(!terrainDialog.open||!store||!terrainFrame.contentWindow?.amaRenderObservation)return;
-  const scene=getRenderScene();
-  const ships=scene.instances.filter(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)).map(u=>{
-    const shadow=u.observationLevel!=="identified";
-    return {
-      id:u.instanceId,x:u.x,y:u.y,z:unitHeight(u,scene.terrain),branch:u.branch,symbol:spatialSymbol(u),
-      heading:shadow?null:u.heading,name:u.name,side:u.side,
-      wreck:!shadow&&u.shipState?.status==="sunk",
-      fire:!shadow&&!!u.observedEffects?.fire,
-      heavy:!shadow&&u.shipState?.status==="heavy"&&!u.underwater
-    };
-  });
-  terrainFrame.contentWindow.amaRenderObservation(scene.terrain===sentTerrain?null:scene.terrain,ships,scene.name,supportLinks(scene).map(({a,b})=>[a.instanceId,b.instanceId]));
-  sentTerrain=scene.terrain;
+let tactical;
+let wakes=new Map();
+function trackMovement(before,after){
+  wakes.clear();
+  if(!tacticalCamera()||before?.turn.phaseId!=='movement'||after.turn.phaseId==='movement'||
+     before.controls.observationSide!==after.controls.observationSide)return;
+  const old=new Map(before.instances.filter(u=>u.observationLevel==='identified').map(u=>[u.instanceId,u]));
+  for(const u of after.instances){
+    const a=old.get(u.instanceId);
+    if(!a||!u.observationOwn||u.branch!=='navy'||u.underwater||u.observationLevel!=='identified'||
+       [a.x,a.y,u.x,u.y].some(v=>!Number.isFinite(v))||unitHeight(u,after.terrain)!==0)continue;
+    const distance=Math.hypot(a.x-u.x,a.y-u.y);
+    if(distance>.1)wakes.set(u.instanceId,{dx:(a.x-u.x)/distance,dy:(a.y-u.y)/distance,length:Math.min(26,distance),time:performance.now()});
+  }
 }
-terrainFrame.onload=()=>{sentTerrain=null;updateTerrainWindow();};
-$("showTerrain3d").onclick=()=>{
-  terrainDialog.showModal();
-  terrainFrame.src="./terrain-3d.html?live&v=230";
-};
-$("closeTerrain").onclick=()=>terrainDialog.close();
-terrainDialog.addEventListener("close",()=>{sentTerrain=null;terrainFrame.removeAttribute("src");});
 let roster = null;
 const deck={};
 let selectedId = "";
@@ -328,6 +319,7 @@ registerPageDisposer(cameraPreview.clear);
 registerPageDisposer(overviewPreview.clear);
 
 function renderSimulationTerrain(terrain, colored) {
+  if(tacticalCamera())return;
   const style = colored + ":" + getVerticalExaggeration();
   if (overviewTerrain !== terrain || overviewStyle !== style) {
     const overview = terrainRenderWindow(terrain, null, null, 48);
@@ -611,6 +603,7 @@ function drawMap() {
   const terrain = scene.terrain;
 
   const unitLayer = $("unitLayer");
+  tactical?.queue(true);
 
   renderSimulationTerrain(
     terrain,
@@ -717,9 +710,19 @@ function drawMap() {
       "data-instance-id": unit.instanceId
     }, unitLayer);
 
+    group.chartUnit=unit;group.chartHeight=height;
     group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
-    if (unit.branch === "air") {
+    const wake=wakes.get(unit.instanceId);
+    if(tacticalCamera()&&wake&&performance.now()-wake.time<3600){
+      const {dx,dy,length}=wake;
+      const trail=svgNode("g",{class:"motion-wake",style:"animation-delay:"+(wake.time-performance.now())+"ms"},group);
+      for(const sign of [-1,1]){
+        const p=project(unit.x+length*(dx-sign*dy*.22),unit.y+length*(dy+sign*dx*.22),0);
+        svgNode("line",{x1:0,y1:0,x2:p.x-position.x,y2:p.y-position.y},trail);
+      }
+    }
+    if (unit.branch === "air" || (tacticalCamera() && height!==0 && ['navy','special'].includes(unit.branch))) {
       const seaPosition = project(unit.x, unit.y, 0);
       const seaOffset = seaPosition.y - position.y;
 
@@ -744,7 +747,7 @@ function drawMap() {
         class: "altitude-label"
       }, group);
 
-      altitudeLabel.textContent = `高度 ${height} u`;
+      altitudeLabel.textContent = (height<0?"深度 ":"高度 ")+Math.abs(height)+" u";
     }
 
     // 名称定位线，与航空高度参考线分开。
@@ -878,6 +881,7 @@ if (statusFlags.length) {
 
 
 function paintCamera() {
+  tactical?.queue();
   viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
 }
 function settleCamera() {
@@ -1515,23 +1519,26 @@ registerPageDisposer(mountFormationAttackUI(store,document.querySelector('aside'
     }
   });
   registerPageDisposer(roster.dispose);
-  mountSimulationFeatures(store, {deck,selectUnit,svg,viewport,view,project,screenPoint,roster});
+  mountSimulationFeatures(store, {unitHeight,deck,selectUnit,svg,viewport,view,project,screenPoint,roster});
 registerPageDisposer(mountSupportBoard(store, [mountSupportUI, mountFieldSupportUI, mountElectronicWarfareUI, mountVisualSupportUI, mountTransportUI]));
 registerPageDisposer(mountAviationUI(store));
 registerPageDisposer(mountAttackUI(store,deck));
 registerPageDisposer(mountAirCombatUI(store));
 registerPageDisposer(mountSimulationWorkflow(store));
 registerPageDisposer(mountToolNavigation(store,document.querySelector("aside"),"simulation"));
-registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("axesToggle"),$("gridToggle"),$("colorToggle"),document.querySelector(".relief-control")]));
+registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("signalSetting"),$("axesToggle"),$("gridToggle"),$("colorToggle"),document.querySelector(".relief-control")]));
 
 registerPageDisposer(store.subscribe(() => {
+  const before=renderSceneCache;
   renderSceneCache = null;
+  trackMovement(before,getRenderScene());
   refresh();
-  updateTerrainWindow();
 }));
 
 
 
+  tactical=mountTacticalView({svg,view,scene:getRenderScene,draw:drawMap,update:updateView,show,colored:()=>terrainColorVisible});
+  registerPageDisposer(tactical.dispose);
   refresh();
   fitMap();
   registerPageDisposer(mountBattleReportUI(store));

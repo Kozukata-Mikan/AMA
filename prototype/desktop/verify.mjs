@@ -140,32 +140,19 @@ try {
     !document.querySelector("#map").classList.contains("camera-moving") &&
     document.querySelector("#viewport").getAttribute("transform") !== before, {}, cameraBefore);
   await page.click("#fit");
-  await page.click("#showTerrain3d");
-  const frame = await (await page.$("#terrainFrame")).contentFrame();
-  await frame.waitForSelector("#status");
-  await frame.waitForSelector("#view canvas");
-  await frame.waitForFunction(() =>
-    document
-      .querySelector("#status")
-      .textContent.includes("Performance regression"),
-  );
-  await frame.waitForFunction(() =>
-    document.querySelector("#liveUnits")?.textContent.includes("大破・発煙 1"),
-  );
-  assert.equal(await frame.title(), "AMA · 3D 地形観察室");
-  await frame.click("#showAxes");
-  await frame.click("#showGrid");
-  await frame.waitForFunction(()=>document.querySelector("#guideScale").textContent.includes("km") &&
-    [...document.querySelectorAll("#view b")].some(label=>!label.hidden));
-  await frame.click("#showGrid");
-  await frame.waitForFunction(()=>!document.querySelector("#guideScale").textContent);
-  const nameSwitch=await frame.waitForSelector('#showNames');
-  await nameSwitch.click();
-  await frame.waitForFunction(()=>[...document.querySelectorAll("#view span")].some(label=>!label.hidden&&label.textContent.trim()));
-  await page.click("#closeTerrain");
-  await page.waitForFunction(
-    () => !document.querySelector("#terrainDialog").open,
-  );
+  const urlBefore=page.url();
+  await page.click("#viewMode");
+  await page.waitForFunction(()=>document.querySelector('#tacticalSurface canvas')?.dataset.smoke==='1' &&
+    !document.querySelector('#viewMode').disabled);
+  assert.equal(page.url(),urlBefore);
+  assert.equal(await page.$('#terrainFrame'),null);
+  await page.select('#cameraTools select','89');
+  await page.waitForFunction(()=>document.querySelector('#cameraTools output').textContent.includes('89°'));
+  await page.evaluate(()=>{document.querySelector('#axesToggle').click();document.querySelector('#gridToggle').click()});
+  await page.waitForFunction(()=>document.querySelector('#gridReadout').textContent.includes('km'));
+  await page.click('#viewMode');
+  await page.waitForFunction(()=>!document.querySelector('#tacticalSurface canvas')&&!document.querySelector('#viewMode').disabled);
+  assert.equal(page.url(),urlBefore);
   await page.evaluate(() => {
     window.confirm = () => true;
     [...document.querySelectorAll("button")].find(button =>

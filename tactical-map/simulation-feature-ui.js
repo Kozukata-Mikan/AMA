@@ -1,3 +1,4 @@
+import {groundDelta,tacticalCamera} from './relief-display.js';
 import {specialZ,specialRange} from '../js/special.js';
 import {groundPassage} from './army-route.js';
 import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
@@ -270,6 +271,7 @@ if (!confirm(
 
   viewport.insertBefore(layer, document.getElementById("unitLayer"));
 
+  svg.addEventListener("projectionchange",drawRange);
   function drawRange() {
     layer.replaceChildren();
 
@@ -307,6 +309,7 @@ if (!confirm(
 
       const scene = store.getSceneSnapshot();
 
+      const spatial=tacticalCamera()&&new Map(scene.instances.map(u=>[u.instanceId,u]));
       for (const plan of scene.movementPlans) {
         for (const destination of plan.destinations) {
             const route = destination.route ?? [
@@ -314,9 +317,16 @@ if (!confirm(
             { x: destination.x, y: destination.y }
           ];
 
-          const projected = route.map(point =>
-            project(point.x, point.y, 0)
-          );
+          const owner=spatial?.get(destination.instanceId);
+          const projected=route.map((point,i)=>{
+            let z=owner?context.unitHeight({...owner,x:point.x,y:point.y},scene.terrain):0;
+            if(owner && plan.vertical?.id===owner.instanceId){
+              const v=plan.vertical;
+              const end=v.altitude??-(v.depth??0);
+              z+=(end-z)*i/Math.max(1,route.length-1);
+            }
+            return project(point.x,point.y,z);
+          });
 
           const to = projected[projected.length - 1];
 
@@ -504,13 +514,7 @@ if (!movement) {
     const projectedDX = screenDX / view.scale;
     const projectedDY = screenDY / view.scale;
 
-    const mapDX = (
-      projectedDX / 0.95 + projectedDY / 0.43
-    ) / 2;
-
-    const mapDY = (
-      projectedDY / 0.43 - projectedDX / 0.95
-    ) / 2;
+    const {x:mapDX,y:mapDY}=groundDelta(projectedDX,projectedDY);
 
     x.value = (drag.unitX + mapDX).toFixed(6);
     y.value = (drag.unitY + mapDY).toFixed(6);

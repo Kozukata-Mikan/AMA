@@ -307,6 +307,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    positions.push(pile);items.push(pileMark(pile,scale));
   }
   captions(items,scale);
+  svg.dispatchEvent(new Event("layerspainted"));
   lastPicked=selection;
  }
  const obs=new MutationObserver(entries=>{

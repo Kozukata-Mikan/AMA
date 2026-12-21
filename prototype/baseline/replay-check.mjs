@@ -19,6 +19,8 @@ export async function checkReplay(page) {
   },scene);
   await page.goto(url);
   await page.waitForSelector('#attackActor');
+  await page.click('#viewMode');
+  await page.waitForSelector('#tacticalSurface canvas[data-units]');
   await page.select('#attackActor','a');
   await page.evaluate(()=>{
     window.confirm=()=>true;
@@ -41,7 +43,7 @@ export async function checkReplay(page) {
       seek.dispatchEvent(new Event('input'));
       return Array.from(document.querySelectorAll('.replay-feed'),node=>node.childElementCount);
     }
-    const canvas=document.querySelector('.replay-map iframe').contentDocument.querySelector('#view canvas');
+    const canvas=document.querySelector('.replay-map canvas');
     return [canvas.width>0,move(1000),move(0),move(1000),document.querySelectorAll('.attack-plan-line').length];
   });
   assert.deepEqual(check,[true,[4,4],[0,0],[4,4],0]);
