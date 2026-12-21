@@ -37,7 +37,7 @@ export function normalizeNavalPosition(unit) {
   }
   delete naval.surfaceSpeedKnots;
   const kind=navalKind(unit), legacy=naval.kind===undefined;
-  unit.snapshot.naval.kind=kind;
+  if(legacy) unit.snapshot.naval.kind=kind;
   if (kind==='submarine') {
     const depth=unit.depth ?? (legacy && unit.underwater === true ? 12 : unit.underwater === false ? 0 : 1);
     if (!Number.isFinite(depth) || !(depth===0 || depth>=1)) throw new Error('水中艦の深度は0（水面）または1以上で指定してください。');

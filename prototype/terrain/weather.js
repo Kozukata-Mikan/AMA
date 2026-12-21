@@ -53,6 +53,7 @@ export function atmosphere(scene){
   for(const cloud of mist.children)cloud.material.uniforms.clock.value=time*.35;
   const fract=x=>x-Math.floor(x);
   for(const z of zones){
+   if(Math.hypot(center.x-z.x,center.y-z.y)>span+z.radius)continue;
    const r=Math.min(z.radius,span);
    const cx=T.MathUtils.clamp(center.x,z.x-z.radius+r,z.x+z.radius-r);
    const cy=T.MathUtils.clamp(center.y,z.y-z.radius+r,z.y+z.radius-r);
@@ -81,7 +82,10 @@ export function atmosphere(scene){
     color.toArray(colors,n*6);color.toArray(colors,n*6+3);n++;
    }
   }
-  geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
+  geo.setDrawRange(0,n);
+  if(n)for(const attr of [geo.attributes.position,geo.attributes.color]){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,n*6);attr.needsUpdate=true;
+  }
  }
- return {configure,paint,dispose(){configure(null);scene.remove(lines,mist);geo.dispose();disc.dispose();material.dispose()}};
+ return {configure,paint,active:()=>zones.length>0||mist.children.length>0,dispose(){configure(null);scene.remove(lines,mist);geo.dispose();disc.dispose();material.dispose()}};
 }

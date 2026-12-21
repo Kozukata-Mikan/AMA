@@ -77,7 +77,17 @@ function readTraits(value, label) {
   return [...value];
 }
 
+import {ownedTemplate} from './read-only-snapshot.js';
+const layouts=new WeakMap();
 function readEquipmentLayout(unit) {
+  if(!ownedTemplate(unit.snapshot))return buildLayout(unit);
+  let byLoadout=layouts.get(unit.snapshot);
+  if(!byLoadout)layouts.set(unit.snapshot,byLoadout=new Map());
+  const key=unit.branch==='air'?unit.aircraftState?.activeLoadoutId:null;
+  if(!byLoadout.has(key))byLoadout.set(key,buildLayout(unit));
+  return byLoadout.get(key);
+}
+function buildLayout(unit) {
   if (!isObject(unit.snapshot)) {
     throw new Error("図鑑スナップショットがありません。");
   }

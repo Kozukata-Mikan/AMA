@@ -1,3 +1,4 @@
+import {equipmentWorkingCopy} from './read-only-snapshot.js';
 import {
   EQUIPMENT_HIT_ITEMS,
   resolveEquipmentImpacts,
@@ -71,6 +72,7 @@ export function positionItemId(position) {
     fail("装備位置の保存値が不正です。");
   }
 
+  if(POSITION_NAMES.has(position))return POSITION_NAMES.get(position);
   const normalized = position
     .trim()
     .replace(/\s+/g, "");
@@ -227,11 +229,13 @@ export function ensureEquipmentItemRuntime(unit) {
     fail("七項目の設備保存形式が不正です。");
   }
 
+  const byItem=new Map(ITEM_IDS.map(id=>[id,[]]));
+  for(const group of unit.equipmentState.groups)byItem.get(positionItemId(group.position)).push(group);
   for (const itemId of ITEM_IDS) {
     const state = runtime.items[itemId];
     validateItemState(state);
 
-    const groups = groupsForItem(unit, itemId);
+    const groups = byItem.get(itemId);
 
     if (
       itemId!=="bridge" && groups.length === 0 &&
@@ -262,7 +266,7 @@ export function ensureEquipmentItemRuntime(unit) {
 export function readEquipmentItemState(unit, itemId) {
   itemId=canonicalItem(itemId);requireItemId(itemId);
 
-  const working = copy(unit);
+  const working = equipmentWorkingCopy(unit);
   const runtime = ensureEquipmentItemRuntime(working);
 
   const item=copy(runtime.items[itemId]);

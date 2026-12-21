@@ -1,4 +1,4 @@
-import {mountLens} from "./map-lens.js";
+import {mountLens} from "./map-lens.js?v=420";
 import {mountWorkbench} from './workbench.js';
 import {mountCards} from './unit-cards.js?v=350';
 import {starPath} from '../js/special.js';
@@ -320,7 +320,7 @@ function contourTriangle(triangle, level) {
 }
 
 function drawTerrain(force = true) {
-  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal);
+  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal, 128, 8);
   const key = `${window.key}:${terrainColorVisible}:${getVerticalExaggeration()}`;
   if (!force && renderedTerrainSource === terrain && renderedTerrainWindow === key) return;
   renderedTerrainSource = terrain;

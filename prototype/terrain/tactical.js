@@ -1,3 +1,4 @@
+import {chartGrid} from './chart-grid.js';
 import {atmosphere} from './weather.js';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -34,30 +35,17 @@ function stage(view){
  const ocean=new T.Mesh(new T.BufferGeometry(),water);
  scene.add(ground,ocean);
  function terrain(grid,colored=true){
-  const land=[],sea=[],colors=[],color=new T.Color();
-  function triangle(a,b,c){
-   const wet=a.z<=0&&b.z<=0&&c.z<=0;
-   for(const v of [a,b,c]){
-    if(wet)sea.push(v.x,v.kind==='shallow'?.02:0,v.y);
-    else{
-     land.push(v.x,Math.max(0,v.z),v.y);
-     color.set(!colored?0x405a67:v.road?0xb09874:v.kind==='river'?0x3e98b8:v.z<=0?0xd6bf86:v.z>28?0xacb6ac:v.z>12?0x78866b:0x467963);
-     colors.push(color.r,color.g,color.b);
-    }
-   }
-  }
-  for(let r=1;r<grid.length;r++)for(let i=1;i<grid[r].length;i++){
-   const a=grid[r-1][i-1],b=grid[r-1][i],c=grid[r][i],d=grid[r][i-1];
-   triangle(a,c,b);triangle(a,d,c);
-  }
-  for(const [mesh,data] of [[ground,land],[ocean,sea]]){
+  const buffers=chartGrid(grid,colored,new T.Color());
+  for(const [i,mesh] of [ground,ocean].entries()){
+   const data=buffers[i];
    mesh.geometry.dispose();
    mesh.geometry=new T.BufferGeometry();
-   mesh.geometry.setAttribute('position',new T.Float32BufferAttribute(data,3));
-   mesh.visible=data.length>0;
+   mesh.geometry.setAttribute('position',new T.BufferAttribute(data.position,3));
+   mesh.geometry.setIndex(new T.BufferAttribute(data.indices,1));
+   if(i===0)mesh.geometry.setAttribute('color',new T.BufferAttribute(data.colors,3));
+   mesh.visible=data.indices.length>0;
   }
-  ground.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  ground.geometry.computeVertexNormals();
+  // Flat shading derives face normals from screen-space derivatives.
  }
  function dispose(){
   for(const m of [ground,ocean]){m.geometry.dispose();m.material.dispose()}
@@ -72,9 +60,13 @@ export function chart(host){
  const point=new T.Vector3();
  const sky=atmosphere(scene);
  let focus,span;
- let markers,fx,units=[],frame,animating=false;
+ let markers,fx,layout=[],units=[],frame,animating=false,lastPaint=-Infinity;
+ function tick(now){
+  if(now-lastPaint<32){frame=requestAnimationFrame(tick);return}
+  paint(now);
+ }
  function paint(now=0){
-  frame=0;sky.paint(now/1000,focus,span);
+  lastPaint=now;frame=0;sky.paint(now/1000,focus,span);
   ocean.material.uniforms.clock.value=now*.0008;
   if(fx){
    fx.begin();
@@ -82,7 +74,7 @@ export function chart(host){
    fx.finish();
   }
   renderer.render(scene,camera);
-  if(animating)frame=requestAnimationFrame(paint);
+  if(animating)frame=requestAnimationFrame(tick);
  }
  function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion}){
   sky.configure(weather);focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
@@ -99,19 +91,32 @@ export function chart(host){
   camera.position.set(center.x+s*up*50000,down*50000,center.y+c*up*50000);
   camera.lookAt(center.x,0,center.y);camera.updateProjectionMatrix();
   if(items){
-   units=items;
-   markers?.dispose();fx?.dispose();
-   markers=unitLayer(scene,units);markers.begin();
-   fx=effects(scene,units.length*14);
-   units.forEach((u,i)=>{
-    u.point=point.set(u.x,u.z*vertical,u.y).clone();
-    markers.set(i,u.point,u.size,u.flood?.18:0,u.wreck);
+   // Reuse instance buffers across pans, rotations and zoom changes.
+   const same=markers&&layout.length===items.length&&items.every((u,i)=>
+    u.side===layout[i].side&&u.heading===layout[i].heading&&
+    JSON.stringify(u.symbol)===JSON.stringify(layout[i].symbol));
+   if(!same){
+    markers?.dispose();
+    markers=unitLayer(scene,items);
+    layout=items;
+   }
+   markers.begin();
+   const damaged=[];
+   items.forEach((u,i)=>{
+    point.set(u.x,u.z*vertical,u.y);
+    markers.set(i,point,u.size,u.flood?.18:0,u.wreck);
+    if(u.heavy||u.fire)damaged.push({...u,point:point.clone()});
    });
    markers.finish();
-   canvas.dataset.units=units.length;
+   if(units.length!==damaged.length){
+    fx?.dispose();
+    fx=damaged.length?effects(scene,damaged.length*14):null;
+   }
+   units=damaged;
+   canvas.dataset.units=items.length;
    canvas.dataset.smoke=units.filter(u=>u.heavy).length;
   }
-  animating=motion;
+  animating=motion&&(ocean.visible||!!fx||sky.active());
   cancelAnimationFrame(frame);paint(performance.now());
  }
  return {update,dispose(){sky.dispose();animating=false;cancelAnimationFrame(frame);markers?.dispose();fx?.dispose();base.dispose()}};

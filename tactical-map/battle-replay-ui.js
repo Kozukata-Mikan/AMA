@@ -159,7 +159,7 @@ export function mountBattleReplay(store){
     const timeout=setTimeout(start,12000);
     release=()=>{clearTimeout(timeout);viewer?.dispose();screen.remove();};
     center.append(screen);
-    import('./tactical-gl.js?v=410').then(({play})=>{
+    import('./tactical-gl.js?v=420').then(({play})=>{
       if(token!==generation||ready)return;
       try {
         viewer=play(screen,makeTerrainRenderGrid(saved.terrain),spatial,shots.map(({event,kind})=>({

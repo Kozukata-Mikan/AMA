@@ -46,7 +46,7 @@ export function mountTacticalView({svg,view,weatherEnabled,scene,draw,update,sho
    if(!width||!height||!zoom)return;
    const box={width:width/m.a,height:height/m.a};
    box.x=a.x-box.width/2;box.y=a.y-box.height/2;
-   const win=terrainRenderWindow(terrain,view,box,190),next=win.key+':'+colored();
+   const win=terrainRenderWindow(terrain,view,box,190,16),next=win.key+':'+colored();
    const grid=previous!==terrain||key!==next?makeTerrainRenderGrid(terrain,win):null;
    previous=terrain;key=next;
    let items;
@@ -80,7 +80,7 @@ export function mountTacticalView({svg,view,weatherEnabled,scene,draw,update,sho
   try{
    const entering=!chart;
    if(entering){
-    const module=await import('./tactical-gl.js?v=410');
+    const module=await import('./tactical-gl.js?v=420');
     if(closed)return;
     chart=module.chart(host);
     host.querySelector('canvas').addEventListener('webglcontextlost',event=>{if(chart&&!closed&&host.contains(event.target))fail(Error('WebGL context lost'))},{once:true});

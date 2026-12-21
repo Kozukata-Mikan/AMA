@@ -42,11 +42,39 @@ export function aggregate(rows,level){
   return {...c,x:flagship?.x??avg('x'),y:flagship?.y??avg('y'),rep:flagship??c.first};
  })};
 }
+// Screen-space bins bound collision searches without changing label order.
+export function labelIndex(rects){
+ if(rects.length<96)return rects;
+ const cells=new Map(),wide=[];
+ function scan(a,b,w,h,visit){
+  const x0=Math.floor(a/96),x1=Math.floor((a+w)/96);
+  const y0=Math.floor(b/64),y1=Math.floor((b+h)/64);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(visit(x+','+y))return true;
+  return false;
+ }
+ function push(r){
+  if(r.w>1536||r.h>1024){wide.push(r);return}
+  scan(r.a,r.b,r.w,r.h,key=>{
+   if(!cells.has(key))cells.set(key,[]);
+   cells.get(key).push(r);
+  });
+ }
+ rects.forEach(push);
+ return {push,overlap(a,b,w,h,hit){
+  if(w>1536||h>1024){
+   for(const bucket of cells.values())if(bucket.some(hit))return true;
+   return wide.some(hit);
+  }
+  return wide.some(hit)||scan(a-3,b-2,w+6,h+4,key=>cells.get(key)?.some(hit));
+ }};
+}
+
 export function placeLabel(x,y,w,h,taken,priority){
  const offsets=[[14,-h-8],[14,8],[-w-14,-h-8],[-w-14,8],[-w/2,-h-32],[-w/2,32],[38,-h-34],[-w-38,-h-34]];
  for(const [dx,dy] of offsets){
   const a=x+dx,b=y+dy;
-  if(taken.some(r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b))continue;
+  const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
+  if(taken.overlap?taken.overlap(a,b,w,h,hit):taken.some(hit))continue;
   taken.push({a,b,w,h});return [dx,dy];
  }
  return priority?offsets[0]:null;

@@ -1,3 +1,4 @@
+import {equipmentWorkingCopy} from './read-only-snapshot.js';
 import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {assess} from './autonomous-decisions.js';
@@ -1051,7 +1052,7 @@ try {
 // 只比较装备损伤，不比较允许由正式资源流程改变的残弹和使用记录。
 // 旧阶段快照没有destroyed字段时，按旧状态语义视为false。
 function equipmentDamageSignature(unit) {
-  const checked = unit.branch === "navy" ? copy(unit) : unit;
+  const checked = unit.branch === "navy" ? equipmentWorkingCopy(unit) : unit;
   const runtime = unit.branch !== "navy" ? null : ensureEquipmentItemRuntime(checked);
 
   return JSON.stringify({
@@ -1088,7 +1089,7 @@ function assertStartStateUnchanged(scene, start) {
       current.depth !== oldUnit.depth ||
       JSON.stringify(current.trainingState) !==
         JSON.stringify(oldUnit.trainingState) ||
-      JSON.stringify(current.snapshot) !==
+      current.snapshot !== oldUnit.snapshot && JSON.stringify(current.snapshot) !==
         JSON.stringify(oldUnit.snapshot)
     ) {
       fail(

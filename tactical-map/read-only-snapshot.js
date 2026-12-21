@@ -38,10 +38,53 @@ export function copyWithTemplates(scene) {
   const units = scene.instances;
   if (!Array.isArray(units) || units.length < 128)
     return JSON.parse(JSON.stringify(scene));
-  const reduced = units.map(u => ownedTemplate(u?.snapshot) ? {...u,snapshot:null} : u);
+  // Keep per-unit mutable groups out of the large JSON round trip.
+  const reduced = units.map(u => {
+    if (!u) return u;
+    const row = {...u};
+    if (ownedTemplate(u.snapshot)) row.snapshot=null;
+    if (Array.isArray(u.equipmentState?.groups))
+      row.equipmentState={...u.equipmentState,groups:null};
+    return row;
+  });
   const copy = JSON.parse(JSON.stringify({...scene,instances:reduced}));
   for (let i=0;i<units.length;i++) {
-    if (reduced[i] !== units[i]) copy.instances[i].snapshot = units[i].snapshot;
+    const unit=units[i];
+    if (!unit) continue;
+    if (ownedTemplate(unit.snapshot)) copy.instances[i].snapshot=unit.snapshot;
+    if (Array.isArray(unit.equipmentState?.groups))
+      copy.instances[i].equipmentState.groups=unit.equipmentState.groups.map(copyGroup);
   }
   return copy;
+}
+
+function copyGroup(group) {
+  if (group && typeof group==='object' && !Array.isArray(group)) {
+    for (const key in group) {
+      const v=group[key];
+      if (v!==null && typeof v!=='string' && typeof v!=='boolean' && !Number.isFinite(v))
+        return JSON.parse(JSON.stringify(group));
+    }
+    return {...group};
+  }
+  return group??null;
+}
+
+// After migration, catalog data is immutable across commits. Do not freeze
+// editor input, in-flight projectiles or legacy templates needing migration.
+export function ownShipTemplates(units){
+  if (!Array.isArray(units)||units.length<128) return;
+  for(const u of units){
+    const n=u.snapshot?.naval;
+    if(u.branch!=='navy'||!n?.kind||u.snapshot.special||u.projectileState||
+       Object.hasOwn(n,'surfaceSpeedKnots')||templates.has(u.snapshot))continue;
+    templates.add(freezeSnapshot(u.snapshot));
+  }
+}
+
+export function equipmentWorkingCopy(unit){
+  const state=unit.equipmentState;
+  if(!Array.isArray(state?.groups))return JSON.parse(JSON.stringify(unit));
+  return {...unit,equipmentState:{...state,groups:state.groups.map(copyGroup),
+    ...(state.itemDamage?{itemDamage:JSON.parse(JSON.stringify(state.itemDamage))}:{})}};
 }
