@@ -1,7 +1,7 @@
 import {mountForecast} from './weather-map.js';
 import {mountTacticalView} from './tactical-view.js?v=420';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=420";
+import {mountLens} from "./map-lens.js?v=430";
 import {mountCards} from './unit-cards.js?v=350';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=322';
@@ -51,7 +51,7 @@ import {
 import { drawUnitIcon } from "./unit-icon-renderer.js?v=230";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
-import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=360";
+import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=430";
 import {
   getShipDetailLines,
   getReconConditions

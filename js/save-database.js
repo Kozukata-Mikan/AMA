@@ -1,3 +1,4 @@
+import {blocks} from './save-blocks.js';
 // Durable local saves. Legacy localStorage payloads are read-only migration backups.
 const DB_NAME = 'ama-local-saves';
 const RECORDS = 'records';
@@ -71,8 +72,58 @@ export function subscribeSaveChanges(listener) {
   return ()=>watchers.delete(listener);
 }
 
+// Store large campaigns as an atomic manifest and immutable blocks in the
+// same transaction. Array keys cannot collide with legacy string keys.
+let recent=null;
+function loadRecord(records,row,done,abort){
+ if(!row?.blockVersion){done(row?.raw??null);return}
+ if(row.blockVersion!==1||!Array.isArray(row.ids)||!row.ids.length){
+  abort(Error('保存ブロックの形式が不正です。'));return;
+ }
+ if(recent?.token===row.token&&recent.key===row.key){done(recent.raw);return}
+ const parts=new Array(row.ids.length);
+ let remaining=parts.length;
+ row.ids.forEach((id,i)=>{
+  const r=records.get([row.key,id]);
+  r.onsuccess=()=>{
+   if(typeof r.result?.text!=='string'){abort(Error('保存ブロックがありません。'));return}
+   parts[i]=r.result.text;
+   if(!--remaining){
+    const raw=parts.join('');
+    if(raw.length!==row.length){abort(Error('保存ブロックの長さが不正です。'));return}
+    recent={key:row.key,token:row.token,raw,parts};
+    done(raw);
+   }
+  };
+ });
+}
+function putRecord(records,key,raw,previous,parts){
+ // The readwrite transaction serializes writers. Never consume the
+ // simulation random stream for storage IDs, including during replays.
+ const serial=(previous?.serial??0)+1;
+ if(!Number.isSafeInteger(serial))throw Error('保存番号が不正です。');
+ const old=previous?.ids??[];
+ if(!parts){
+  for(const id of old)records.delete([key,id]);
+  records.put({key,raw,serial});return null;
+ }
+ const token=serial;
+ const reuse=new Map();
+ if(previous?.blockVersion&&recent?.token===previous.token)
+  recent.parts.forEach((part,i)=>reuse.set(part,old[i]));
+ const ids=parts.map((text,i)=>{
+  if(reuse.has(text))return reuse.get(text);
+  const id=token+'-'+i;
+  records.put({key:[key,id],text});reuse.set(text,id);return id;
+ });
+ const keep=new Set(ids);
+ for(const id of new Set(old))if(!keep.has(id))records.delete([key,id]);
+ records.put({key,blockVersion:1,serial,token,ids,length:raw.length,raw:{blockVersion:1}});
+ return {key,token,parts,raw};
+}
+
 export async function readSave(key) {
-  const existing=await transaction('readonly',(records,index,done)=>{const r=records.get(key);r.onsuccess=()=>done(r.result?.raw??null)});
+  const existing=await transaction('readonly',(records,index,done,abort)=>{const r=records.get(key);r.onsuccess=()=>loadRecord(records,r.result,done,abort)});
   if(existing!==null)return existing;
   // Legacy values are never removed or rewritten, even after a successful import.
   const legacy=globalThis.localStorage?.getItem(key)??null;
@@ -81,7 +132,7 @@ export async function readSave(key) {
     const request=records.get(key);
     request.onsuccess=()=>{
       try {
-        if(request.result){done(request.result.raw);return}
+        if(request.result){loadRecord(records,request.result,done,abort);return}
         records.put({key,raw:legacy});index.put(metadata(key,legacy));done(legacy);
       } catch(error) { abort(error); }
     };
@@ -90,15 +141,18 @@ export async function readSave(key) {
 
 export async function writeSave(key,raw,{expectedRaw=null,name}={}) {
   if(typeof raw!=='string')throw new TypeError('保存データは文字列で指定してください。');
-  await transaction('readwrite',(records,index,done,abort)=>{
+  const parts=key.startsWith('junqi-simulation-v1:')&&raw.length>=262144?blocks(raw):null;
+  const saved=await transaction('readwrite',(records,index,done,abort)=>{
     const request=records.get(key);
-    request.onsuccess=()=>{
+    request.onsuccess=()=>loadRecord(records,request.result,current=>{
       try {
-        if((request.result?.raw??null)!==expectedRaw){abort(new SaveConflictError());return}
-        records.put({key,raw});index.put(metadata(key,raw,name));done(raw);
+        if(current!==expectedRaw){abort(new SaveConflictError());return}
+        done(putRecord(records,key,raw,request.result,parts));
+        index.put(metadata(key,raw,name));
       } catch(error) { abort(error); }
-    };
+    },abort);
   });
+  if(saved||recent?.key===key)recent=saved;
   notifyRemote(key);
   return raw;
 }
@@ -116,6 +170,6 @@ export async function listSaveMetadata(prefix) {
 
 // Close connections cleanly for maintenance/version upgrades (also used by tests).
 export async function closeSaveDatabase() {
-  const current=opening; opening=null;
+  const current=opening; opening=null;recent=null;
   if(current){try{(await current).close()}catch{}}
 }

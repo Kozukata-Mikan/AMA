@@ -230,7 +230,7 @@ function normalizeUnit(value) {
     const yearOnly = /^\d{4}$/.test(date);
     const validDay = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(timestamp)
       && new Date(timestamp).toISOString().slice(0, 10) === date;
-    if (!yearOnly && !validDay) throw new Error("起工年月日は YYYY-MM-DD または西暦年で指定してください。");
+    if (!yearOnly && !validDay) throw new Error("起工日は YYYY-MM-DD または西暦年で指定してください。");
     navalFields.laidDown = date;
   }
   const hullNames = value.hullNames ?? [];

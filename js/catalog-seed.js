@@ -205,7 +205,7 @@ const SPECIAL_FIELDS=[
  UNIT_FIELDS.find(f=>f.key==='naval.submergedSpeedKnots'),
  {key:'special.training',label:'練度',type:'text',definition:'記録のみ。'}
 ];
-const navalCatalogFields = [...UNIT_FIELDS, {key:"naval.ceiling",label:"空中艦の上昇限度",type:"optional-number",definition:"海抜高度。1マス＝100m、空欄は100マス。"},  {key:"naval.laidDown", label:"起工年月日", type:"text", definition:"艦種内の標準順に使用します。YYYY-MM-DD、年のみ、または空欄。"}];
+const navalCatalogFields = [...UNIT_FIELDS, {key:"naval.ceiling",label:"空中艦の上昇限度",type:"optional-number",definition:"海抜高度。1マス＝100m、空欄は100マス。"},  {key:"naval.laidDown", label:"起工日", type:"text", definition:"起工日の新しい順。YYYY-MM-DD、年のみ、または空欄。"}];
 export const getUnitFields = unit => unit.branch==="special"?SPECIAL_FIELDS:unit.branch==='army'?ARMY_FIELDS: unit.branch==='building'?BUILDING_FIELDS:unit.branch==='air'?AIRCRAFT_FIELDS:unit.branch==='navy'?navalCatalogFields:UNIT_FIELDS;
 
 export const EQUIPMENT_FIELDS = [

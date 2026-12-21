@@ -1,4 +1,5 @@
-import {ownShipTemplates} from './read-only-snapshot.js';
+import {initializeAttackBatchRuntime} from './simulation-attack-batch.js?v=visual-support-bridge-1';
+import {ownAircraftTemplates,sealPhase,ownShipTemplates} from './read-only-snapshot.js';
 import {encodeFleet,decodeFleet} from './fleet-codec.js';
 import {planFormationAttack} from "./simulation-formation-attack.js?v=visual-support-bridge-1";
 import {buildObservedRoundReports, captureRoundWitnesses} from "./simulation-round-report.js?v=visual-support-bridge-1";
@@ -34,6 +35,12 @@ export function executeBackgroundTask(task,payload){
  if(task==='simulation'){
   const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene)));let receipt;
   ownShipTemplates(scene.instances);ownShipTemplates(scene.attackBatchRuntime?.snapshot?.instances);
+  const phase=scene.attackBatchRuntime?.snapshot;
+  if(phase&&payload.scene.fleetEncoding&&payload.operation==='attack'){
+   ownAircraftTemplates(phase.instances);
+   initializeAttackBatchRuntime(scene);
+   sealPhase(phase);
+  }
   let roundObservation;
   switch(payload.operation){
    case 'movement': {
