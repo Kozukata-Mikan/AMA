@@ -754,6 +754,8 @@ function renderObservedRound(report, nodes) {
   section('攻撃・被弾', ['段階', '攻撃側', '目標', '自陣営の兵装', '命中'],
     report.attacks.map(row => [phaseLabel(row.phase), row.actor, row.target, row.weapon ?? '—', row.hits]),
     '実行した攻撃や確認した被弾はありません。');
+  if(report.occupations?.length)section('施設占領',['施設','結果','自陣営の航空機喪失'],
+    report.occupations.map(row=>[row.name,row.taken?'占領':'喪失',row.lost+'機']),'');
   section('航空機の迷航・不時着', ['機体', '判定', '硬貨', '結果'],
     (report.aircraftLosses ?? []).map(r => [r.aircraftName, r.kind==='navigation-loss'?'迷航':'不時着',r.rolls.map(h=>h?'表':'裏').join('・'),(r.kind==='navigation-loss'?r.crashed:!r.success)?'墜落':'生還']),
     'このラウンドの航空機損失判定はありません。');

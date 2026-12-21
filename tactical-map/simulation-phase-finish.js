@@ -1,3 +1,4 @@
+import {occupyFacilities} from './occupation.js';
 import {nextArmyRound} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
 import {resolveVisualSupportSpecial} from './visual-support.js?v=visual-support-bridge-1';
@@ -549,6 +550,12 @@ export function finishTurn(scene) {
   const sinking = applySinkingEndStep(working);
   enforceRemoteControl(working);
   const aircraftReports=finishAircraftTurn(working);
+  const occupations=occupyFacilities(working);
+  const observer=working.controls?.enemyAutonomy?'ally':working.controls?.observationSide??'ally';
+  const notice=occupations.filter(r=>r.from===observer||r.to===observer).map(r=>{
+    const site=working.instances.find(u=>u.instanceId===r.id);
+    return site.name+(r.to===observer?'を占領':'を喪失');
+  });
   const aceLosses=resolveAceLosses(working);
 
   working.phaseFinishRuntime.records.push({
@@ -562,6 +569,7 @@ export function finishTurn(scene) {
     beforeTime: beforeEnvironment.time,
     afterTime: afterEnvironment.time,
     aircraftReports,
+    ...(occupations.length?{occupations}:{}),
     aceLosses,
     sinkingTurn: sinking.turnNumber
   });
@@ -599,6 +607,6 @@ export function finishTurn(scene) {
     time: afterEnvironment.time,
     message:
       "回合終了処理を保存しました。" +
-      "30分進めて、次のラウンドを開始しました。"
+      "30分進めて、次のラウンドを開始しました。" + notice.join("・")
   };
 }

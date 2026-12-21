@@ -43,7 +43,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  const units=svg.querySelector('#unitLayer'),sim=!!roster;
  let lastClick,drag,pending,selection,previous,side,lastScale,rows=[],picked=new Set(),lastPicked;
  const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
- let filterChanged=false;
+ let filterChanged=false,panOrigin=null;
  const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
  const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
  const card=formationCard({cards,roster,zoom,close,selectUnit});
@@ -95,7 +95,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const locked=!!p[k+'Lock']||!inBand(u,z,p);
    node.classList.toggle('ml-locked',locked);
    node.style.opacity=opacity===1?'':String(opacity);
-   node.style.display=opacity?'':'none';
+   if(!opacity)node.style.display='none';
    node.setAttribute('tabindex',locked||!opacity?'-1':'0');
    if(!opacity)continue;
    const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
@@ -307,17 +307,33 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   previous=s;
   layers(s);
-  const scale=viewport.getScreenCTM()?.a||view.scale;
+  const matrix=viewport.getScreenCTM(),scale=matrix?.a||view.scale;
+  const bounds=svg.getBoundingClientRect();
+  // Aggregate and select the entire formation first. Clip only display work.
+  panOrigin=matrix&&rows.length>=128&&bounds.width&&bounds.height?
+    {x:view.x,y:view.y,factor:scale/view.scale}:null;
+  function visible({x,y,u}){
+   if(!panOrigin)return true;
+   const pad=180+(u?.branch==='building'?50*scale:0);
+   const sx=x*scale+matrix.e,sy=y*scale+matrix.f;
+   return sx>=bounds.left-pad&&sx<=bounds.right+pad&&sy>=bounds.top-pad&&sy<=bounds.bottom+pad;
+  }
   svg.classList.toggle('ml-hide-names',!p.names);
   const {singles,piles}=aggregate(rows,level);
   for(const old of units.querySelectorAll('.formation-overview')){
    const id=old.dataset.formationId;
    old.classList.toggle('ml-off',!p.formation||level<2||!rows.some(r=>r.path.some(g=>g.id===id)));
   }
-  const items=singles.map(r=>single(r,scale,level));
+  const items=[];
+  for(const r of singles){
+   const show=visible(r);
+   r.node.style.display=show?'':'none';
+   if(show)items.push(single(r,scale,level));
+  }
   const positions=[];
   for(const pile of piles){
    for(const r of pile.rows)r.node.style.display='none';
+   if(!visible(pile))continue;
    const x=pile.x,y=pile.y;
    for(let i=1;positions.some(v=>Math.hypot(x-v.x,pile.y-v.y)*scale<46);i++){
     pile.y=y+(i%2?1:-1)*Math.ceil(i/2)*48/scale;
@@ -330,7 +346,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   lastPicked=selection;
  }
  const obs=new MutationObserver(entries=>{
-  if(entries.some(e=>e.target!==viewport||lastScale!==view.scale))schedule();
+  if(entries.some(e=>e.target!==viewport||lastScale!==view.scale)||
+     panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>88)schedule();
  });
  obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  obs.observe(viewport,{attributes:true,attributeFilter:['transform']});

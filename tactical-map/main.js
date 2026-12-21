@@ -1,4 +1,4 @@
-import {mountLens} from "./map-lens.js?v=420";
+import {mountLens} from "./map-lens.js?v=430";
 import {mountWorkbench} from './workbench.js';
 import {mountCards} from './unit-cards.js?v=350';
 import {starPath} from '../js/special.js';

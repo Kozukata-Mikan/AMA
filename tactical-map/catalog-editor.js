@@ -352,7 +352,7 @@ export function mountCatalogEditor({
   factionFilter.setAttribute("aria-label", "色陣営で絞り込み");
 
 
-  const sortOrder=select([['default','標準順（艦種・起工日）'],['updated','最近編集した順'],['name','名称順'],['manual','登録順・手動並べ替え']],'default');sortOrder.setAttribute('aria-label','図鑑の並び順');sortOrder.addEventListener('change',renderList);
+  const sortOrder=select([['default','起工日'],['typeDate','標準順（艦種別）'],['updated','最近編集した順'],['name','名称順'],['manual','登録順・手動並べ替え']],'default');sortOrder.setAttribute('aria-label','図鑑の並び順');sortOrder.addEventListener('change',renderList);
   const search = input();
   search.placeholder = "名称で検索";
   search.setAttribute("aria-label", "図鑑を検索");
@@ -611,7 +611,12 @@ export function mountCatalogEditor({
 
 
     const defaultNavalOrder = category === 'units' && branchFilter === 'navy';
-    if (sortOrder.value === 'default' && defaultNavalOrder) items.sort(compareNavalCatalogEntries);
+    sortOrder.options[0].textContent=defaultNavalOrder?'起工日':'標準順';
+    sortOrder.options[1].hidden=!defaultNavalOrder;
+    if(!defaultNavalOrder&&sortOrder.value==='typeDate')sortOrder.value='default';
+    if(sortOrder.value==='typeDate')items.sort(compareNavalCatalogEntries);
+    if(sortOrder.value==='default'&&defaultNavalOrder)items.sort((a,b)=>
+      String(b.naval?.laidDown??'').localeCompare(String(a.naval?.laidDown??''))||compareNavalCatalogEntries(a,b));
     if (sortOrder.value === 'updated' || (sortOrder.value === 'default' && !defaultNavalOrder)) {
       items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || a.name.localeCompare(b.name, 'ja'));
     }
@@ -636,6 +641,7 @@ export function mountCatalogEditor({
       entry.setAttribute('aria-label',text);
       entry.classList.add('catalog-entry');
       const caption=node('span','','catalog-entry-caption');caption.append(node('strong',item.name),node('small',category==='units'?`${item.branch==='air'?(AIRCRAFT_TYPES.find(([id])=>id===(item.aircraft?.type??'carrier'))?.[1]??'航空機'):branchName(item.branch)} · 耐性 ${item.maxHp} · ${getFactionName(item.faction)}`:item.kind==='support'?(SUPPORT_EFFECTS.find(([id])=>id===item.supportEffect)?.[1]??'支援装備'):`${getGuidanceLabel(item.guidance)||'引導方式未設定'} · 射距 ${displayValue(item.range)} · 次序 ${displayValue(item.maxOrder)}`));
+      if(defaultNavalOrder&&item.naval?.laidDown)caption.append(node('small','起工日 '+item.naval.laidDown));
       entry.replaceChildren(catalogVisual(item),caption);
       entry.classList.toggle(
         "active",

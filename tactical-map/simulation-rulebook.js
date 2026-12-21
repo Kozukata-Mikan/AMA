@@ -277,6 +277,8 @@ const CHAPTERS = [
   {
     title: "21. 建築・飛行場・港湾",
     paragraphs: [
+      "占領：ラウンド終了時、施設の中心から25マス以内にいる陸軍・特殊ユニットが一陣営だけなら、次ラウンド開始時にその陣営が施設を取得します。駐留する他陣営の陸軍がいる間は占領できません。艦船・航空機だけでは占領を阻止できません。",
+      "武器・支援設備・残弾・損傷を引き継ぎます。飛行場の占領時、他陣営の駐機中・整備中・離陸未完了の航空機は全機喪失します。離陸済みの機体は残ります。",
       "建築は海軍・陸軍・航空機・特殊と別の分類です。名称・色陣営・作戦関係・耐性・装甲・強度・探測強度・対海／対空／対潜偵察を登録し、装備を配置できます。体型は現在1のみです。",
       "飛行場と港湾は直径50マスの施設円で表示します。飛行場は臨時／恒久、形式は滑走路／空中艦／泊地です。滑走路は1～3本を表示し、泊地は2本の滑走路と波を組み合わせます。恒久施設は二重の円で表示します。",
       "港湾は臨時／恒久と、貿易港／貨物港／補給港をそれぞれ選びます。錨にドル記号・積み荷・フックを組み合わせます。円は地表に置き、内部の標識は小さくした直立表示で少し浮かせます。標識の浮上は表示専用で、施設の実高度は変えません。施設は地図範囲内なら地形による配置制限がなく、高度は地表・水面に追随します。",
@@ -375,6 +377,7 @@ const CHAPTERS = [
     '普通滑走路で待機中に新たに大破した場合は着陸完了時に不時着判定を行います。指示時にすでに成功した判定は再読込・着陸完了時に繰り返しません。判定履歴は航空運用と自陣営のラウンド戦闘記録に表示します。エース喪失・希孚は迷航と不時着にも適用します。'
   ]},
   {title:'32. 陸軍・道路・士気',paragraphs:[
+    '陸軍と特殊ユニットは施設の占領が可能です。飛行場の航空機喪失条件は第21章を参照してください。',
     '作戦エディターの地形ブラシで道路を描画します。道路と河川は重ねて描画できます。機動歩兵、戦車、重戦車、騎兵戦車、自走砲は道路外の区間で移動力を2倍消費します。',
     '道路のない等高線を越える場合、戦車、重戦車、自走砲は通行不可。山岳歩兵を除く他兵種は移動力をさらに2倍消費します。判定には作戦で設定した等高線間隔を使います。',
     '水陸両用歩兵は浅海・河川を通行できます。他の陸軍の渡河には道路か浮橋が必要です。移動段階に支援画面で浮橋の提供元と対象を選びます。特殊段階に空中の輸送元から空中突撃歩兵を降下させられます。直下が水域なら壊滅します。',
@@ -416,7 +419,7 @@ export function mountSimulationRulebook(store) {
     styles.id = "simulation-rulebook-styles";
     styles.rel = "stylesheet";
     styles.href = new URL(
-      "./simulation-rulebook.css",
+      "./simulation-rulebook.css?v=430",
       import.meta.url
     ).href;
     document.head.append(styles);
@@ -490,6 +493,47 @@ export function mountSimulationRulebook(store) {
   dialog.append(shell);
   document.body.append(dialog);
 
+  const topics=new Map();
+  const destinations={
+    2:'ラウンド進行',3:'同時処理 次序',4:'弾道弾 大型慣性',5:'PAS',7:'耐性 中破 大破',
+    8:'救助 自然沈没',9:'強度',10:'偵察 探測強度 強制識別 未識別',11:'航続距離 速力',
+    12:'装備組 残弾 弾薬',13:'攻撃計画 射距 射界',14:'命中 装甲 被害',15:'火災 浸水 損管 設備損傷',
+    16:'地形 撞撃',17:'自律行動',18:'戦闘記録',19:'潜深',20:'対潜偵察 水中武器',
+    21:'占領 建築 飛行場 港湾',22:'支援設備 外部支援 損管所 補給所 修理所',23:'航空機',
+    24:'整備 滑走路 離陸 着陸',25:'夜間観測',26:'小隊交戦 機動性対決 空対空戦闘',
+    27:'半自律任務 航空航路',28:'射高 雷撃',29:'エース 恐慌',31:'不時着 迷航',32:'陸軍 士気 道路 浮橋 空挺降下 撤退 混乱'
+  };
+  CHAPTERS.forEach(({title},i)=>{
+    const number=parseInt(title,10);
+    if(number)topics.set('第'+number+'章',i);
+    const words=destinations[number]??title;
+    for(const word of words.split(/[ ・]/))if(word)topics.set(word,i);
+  });
+  const links=new RegExp('('+[...topics.keys()].sort((a,b)=>b.length-a.length).join('|')+')','g');
+  const trail=[];
+  const back=makeButton('← 戻る',()=>{
+    const prev=trail.pop();
+    if(!prev)return;
+    search.value=prev.query;
+    renderChapters();
+    content.scrollTop=prev.top;
+    navigation.scrollTop=prev.nav;
+    back.disabled=!trail.length;
+    chaptersHost.querySelector('#'+prev.id)?.focus({preventScroll:true});
+  });
+  back.disabled=true;
+  toolbar.prepend(back);
+  function go(index,origin){
+    trail.push({query:search.value,top:content.scrollTop,nav:navigation.scrollTop,id:origin});
+    if(trail.length>40)trail.shift();
+    back.disabled=false;
+    const id='simulation-rulebook-chapter-'+index;
+    if(!document.getElementById(id)){search.value='';renderChapters()}
+    const heading=document.getElementById(id);
+    heading.scrollIntoView({block:'start'});
+    heading.focus({preventScroll:true});
+  }
+
   function renderChapters() {
     navigation.replaceChildren();
     chaptersHost.replaceChildren();
@@ -515,19 +559,21 @@ export function mountSimulationRulebook(store) {
       const list = element("ul");
 
       for (const paragraph of chapter.paragraphs) {
-        list.append(element("li", paragraph));
+        const li=element('li');
+        for(const word of paragraph.split(links)){
+          const target=topics.get(word);
+          if(target===undefined||index===target){li.append(word);continue}
+          const term=makeButton(word,()=>go(target,heading.id));
+          term.className='rule-term';term.title=CHAPTERS[target].title;
+          li.append(term);
+        }
+        list.append(li);
       }
 
       section.append(list);
       chaptersHost.append(section);
 
-      navigation.append(makeButton(chapter.title, () => {
-        heading.scrollIntoView({
-          behavior: "auto",
-          block: "start"
-        });
-        heading.focus({ preventScroll: true });
-      }));
+      navigation.append(makeButton(chapter.title,()=>go(index,heading.id)));
     });
 
     count.textContent = `${matched} / ${CHAPTERS.length}章`;

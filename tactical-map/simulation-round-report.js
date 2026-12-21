@@ -60,6 +60,13 @@ function addRow(rows, keys, counts) {
 // Called on the worker after the round is settled, then saved with that transaction.
 export function buildObservedRoundReports(scene, roundNumber) {
   const units = unitsById(scene);
+  const changes=scene.phaseFinishRuntime?.records?.find(r=>r.turnNumber===roundNumber&&r.step==='turn-complete')?.occupations??[];
+  // Combat predates the change of ownership. Never attribute a former
+  // owner's shots, weapons or hits to the new owner.
+  for(const change of changes){
+    const site=units.get(change.id);
+    if(site)units.set(change.id,{...site,side:change.from});
+  }
   const attacks = [];
   for (const record of scene.settlementRuntime.attackRecords) {
     if (record.turnNumber === roundNumber) attacks.push(record);
@@ -129,7 +136,10 @@ export function buildObservedRoundReports(scene, roundNumber) {
     }
     const fieldEvents=[];
     for(const r of scene.fieldSupportRuntime?.records??[]){if(r.turnNumber!==roundNumber)continue;const own=r.side===side;if(!own&&!(r.kind==='mine-triggered'&&r.ownerSide===side))continue;fieldEvents.push({phase:r.phaseId,kind:r.kind,unit:own?units.get(r.unitId)?.name??'自陣営ユニット':'未識別目標',raised:r.raised,damage:own?r.damage:undefined});if(own&&r.kind==='mine-triggered')addRow(damageRows,{phase:r.phaseId,target:units.get(r.unitId)?.name??'自陣営ユニット'},{damage:r.damage});}
-    reports[side] = {fieldEvents,
+    const occupations=changes.filter(c=>c.from===side||c.to===side).map(c=>({
+      name:units.get(c.id).name,taken:c.to===side,lost:c.lost.filter(id=>units.get(id)?.side===side).length
+    }));
+    reports[side] = {fieldEvents,...(occupations.length?{occupations}:{}),
       aircraftLosses:(scene.aviationRuntime?.records??[]).filter(r=>['navigation-loss','forced-landing'].includes(r.kind)&&r.turnNumber===roundNumber&&units.get(r.aircraftId)?.side===side).map(r=>({...r,aircraftName:units.get(r.aircraftId).name})),
       disruption, attacks:[...attackRows.values()], damage:[...damageRows.values()],
       collisions:[...collisions.values()], ownUnits, contacts, shadows
