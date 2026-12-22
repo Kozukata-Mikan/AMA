@@ -1,3 +1,4 @@
+import {editGoals} from './campaign-goals-ui.js';
 import {rotateFormationPoint} from './formation-layout.js?v=fleet-cohesion-6';
 import {supportCapacity} from './support-equipment.js?v=visual-support-bridge-1';
 export const el=(tag,text='',className='')=>Object.assign(document.createElement(tag),{textContent:text,className});
@@ -83,7 +84,7 @@ export function mountWorkbench(store,catalog,board,api){
   document.getElementById('tool-pane-custom-operation').append(details);
  }
 
- tools.append(btn('地形',()=>panel('terrain')),board.launcher,btn('作戦設定',()=>panel('operation')),btn('確認',review),undo,redo,
+ tools.append(btn('地形',()=>panel('terrain')),board.launcher,btn('作戦設定',()=>panel('operation')),btn('戦役目標',()=>editGoals(store)),btn('確認',review),undo,redo,
  btn('地図のみ',()=>{board.open(false,false);editor.hidden=true}));
  board.launcher.textContent='編成・配置';
  editor.querySelector('.tool-search').append(btn('×',()=>editor.hidden=true));

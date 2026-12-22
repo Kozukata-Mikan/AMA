@@ -1,3 +1,4 @@
+import {supportGroups} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {harborNetProtectedUnits,supportCapacity,supportEffectOf} from './support-equipment.js?v=visual-support-bridge-1';
 import {buildingMountAvailable} from './building-state.js?v=visual-support-bridge-1';
 import {sampleTerrain} from './terrain-data.js';
@@ -14,6 +15,7 @@ export function initializeFieldSupport(scene){
  const ids=new Set(),spent=new Set(),units=new Map(scene.instances.map(u=>[u.instanceId,u]));
  for(const m of r.mines){if(typeof m.id!=='string'||ids.has(m.id)||!units.has(m.ownerId)||!SIDES.includes(m.side)||![m.x,m.y].every(Number.isFinite)||!Number.isSafeInteger(m.turnNumber)||m.turnNumber<1||m.turnNumber>scene.turn.number)fail('機雷の保存状態が不正です。');ids.add(m.id);}
  for(const use of r.spent){const k=key(use.unitId,use.groupId);if(!units.has(use.unitId)||typeof use.groupId!=='string'||spent.has(k))fail('機雷の消費記録が不正です。');spent.add(k);}
+ for(const {bubbleCurtain:c} of scene.instances)if(c&&(!Number.isSafeInteger(c.turn)||c.turn<1||c.turn>scene.turn.number||!Array.isArray(c.points)||!c.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))))fail('気泡幕の保存状態が不正です。');
  for(const u of scene.instances)if(u.fieldSupport!==undefined&&(!u.fieldSupport||typeof u.fieldSupport.balloonRaised!=='boolean'))fail('観測気球の状態が不正です。');
  return r;
 }
@@ -57,6 +59,19 @@ export function resolveFieldMines(scene,destinations=[],coin){
 }
 export function operateFieldSupport(scene,{unitId,action},coin){
  const runtime=initializeFieldSupport(scene),unit=scene.instances.find(u=>u.instanceId===unitId);
+ if(action==='bubble'){
+  const side=scene.controls?.enemyAutonomy?'ally':scene.controls?.observationSide??'ally';
+  if(!unit||unit.side!==side||!deployed(unit)||unit.transportHostId||unit.armyState?.disorder||
+     unit.airshipBaseState&&unit.airshipBaseState.mission!=='airborne'||scene.turn.phaseId==='end')
+    fail('現在このユニットから気泡幕弾を発射できません。');
+  const g=supportGroups(unit,'bubble-launcher').find(g=>!unit.armyState||unit.armyState.sections.some(s=>s.hp>0&&s.name===unit.snapshot.mounts[g.mountIndex]?.position));
+  if(!g)fail('使用可能な発射機がありません。');
+  g.consumed=true;
+  if(unit.bubbleCurtain?.turn!==scene.turn.number)unit.bubbleCurtain={turn:scene.turn.number,points:[]};
+  unit.bubbleCurtain.points.push({x:unit.x,y:unit.y});
+  record(scene,{kind:'bubble',unitId,side,groupId:g.id,x:unit.x,y:unit.y});
+  return;
+ }
  if(scene.turn.phaseId!=='special')fail('機雷・観測気球の操作は特殊段階で行ってください。');
  if(!unit||!deployed(unit))fail('行動可能な配置済みユニットを選択してください。');
  if(action==='lay-mine'){
@@ -69,5 +84,5 @@ export function operateFieldSupport(scene,{unitId,action},coin){
   if(supportCapacity(unit,'observation-balloon')<1)fail('使用可能な観測気球がありません。');unit.fieldSupport={balloonRaised:action==='raise-balloon'};record(scene,{kind:'balloon',unitId,side:unit.side,raised:unit.fieldSupport.balloonRaised});
  }else fail('野外支援の操作を確認してください。');
 }
-export function fieldSupportOptions(scene,side){return scene.instances.filter(u=>u.side===side&&deployed(u)).map(u=>({id:u.instanceId,name:u.name,mines:remainingMineGroups(scene,u).length,guard:supportCapacity(u,'mine-guard')>0,balloon:supportCapacity(u,'observation-balloon')>0,raised:balloonActive(u)})).filter(u=>u.mines||u.guard||u.balloon);}
+export function fieldSupportOptions(scene,side){return scene.instances.filter(u=>u.side===side&&deployed(u)).map(u=>({id:u.instanceId,name:u.name,mines:remainingMineGroups(scene,u).length,guard:supportCapacity(u,'mine-guard')>0,balloon:supportCapacity(u,'observation-balloon')>0,raised:balloonActive(u),bubbles:supportCapacity(u,'bubble-launcher'),active:u.bubbleCurtain?.turn===scene.turn.number,listener:supportCapacity(u,'signal-listener')>0,blocked:!!u.electronicState?.reconDisabled})).filter(u=>u.bubbles||u.active||u.listener||u.mines||u.guard||u.balloon);}
 export function observedFieldSupport(scene,side){const r=scene.fieldSupportRuntime;return{version:1,mines:(r?.mines??[]).filter(m=>m.side===side).map(m=>({id:m.id,x:m.x,y:m.y})),records:(r?.records??[]).filter(r=>r.side===side||r.kind==='mine-triggered'&&r.ownerSide===side).slice(-50).map(r=>({kind:r.kind,turnNumber:r.turnNumber,phaseId:r.phaseId,x:r.x,y:r.y,raised:r.raised,damage:r.side===side?r.damage:undefined}))};}

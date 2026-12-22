@@ -1,3 +1,4 @@
+import {activeCurtains,screened} from './signal-support.js';
 import {applyArmyTraining} from './army-engagement.js';
 import {sectionAlive} from './army-runtime.js';
 import {flareBlocks} from './electronic-warfare.js?v=visual-support-bridge-1';
@@ -1087,10 +1088,22 @@ const firingReports = assertBroadsideQuotas(
   }
   const reports = [];
   const rangeSelections = [];
+  const curtains=activeCurtains(scene);
 
   for (let index = 0; index < checked.prepared.entries.length; index++) {
     const entry = checked.prepared.entries[index];
     const check = checked.checks[index];
+    if(curtains.length&&entry.profile.underwater){
+      const actor=findUnit(scene,entry.unitId);
+      for(const member of check.kind==='range'?check.range.checks:[check]){
+        if(member.allowed===false)continue;
+        const target=findUnit(scene,member.targetId??entry.targetId);
+        if(screened(curtains,entry.profile,actor,target)){
+          member.bonuses=0;
+          member.guidanceSuppressed=true;
+        }
+      }
+    }
 
     if (check.kind === "range") {
       const selected = selections.get(entry.commandId);
@@ -1118,7 +1131,7 @@ const firingReports = assertBroadsideQuotas(
           fail("範囲命中の正式な修正記録が不足しています。");
         }
 
-        const immune=flareBlocks(scene,findUnit(scene,occurrence.targetId),entry.profile.guidance);
+        const immune=!modifiers.guidanceSuppressed&&flareBlocks(scene,findUnit(scene,occurrence.targetId),entry.profile.guidance);
         if(immune){occurrence.hit={...occurrence.hit,hitCount:0,flareBlocked:true};}
         reports.push({
           version: 1,
@@ -1146,12 +1159,13 @@ const firingReports = assertBroadsideQuotas(
     const input = {
       ...entry.projection,
       guidance: entry.profile.guidance,
+      guidanceSuppressed:check.guidanceSuppressed===true,
       radarSuppressed:findUnit(scene,entry.unitId).electronicState?.radarSuppressed??false,
       bonuses: check.bonuses,
       penalties: check.penalties
     };
 
-    const immune=flareBlocks(scene,findUnit(scene,entry.targetId),entry.profile.guidance);
+    const immune=!check.guidanceSuppressed&&flareBlocks(scene,findUnit(scene,entry.targetId),entry.profile.guidance);
     const resolvedHit=coinSource===undefined?resolveHitCoins(input):resolveHitCoins(input,coinSource);
     if(immune){resolvedHit.hitCount=0;resolvedHit.flareBlocked=true;}
     reports.push({

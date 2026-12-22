@@ -1,3 +1,4 @@
+import {normalizeGoals} from '../tactical-map/campaign-goals.js';
 import {normalizeAviationComplement} from './equipment-options.js';
 import {aircraftFacilityCompatible} from './aircraft-template.js?v=self-sealing-1';
 import {supportCapacity} from '../tactical-map/support-equipment.js?v=visual-support-bridge-1';
@@ -559,6 +560,7 @@ export async function createBattleStore(units) {
       terrain: normalizeTerrain(input.terrain ?? createDemoTerrain()),
       environment: normalizeEnvironment(input.environment),
       campaignIntro: normalizeCampaignIntro(input.campaignIntro),
+      ...(input.campaignGoals?.length?{campaignGoals:normalizeGoals(input.campaignGoals)}:{}),
       instances,
       groups,
       actions,
@@ -1351,6 +1353,9 @@ export async function createBattleStore(units) {
     updateHp,
     setEnvironment,
     setCampaignIntro,
+    async setCampaignGoals(goals){
+      await change(candidate=>{candidate.campaignGoals=normalizeGoals(goals)});
+    },
     removeUnit,
     clear,
     subscribe,

@@ -1,3 +1,4 @@
+import {mountGoals} from './campaign-goals-ui.js';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js';
 import {mountTacticalView} from './tactical-view.js?v=420';
@@ -1554,6 +1555,7 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountLens({store,svg,viewport,view,cards:unitCards,height:(u,s)=>unitHeight(u,s.terrain),project,updateView,roster,selectUnit}));
   registerPageDisposer(mountFleetStatusUI(store,{onSelect:id=>{selectUnit(id);unitCards.show(id)}}));
   registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
+  registerPageDisposer(mountGoals(store));
 
 
      if (store.getSimulationStatus().ended) {
