@@ -811,8 +811,12 @@ export async function openSimulation(id) {
 
     // 所有修改只发生在独立候选副本。
     const {observedRoundReports, ...transactionState} = state;
+    // A real Worker isolates input via postMessage. No local mutations before
+    // its reply on ordinary attacks. Retries edit command arrays, so still copy.
+    const workerAttack = backgroundOperation==='attack' && typeof Worker==='function'
+      && !backgroundRequest && state.instances.length>=128;
     const candidate = {
-      ...copySceneWithSpecialHistory({...transactionState, terrain: null, initialScene: null}),
+      ...(workerAttack ? transactionState : copySceneWithSpecialHistory({...transactionState, terrain: null, initialScene: null})),
       terrain: state.terrain, initialScene: state.initialScene
     };
 
@@ -852,14 +856,22 @@ export async function openSimulation(id) {
       if (!calculation?.fields || 'terrain' in calculation.fields || 'initialScene' in calculation.fields) {
         throw new Error('計算結果の保存形式が不正です。');
       }
-      const fields = decodeSpecialHistory(decodeFleet(calculation.fields));
-      if (compactHistory) {
+      const fields = decodeSpecialHistory(decodeFleet(calculation.fields),history.at(-1));
+      if (compactHistory || history.length===1 && history[0].turnNumber===latest) {
         const returned = fields.specialRuntime?.records;
         if (!Array.isArray(returned) || returned[0]?.turnNumber !== latest ||
             returned.length !== (backgroundOperation === 'special' ? 2 : 1)) {
           throw new Error("特殊処理の履歴を復元できません。");
         }
         fields.specialRuntime.records = history.concat(returned.slice(1));
+      }
+      if(workerAttack){
+        // Never fall back to live mutable fields for a partial worker response.
+        for(const key of Object.keys(transactionState)){
+          if(key!=='terrain'&&key!=='initialScene'&&transactionState[key]!=null&&
+             typeof transactionState[key]==='object'&&!Object.hasOwn(fields,key))
+            throw Error('攻撃結算の応答が不完全です。');
+        }
       }
       Object.assign(candidate, fields);
       if (backgroundOperation === 'attack') {
@@ -927,8 +939,12 @@ export async function openSimulation(id) {
     const deployed=candidate.instances?.filter(u=>!u.projectileState);
     const unchanged=deployed?.length===deployment.length && deployed.every((u,i)=>{
       const old=deployment[i];
-      return u.instanceId===old.id && ((old.template && old.template===u.snapshot) ||
-        old.text===JSON.stringify(u.snapshot));
+      if (u.instanceId!==old.id) return false;
+      if (old.template && old.template===u.snapshot) return true;
+      if (old.text!==JSON.stringify(u.snapshot)) return false;
+      // Reattach only after the full catalog integrity comparison.
+      if(old.template)u.snapshot=old.template;
+      return true;
     });
 
     // Only formal launches can add independent projectiles. Existing payload snapshots stay immutable.

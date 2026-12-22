@@ -1,3 +1,4 @@
+import {spatialCandidates} from './phase-spatial.js';
 import {equipmentWorkingCopy} from './read-only-snapshot.js';
 import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
@@ -1655,14 +1656,15 @@ const validateCandidate = createAutonomousAttackValidator(scene, finalPreflight)
 
   // PAS needs visibility only for targets in reach of at least one participating battery.
   const pasVisibilityTargets=new Map();
+  const pasNear=automaticPas?spatialCandidates(start.instances):null;
   if(automaticPas)for(const actor of actors){
     const equipment=new Map(actor.snapshot.equipmentSnapshots.map(e=>[e.id,e]));let range=0;
     for(const g of actor.equipmentState.groups){const e=equipment.get(g.equipmentId);if(e?.kind==='weapon'&&String(e.maxOrder).toUpperCase()==='PAS')range=Math.max(range,Number.isFinite(e.range)?e.range:Infinity);}
     if(!pasVisibilityTargets.has(actor.side))pasVisibilityTargets.set(actor.side,new Set());const ids=pasVisibilityTargets.get(actor.side);
-    for(const target of start.instances)if(target.side!==actor.side&&Math.hypot(target.x-actor.x,target.y-actor.y)<=range+EPSILON)ids.add(target.instanceId);
+    for(const target of pasNear(actor,range+EPSILON))if(target.side!==actor.side&&Math.hypot(target.x-actor.x,target.y-actor.y)<=range+EPSILON)ids.add(target.instanceId);
   }
   // All actors plan from the same phase-start state. Plans do not mutate start.
-  const visibilityBySide=new Map();
+  const visibilityBySide=new Map(), blastBySide=new Map();
   for (const actor of actors) {
     if(actor.armyState&&(!actor.currentHp||actor.armyState.disorder==='retreat'||confused(actor)&&Math.random()<.5))continue;
     if (!["army","navy","building"].includes(actor.branch)&&!(automaticPas&&hasAircraftTemplate(actor))) {
@@ -1826,13 +1828,18 @@ if (profile.pasOnly) {
       if(scope.kind==='range'){
         let radius;
         try{radius=blastRadius(profile.penetration)}catch(error){skipGroup(error.message);continue}
+        if(!blastBySide.has(actor.side)){
         const known=start.instances.filter(u=>visibility.get(u.instanceId)==='identified'&&
           Number.isFinite(u.x)&&Number.isFinite(u.y)&&!u.transportHostId&&u.shipState?.status!=='sunk'&&
           (!hasAircraftTemplate(u)||['airborne','landing'].includes(u.aircraftState.mission)));
-        const points=known.map(u=>[u.instanceId,blastUnitPoint(start,u)]);
-        for(const [id,center] of points){
+        const points=known.map(u=>({...blastUnitPoint(start,u),id:u.instanceId}));
+        blastBySide.set(actor.side,{points,query:spatialCandidates(points,16)});
+        }
+        const {points,query}=blastBySide.get(actor.side);
+        for(const point of points){
+          const {id,...center}=point;
           if(!targetIds.has(id))continue;
-          const near=points.filter(([,p])=>Math.hypot(center.x-p.x,center.y-p.y,center.z-p.z)<=radius+EPSILON).map(([key])=>key);
+          const near=query(center,radius+EPSILON).filter(p=>Math.hypot(center.x-p.x,center.y-p.y,center.z-p.z)<=radius+EPSILON).map(p=>p.id);
           if(near.some(key=>!targetIds.has(key))||singleAllowed&&near.length<2)continue;
           const specifiedTargetIds=scope.mode==='specified'?near.slice(0,scope.maximumTargets):[];
           const candidate={targetRef:{kind:'point',...center},specifiedTargetIds};
@@ -2156,7 +2163,12 @@ export function filterUnreachableAttackCommands(
 
 
 export function prepareSettlementAttackPlan(scene) {
-  const working = copySceneWithSpecialHistory(scene);
+  return prepareInDraft(copySceneWithSpecialHistory(scene));
+}
+
+// Planning may change mission state, so only share the draft when there are
+// no aircraft plans. The public entry point still isolates all caller data.
+function prepareInDraft(working) {
   appendMissionAttacks(working);
   preflightAirCombat(working);
 
@@ -2276,6 +2288,15 @@ function settleProjectileImpacts(scene,coinSource){
 // 只能从store的完整保存事务内部调用。
 // 本函数另用工作副本，内部失败也不留下半结算。
 export function settleAttackPhase(scene, coinSource) {
+  return runAttack(scene,coinSource,false);
+}
+
+// Only the worker owns a disposable scene. Public calls still commit at the end.
+export function settleIsolatedAttack(scene) {
+  return runAttack(scene,undefined,true);
+}
+
+function runAttack(scene,coinSource,isolated) {
   if (
     !Object.hasOwn(NEXT_ATTACK_PHASE, scene.turn?.phaseId)
   ) {
@@ -2289,7 +2310,7 @@ export function settleAttackPhase(scene, coinSource) {
     fail("コイン関数の指定が不正です。");
   }
 
-  const working = copySceneWithSpecialHistory(scene);
+  const working = isolated ? scene : copySceneWithSpecialHistory(scene);
 
   initializeSettlementRuntime(working);
   initializeRoundTraitRuntime(working);
@@ -2342,7 +2363,8 @@ export function settleAttackPhase(scene, coinSource) {
     start,
     commands,
     skippedCommands: preparationSkipped
-  } = prepareSettlementAttackPlan(working);
+  } = working.instances.some(u=>u.aircraftState?.flightPlan)
+      ? prepareSettlementAttackPlan(working) : prepareInDraft(working);
 
 
 

@@ -1,3 +1,4 @@
+import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js';
 import {mountTacticalView} from './tactical-view.js?v=420';
 import {tacticalCamera} from './relief-display.js';
@@ -1497,7 +1498,7 @@ try {
     throw new Error("自定義モードから推演を開始してください。");
   }
 
-  store = await openSimulation(id);
+  store = withPhaseThoughts(await openSimulation(id));
   registerPageDisposer(mountSaveIndicator(store));
   registerPageDisposer(mountSimulationSaveUI({store,parent:document.querySelector('header')}));
 

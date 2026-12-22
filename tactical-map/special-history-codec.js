@@ -22,10 +22,23 @@ export function encodeSpecialHistory(scene){
  if(table.length===0)return scene;
  return {...scene,specialRuntime:{...runtime,records},[marker]:{version:1,equipmentStates:table}};
 }
-export function decodeSpecialHistory(scene){
+export function decodeSpecialHistory(scene,previous){
  const encoding=scene[marker];if(encoding===undefined)return scene;
  if(!encoding||encoding.version!==1||!Array.isArray(encoding.equipmentStates)||!scene.specialRuntime||!Array.isArray(scene.specialRuntime.records))throw new Error('特殊履歴の圧縮形式が不正です。');
- const table=encoding.equipmentStates.map(value=>immutableHistoryEquipment(value));
+ // Intern unchanged equipment across consecutive turns without a global
+ // string pool. Never share live equipment or caller-owned mutable objects.
+ const pool=new Map();
+ if(previous?.shipReports)for(const report of previous.shipReports){
+   for(const key of fields)if(report[key]!==undefined){
+     const value=immutableHistoryEquipment(report[key]);
+     pool.set(historyEquipmentKey(value),value);
+   }
+ }
+ const table=encoding.equipmentStates.map(value=>{
+   const key=JSON.stringify(value);
+   if(!pool.has(key))pool.set(key,immutableHistoryEquipment(value));
+   return pool.get(key);
+ });
  const records=scene.specialRuntime.records.map(record=>{
   if(!record||!Array.isArray(record.shipReports))throw new Error('特殊履歴の圧縮記録が不正です。');
   return {...record,shipReports:record.shipReports.map(report=>{

@@ -1,0 +1,49 @@
+.phase-thoughts {
+  position:fixed; inset:0; z-index:2147483646; overflow:hidden; pointer-events:none;
+  background:radial-gradient(ellipse at 52% 46%,#58246faa,#180c33e8 83%),#110e2880;
+  color:#fff4ff; animation:thought-in .16s both;
+}
+.phase-thoughts::before {
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,#dbc4ff0a 0 1px,transparent 1px 4px);
+}
+.phase-thoughts b,.phase-thoughts i,.phase-thoughts small {
+  position:absolute;left:50%;top:49%;translate:-50% -50%;text-align:center;
+  width:max-content;max-width:60vw;text-wrap:balance;text-shadow:0 0 10px #cd92ff;
+}
+.phase-thoughts b {
+  padding:.24em .85em;background:#6440cbd9;box-shadow: .24em 0 #b38ae758,-.24em 0 #9e73d459;
+  font:300 clamp(24px,4vw,68px)/1.35 Arial,sans-serif;
+  animation:thought-question 1.08s both;
+}
+.phase-thoughts i {
+  font:italic clamp(15px,min(2.4vw,3.8vh),42px)/1.28 Georgia,"Yu Mincho",serif;
+  animation:thought-drift 13.8s var(--at) infinite both;
+}
+.phase-thoughts small {top:92%;font-size:13px;letter-spacing:.36em;color:#eddfff}
+.phase-thoughts small::after {
+  content:"";display:block;height:1px;background:currentColor;margin-top:7px;
+  animation:thought-pulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes thought-pulse {from{transform:scaleX(.2);opacity:.4}to{transform:scaleX(1)}}
+@keyframes thought-in {from{opacity:0}to{opacity:1}}
+@keyframes thought-question {
+  0% {opacity:0;transform:scaleX(.55)}
+  12%,72% {opacity:1;transform:none}
+  20% {opacity:.64;transform:translateX(3px);text-shadow:-4px 0 #69ceff,4px 0 #ff78cf}
+  100% {opacity:0;transform:scaleX(1.06)}
+}
+@keyframes thought-drift {
+  0% {opacity:0;transform:translate(0,8px)}
+  5%,14% {opacity:.95}
+  24%,100% {opacity:0;transform:translate(var(--drift),-12px)}
+}
+@media(max-width:600px),(max-height:460px){
+  .phase-thoughts i{left:50%!important;max-width:88vw;font-size:clamp(13px,4vh,19px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .phase-thoughts,.phase-thoughts small::after{animation:none}
+  .phase-thoughts b{animation:thought-still 1.1s both}
+  .phase-thoughts i{transform:none!important}
+}
+@keyframes thought-still{0%,72%{opacity:1}100%{opacity:0}}

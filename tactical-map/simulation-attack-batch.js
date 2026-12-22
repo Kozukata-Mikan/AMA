@@ -970,11 +970,13 @@ function checkBatchEntries(startScene, entries, finalPreflight, observations = n
  * snapshot. Formal settlement still revalidates the entire final batch.
  */
 export function createAutonomousAttackValidator(scene, finalPreflight) {
-  const prepared = prepareAttackBatchResources(scene);
-  const baseline = prepareBatchHitChecks(scene, prepared, finalPreflight);
-  const start = getAttackPhaseStartScene(scene);
+  if(typeof finalPreflight!=="function")fail("正式な攻撃条件照合が未接続です。");
+  const {prepared,start} = prepareBatchWithStart(scene);
   const entries = [...prepared.entries];
-  const checks = [...baseline.checks];
+  // No intervening external operation: validate the baseline against this
+  // exact start scene, retaining full quota checks even for an empty plan.
+  const checks = checkBatchEntries(start, entries, finalPreflight);
+  assertPlannedBroadsideQuotas(start,entries,checks,scene.settlementRuntime?.attackRecords??[]);
   const observations = new Map();
   const visibilityBySide = new Map();
   return command => {
