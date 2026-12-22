@@ -1,24 +1,31 @@
 .phase-thoughts {
   position:fixed; inset:0; z-index:2147483646; overflow:hidden; pointer-events:none;
-  background:radial-gradient(ellipse at 52% 46%,#58246faa,#180c33e8 83%),#110e2880;
-  color:#fff4ff; animation:thought-in .16s both;
+  color:#fff4ff;
 }
 .phase-thoughts::before {
+  content:"";position:absolute;inset:-5px;
+  background:repeating-linear-gradient(0deg,#dbc4ff0a 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 52% 46%,#67318396,#190c35d9 86%);
+  animation:thought-deepen 6s ease-in-out both;
+}
+.phase-thoughts::after {
   content:"";position:absolute;inset:0;
-  background:repeating-linear-gradient(0deg,#dbc4ff0a 0 1px,transparent 1px 4px);
+  background:repeating-linear-gradient(0deg,#dfcfff28 0 1px,transparent 1px 5px);
+  animation:thought-skip 8.3s steps(1,end) infinite;
 }
 .phase-thoughts b,.phase-thoughts i,.phase-thoughts small {
   position:absolute;left:50%;top:49%;translate:-50% -50%;text-align:center;
-  width:max-content;max-width:60vw;text-wrap:balance;text-shadow:0 0 10px #cd92ff;
+  width:max-content;max-width:60vw;text-wrap:balance;text-shadow:0 1px 4px #130922,0 0 12px #cd92ff;
 }
 .phase-thoughts b {
-  padding:.24em .85em;background:#6440cbd9;box-shadow: .24em 0 #b38ae758,-.24em 0 #9e73d459;
-  font:300 clamp(24px,4vw,68px)/1.35 Arial,sans-serif;
+  top:50%;max-width:94vw;color:white;
+  font:italic clamp(26px,4vw,68px)/1.35 Georgia,"Yu Mincho",serif;
+  text-shadow:0 1px 5px #120824,0 0 10px #dcbaff,0 0 24px #c884ff;
   animation:thought-question 1.08s both;
 }
 .phase-thoughts i {
   font:italic clamp(15px,min(2.4vw,3.8vh),42px)/1.28 Georgia,"Yu Mincho",serif;
-  animation:thought-drift 13.8s var(--at) infinite both;
+  animation:thought-drift 13.8s var(--at) infinite both,thought-stutter 8.3s steps(1,end) infinite;
 }
 .phase-thoughts small {top:92%;font-size:13px;letter-spacing:.36em;color:#eddfff}
 .phase-thoughts small::after {
@@ -26,12 +33,29 @@
   animation:thought-pulse 1.1s ease-in-out infinite alternate;
 }
 @keyframes thought-pulse {from{transform:scaleX(.2);opacity:.4}to{transform:scaleX(1)}}
-@keyframes thought-in {from{opacity:0}to{opacity:1}}
+@keyframes thought-deepen {
+  0% {opacity:.065}
+  48% {opacity:.5}
+  100% {opacity:.88}
+}
+/* A few displaced frames on the text and scanlines only. */
+@keyframes thought-skip {
+  0%,29.8%,76.6% {opacity:0}
+  28.4% {opacity:.37;clip-path:inset(39% 0 51%)}
+  29.1% {opacity:.2;clip-path:inset(50% 0 47%)}
+  75.6% {opacity:.25;clip-path:inset(69% 0 18%)}
+}
+@keyframes thought-stutter {
+  0%,29.8%,76.6% {translate:-50% -50%}
+  28.4% {translate:calc(-50% + 3px) -50%}
+  29.1% {translate:calc(-50% - 1px) -50%}
+  75.6% {translate:-50% calc(-50% - 2px)}
+}
 @keyframes thought-question {
-  0% {opacity:0;transform:scaleX(.55)}
-  12%,72% {opacity:1;transform:none}
-  20% {opacity:.64;transform:translateX(3px);text-shadow:-4px 0 #69ceff,4px 0 #ff78cf}
-  100% {opacity:0;transform:scaleX(1.06)}
+  0%,100% {opacity:0}
+  6%,91% {opacity:1;transform:translateX(2px);text-shadow:-3px 0 #90daff,3px 0 #ea8cfa,0 0 16px white}
+  10%,86% {opacity:.35;transform:translateX(-2px)}
+  16%,79% {opacity:1;transform:none;text-shadow:0 1px 5px #120824,0 0 10px #dcbaff,0 0 24px #c884ff}
 }
 @keyframes thought-drift {
   0% {opacity:0;transform:translate(0,8px)}
@@ -42,8 +66,9 @@
   .phase-thoughts i{left:50%!important;max-width:88vw;font-size:clamp(13px,4vh,19px)}
 }
 @media(prefers-reduced-motion:reduce){
-  .phase-thoughts,.phase-thoughts small::after{animation:none}
+  .phase-thoughts::after{display:none}
+  .phase-thoughts small::after{animation:none}
   .phase-thoughts b{animation:thought-still 1.1s both}
-  .phase-thoughts i{transform:none!important}
+  .phase-thoughts i{animation-name:thought-drift;transform:none!important}
 }
 @keyframes thought-still{0%,72%{opacity:1}100%{opacity:0}}
