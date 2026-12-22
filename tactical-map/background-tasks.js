@@ -8,11 +8,11 @@ import {freezeSpecialHistory} from './special-history-snapshot.js';
 import {generateTerrainTask} from './terrain-generation-task.js';
 import {applyBrush,resizeTerrain} from './terrain-data.js';
 import {beginTerrainEdit} from './terrain-edit-history.js';
-import {settleAttackPhase,prepareSettlementAttackPlan} from './simulation-settlement.js?v=visual-support-bridge-1';
+import {settleIsolatedAttack,settleAttackPhase,prepareSettlementAttackPlan} from './simulation-settlement.js?v=visual-support-bridge-1';
 import {finishSpecialPhase,finishTurn} from './simulation-phase-finish.js?v=visual-support-bridge-1';
 import {resolveMovementScene} from './simulation-features.js?v=visual-support-bridge-1';
 const strokes=new Map();
-export function executeBackgroundTask(task,payload){
+export function executeBackgroundTask(task,payload,isolated=false){
  if(task==='terrain-generate')return generateTerrainTask(payload);
  if(task==='terrain-resize')return resizeTerrain(payload.source,payload.settings);
  if(task==='terrain-start'){
@@ -51,7 +51,7 @@ export function executeBackgroundTask(task,payload){
     }
     break;
    }
-   case 'attack':receipt=settleAttackPhase(scene);break;
+   case 'attack':receipt=isolated ? settleIsolatedAttack(scene) : settleAttackPhase(scene);break;
    case 'formation-attack':receipt=planFormationAttack(scene,payload.request);break;
    case 'special':receipt=finishSpecialPhase(scene);break;
    case 'turn-end': {
@@ -64,6 +64,10 @@ export function executeBackgroundTask(task,payload){
   }
   // Immutable map/deployment history never comes back as replacement state.
   const {terrain,initialScene,...fields}=scene;
+  // The old phase snapshot has expired. The store captures the next one
+  // after applying terrain changes and reconciling support and aviation.
+  if(payload.operation==='attack' && payload.scene.fleetEncoding)
+    fields.attackBatchRuntime={version:1,snapshot:null};
   const result = encodeSpecialHistory(fields);
   return {fields:payload.scene.fleetEncoding ? encodeFleet(result) : result,receipt,roundObservation};
  }

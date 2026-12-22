@@ -22,7 +22,7 @@ async function compress(batch) {
   return {bytes:blob.size, data:base64(new Uint8Array(await new Response(stream).arrayBuffer()))};
 }
 
-async function expand(block, remaining) {
+async function expand(block, remaining, previous) {
   if (!Number.isSafeInteger(block?.bytes) || block.bytes < 1 || block.bytes > remaining ||
       typeof block.data !== 'string') invalid();
   const bytes = Uint8Array.from(atob(block.data),c=>c.charCodeAt(0));
@@ -40,7 +40,7 @@ async function expand(block, remaining) {
     pos += value.length;
   }
   if (pos !== output.length) invalid();
-  const decoded = decodeSpecialHistory(JSON.parse(new TextDecoder().decode(output)));
+  const decoded = decodeSpecialHistory(JSON.parse(new TextDecoder().decode(output)),previous);
   const records = decoded?.specialRuntime?.records, reports = decoded?.observedRoundReports;
   if (!Array.isArray(records) || records.length !== blockSize ||
       !Array.isArray(reports) || reports.length > blockSize) invalid();
@@ -86,7 +86,7 @@ export async function restoreRounds(scene) {
   const records = [], reports = [];
   let remaining = limit;
   for (const block of archive.blocks) {
-    const batch = await expand(block,remaining);
+    const batch = await expand(block,remaining,records.at(-1));
     remaining -= block.bytes;
     records.push(...batch.records);
     reports.push(...batch.reports);

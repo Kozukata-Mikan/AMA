@@ -1,3 +1,4 @@
+import {spatialCandidates} from './phase-spatial.js';
 import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=day-catalog-pas-1';
 import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
 import {urgency,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
@@ -412,6 +413,12 @@ function sideVisibility(scene,side,targetIds,updates){
     return reconStates.get(observer);
   };
 
+  // Unlimited grades and bridge discoveries can survive outside normal range.
+  const nearSources=spatialCandidates(sources,400,u=>
+    ['seaRecon','airRecon','aswRecon'].some(k=>u.snapshot?.naval?.[k]==='U') ||
+    (u.branch==='navy' && readRecon(u).damaged));
+  const maxRange=reconRange('S',{timePenalty:0,weatherPenalty:0});
+
   for (const target of scene.instances) {
     if(target.transportHostId||isArmy(target)&&!target.currentHp)continue;
     if(hasAircraftTemplate(target)&&target.aircraftState?.status==='destroyed')continue;
@@ -428,7 +435,7 @@ function sideVisibility(scene,side,targetIds,updates){
     const witnesses=new Set(continuous&&last.turn===turn?last.sources:[]);
     let fresh=false;
 
-    for (const observer of sources) {
+    for (const observer of nearSources(target,maxRange+EPSILON)) {
       const level = observerVisibility(scene,observer,target,readRecon,conditions);
 
       if (level === "identified") {

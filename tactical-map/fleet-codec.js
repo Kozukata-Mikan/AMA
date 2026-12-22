@@ -1,7 +1,9 @@
 // Large scenarios repeat the same catalog definitions in the deployment,
 // runtime, and phase start. Only equal JSON values share a dictionary entry.
-import {freezeSnapshot,ownAircraftTemplates} from './read-only-snapshot.js';
+import {freezeSnapshot,ownAircraftTemplates,ownedTemplate} from './read-only-snapshot.js';
 
+// Cache only engine-owned immutable data. Keys disappear with the campaign.
+const catalogText=new WeakMap();
 const marker = 'fleetEncoding';
 const maxExpanded = 256 * 1024 * 1024;
 const invalid = () => { throw Error('艦隊データの圧縮形式が不正です。'); };
@@ -14,7 +16,11 @@ export function encodeFleet(scene) {
   function intern(value) {
     if (!value || typeof value !== 'object') invalid();
     if (!seen.has(value)) {
-      const text = JSON.stringify(value);
+      let text=catalogText.get(value);
+      if(text===undefined){
+        text=JSON.stringify(value);
+        if(ownedTemplate(value))catalogText.set(value,text);
+      }
       if (!index.has(text)) {
         index.set(text, table.length);
         table.push(text);

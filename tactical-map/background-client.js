@@ -12,7 +12,7 @@ function failWorker(error){
 }
 function getWorker(){
  if(worker)return worker;
- worker=new Worker(new URL('./background-worker.js?v=440',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./background-worker.js?v=450',import.meta.url),{type:'module'});
  worker.onmessage=event=>{
   const message=event.data,entry=pending.get(message.id);if(!entry)return;
   pending.delete(message.id);clearTimeout(entry.timer);

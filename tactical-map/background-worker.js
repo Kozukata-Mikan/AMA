@@ -10,7 +10,7 @@ self.onmessage=async event=>{
   if(base!==undefined&&lastRequest?.id!==base)throw Error('推演差分の順序が不正です。');
   const {parts,scene}=unpackWire(wire,base===undefined?[]:lastRequest.parts);
   lastRequest={id,parts};
-  const {fields,...result}=await executeBackgroundTask(task,{...payload,scene});
+  const {fields,...result}=await executeBackgroundTask(task,{...payload,scene},true);
   self.postMessage({id,result,wire:packWire(fields,parts).wire});
  }
  catch(error){self.postMessage({id,error:serializeBackgroundError(error)})}
