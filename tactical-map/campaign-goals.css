@@ -1,0 +1,17 @@
+dialog.ama-goals{width:min(680px,94vw);max-height:88vh;overflow:auto;color:#e5f2fb;background:#0d1d2b;border:1px solid #456172;border-radius:14px;padding:22px;box-shadow:0 20px 60px #0008;font:15px/1.55 system-ui}
+.ama-goals::backdrop{background:#020912a8}
+.ama-goals header,.ama-goals .goals-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #294254}
+.ama-goals h2,.ama-goals h3{margin:0}
+.ama-goals p,.ama-goals small{color:#a4becf}
+.ama-goals span{flex:1;min-width:155px;overflow-wrap:anywhere}
+.ama-goals :is(button,input,select){width:auto;background:#162e40;color:#effaff;border:1px solid #426278;border-radius:7px;padding:8px;max-width:100%;font:inherit}
+.ama-goals button{cursor:pointer}
+.ama-goals button:disabled{opacity:.45;cursor:default}
+.ama-goals button.goals-primary{background:#8ce7db;color:#112734}
+.ama-goals .goals-items{max-height:34vh;overflow:auto}
+.ama-goals label{display:inline-flex;align-items:center;gap:8px;margin:6px 8px 6px 0}
+.ama-goals .goals-items label{display:flex;padding:5px;cursor:pointer}
+.ama-goals .goals-items label:has(:checked){background:#1a424b}
+.ama-goals .goals-error{color:#ff997a}
+.ama-goals .goals-gold{color:#ffcf70}
+.ama-goals input[type=number]{width:7em}

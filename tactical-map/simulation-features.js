@@ -1,3 +1,4 @@
+import {activeCurtains,insideCurtain,listening} from './signal-support.js';
 import {spatialCandidates} from './phase-spatial.js';
 import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=day-catalog-pas-1';
 import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
@@ -308,8 +309,9 @@ function getNormalObserverVisibility(scene, observer, target, conditions) {
        !["navy","building","air","army"].includes(target.branch) || observer.electronicState?.reconDisabled)return null;
     const air=airborneUnit(target);
     const detection=target.electronicState?.detectionGradeE?1:navalGrade(target,"detection");
-    const recon=observer.electronicState?.seaAirGradeE&&!submerged?1:
+    let recon=observer.electronicState?.seaAirGradeE&&!submerged?1:
       navalGrade(observer,submerged?"aswRecon":air?"airRecon":"seaRecon");
+    if(submerged&&recon!==null&&insideCurtain(conditions?.curtains??activeCurtains(scene),observer))recon=Math.min(1,recon);
     if(detection===null||recon===null||recon<detection||
        distance>reconRange(GRADES[recon],conditions?.along?.(observer,target)??conditions??getReconConditions(localEnvironment(scene.environment,observer,target))))return null;
     if(air&&(target.altitude??1)-sampleTerrain(scene.terrain,target.x,target.y).surface<=10)return null;
@@ -387,10 +389,10 @@ export function getVisibility(scene, targetIds) {
   return sideVisibility(scene,getObservationSide(scene),targetIds);
 }
 
-function sideVisibility(scene,side,targetIds,updates){
+function sideVisibility(scene,side,targetIds,updates,intercepts){
   const turn=scene.turn?.number??1;
   const memory=new Map((scene.reconMemory?.[side]??[]).map(m=>[m.id,m]));
-  const conditions=getReconConditions(scene.environment);
+  const conditions={...getReconConditions(scene.environment),curtains:activeCurtains(scene)};
   const fronts=weatherFronts(scene.environment);
   if(fronts.length){
     const byWeather=new Map();
@@ -414,6 +416,8 @@ function sideVisibility(scene,side,targetIds,updates){
   };
 
   // Unlimited grades and bridge discoveries can survive outside normal range.
+  const receivers=sources.filter(listening);
+  const nearReceivers=spatialCandidates(receivers,500);
   const nearSources=spatialCandidates(sources,400,u=>
     ['seaRecon','airRecon','aswRecon'].some(k=>u.snapshot?.naval?.[k]==='U') ||
     (u.branch==='navy' && readRecon(u).damaged));
@@ -456,6 +460,12 @@ function sideVisibility(scene,side,targetIds,updates){
       }
     }
 
+    if(!visibility&&nearReceivers(target,1500).some(u=>Math.hypot(u.x-target.x,u.y-target.y)<=1500+EPSILON)){
+      result.set(target.instanceId,'shadow');
+      intercepts?.add(target.instanceId);
+      updates?.set(target.instanceId,[]);
+      continue;
+    }
     if (visibility) {
       if(visibility==="shadow"){
         if(!fresh&&continuous&&last.turn===turn)visibility=last.level;
@@ -485,6 +495,7 @@ function sameObservationInputs(scene,prior){
     if(fields.some(k=>unit[k]!==old[k])||operational(unit)!==operational(old)||
        unit.aircraftState?.mission!==old.aircraftState?.mission||
        unit.aircraftState?.status!==old.aircraftState?.status||
+       unit.bubbleCurtain?.turn!==old.bubbleCurtain?.turn||unit.bubbleCurtain?.points.length!==old.bubbleCurtain?.points.length||listening(unit)!==listening(old)||
        balloonActive(unit)!==balloonActive(old)||
        JSON.stringify(unit.electronicState)!==JSON.stringify(old.electronicState))return false;
     if(unit.branch!=='navy'||!operational(unit))return true;
@@ -545,8 +556,9 @@ function lastContacts(scene,side,visible){
  */
 import {copyWithTemplates} from './read-only-snapshot.js';
 export function getObservedScene(scene, {shareTerrain = false} = {}) {
-  const visibility = getVisibility(scene);
   const side = getObservationSide(scene);
+  const intercepts=new Set();
+  const visibility=sideVisibility(scene,side,null,null,intercepts);
 
   const instances = [];
   const manifests=transportManifests(scene.instances);
@@ -597,6 +609,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
         delete observed.airshipBaseState;
         delete observed.groundCrewLastTurn;
         delete observed.fieldSupport;
+        delete observed.bubbleCurtain;
         delete observed.rescueSupportLocked;
 
         if (observed.shipState) {
@@ -636,7 +649,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
       observationLevel: level,
       // 被发现的影也可见火焰，但不公开真实军种或内部状态。
       observedEffects: {
-        fire: level==='shadow'&&((unit.branch === "navy" && unit.shipState?.effects?.fire != null)||unit.branch==='building'&&Boolean(unit.buildingState?.slots?.some(s=>s.effects.fire)))
+        fire: level==='shadow'&&!intercepts.has(unit.instanceId)&&((unit.branch === "navy" && unit.shipState?.effects?.fire != null)||unit.branch==='building'&&Boolean(unit.buildingState?.slots?.some(s=>s.effects.fire)))
       }
     });
   }

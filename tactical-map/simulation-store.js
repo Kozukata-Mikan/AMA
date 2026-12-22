@@ -1,3 +1,4 @@
+import {normalizeGoals,startGoals,evaluateGoals,goalSummary,validateGoals} from './campaign-goals.js';
 import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
@@ -466,6 +467,7 @@ async function readSaved(id, raw) {
   initializeSettlementRuntime(value);
   initializePhaseFinishRuntime(value);
   initializeSimulationEndRuntime(value);
+  validateGoals(value);
 
 
 
@@ -702,6 +704,11 @@ export async function createSimulation(scene, spatialState) {
 
 
   updateReconMemory(value);
+  if(value.initialScene.campaignGoals?.length){
+    value.initialScene.campaignGoals=normalizeGoals(value.initialScene.campaignGoals);
+    startGoals(value);
+    evaluateGoals(value);
+  }
   await writeSaved(value);
 
   return id;
@@ -1015,6 +1022,8 @@ export async function openSimulation(id) {
     // 这里只校验既有记录，不执行旧统一伤害模块。
     initializeUnifiedDamageRuntime(candidate);
     updateReconMemory(candidate,state);
+    if(candidate.goalRuntime===state.goalRuntime&&state.goalRuntime)candidate.goalRuntime=copy(state.goalRuntime);
+    evaluateGoals(candidate,state);
 
 
 
@@ -1185,6 +1194,7 @@ export async function openSimulation(id) {
     const unit=scene.instances.find(u=>u.instanceId===task?.providerId);if(!unit)throw new Error('支援任務がありません。');assertManualControl(scene,[unit]);endSupport(scene,task,'手動で中止しました。');
   }); },
 
+  getCampaignGoals(){return goalSummary(state,getObservationSide(state))},
   getSimulationStatus() {
   const runtime = state.simulationEndRuntime;
 

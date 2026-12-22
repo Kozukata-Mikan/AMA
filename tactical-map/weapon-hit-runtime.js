@@ -78,6 +78,7 @@ export function resolveHitCoins({
   bonuses = 0,
   penalties = 0,
   standalone = false,
+  guidanceSuppressed = false,
   radarSuppressed = false
 }, coinSource = randomCoin) {
 
@@ -106,7 +107,7 @@ export function resolveHitCoins({
 
     // 单独R没有X叠，奖励／惩罚不能作用于叠内硬币。
     // 雷达、数控、射线的硬币必命中效果仍保留。
-    const guaranteed = GUARANTEED_COIN_GUIDANCE.has(guidance)&&!(guidance==='radar'&&radarSuppressed);
+    const guaranteed = GUARANTEED_COIN_GUIDANCE.has(guidance)&&!(guidanceSuppressed&&["computer","radar"].includes(guidance))&&!(guidance==='radar'&&radarSuppressed);
     const heads = guaranteed ? true : toss(coinSource);
 
     return {
@@ -214,7 +215,7 @@ export function resolveHitCoins({
   }
 
   const guaranteedCoins =
-    GUARANTEED_COIN_GUIDANCE.has(guidance)&&!(guidance==='radar'&&radarSuppressed);
+    GUARANTEED_COIN_GUIDANCE.has(guidance)&&!(guidanceSuppressed&&["computer","radar"].includes(guidance))&&!(guidance==='radar'&&radarSuppressed);
 
   const coinResults = [];
 

@@ -134,7 +134,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
     const s=scene();
     if(s.revision!==rev||s.turn.phaseId!==STEPS[i].id||s.turn.number!==start.turn.number||store.canRecoverBlockedCommand?.())break;
     const result=await deck.settleOne(true);
-    if(!result?.empty)break;
+    if(!result?.empty||store.getSimulationStatus().ended)break;
     rev=result.revision;
     if(!explicit&&i<end&&store.getOwnPhaseOrders(STEPS[i+1].id))break;
     await new Promise(resolve=>setTimeout(resolve,150));

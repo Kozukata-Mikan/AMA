@@ -1,3 +1,7 @@
+function addSignalEquipment(data){
+  for(const e of supportEquipmentSeed())if(['bubble-launcher','signal-listener'].includes(e.supportEffect)&&
+    !data.equipment.some(i=>i.id===e.id||i.supportEffect===e.supportEffect))data.equipment.push(e);
+}
 import {normalizeSpecial} from './special.js';
 import {normalizeArmy,armySections,SECTIONS,RELATIONS} from './army.js';
 import {supportEffectOf} from '../tactical-map/support-equipment.js?v=visual-support-bridge-1';
@@ -503,6 +507,11 @@ export function initializeCatalog(baseUnits) {
     data=normalizeCatalog({...data,equipment:[...data.equipment,...extra],supportStationsVersion:11});
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   }
+  if(!recoveryError&&data.supportStationsVersion<12){
+    addSignalEquipment(data);
+    data=normalizeCatalog({...data,supportStationsVersion:12});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+  }
   const units = [];
   const listeners = new Set();
   // 只在当前页面内有效，不写入 localStorage。
@@ -708,6 +717,7 @@ export function initializeCatalog(baseUnits) {
 
             // 先完整验证，导入失败不改变当前图鉴。
       const next = normalizeCatalog(parsed);
+      if(next.supportStationsVersion<12)addSignalEquipment(next);
       if(next.supportStationsVersion<11&&!next.equipment.some(e=>e.supportEffect==='pontoon'||e.id==='eq-support-pontoon')){
         next.equipment.push(supportEquipmentSeed().find(e=>e.supportEffect==='pontoon'));
       }

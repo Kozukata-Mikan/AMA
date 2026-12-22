@@ -749,6 +749,7 @@ export function resolveRangeProjectionHits(
         coinsPerGroup,
         standalone: prepared.projection.standalone,
         guidance: prepared.guidance,
+        guidanceSuppressed:check.guidanceSuppressed===true,
         radarSuppressed:prepared.radarSuppressed??false,
         bonuses: check.bonuses,
         penalties: check.penalties
