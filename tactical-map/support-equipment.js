@@ -1,8 +1,8 @@
 import {buildingMountAvailable,buildingAlive} from './building-state.js?v=visual-support-bridge-1';
 // Read-only role lookup; legacy names below are explicit compatibility aliases.
-export const SUPPORT_EFFECTS=[['','なし'],['bubble-launcher','気泡幕弾発射機'],['signal-listener','統合情報傍受システム'],['pontoon','浮橋'],['repair-station','修理所（救助）'],['damage-control-station','損管所'],['supply-station','補給所'],['harbor-net','港湾防雷網'],['transport-hold','輸送庫'],['parking-stand','駐機枠'],['remote-station','遠隔操作所'],['ground-crew','地上整備員'],['night-observation','夜間観測'],['preparation-area','整備区'],['runway','滑走路'],['catapult','カタパルト'],['mine','機雷'],['mine-guard','掃海具'],['boat','舟艇'],['observation-balloon','観測気球'],['spotter','観測員'],['drop-tank','増槽（航続距離＋25%）'],['rato','RATO発進補助'],['electronic-warfare-pod','電子戦ポッド'],['flare','フレア'],['smoke-generator','発煙筒'],['searchlight','探照灯']];
-export const STATION_IDS=['bubble-launcher','signal-listener','pontoon','repair-station','damage-control-station','supply-station','harbor-net','transport-hold','parking-stand','control-tower','remote-station','ground-crew','night-observation','preparation-area','runway','catapult','mine','mine-guard','boat','observation-balloon','spotter','drop-tank','rato','electronic-warfare-pod','flare','smoke-generator','searchlight'];
-const LEGACY_SUPPORT_NAMES=new Map([['増槽','drop-tank'],['观测气球','observation-balloon'],['観測気球','observation-balloon'],['破雷卫','mine-guard'],['破雷衛','mine-guard'],['舟艇','boat']]);
+export const SUPPORT_EFFECTS=[['','なし'],['bubble-launcher','気泡幕弾発射機'],['signal-listener','統合情報傍受システム'],['pontoon','浮橋'],['repair-station','修理所（救助）'],['damage-control-station','損管所'],['supply-station','補給所'],['harbor-net','港湾防雷網'],['transport-hold','輸送庫'],['parking-stand','駐機枠'],['remote-station','遠隔操作所'],['ground-crew','地上整備員'],['night-observation','夜間観測'],['preparation-area','整備区'],['runway','滑走路'],['catapult','カタパルト'],['mine','機雷'],['mine-guard','掃海具'],['boat','舟艇'],['dock-boat','船坞舟艇'],['observation-balloon','観測気球'],['spotter','観測員'],['drop-tank','増槽（航続距離＋25%）'],['rato','RATO発進補助'],['electronic-warfare-pod','電子戦ポッド'],['flare','フレア'],['smoke-generator','発煙筒'],['searchlight','探照灯']];
+export const STATION_IDS=['bubble-launcher','signal-listener','pontoon','repair-station','damage-control-station','supply-station','harbor-net','transport-hold','parking-stand','control-tower','remote-station','ground-crew','night-observation','preparation-area','runway','catapult','mine','mine-guard','boat','dock-boat','observation-balloon','spotter','drop-tank','rato','electronic-warfare-pod','flare','smoke-generator','searchlight'];
+const LEGACY_SUPPORT_NAMES=new Map([['増槽','drop-tank'],['观测气球','observation-balloon'],['観測気球','observation-balloon'],['破雷卫','mine-guard'],['破雷衛','mine-guard'],['舟艇','boat'],['船坞舟艇','dock-boat']]);
 export const supportEffectOf=equipment=>equipment?.supportEffect||(equipment?.kind==='support'?(equipment.id==='eq-seaplane-catapult'?'catapult':LEGACY_SUPPORT_NAMES.get(equipment.name?.trim())??(/(?:弹射器|彈射器|カタパルト)/.test(equipment.name??'')?'catapult':'')):'');
 export const SUPPORT_NAMES={rescue:'救助','damage-control':'外部損管',supply:'補給','harbor-net':'港湾防雷網'};
 export function supportCapacity(unit,effect){
@@ -55,7 +55,8 @@ export function supportEquipmentSeed(){return [
  ['harbor-net','港湾防雷網','特殊段階で展開。1組につき自ユニットまたは支援範囲内の味方艦1隻を指定します。展開元と対象は移動を停止し、水中攻撃と機雷の被害を無効化します。'],
  ['mine','機雷','特殊段階に現在の海域へ敷設します。他陣営の艦船が5マス以内を通過すると起爆し、威力1（水下）を適用します。'],
  ['mine-guard','掃海具','機雷を起爆させず、周囲の機雷を除去できます。'],
- ['boat','舟艇','機能は後続規則で定義します。現時点では追加効果はありません。'],
+ ['boat','舟艇','特殊段階に輸送庫から12.5マス以内の陸地へ上陸。1組につき現在耐性2まで。次ラウンドに再使用可能。'],
+ ['dock-boat','船坞舟艇','輸送庫から12.5マス以内の陸地へ。体型1～4のみ、耐性不問で1組1部隊。次ラウンドに再使用可能。'],
  ['bubble-launcher','気泡幕弾発射機','1組1回。発射位置から150マス、当ラウンド中は敵味方の対潜偵察がE以下。発射側か目標が範囲内の水中兵器はレーダー・数控の必中と有利判定を失う。'],
  ['signal-listener','統合情報傍受システム','電子圧制による偵察不能時を除き、1500マス以内の未識別位置を取得。識別の証人にはならない。'],
  ['observation-balloon','観測気球','高度30の係留気球を展開し、偵察視点を高くします。特殊段階で上げ下げします。展開中は校射＋1。全校射源の合計は最大＋1。'],

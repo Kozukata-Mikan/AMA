@@ -1,3 +1,4 @@
+import {boats,launchBoats} from './landing-craft.js';
 import {buildingAlive} from './building-state.js?v=visual-support-bridge-1';
 import {inSupportRange,supportCapacity,supportRadius} from './support-equipment.js?v=visual-support-bridge-1';
 import {sampleTerrain} from './terrain-data.js';
@@ -21,7 +22,7 @@ export function transportManifests(instances){
  const manifests=new Map();
  for(const unit of instances)if(unit.transportHostId){
   if(!manifests.has(unit.transportHostId))manifests.set(unit.transportHostId,[]);
-  manifests.get(unit.transportHostId).push({id:unit.instanceId,name:unit.name,...(unit.snapshot.army?{space:cargoSize(unit),assault:unit.snapshot.army.type==='assault'}:{})});
+  manifests.get(unit.transportHostId).push({id:unit.instanceId,name:unit.name,currentHp:unit.currentHp,sizeLevel:unit.sizeLevel??unit.snapshot.sizeLevel,...(unit.snapshot.army?{space:cargoSize(unit),assault:unit.snapshot.army.type==='assault'}:{})});
  }
  return manifests;
 }
@@ -54,7 +55,7 @@ function shorePoint(scene,port){
  }
  return best;
 }
-export function operateTransport(scene,{hostId,unitIds,operation,receiverId}){
+export function operateTransport(scene,{hostId,unitIds,operation,receiverId,point:destination}){
  if(operation==='bridge'){
    const host=scene.instances.find(u=>u.instanceId===hostId),u=scene.instances.find(u=>u.instanceId===unitIds?.[0]);
    const side=scene.controls.enemyAutonomy?'ally':scene.controls.observationSide;
@@ -95,12 +96,12 @@ export function operateTransport(scene,{hostId,unitIds,operation,receiverId}){
   const receiver=units.get(receiverId);
   if(!options.receivers.includes(receiver)||(!isCargoPort(receiver)&&usedSpace(cargoFor(receiverId))+usedSpace(selected)>holdSize(receiver)))throw Error('移送先の積載枠・距離を確認してください。');
   for(const u of selected)u.transportHostId=receiverId;
- }else if(operation==='unload'&&options.port){
-  const point=shorePoint(scene,host);
+ }else if((operation==='unload'&&options.port)||Object.hasOwn(boats,operation)){
+  const point=operation==='unload'?shorePoint(scene,host):launchBoats(scene,host,selected,operation,destination);
   if(!point)throw Error('港の範囲内に配置可能な陸地がありません。積荷は港に保管されています。');
   for(const u of selected){
    Object.assign(u,point);
-   u.groupId=scene.groups.some(g=>g.id===u.transportOriginalGroup)?u.transportOriginalGroup:null;
+   u.groupId=scene.groups.some(g=>g.id===u.transportOriginalGroup&&(!g.side||g.side===u.side))?u.transportOriginalGroup:null;
    delete u.transportOriginalGroup;
    delete u.transportHostId;
   }

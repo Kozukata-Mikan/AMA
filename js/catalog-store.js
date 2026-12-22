@@ -1,3 +1,10 @@
+function addBoats(data){
+  for(const item of supportEquipmentSeed().filter(e=>['boat','dock-boat'].includes(e.supportEffect))){
+    const old=data.equipment.find(e=>e.id===item.id||e.supportEffect===item.supportEffect);
+    if(!old)data.equipment.push(item);
+    else if(old.note==='機能は後続規則で定義します。現時点では追加効果はありません。')old.note=item.note;
+  }
+}
 function addSignalEquipment(data){
   for(const e of supportEquipmentSeed())if(['bubble-launcher','signal-listener'].includes(e.supportEffect)&&
     !data.equipment.some(i=>i.id===e.id||i.supportEffect===e.supportEffect))data.equipment.push(e);
@@ -383,6 +390,16 @@ function normalizeCatalog(value) {
     throw new Error("図鑑資料は各 10000 件以内にしてください。");
   }
 
+  // Keep mount order and counts. In-progress battles still read their frozen legacy snapshots.
+  const legacy=value.equipment.filter(e=>e.kind==='support'&&(e.id==='eq-seaplane-catapult'||e.name==='水上飞机弹射器'));
+  if(legacy.length){
+    const ids=new Set(legacy.map(e=>e.id));
+    const equipment=value.equipment.filter(e=>!ids.has(e.id));
+    const catapult=equipment.find(e=>e.id==='eq-support-catapult')??supportEquipmentSeed().find(e=>e.supportEffect==='catapult');
+    if(!equipment.includes(catapult))equipment.push(catapult);
+    value={...value,equipment,units:value.units.map(u=>({...u,mounts:(u.mounts??[]).map(m=>
+      ids.has(m.equipmentId)?{...m,equipmentId:catapult.id}:m)}))};
+  }
   const retired=new Set(value.equipment.filter(e=>e.supportEffect==='control-tower'||e.id==='eq-support-control-tower').map(e=>e.id));
   const units = value.units.map(u=>normalizeUnit({...u,mounts:(u.mounts??[]).filter(m=>!retired.has(m.equipmentId))}));
   const equipment = value.equipment.filter(e=>!retired.has(e.id)).map(normalizeEquipment);
@@ -510,6 +527,11 @@ export function initializeCatalog(baseUnits) {
   if(!recoveryError&&data.supportStationsVersion<12){
     addSignalEquipment(data);
     data=normalizeCatalog({...data,supportStationsVersion:12});
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+  }
+  if(!recoveryError&&data.supportStationsVersion<13){
+    addBoats(data);
+    data=normalizeCatalog({...data,supportStationsVersion:13});
     localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
   }
   const units = [];
@@ -718,6 +740,7 @@ export function initializeCatalog(baseUnits) {
             // 先完整验证，导入失败不改变当前图鉴。
       const next = normalizeCatalog(parsed);
       if(next.supportStationsVersion<12)addSignalEquipment(next);
+      if(next.supportStationsVersion<13)addBoats(next);
       if(next.supportStationsVersion<11&&!next.equipment.some(e=>e.supportEffect==='pontoon'||e.id==='eq-support-pontoon')){
         next.equipment.push(supportEquipmentSeed().find(e=>e.supportEffect==='pontoon'));
       }

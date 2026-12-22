@@ -384,24 +384,6 @@ export function createCatalogSeed() {
       "13.2mm高射机枪",
       2, 1, "-", 50, 25, "PAS", "平射", "单体"
     ),
-    {
-      id: "eq-seaplane-catapult",
-      name: "水上飞机弹射器",
-      kind: "support",
-      barrelCount: null,
-      projectionCoefficient: null,
-      projectionSuffix: "",
-      ammo: null,
-      note: "性能と装備組数は未登録。",
-      slot: "",
-      powerRule: "",
-      penetration: "",
-      ceilingU: null,
-      range: null,
-      maxOrder: "",
-      guidance: "",
-      targetScope: ""
-    }
   ];
 
   const units = [
@@ -463,8 +445,8 @@ export function createCatalogSeed() {
         },
         {
           position: "尾部",
-          equipmentId: "eq-seaplane-catapult",
-          count: null
+          equipmentId: "eq-support-catapult",
+          count: 2
         }
       ],
 
