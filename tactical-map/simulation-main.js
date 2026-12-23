@@ -1,9 +1,11 @@
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
+import {mountLensRim} from './lens-rim.js?v=5916';
+import {mountLensPanels} from './lens-panels.js?v=5916';
 import {mountGlass} from './glass-map.js?v=5911';
 import {consumeArrival,showArrival} from './arrival.js?v=5913';
-import {receiveDeployment} from './orbit-transition.js?v=5913';
+import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5916';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
@@ -13,7 +15,7 @@ import {mountForecast} from './weather-map.js?v=5910';
 import {mountTacticalView} from './tactical-view.js?v=597';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5911";
-import {mountCards} from './unit-cards.js?v=5910';
+import {mountCards} from './unit-cards.js?v=5916';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5911';
 import {armyDetails} from './army-runtime.js';
@@ -26,7 +28,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5913';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5916';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -1578,6 +1580,7 @@ try {
 
 // 开场关闭前，不挂载战斗操作面板，也不绘制战场单位。
 // 模块支持顶层await，当前HTML已使用type="module"。
+if(finishDeployment)describeDeployment(store.getSceneSnapshot());
 const introduction=showCampaignIntro(store.getSceneSnapshot().campaignIntro ?? {});
 // A campaign introduction is interactive. Release the camera to this first
 // screen instead of waiting for the click needed to finish mounting the map.
@@ -1634,6 +1637,8 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGoals(store,rows=>showResult(store,rows,unitHeight)));
   registerPageDisposer(mountGlassDeck());
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
+  registerPageDisposer(mountLensRim());
+  registerPageDisposer(mountLensPanels());
   finishDeployment?.(true);
   if (arrival && !store.getSimulationStatus().ended && !document.querySelector('dialog[open]')) {
     showArrival(arrival);

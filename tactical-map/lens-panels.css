@@ -1,0 +1,26 @@
+/* A curved silhouette on the outside of the glass, with the native scroll
+   track and bottom-right resize grip left accessible. The station themes
+   include ID-specific radius rules, so override only the projected corners. */
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) [data-lens-panel] {
+ transform:var(--panel-pose);
+ transform-origin:50% 50%;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) [data-lens-panel="left"] {
+ border-top-left-radius:var(--panel-bow) 50% !important;
+ border-bottom-left-radius:var(--panel-bow) 50% !important;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) [data-lens-panel="right"] {
+ border-top-right-radius:var(--panel-bow) 50% !important;
+ border-bottom-right-radius:var(--panel-bow) 50% !important;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) [data-lens-panel="center"] {
+ border-radius:50% / min(10px,var(--panel-bow)) !important;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar[data-lens-panel] .station-title:before {
+ left:-.32em;
+}
+@media(max-width:820px){
+ body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .cd-options>div[data-lens-panel] {
+  transform:translateX(-50%) var(--panel-pose);
+ }
+}

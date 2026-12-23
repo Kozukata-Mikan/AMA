@@ -1,6 +1,6 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5913';
-import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5913';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5916';
+import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5916';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
@@ -1160,7 +1160,7 @@ introSection.append(
         source.view=getView();
         // Keep catalog validation feedback on the editor screen.
         const prepared=prepareSimulationAmmoSource(source,catalog);
-        await beginDeployment();
+        await beginDeployment(prepared);
         const id=await createSimulation(prepared,spatialState);
         enterSimulation(id,"orbit");
       } catch(error) {

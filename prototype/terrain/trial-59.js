@@ -37,7 +37,8 @@ async function launch(pane,entry='arrival'){
    const h=shore<=0?shore:Math.max(1,shore*(.16+.7*Math.min(1,Math.max(0,(-x-y+40)/123))));
    t.heights[r*t.cols+c]=Math.round(Math.max(-25,h));t.shallows[r*t.cols+c]=h<=0&&h>=-4?1:0;
   }
-  s.environment.time=({attack:'21:45',air:'13:20'})[pane]??'19:15';
+  s.environment.time=({units:'21:45',attack:'21:45',air:'13:20'})[pane]??(entry==='orbit'?'19:45':'19:15');
+  if(entry==='orbit')window.amaMapOrbit(document.getElementById('map-frame').contentWindow,'caption',{name:s.name,time:s.environment.time,day:s.environment.day??1});
   s.instances=(pane==='attack'?[
    ['汐風','ally',-44,6,35,2,'DD'],['朝霧','ally',8,59,22,4,'BB'],
    ['天城','ally',21,84,28,4,'CV'],['水無月','ally',-20,32,36,2,'DD'],

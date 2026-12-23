@@ -1,6 +1,6 @@
 // Draw the receiver on a separate, low-resolution phosphor raster. The scene
 // is never read back from the GPU. One sprite per visible, disclosed caption.
-import {getTimePeriod,getWeatherInfo,weatherAlong} from '../../tactical-map/environment-data.js';
+import {getTimePeriod,getWeatherInfo,weatherAlong} from './environment-data.js';
 
 const ink={ally:'#92ddff',enemy:'#ffad73',neutral:'#ffe680',unknown:'#d2c7e8'};
 const font='"MS Gothic","Noto Sans CJK JP","Yu Gothic",monospace';
@@ -36,7 +36,7 @@ function raster(text,size,block){
  }
  return tmp;
 }
-function phosphor(text,color,size,scale,block=false){
+export function phosphor(text,color,size,scale,block=false){
  const raw=raster(text,size,block),w=Math.round(raw.width*scale),h=Math.round(raw.height*scale);
  const final=canvas(w+20,h+20),ctx=final.getContext('2d');
  const brush=raw.getContext('2d');
@@ -134,3 +134,5 @@ export function receiverHud(view,replay=false){
  function finish(){layer.dataset.labels=String(total)}
  return {start,caption,finish,dispose(){cache.clear();layer.remove()}};
 }
+
+export {font as receiverFont};
