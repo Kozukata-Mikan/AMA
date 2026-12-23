@@ -25,7 +25,7 @@
 .cr-signature,.cr-legend,.cr-camera,.cr-scale,.cr-top,.cr-heading,.cr-title,.cr-verdict,.cr-sides,.cr-head,.cr-stars,.cr-cell>span,.cr-mark{display:flex;align-items:center}
 .cr-signature,.cr-scale,.cr-observer,.cr-legend{pointer-events:none;text-shadow:0 1px 3px #040b18}
 .cr-signature,.cr-scale{top:clamp(20px,5.5dvh,70px);height:2em}
-.cr-signature{left:var(--space);gap:1.35em;font:600 1.06em var(--title);letter-spacing:.18em}
+.cr-signature{left:var(--space);gap:1.35em;font:600 1.06em var(--station-title,var(--title));letter-spacing:normal}
 #campaignResult .cr-brand{width:5.4em;height:auto}
 .cr-signature span{padding-left:1.4em;border-left:1px solid #d1e4f552}
 .cr-scale{right:var(--space);font:.88em/1.25 var(--latin);color:#c1d0df;gap:1em;margin-top:.15em}
@@ -40,12 +40,14 @@
 #campaignResult .cr-camera button:last-child{width:auto;padding:0 .3em 0 1.05em;border-left:1px solid #a6c6f140;height:1.35em;margin-left:.42em}
 #campaignResult .cr-info{min-width:0;min-height:0;display:flex;flex-direction:column;padding:clamp(20px,5.5dvh,70px) var(--space) clamp(16px,4.5dvh,55px);border-left:1px solid #b4c4d626;background:radial-gradient(110% 60% at 8% -15%,#53647b41,transparent),linear-gradient(162deg,#152134,#0b1524 61%,#0c1422)}
 .cr-top{flex:none;height:2em;gap:1.5em;color:var(--secondary)}
-.cr-heading{font:600 1.07em var(--title);letter-spacing:.19em;margin-right:auto;gap:1.2em;color:#d9e0ed}
+.cr-heading{font:600 1.07em var(--station-title,var(--title));letter-spacing:normal;margin-right:auto;gap:1.2em;color:#d9e0ed}
+/* Keep the extended strokes off player-supplied names, small headers and figures. */
+#campaignResult :is(.cr-signature span,.cr-heading){font-feature-settings:var(--station-heading-features,"ss01" 1)}
 .cr-heading::before{content:"";width:.38em;height:.38em;transform:rotate(45deg);border:1px solid var(--gold);background:radial-gradient(#ffe6b2 25%,transparent 35%);box-shadow:0 0 9px #f7cb8859}
 .cr-time{font:.86em var(--latin);letter-spacing:.035em;white-space:nowrap}
 #campaignResult .cr-top button{width:2.2em;height:2.2em;margin-right:-.52em}
 .cr-title{justify-content:space-between;gap:.5em 1em;flex-wrap:wrap;flex:none;margin:clamp(12px,4dvh,58px) 0 clamp(16px,3.4dvh,60px)}
-#campaignResult .cr-title h2{outline:none;font:600 clamp(24px,2.1vw,44px)/1.4 var(--title);letter-spacing:.05em;overflow-wrap:anywhere;color:#fafaff;max-height:2.8em;overflow-y:auto;scrollbar-width:thin}
+#campaignResult .cr-title h2{outline:none;font:600 clamp(24px,2.1vw,44px)/1.4 var(--station-title,var(--title));letter-spacing:normal;overflow-wrap:anywhere;color:#fafaff;max-height:2.8em;overflow-y:auto;scrollbar-width:thin}
 .cr-verdict{font-size:.92em;line-height:1.25;gap:.85em;white-space:nowrap;color:var(--secondary)}
 .cr-r{font:1.12em var(--latin);padding-right:.85em;border-right:1px solid var(--rule)}
 .cr-defeat,.cr-task.failed,.cr-task.failed .cr-state,.cr-lost{color:var(--loss)}
@@ -56,7 +58,7 @@
 .cr-readout{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
 .cr-missions{flex:none;padding-bottom:1.65em}
 .cr-head{justify-content:space-between;margin:clamp(15px,3dvh,48px) 0 .74em;min-height:2em}
-#campaignResult .cr-head h3{font:600 1.05em var(--title);letter-spacing:.13em;color:#e3e9f2}
+#campaignResult .cr-head h3{font:600 1.05em var(--station-title,var(--title));letter-spacing:normal;color:#e3e9f2}
 .cr-stars{gap:.31em;color:var(--gold)}
 #campaignResult .cr-stars svg{width:1.15em;height:1.15em}
 .cr-stars svg[fill=none]{color:#8793a6}
@@ -78,6 +80,7 @@
 .cr-totals{display:flex;align-items:center;justify-content:space-between}
 .cr-cell{color:var(--secondary);display:grid;justify-items:center;gap:.38em}
 .cr-cell>span{gap:.48em;font-size:.88em}
+#campaignResult .cr-cell>span:first-child{font-family:var(--station-title,var(--title));font-weight:600;letter-spacing:normal}
 #campaignResult .cr-cell svg{width:1.08em;height:1.08em;stroke-width:1.35}
 .cr-cell .cr-pair{font:1.24em var(--latin);color:#e9eff6;gap:.1em}
 .cr-pair b{font-weight:400}

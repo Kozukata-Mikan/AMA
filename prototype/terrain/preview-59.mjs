@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.10-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.15-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -15,15 +15,40 @@ if(resultFile){
  if(save.format!=='ama-simulation-save'||!save.restorable||!save.simulation?.simulationEndRuntime?.endedAt)
    throw Error('終了済みの推演の完全セーブを指定してください。');
 }
-const style=p=>str(p).replace(/@import url\("(.+?)(?:\?.*?)?"\);/g,(_,file)=>style(resolve(dirname(p),file)));
+const style=p=>str(p)
+ .replace(/url\("\.\/([a-z]+\.woff)(?:\?v=\d+)?"\)/g,(_,file)=> 'url("data:font/woff;base64,'+read(resolve(dirname(p),file)).toString('base64')+'")')
+ .replace(/@import url\("(.+?)(?:\?.*?)?"\);/g,(_,file)=>style(resolve(dirname(p),file)));
 const literal=v=>JSON.stringify(v).replace(/</g,'\\u003c');
 const common={absWorkingDir:process.cwd(),bundle:true,minify:true,format:'esm',write:false,legalComments:'inline'};
 const worker=(await build({...common,format:'iife',define:{'import.meta.url':'"about:blank"'},entryPoints:['tactical-map/background-worker.js']})).outputFiles[0].text;
+const orbitWorker=(await build({...common,format:'iife',entryPoints:['tactical-map/orbit-worker.js']})).outputFiles[0].text;
+// Only the standalone reviewer opens directly into an existing command.
+// The sample prepares the deck via actual in-game actions. It never fires weapons.
+function reviewCommands(key,view,project,updateView){
+ const title={attack:'攻撃',air:'航空',support:'支援'}[key];
+ const control=[...document.querySelectorAll('.cd-rail button')].find(b=>b.textContent===title);
+ if(!control)return;
+ const center=project(0,15);
+ view.scale=key==='attack'?(innerWidth>1050?3.85:3.1):2.8;
+ view.x=(key==='attack' && innerWidth>=980?610:500)-center.x*view.scale;
+ view.y=325-center.y*view.scale;
+ updateView();
+ control.click();
+ if(key!=='attack')return;
+ const target=document.querySelector('select[aria-label="編隊攻撃の目標"]');
+ if(!target)return;
+ for(let parent=target.parentNode;parent;parent=parent.parentNode)if(parent.tagName==='DETAILS')parent.open=true;
+ if([...target.options].some(o=>o.value==='夕鶴'))target.value='夕鶴';
+ target.dispatchEvent(new Event('change',{bubbles:true}));
+ document.querySelector('aside.tool-sidebar').scrollTop=0;
+ if(innerWidth<980)document.querySelector('.cd-close')?.click();
+}
 const local={name:'preview-url',setup(b){
  b.onLoad({filter:/\.js$/},({path})=>{
    let code=str(path)
      .replaceAll('ama-local-saves','ama-590-trial-saves').replaceAll('ama-scene-library','ama-590-trial-library')
      .replace(/new URL\(\s*["'](.+?\.css)(?:\?.*?)?["'],\s*import.meta.url\s*\)/g,(_,file)=>'new URL('+literal('data:text/css;charset=utf-8,'+encodeURIComponent(style(resolve(dirname(path),file))))+')')
+     .replace("new URL('./orbit-worker.js?v=5913',import.meta.url),{type:'module'}","window.amaOrbitWorker")
      .replace("new URL('./background-worker.js?v=460',import.meta.url),{type:'module'}","window.amaWorker")
      .replace("new URL('../data/terrain-land.b64',import.meta.url)","window.amaLand");
    // Only replace confirmations inside the async phase handlers. Other controls
@@ -35,7 +60,7 @@ const local={name:'preview-url',setup(b){
    if(path.endsWith('/simulation-attack-ui.js')){
      code=code.replaceAll('!window.confirm(', '!await window.amaConfirm(');
      code="import {trialShot} from '../prototype/terrain/trial-combat.js';\n"+
-       code.replace('const replay = mountBattleReplay(store);','$&\n  if(window.exerciseId && window.exerciseId===window.trialId)trialShot(store,replay);');
+       code.replace('const replay = mountBattleReplay(store);','$&\n  if(!window.amaReviewPane && window.exerciseId && window.exerciseId===window.trialId)trialShot(store,replay);');
    }
    code=code.replace(/\b(?:globalThis\.)?localStorage\b/g,'window.amaPrefs');
    if(path.endsWith('/save-database.js')){
@@ -58,14 +83,33 @@ const local={name:'preview-url',setup(b){
    if(path.endsWith('/command-deck.js'))code=code.replace("header.prepend(el('b','AMA','cd-brand'));", "header.prepend(Object.assign(button('AMA',()=>window.amaExit(),'cd-brand'),{title:'演習を閉じる'}));");
    if(path.endsWith('/operations-home.js')){
      code=code.slice(0,code.indexOf('// Share one editor instance'))+`
+       window.amaEditorFilm=enterFromHome;
        choice(document.querySelector('[data-view="tactical-map"]'),()=>window.amaEditor(false));
        document.querySelector('[data-view="catalog"]').onclick=()=>window.amaEditor(true);
      `;
    }
-   if(path.endsWith('/editor.js'))code=code.replace(/const url = new URL\("\.\/simulation.html", import.meta.url\);[^]+?location.assign\(url.href\);/,'window.amaStart(id);');
    if(path.endsWith('/simulation-main.js'))code=code.replace('new URL(location.href).searchParams.get("id")','window.trialId').replace('location.href = new URL("./index.html", import.meta.url).href;','window.amaExit();');
+   if(path.endsWith('/simulation-main.js'))code="import {aviationRunways as reviewLanes} from './aviation-operations.js?v=visual-support-bridge-1';\n"+code.replace('registerPageDisposer(mountSaveIndicator(store));',`
+   if(window.amaReviewPane==='attack'){
+    await store.beginMovement();
+    await store.resolveMovement();
+   }else if(window.amaReviewPane==='air'){
+    const units=store.getSceneSnapshot().instances;
+    const planes=units.filter(u=>u.branch==='air');
+    const host=units.find(u=>u.instanceId==='天城');
+    const stage=(name,operation,extra)=>store.dispatchAviation({
+     hostId:host.instanceId,operation,...extra,
+     aircraftIds:planes.filter(u=>u.snapshot.name===name).map(u=>u.instanceId)
+    });
+    await stage('飛燕隊','stage',{zone:'preparation'});
+    await stage('飛燕隊','prepare',{loadoutId:'strike'});
+    await stage('飛燕隊','stage',{zone:'runway',runwayId:reviewLanes(host)[0].id});
+    await stage('雷撃隊','stage',{zone:'preparation'});
+   }
+   $&`).replace('if (arrival &&',`if (window.amaReviewPane) (${reviewCommands})(window.amaReviewPane,view,project,updateView);
+   else if (arrival &&`);
    if(result && path.endsWith('/simulation-main.js'))
-     code=code.replace('await showCampaignIntro(', 'if(!store.getSimulationStatus().ended)await showCampaignIntro(');
+     code=code.replace('const introduction=showCampaignIntro(', 'const introduction=store.getSimulationStatus().ended?Promise.resolve():showCampaignIntro(');
    if(result && path.endsWith('/trial-59.js'))code+=`
      import {importSimulationSave} from '../../tactical-map/simulation-store.js?v=595';
      const embedded=document.getElementById('resultFixture');
@@ -73,7 +117,6 @@ const local={name:'preview-url',setup(b){
      catch(error){window.amaExit();document.getElementById('menuIssue').textContent=error.message}
      finally{embedded.remove()}
    `;
-   if(path.endsWith('/simulation-save-ui.js'))code=code.replace('resume.href=simulationURL(e.id);', "resume.href='#';resume.onclick=ev=>{ev.preventDefault();if(!store?.isSaving())window.amaStart(e.id)};").replace('location.assign(simulationURL(id))','window.amaStart(id)');
    return {contents:code,loader:'js'}
  });
 }};
@@ -97,7 +140,8 @@ function previewStorage(temporary) {
    get length(){return memory.size},key:i=>Array.from(memory.keys())[i]
  };
 }
-function previewHost(editorHTML,battle,worker,land) {
+function previewHost(editorHTML,battle,worker,land,orbitWorker) {
+ window.amaOrbitWorker=URL.createObjectURL(new Blob([orbitWorker],{type:'text/javascript'}));
  const editor=document.getElementById('map-frame'),trial=document.getElementById('trial');
  const demo=!!document.getElementById('resultFixture');
  if(demo)trial.hidden=false;
@@ -135,22 +179,27 @@ function previewHost(editorHTML,battle,worker,land) {
    }
  })();
  const frameKeys=new Map();
- let editorPort,openCatalog=false;
+ let editorPort,openCatalog=false,compareType=false;
  function open(frame,html){
    const key=crypto.getRandomValues(new Uint32Array(4)).join('.');
    frameKeys.set(frame,key);
    frame.srcdoc=html.replace('AMAPREVIEW_FRAME_KEY',key);
    frame.hidden=false;
  }
- window.amaEditor=showCatalog=>{
+ window.amaEditor=(showCatalog,type=false)=>{
+   compareType=type;
    openCatalog=showCatalog;
+   if(!showCatalog&&!type)window.amaEditorFilm?.();
    document.querySelector('.ama-home').hidden=true;
    editor.hidden=false;
    if(!editor.srcdoc)open(editor,editorHTML);
-   else if(showCatalog)editorPort?.postMessage({catalog:true});
+   else editorPort?.postMessage({catalog:showCatalog,compareType});
  };
- window.amaStart=id=>{
-   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+ let reviewPane='',arrivalKind='';
+ window.amaStart=(id,pane='',entry='arrival')=>{
+   arrivalKind=pane||demo?'':entry;
+   reviewPane=pane;
+   document.querySelectorAll('dialog[open]:not(#orbitTransit)').forEach(d=>d.close());
    window.trialId=id;
    open(trial,battle);
    if(demo)trial.focus({preventScroll:true});
@@ -164,14 +213,19 @@ function previewHost(editorHTML,battle,worker,land) {
    const port=event.ports[0];
    if(frame===editor)editorPort=port;
    port.onmessage=async({data})=>{
-     if(data.exit){
+     if(data.orbit){
+       window.amaMapOrbit(editor.contentWindow,data.orbit);
+     }else if(data.sample&&frame===editor){
+       window.amaMapOrbit(editor.contentWindow,'begin');
+       await window.amaOrbitExercise();
+     }else if(data.exit){
        if(frame===trial)window.amaExit();
        else{editor.hidden=true;document.querySelector('.ama-home').hidden=false}
-     }else if(data.start)window.amaStart(data.start);
+     }else if(data.start)window.amaStart(data.start,'',data.entry);
      else if(data.seq&&window.amaSession)port.postMessage({seq:data.seq,value:await request(data)});
    };
    port.postMessage({ready:true,embedded:window.parent!==window,temporary:!!window.amaSession,worker,land,
-     horizon:frame===trial?window.amaHorizon:null,
+     arrivalKind,compareType:frame===editor&&compareType,reviewPane:frame===trial?reviewPane:'',horizon:frame===trial?window.amaHorizon:null,
      entryMotion:document.getElementById('entryMotion').value,trialId:window.trialId,exerciseId:window.exerciseId,editor:frame===editor,catalog:frame===editor&&openCatalog});
  });
 }
@@ -179,6 +233,44 @@ function previewFrame(key){
  const {port1:port,port2}=new MessageChannel();
  const pending=new Map();
  let next=0;
+ // The comparison changes the font family in the actual editor, keeping
+ // point size, text, layout and counter state fixed. This never ships in-game.
+ function typeReview(active){
+   const root=document.documentElement;
+   const id='typeReview';
+   if(!active){
+     document.getElementById(id)?.remove();
+     root.style.removeProperty('--station-title');
+     return;
+   }
+   const show=()=>{
+     const open=document.querySelector('.wb-tools button:nth-child(2)');
+     const toolbar=document.querySelector('.topbar small');
+     if(!open||!toolbar||!document.querySelector('.assembly-right'))return false;
+     if(document.querySelector('.assembly-right').hidden)open.click();
+     if(document.getElementById(id))return true;
+     const toggle=document.createElement('button');
+     toggle.id=id;toggle.type='button';
+     toggle.style.cssText='margin:0 0 0 10px;background:none;padding:1px 3px;font:500 13px/1.4 sans-serif;color:#f1cea0;border:0;border-bottom:1px solid #f1cea06d;border-radius:0;white-space:nowrap';
+     const faces=[['A　水線','AMA Suisen'],['B　斜光','AMA Shako'],['旧　薄明',null]];
+     let current=0;
+     const change=i=>{
+       current=i;
+       const [name,font]=faces[i];
+       root.style.setProperty('--station-title',font?('"'+font+'",var(--station-serif)'):'var(--station-serif)');
+       toggle.textContent=name+' ▸';
+       toggle.title='次の見出し　'+faces[(i+1)%faces.length][0];
+       toggle.setAttribute('aria-label',name+'　'+toggle.title);
+     };
+     change(0);
+     toggle.onclick=()=>change((current+1)%faces.length);
+     toolbar.append(toggle);
+     return true;
+   };
+   if(show())return;
+   const watch=new MutationObserver(()=>{if(show())watch.disconnect()});
+   watch.observe(document.body,{childList:true,subtree:true});
+ }
  function openCatalog(){
    const launch=document.querySelector('.catalog-launch');
    if(launch)return launch.click();
@@ -195,7 +287,9 @@ function previewFrame(key){
        if(data.temporary)window.amaSession=request=>new Promise(done=>{
          const seq=++next;pending.set(seq,done);port.postMessage({...request,seq});
        });
-       window.amaHorizon=data.horizon;window.amaEntryMotion=data.entryMotion;window.trialId=data.trialId;window.exerciseId=data.exerciseId;
+       window.amaArrivalKind=data.arrivalKind;
+       window.amaOrbitEvent=orbit=>port.postMessage({orbit});
+       window.amaReviewPane=data.reviewPane;window.amaHorizon=data.horizon;window.amaEntryMotion=data.entryMotion;window.trialId=data.trialId;window.exerciseId=data.exerciseId;
        window.amaConfirm=message=>{
          if(!data.embedded)return window.confirm(message);
          return new Promise(done=>{
@@ -210,11 +304,25 @@ function previewFrame(key){
            document.body.append(box);box.showModal();
          });
        };
-       window.amaStart=id=>port.postMessage({start:id});
+       window.amaStart=(id,pane,entry)=>port.postMessage({start:id,entry});
        window.amaExit=()=>port.postMessage({exit:true});
        window.amaWorker=URL.createObjectURL(new Blob([data.worker],{type:'text/javascript'}));
        window.amaLand=URL.createObjectURL(new Blob([data.land]));
        if(data.editor){
+         // A dedicated, isolated fixture so that reviewing the transfer
+         // never depends on the player's map having deployable units.
+         const addExercise=()=>{
+           const region=document.getElementById('tool-pane-custom-simulation');
+           if(!region)return false;
+           const button=document.createElement('button');button.type='button';
+           button.id='orbitExercise';button.textContent='海峡演習で演出を確認';
+           button.onclick=()=>port.postMessage({sample:true});
+           region.append(button);return true;
+         };
+         if(!addExercise()){
+           const observer=new MutationObserver(()=>{if(addExercise())observer.disconnect()});
+           observer.observe(document.body,{childList:true,subtree:true});
+         }
          const logo=document.querySelector('.topbar small');
          if(logo){
            const link=document.createElement('a');
@@ -227,13 +335,15 @@ function previewFrame(key){
        resolve();
      }else if(data.seq){pending.get(data.seq)?.(data.value);pending.delete(data.seq)}
      if(data.catalog)openCatalog();
+     if(data.compareType!==undefined)typeReview(data.compareType);
    };
    parent.postMessage({key},'*',[port2]);
  });
 }
 async function page(html,entry){
  const bundle=(await build({...common,entryPoints:[entry],plugins:[local]})).outputFiles[0].text;
- const bootstrap=entry.startsWith('tactical-map/')?`<script>${previewStorage};(${previewFrame})("AMAPREVIEW_FRAME_KEY")</script>`:'';
+ const comparison=entry==='tactical-map/main.js'?'<style>@font-face{font-family:"AMA Shako";font-weight:500 800;src:url("data:font/woff;base64,'+read('tactical-map/shako.woff').toString('base64')+'") format("woff")}</style>':'';
+ const bootstrap=entry.startsWith('tactical-map/')?`${comparison}<script>${previewStorage};(${previewFrame})("AMAPREVIEW_FRAME_KEY")</script>`:'';
  return str(html).replace('</body>',()=>bootstrap+'</body>').replace(/<link rel="stylesheet" href="([^"?]+)(?:\?.*?)?"\s*\/?>/g,(_,file)=>'<style>'+style(resolve(dirname(html),file))+'</style>')
   .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">await window.amaReady;'+bundle.replace(/<\/script/gi,'<\\/script')+'</script>');
 }
@@ -241,17 +351,28 @@ const editor=await page('tactical-map/index.html','tactical-map/main.js');
 const battle=await page('tactical-map/simulation.html','tactical-map/simulation-main.js');
 const menu=await page('index.html','js/operations-home.js');
 const sample=(await build({...common,plugins:[local],entryPoints:['prototype/terrain/trial-59.js']})).outputFiles[0].text;
+const review=`
+ <style>
+ #reviewLinks{position:absolute;top:4%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:clamp(12px,1.9vw,30px);padding:7px 15px;background:#07132387;border-block:1px solid #b4deff2a;color:#dbe9f6;white-space:nowrap;font-size:clamp(14px,1.12vw,18px)}
+ #reviewLinks small{font:13px var(--print);color:#e3c593}
+ #reviewLinks button{letter-spacing:normal;font-weight:600;padding:4px 1px;border-bottom:1px solid #96b8d363}
+ #reviewLinks button:is(:hover,:focus-visible){color:#f6d39b;border-color:currentColor}
+ #reviewLinks[inert]{opacity:.6}
+ @media(max-width:1050px){#reviewLinks{left:4vw;transform:none;top:2%}}
+ @media(max-width:900px){#reviewLinks small,.ama-home .latitude{display:none}#reviewLinks{left:0;right:0;justify-content:space-evenly;top:0;gap:4px;flex-wrap:wrap;padding:4px 0;font-size:clamp(12px,3.5vw,15px)}}
+ </style>
+ <nav id="reviewLinks" aria-label="表示演習"><small>画面プレビュー</small><button data-review="type">書体比較</button><button data-review="orbit">地球演出</button><button data-review="editor">作戦編集</button><button data-review="attack">攻撃計画</button><button data-review="air">航空管制盤</button><button data-review="support">支援管制盤</button></nav>`;
 const bridge=`
  <iframe id="trial" title="推演モード" hidden style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999"></iframe>
  ${result?'<script id="resultFixture" type="application/json">'+result.replaceAll('<','\\u003c')+'</script>':''}
  <script>
  ${previewStorage}
- (${previewHost})(${literal(editor)},${literal(battle)},${literal(worker)},${literal(str('data/terrain-land.b64'))});
+ (${previewHost})(${literal(editor)},${literal(battle)},${literal(worker)},${literal(str('data/terrain-land.b64'))},${literal(orbitWorker)});
  </script>
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.10-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.15-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
- .replace('</footer>','</footer><small id="previewNote" data-word="preview"></small>')
+ .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

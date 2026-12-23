@@ -274,19 +274,6 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
       ln(x,y,x-sign*13,y,color,1.2,.74);
      }
     }
-    if(actor){
-     const from=target(actor),dest=pt.node;
-     if(!hidden(from)&&from.chartUnit?.observationOwn&&from!==dest){
-      const m=from.getScreenCTM();const dx=dest.chartUnit.x-from.chartUnit.x,dy=dest.chartUnit.y-from.chartUnit.y;
-      if(m&&Number.isFinite(dx+dy)){
-       g.save();g.setTransform(dpr,0,0,dpr,0,0);g.setLineDash([7,6]);
-       ln(m.e,m.f,pt.x,pt.y,gold,1.35,.89);g.setLineDash([]);
-       const text=fmt(Math.atan2(dx,-dy)/rad)+'   /   '+Math.hypot(dx,dy).toFixed(1)+' 格';
-       g.shadowBlur=4;g.shadowColor='#02060a';
-       num(text,(m.e+pt.x)*.5,(m.f+pt.y)*.5-18,15,gold,'center',.98);g.restore()
-      }
-     }
-    }
   }
  }
  function draw(now){

@@ -1,13 +1,15 @@
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5913';
+import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5913';
 import {cancelTuning,receive,tune} from './menu-signal.js?v=598';
-import {startReception} from './polar-title.js?v=597';
-import {notices,terrainCredits,licenseText} from './operations-notices.js';
+import {startReception} from './polar-title.js?v=5913';
+import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5914';
 
 const get=id=>document.getElementById(id);
 const primary=get('primary'), edit=get('editMenu'), issue=get('menuIssue'), prev=get('homeModules');
 const language=get('language');
 const strings={
   ja:{
-    arrival:'推演開始時の演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
+    arrival:'入場演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
     main:'メインメニュー',editor:'編集モード',story:'ストーリーモード',later:'準備中',settings:'設定',credits:'著作権表記',exit:'ゲームを終了',
     play:'作戦を再開',files:'記録を開く',edit:'作戦を編集',manual:'ルールブック',back:'戻る',catalog:'図鑑',window:'別窓で編集　↗',
     language:'メニュー言語',scope:'タイトル画面と編集メニューの言語を変更します。作戦エディター、推演、図鑑、ルールブックは日本語です。',
@@ -18,7 +20,7 @@ const strings={
     error:'画面を開けませんでした。',trial:'海峡演習を開始',temporary:'体験版　／　一時保存のみ。閉じると消去されます。',preview:'体験版　／　セーブは正式版と別管理'
   },
   zh:{
-    arrival:'推演入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
+    arrival:'入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
     main:'主菜单',editor:'编辑模式',story:'故事模式',later:'暂未开放',settings:'设置',credits:'版权声明',exit:'退出游戏',
     play:'作战再开',files:'打开记录',edit:'编辑作战',manual:'规则书',back:'返回',catalog:'图鉴',window:'新窗口编辑　↗',
     language:'菜单语言',scope:'切换主页面和编辑菜单的语言。作战编辑器、推演、图鉴和规则书仍使用日语。',
@@ -149,13 +151,13 @@ function launch(id,load){
   });
 }
 launch('continue',async()=>{
-  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=597');
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5913');
   return async active=>{
     if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
   };
 });
 launch('resume',async()=>{
-  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=597');
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5913');
   const host=document.createElement('div');prev.append(host);
   mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
 });
@@ -165,6 +167,13 @@ launch('manual',async()=>{
 });
 document.querySelector('.foot-links').addEventListener('click',()=>{cancelTuning();epoch++;issue.textContent=''});
 startReception(document.querySelector('.ama-home'));
+// Only the current application frame may drive the outer loading screen.
+// The outer frame survives navigation, so the orbital camera never restarts.
+window.amaMapOrbit=(source,action)=>{
+ if(source!==get('map-frame').contentWindow)return false;
+ hostOrbit(action);return true;
+};
+function enterFromHome(){showArrival(entryMotion(),'作戦編集')}
 // Share one editor instance and its in-memory edits across menu visits.
 const home=document.querySelector('.ama-home'),editor=document.querySelector('#map-frame');
 let pendingCatalog=false,watcher;
@@ -179,6 +188,7 @@ function tryCatalog(){
 }
 function enterEditor(showCatalog){
   pendingCatalog=showCatalog;
+  if(!showCatalog)enterFromHome();
   home.hidden=true;editor.hidden=false;
   if(!editor.src) editor.src='./tactical-map/';
   else tryCatalog();
@@ -188,6 +198,7 @@ document.querySelector('[data-view="catalog"]').onclick=()=>enterEditor(true);
 editor.addEventListener('load',()=>{
   const doc=editor.contentDocument;
   if(!doc?.querySelector('#editor'))return;
+  hostOrbit('cancel');
   const logo=doc.querySelector('.topbar small');
   if(logo){
     const link=doc.createElement('a');

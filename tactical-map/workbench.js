@@ -65,7 +65,9 @@ export function mountWorkbench(store,catalog,board,api){
  function locate(u){select(u.instanceId);if(u.x!=null)focus([u]);else panel('units')}
  function review(){
   const scene=get(),issues=inspectScene(scene,catalog,spatial),blocks=issues.filter(i=>i.block).length;
-  check.replaceChildren(btn('閉じる',()=>check.close()),el('h2','作戦確認 · '+scene.instances.length+' 部隊'),
+  const title=el('h2');
+  title.append(el('span','作戦確認','station-heading'),' · '+scene.instances.length+' 部隊');
+  check.replaceChildren(btn('閉じる',()=>check.close()),title,
    el('p','要修正 '+blocks+' 件　注意 '+(issues.length-blocks)+' 件'));
   for(const {u,message,block} of issues){
    const b=btn((block?'要修正':'注意')+' · '+u.name+'　'+message,()=>{check.close();locate(u)});

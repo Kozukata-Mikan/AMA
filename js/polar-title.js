@@ -1,28 +1,11 @@
+import {polarField, polarGlow, polarLight} from './polar-field.js';
+
 // Draw once in short slices. The title never accesses the current battle or save data.
 export async function drawHorizon(c, openSea=false, signal) {
   const W = 1600, H = 900, sea = 442;
-  let seed = 93;
   const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
-  function rand() {
-    seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
-    return seed / 4294967296;
-  }
-  const pow = Math.pow, sin = Math.sin, cos = Math.cos, pi = Math.PI, min = Math.min, max = Math.max, abs = Math.abs, cl = (t) => min(1, max(t, 0)), lerp = (a, b, f) => a + (b - a) * f, sm = (t) => t * t * (3 - 2 * t);
-  const arr = Float32Array.from({ length: 65536 }, rand);
-  function noise(x, y) {
-    let a = Math.floor(x), b = Math.floor(y), k = a + 256 * b, u = sm(x - a), v = sm(y - b);
-    return lerp(lerp(arr[k & 65535], arr[k + 1 & 65535], u), lerp(arr[k + 256 & 65535], arr[k + 257 & 65535], u), v);
-  }
-  function fbm(x, y, n = 6) {
-    let z = 0, f = 0.52;
-    for (let i = 0; i < n; i++) {
-      z += f * noise(x, y);
-      x = x * 2.04 + 3.4;
-      y = y * 2.07 - 9.1;
-      f *= 0.515;
-    }
-    return z;
-  }
+  const pow = Math.pow, pi = Math.PI, min = Math.min, max = Math.max, abs = Math.abs, cl = (t) => min(1, max(t, 0)), lerp = (a, b, f) => a + (b - a) * f;
+  const {rand, noise, fbm, cloud, reseed} = polarField();
   function grad(x, y, a, b, col) {
     let g = c.createLinearGradient(x, y, a, b);
     for (let [f, v] of col) g.addColorStop(f, v);
@@ -65,25 +48,16 @@ export async function drawHorizon(c, openSea=false, signal) {
       c.fill();
     }
   }
-  function glow(x, y, r, col, stretch = 1) {
-    c.save();
-    c.translate(x, y);
-    c.scale(1, stretch);
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, col);
-    g.addColorStop(1, col.slice(0, 7) + "00");
-    box(-r, -r, 2 * r, 2 * r, g);
-    c.restore();
-  }
-  const skyGlow = [255, 239, 240];
+  const glow = (x,y,r,col,stretch) => polarGlow(c,x,y,r,col,stretch);
+  const skyGlow = polarLight.sun;
   async function sky() {
-    let img = c.createImageData(W, sea + 2), pix = img.data, [sx, sy] = [1025, 305], t = [34, 38, 64], b = [227, 224, 239], g = skyGlow;
+    let img = c.createImageData(W, sea + 2), pix = img.data, [sx, sy] = [1025, 305], t = polarLight.zenith, b = polarLight.haze, g = skyGlow;
     for (let y = 0; y <= sea + 1; y++) {
       if (y % 24 === 0) {await pause();signal?.throwIfAborted()}
       let f = y / sea, h = cl(f), q = pow(h, 1.45);
       for (let x = 0; x < W; x++) {
-        let a = x - sx, v = y - sy, T = (x + y * 0.37) * 2e-3 + 22, V = y * 5e-3 + 34, J = fbm(T, V, 4), d = fbm(T * 1.03 + J * 1.7, V * 1.8 + J * 0.9, 7), fibre = fbm(T * 2 + 8, V * 8.2 + J * 3, 6);
-        let shade = (d - 0.48) * 0.72 + (J - 0.5) * 0.58 + (fibre - 0.5) * 0.38, br = cl(q + shade * (1.18 - 0.65 * q)), halo = Math.exp(-a * a / 248e3 - v * v / 78e3), haze = pow(h, 6), nn = rand() * 5 - 2.5;
+        let a = x - sx, v = y - sy, T = (x + y * 0.37) * 2e-3 + 22, V = y * 5e-3 + 34, {shade,d,fibre} = cloud(T, V);
+        let br = cl(q + shade * (1.18 - 0.65 * q)), halo = Math.exp(-a * a / 248e3 - v * v / 78e3), haze = pow(h, 6), nn = rand() * 5 - 2.5;
         let i = (y * W + x) * 4;
         for (let j = 0; j < 3; j++) {
           let z = lerp(t[j], b[j], br);
@@ -117,7 +91,7 @@ export async function drawHorizon(c, openSea=false, signal) {
     }
   }
   async function seaBase() {
-    let im = c.createImageData(W, H - sea), p = im.data, sx = 1025, end = [23, 30, 52], start = [149, 158, 182];
+    let im = c.createImageData(W, H - sea), p = im.data, sx = 1025, end = polarLight.deep, start = polarLight.water;
     for (let y = 0; y < H - sea; y++) {
       if (y % 24 === 0) {await pause();signal?.throwIfAborted()}
       let h = y / (H - sea), hp = pow(h, 0.48), sY = Math.log(y + 14) * 54;
@@ -156,7 +130,7 @@ export async function drawHorizon(c, openSea=false, signal) {
     }
     c.putImageData(img, 0, 0);
   }
-  seed = 71;
+  reseed(71);
   await sky();
   coast(6, 3e-3, 200, 438, "#596d8170", "#faf8e914");
   coast(15, 56e-4, 115, 451, "#435769aa", "#f7f8ff16");

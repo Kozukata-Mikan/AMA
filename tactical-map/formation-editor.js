@@ -38,7 +38,10 @@ export function mountFormationEditor(store, parent) {
   dialog.className = "formation-dialog";
   dialog.setAttribute("aria-label", "編隊陣形");
   const header = element("header");
-  const title = element("h2", "編隊陣形");
+  const title = element("h2");
+  const label = element("span", "編隊陣形");
+  label.className = "station-heading";
+  title.append(label);
   const close = element("button", "閉じる");
   close.type = "button";
   header.append(title, close);
@@ -232,7 +235,7 @@ export function mountFormationEditor(store, parent) {
       compass.textContent = `基準：${formationReference(members).name} / 艦艏 ${heading.toFixed(1)}° · 上＝前方 / 右＝右舷 · 直径50マス`;
       revision = current.revision ?? current.updatedAt;
       overview.checked = group.formation?.overview ?? true;
-      title.textContent = `編隊陣形 / ${group.name}`;
+      title.replaceChildren(label, ` / ${group.name}`);
       draft = editing.positions;
       selected = members[0].instanceId;
       try {

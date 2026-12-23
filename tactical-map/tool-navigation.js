@@ -59,6 +59,10 @@ export function mountToolNavigation(store, host, mode) {
   const clear = element("button", "クリア");
   clear.type = "button";
   clear.hidden = true;
+  // A non-interactive heading keeps the selected rail category visible when
+  // scrolling. Keep the search input and all original tab controls intact.
+  const paneTitle = mode === "simulation" ? element("h2", "", "station-title") : null;
+  if (paneTitle) searchRow.append(paneTitle);
   searchRow.append(search, clear);
   const tablist = element("div", "", "tool-tabs");
   tablist.setAttribute("role", "tablist");
@@ -107,6 +111,7 @@ export function mountToolNavigation(store, host, mode) {
 
   function activate(key, openPanel = true) {
     active = key;
+    if (paneTitle) paneTitle.textContent = tabs.get(key).textContent;
     search.value = "";
     clear.hidden = true;
     result.hidden = true;
@@ -154,6 +159,7 @@ export function mountToolNavigation(store, host, mode) {
       return;
     }
     const terms = termsFor(term);
+    if (paneTitle) paneTitle.textContent = "検索";
     clear.hidden = false;
     result.hidden = false;
     host.classList.add("tool-searching");

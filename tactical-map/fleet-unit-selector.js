@@ -14,7 +14,7 @@ export function fleetSelectionModel(scene, units) {
 }
 
 /** A fleet filter plus an existing single-unit control. No hidden battlefield reads. */
-export function createFleetUnitSelector(actor, {label, encodeUnit = id => id,
+export function createFleetUnitSelector(actor, {label, placeholder = 'ユニットを選択してください', encodeUnit = id => id,
   encodeGroup = id => JSON.stringify({kind:'group',id}), wholeGroups = false} = {}) {
   const fleet = document.createElement('select');
   const field = document.createElement('label');
@@ -26,7 +26,7 @@ export function createFleetUnitSelector(actor, {label, encodeUnit = id => id,
     const group = model.groups.find(item => item.group.id === fleet.value);
     available = group?.units ?? model.loose;
     actor.replaceChildren(new Option(group && wholeGroups && group.whole
-      ? '編隊全体を操作（個別選択可）' : 'ユニットを選択してください',
+      ? '編隊全体を操作（個別選択可）' : placeholder,
       group && wholeGroups && group.whole ? encodeGroup(group.group.id) : ''));
     for (const unit of available)
       actor.append(new Option(getFlagshipDisplayName(unit), encodeUnit(unit.instanceId)));
