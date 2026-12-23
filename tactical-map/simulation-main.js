@@ -1,3 +1,4 @@
+import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
 import {wheelCamera} from './chart-gesture.js';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
@@ -5,7 +6,7 @@ import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5916';
 import {mountLensPanels} from './lens-panels.js?v=5916';
 import {mountGlass} from './glass-map.js?v=5920';
-import {consumeArrival,showArrival} from './arrival.js?v=5920';
+import {consumeArrival,showArrival} from './arrival.js?v=5921';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5920';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
@@ -13,9 +14,9 @@ import {showResult} from './campaign-result.js';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5920';
+import {mountTacticalView} from './tactical-view.js?v=5921';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5920";
+import {mountLens} from "./map-lens.js?v=5921";
 import {mountCards} from './unit-cards.js?v=5920';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5911';
@@ -29,7 +30,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5920';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5921';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=5918';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -71,7 +72,7 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=5918";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5920";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5921";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
 import { drawSupportOverlay } from "./support-map-display.js?v=350";
@@ -79,7 +80,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5920";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5921";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -97,7 +98,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5920";
+} from "./simulation-store.js?v=5921";
 
 import {
   gridPosition,
@@ -304,7 +305,9 @@ function pointsText(points) {
 }
 
 function unitHeight(unit, terrain) {
-  const sample = sampleTerrain(terrain, unit.x, unit.y);
+  return heightAt(unit,sampleTerrain(terrain,unit.x,unit.y));
+}
+function heightAt(unit,sample) {
 
   if (unit.branch === "air") {
     return unit.altitude ?? 80;
@@ -497,16 +500,17 @@ function getWeaponProfileDetailLines(unit) {
 
 
 // Index only the current observer's projected markers. Rebuild with the SVG.
+let previousCounters = new Map();
 const displayedMarkers = new Map();
 const activeMarkers = new Set();
 
-function selectUnit(id) {
+function selectUnit(id,coverage=null) {
   selectedId = id;
   unitCards?.select(id);
   const scene = getRenderScene();
   const unit = scene.instances.find(u => u.instanceId === id);
   const group = scene.groups.find(g => g.id === unit?.groupId);
-  coverageSelection = group?.kind === 'cluster' ? {kind:'group',id:group.id} : {kind:'unit',id};
+  coverageSelection = coverage??(group?.kind === 'cluster' ? {kind:'group',id:group.id} : {kind:'unit',id});
   renderWeaponCoverage();
 
   for (const marker of activeMarkers) marker.classList.remove("selected");
@@ -612,13 +616,17 @@ function renderWeaponCoverage(){
  const note=document.createElement('small');note.textContent='同高度での射程・水平射界です。実射では高度差・地形・識別・弾薬を再判定します。';coverageList.append(note);
 }
 function selectCoverage(ref){
- if(!ref?.id)return;const unit=ref.kind==='unit'?getRenderScene().instances.find(u=>u.instanceId===ref.id):getRenderScene().instances.find(u=>u.groupId===ref.id);if(unit)selectUnit(unit.instanceId);coverageSelection=ref;renderWeaponCoverage();
+  if(!ref?.id)return;
+  const unit=getRenderScene().instances.find(u=>ref.kind==='unit'?u.instanceId===ref.id:u.groupId===ref.id);
+  if(unit)return selectUnit(unit.instanceId,ref);
+  coverageSelection=ref;
+  renderWeaponCoverage();
 }
 document.addEventListener('tactical-unit-selection',event=>selectCoverage(event.detail));
 document.addEventListener('formation-select',event=>selectCoverage({kind:'group',id:event.detail}));
 let supportHighlightId = "";
 document.addEventListener("support-provider-select",event=>{supportHighlightId=event.detail;drawMap();});
-function drawMap() {
+function drawMap(refreshSelection=false) {
   zoomCamera.finish();
   if(drag?.cached)finishCachedPan();
   const scene = getRenderScene();
@@ -644,16 +652,22 @@ function drawMap() {
 
   displayedMarkers.clear();
   activeMarkers.clear();
-  unitLayer.replaceChildren();
-  drawLastContacts(unitLayer,scene.lastContacts,project);
-  drawSupportOverlay(unitLayer,scene,project,supportHighlightId);
-  drawFlightMissions(unitLayer,scene,project);
-  drawBallisticOverlay(unitLayer,scene,project);
-  drawVisualSupport(unitLayer,scene,project);
-  renderWeaponCoverage();
-  const compactIds=drawFormationViews(unitLayer,scene,project,id=>{
+  const nextCounters = new Map();
+  const backdrop = document.createDocumentFragment();
+  const pending = document.createDocumentFragment();
+  drawLastContacts(backdrop,scene.lastContacts,project);
+  drawSupportOverlay(backdrop,scene,project,supportHighlightId);
+  drawFlightMissions(backdrop,scene,project);
+  drawBallisticOverlay(backdrop,scene,project);
+  drawVisualSupport(backdrop,scene,project);
+  const compactIds=drawFormationViews(backdrop,scene,project,id=>{
     document.dispatchEvent(new CustomEvent('formation-select',{detail:id}));
   });
+
+  // Range sectors, mission paths and contacts precede the actual counters.
+  while(unitLayer.firstChild&&!unitLayer.firstChild.chartUnit)unitLayer.firstChild.remove();
+  unitLayer.insertBefore(backdrop,unitLayer.firstChild);
+  if(!refreshSelection)renderWeaponCoverage();
 
   function spatialState(unit) {
     if (unit.x == null || unit.y == null) {
@@ -669,7 +683,7 @@ function drawMap() {
       unit.y
     );
 
-    const height = unitHeight(unit, terrain);
+    const height = heightAt(unit, sample);
 
     return {
       valid: sample.inside && Number.isFinite(height),
@@ -726,21 +740,44 @@ function drawMap() {
         member => member.instanceId === selectedId
       );
 
+    const name=getFlagshipDisplayName(unit);
+    const members=unit.clusterMembers??[unit];
+    const rosterSelected=members.some(m=>roster?.selected.has(m.instanceId));
+    const own=members.filter(m=>m.observationOwn===true&&m.observationLevel==='identified');
+    const flags=[];
+    if(own.some(m=>m.equipmentState?.groups?.some(g=>g.damaged||g.destroyed)))flags.push('設備損傷');
+    if(own.some(m=>m.supportLocked||m.shipState?.rescueTaskId!=null))flags.push('任務中');
+    const statusText=flags.join(' / ');
+    const aircraftTimer=aircraftTimerDisplay(unit);
+    const transient=compactIds.has(unit.instanceId)||pulses.has(unit.instanceId)||
+      wakes.has(unit.instanceId)||tacticalCamera();
+    const appearance=counterAppearance(unit,height,name,statusText,aircraftTimer,transient,getVerticalExaggeration());
+    const old=previousCounters.get(unit.instanceId);
+    if(old&&sameFields(old.appearance,appearance)){
+      old.chartUnit=unit;
+      old.classList.toggle('selected',!!selected);
+      old.classList.toggle('roster-selected',rosterSelected);
+      if(selected)activeMarkers.add(old);
+      displayedMarkers.set(unit.instanceId,old);
+      nextCounters.set(unit.instanceId,old);
+      continue;
+    }
     const group = svgNode("g", {
-      class: `unit ${unit.observationLevel==="identified"?unit.side:"unknown"}${selected ? " selected" : ""}${(unit.clusterMembers??[unit]).some(m=>roster?.selected.has(m.instanceId))?" roster-selected":""}`,
+      class: `unit ${unit.observationLevel==="identified"?unit.side:"unknown"}${selected?" selected":""}${rosterSelected?" roster-selected":""}`,
       transform: `translate(${position.x} ${position.y})`,
       tabindex: 0,
       role: "button",
-      "aria-label": getFlagshipDisplayName(unit),
+      "aria-label": name,
       "data-instance-id": unit.instanceId
-    }, unitLayer);
-
+    }, pending);
+    group.appearance=appearance;
+    nextCounters.set(unit.instanceId,group);
     signalMark(group,pulses.get(unit.instanceId),position,project,performance.now());
     group.chartUnit=unit;group.chartHeight=height;
     displayedMarkers.set(unit.instanceId, group);
     for (const member of unit.clusterMembers ?? []) displayedMarkers.set(member.instanceId, group);
     if (selected) activeMarkers.add(group);
-    group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
+    group.rosterMembers = members.map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
     const wake=wakes.get(unit.instanceId);
     if(unit.observationOwn&&unit.observationLevel==="identified"&&wake&&performance.now()-wake.time<3600){
@@ -845,47 +882,13 @@ function drawMap() {
     }, group);
 
   label.setAttribute("class","ship-name");
-    label.textContent = getFlagshipDisplayName(unit);
+    label.textContent = name;
     const ace=(unit.clusterMembers??[unit]).find(p=>p.aircraftState?.acePilot&&p.aircraftState.status!=='destroyed'||p.acePilotMarker);if(ace){const mark=svgNode('tspan',{fill:'#ffd674','font-weight':'900',dx:8},label);mark.textContent='ACE';const title=svgNode('title',{},mark);title.textContent=ace.aircraftState?.acePilotName??ace.acePilotMarker;}
-    const aircraftTimer=aircraftTimerDisplay(unit);
     if(aircraftTimer){const timer=svgNode('tspan',{fill:aircraftTimer.color,'font-weight':'800',dx:8},label);timer.textContent=aircraftTimer.text;}
-    // 集群代理只汇总观察副本中允许显示的己方状态。
-// 不读取或推断外方装备损伤、任务种类。
-const statusMembers = unit.clusterMembers?.length
-  ? unit.clusterMembers
-  : [unit];
-
-const ownMembers = statusMembers.filter(member =>
-  member.observationOwn === true &&
-  member.observationLevel === "identified"
-);
-
-const statusFlags = [];
-
-if (ownMembers.some(member =>
-  member.equipmentState?.groups?.some(group =>
-    group.damaged || group.destroyed
-  )
-)) {
-  statusFlags.push("設備損傷");
-}
-
-if (ownMembers.some(member =>
-  member.supportLocked || member.shipState?.rescueTaskId != null
-)) {
-  statusFlags.push("任務中");
-}
-
-if (statusFlags.length) {
-  const statusLabel = svgNode("text", {
-    x: 7,
-    y: -labelHeight + 18,
-    class: "unit-status-label"
-  }, group);
-
-  statusLabel.textContent = statusFlags.join(" / ");
-}
-
+    if(statusText){
+      const statusLabel=svgNode('text',{x:7,y:-labelHeight+18,class:'unit-status-label'},group);
+      statusLabel.textContent=statusText;
+    }
 
     svgNode("circle", {
       cx: 0,
@@ -898,19 +901,21 @@ if (statusFlags.length) {
       compactFormationIcon(group, unit);
     }
 
-    group.addEventListener("click", () => {
-      selectUnit(unit.instanceId);
-    });
-
-    group.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectUnit(unit.instanceId);
-      }
-    });
+    group.addEventListener('click',pickCounter);
+    group.addEventListener('keydown',pickCounter);
   }
+  commitCounters(unitLayer,previousCounters,nextCounters);
+  previousCounters=nextCounters;
+  svg.dispatchEvent(new Event('chartunitsupdated'));
 }
 
+function pickCounter(event){
+  if(event.type==='keydown'){
+    if(event.key!=='Enter'&&event.key!==' ')return;
+    event.preventDefault();
+  }
+  selectUnit(event.currentTarget.chartUnit.instanceId);
+}
 
 // Pan the composited SVG between view-window boundaries. Clipped nodes have
 // a 180px margin in map-lens. Always rebase before that margin runs out.
@@ -1079,42 +1084,19 @@ function renderGroups(scene) {
 
   for (const group of scene.groups) {
     const card = node("details");
-    let count = 0;
-
+    let members=[];
     try {
-      count = resolveEntity(scene, {
-        kind: "group",
-        id: group.id
-      }).members.length;
+      members=resolveEntity(scene,{kind:'group',id:group.id}).members;
     } catch {
-      // 空编队显示为0。
+      // An empty group has no selectable members.
     }
-
-    card.append(node(
-      "summary",
-      `${group.name} / ` +
-      `${group.kind === "cluster" ? "集群" : "編隊"} / ${count} 個体`
-    ));
-
-    try {
-      const entity = resolveEntity(scene, {
-        kind: "group",
-        id: group.id
-      });
-
-      const names = node(
-        "p",
-        entity.members
-          .map(unit => getFlagshipDisplayName(unit))
-          .join("\n")
-      );
-
-
-      names.className = "note";
+    card.append(node('summary',
+      `${group.name} / ${group.kind==='cluster'?'集群':'編隊'} / ${members.length} 個体`));
+    if(members.length){
+      const names=node('p',members.map(getFlagshipDisplayName).join('\n'));
+      names.className='note';
       card.append(names);
-    } catch {
-      card.append(node("p", "メンバーなし"));
-    }
+    }else card.append(node('p','メンバーなし'));
 
     card.append(
       button("名称変更", async () => {
@@ -1140,70 +1122,75 @@ function renderGroups(scene) {
   }
 }
 
+let listRows,memberRows;
+const unitEntries=new Map();
 function renderUnitList() {
-  const scene = getRenderScene();
-  const branchFilter = $("branchFilter").value;
-  const sideFilter = $("sideFilter").value;
-
-  const filtered = scene.instances.filter(unit =>
-    (!branchFilter || (unit.snapshot?.special?"special":unit.branch) === branchFilter) &&
-    (!sideFilter || unit.side === sideFilter)
-  );
-
-  $("units").replaceChildren();
-
-  $("unitCount").textContent =
-    `表示 ${filtered.length} / 全 ${scene.instances.length} 個体`;
-
-  for (const branch of Object.keys(BRANCH_LABELS)) {
-    const branchMembers = filtered.filter(
-      unit => (unit.snapshot?.special?"special":unit.branch) === branch
-    );
-
-    if (!branchMembers.length) continue;
-
-    const branchSection = node("details");
-    branchSection.open = true;
-
-    branchSection.append(node(
-      "summary",
-      `${BRANCH_LABELS[branch]}（${branchMembers.length}）`
-    ));
-
-    for (const side of Object.keys(SIDE_LABELS)) {
-      const members = branchMembers.filter(
-        unit => unit.side === side
-      );
-
-      if (!members.length) continue;
-
-      const sideSection = node("details");
-      sideSection.open = true;
-
-      sideSection.append(node(
-        "summary",
-        `${SIDE_LABELS[side]}（${members.length}）`
-      ));
-
-      for (const unit of members) {
-      const entry = button(
-          unit.observationLevel !== "identified"
-            ? unit.name
-            : `${getFlagshipDisplayName(unit)} / 体型 ${unit.sizeLevel}` +
-              ` / 耐性 ${unit.currentHp}`,
-          () => selectUnit(unit.instanceId)
-        );
-
-
-        entry.className = "unit-entry";
-        sideSection.append(entry);
-      }
-
-      branchSection.append(sideSection);
-    }
-
-    $("units").append(branchSection);
+  const scene=getRenderScene();
+  const branchFilter=$('branchFilter').value,sideFilter=$('sideFilter').value;
+  const rows=[];
+  for(const unit of scene.instances){
+    const branch=unit.snapshot?.special?'special':unit.branch;
+    if((branchFilter&&branch!==branchFilter)||(sideFilter&&unit.side!==sideFilter))continue;
+    const title=unit.observationLevel!=='identified'?unit.name:
+      `${getFlagshipDisplayName(unit)} / 体型 ${unit.sizeLevel} / 耐性 ${unit.currentHp}`;
+    rows.push([unit.instanceId,branch,unit.side,title]);
   }
+  const count=`表示 ${rows.length} / 全 ${scene.instances.length} 個体`;
+  if($('unitCount').textContent!==count)$('unitCount').textContent=count;
+  if(listRows&&listRows.length===rows.length&&rows.every(([id,b,s],i)=>
+    id===listRows[i][0]&&b===listRows[i][1]&&s===listRows[i][2])){
+    rows.forEach(([id,,,title],i)=>{
+      if(title!==listRows[i][3]&&unitEntries.has(id))unitEntries.get(id).textContent=title;
+    });
+    listRows=rows;
+    return;
+  }
+  listRows=rows;
+  unitEntries.clear();
+  const fragment=document.createDocumentFragment();
+  for(const [branch,branchLabel] of Object.entries(BRANCH_LABELS)){
+    const members=rows.filter(r=>r[1]===branch);
+    if(!members.length)continue;
+    const section=node('details');
+    section.open=true;
+    section.append(node('summary',`${branchLabel}（${members.length}）`));
+    for(const [side,sideLabel] of Object.entries(SIDE_LABELS)){
+      const subset=members.filter(r=>r[2]===side);
+      if(!subset.length)continue;
+      const group=node('details');
+      group.open=true;
+      group.append(node('summary',`${sideLabel}（${subset.length}）`));
+      for(const [id,,,title] of subset){
+        const entry=button(title,()=>selectUnit(id));
+        entry.className='unit-entry';
+        unitEntries.set(id,entry);
+        group.append(entry);
+      }
+      section.append(group);
+    }
+    fragment.append(section);
+  }
+  $('units').replaceChildren(fragment);
+}
+
+function renderMembers(scene){
+  const panel=$('members');
+  const rows=scene.instances.filter(u=>u.side===scene.controls.observationSide)
+    .map(u=>[u.instanceId,getFlagshipDisplayName(u)]);
+  if(unchangedRows(memberRows,rows)){
+    // A new state clears draft membership choices, just as rebuilding did.
+    for(const input of panel.querySelectorAll('input:checked'))input.checked=false;
+    return;
+  }
+  const fragment=document.createDocumentFragment();
+  for(const [id,name] of rows){
+    const label=node('label'),check=node('input');
+    label.className='member-entry';check.type='checkbox';check.value=id;
+    label.append(check,node('span',name));
+    fragment.append(label);
+  }
+  panel.replaceChildren(fragment);
+  memberRows=rows;
 }
 
 function renderEnvironment(scene) {
@@ -1313,41 +1300,19 @@ function refresh() {
 
   $("title").textContent = `${scene.name} / 推演モード`;
 
-    renderUnitList();
+  renderUnitList();
   renderEnvironment(scene);
 
-  $("members").replaceChildren();
-
-  for (const unit of scene.instances.filter(
-    item => item.side === scene.controls.observationSide
-  )) {
-    const label = node("label");
-
-
-    label.className = "member-entry";
-
-    const check = node("input");
-    check.type = "checkbox";
-    check.value = unit.instanceId;
-
-        label.append(
-      check,
-      node("span", getFlagshipDisplayName(unit))
-    );
-    $("members").append(label);
-  }
+  renderMembers(scene);
 
   refillEntities("attacker");
   refillEntities("target");
 
   invalidatePreview();
   renderGroups(scene);
-   renderHistory(scene);
-  drawMap();
-
-  if (selectedId) {
-    const coverage=coverageSelection;selectUnit(selectedId);if(coverage?.kind==='group'){coverageSelection=coverage;renderWeaponCoverage();}
-  }
+  renderHistory(scene);
+  drawMap(!!selectedId);
+  if(selectedId)selectUnit(selectedId,coverageSelection?.kind==='group'?coverageSelection:null);
 
 }
 

@@ -83,6 +83,40 @@ export function setUnitMatrix(matrix,position,heading,scale=1) {
   return matrix.makeRotationY(-angle*Math.PI/180).scale(uniform.setScalar(scale)).setPosition(position);
 }
 
+// Camera changes often leave most world-space instances untouched. Compare
+// at the Float32 precision used by the GPU. Preserve a single pending span
+// until Three consumes it, even if multiple updates precede the next render.
+function changed(attr,index){
+  const start=index*attr.itemSize,end=start+attr.itemSize;
+  const span=attr.updateRanges[0];
+  if(span){
+    const last=Math.max(end,span.start+span.count);
+    span.start=Math.min(start,span.start);
+    span.count=last-span.start;
+  }else attr.addUpdateRange(start,attr.itemSize);
+  // Three clears ranges on updates but not on initial buffer allocation.
+  if(!attr.version)attr.onUpload(()=>attr.clearUpdateRanges());
+  attr.needsUpdate=true;
+}
+
+function writeMatrix(mesh,index,matrix){
+  const attr=mesh.instanceMatrix,offset=index*16;
+  for(let j=0;j<16;j++){
+    if(!Object.is(attr.array[offset+j],Math.fround(matrix.elements[j]))){
+      mesh.setMatrixAt(index,matrix);
+      changed(attr,index);
+      return;
+    }
+  }
+}
+
+function writeTint(mesh,index,tint){
+  const data=mesh.instanceColor?.array,j=index*3;
+  if(data&&data[j]===Math.fround(tint.r)&&data[j+1]===Math.fround(tint.g)&&data[j+2]===Math.fround(tint.b))return;
+  mesh.setColorAt(index,tint);
+  changed(mesh.instanceColor,index);
+}
+
 // Keep a bounded pool per viewer. A changed visible set reuses geometry,
 // materials and instance buffers when its layout and required capacity fit.
 export function unitLayer(root,initialUnits) {
@@ -124,7 +158,14 @@ export function unitLayer(root,initialUnits) {
     pool.set(key,mesh);active.push(mesh);
     return mesh;
   }
-  function configure(units,shadow=0){
+  // Only the chart supplies a snapshot. Its observation replaces all model
+  // layouts on change; mutable replay frames use fresh keys as before.
+  let previousSnapshot,keys;
+  function configure(units,shadow=0,snapshot=null){
+    if(snapshot!==previousSnapshot){
+      previousSnapshot=snapshot;
+      keys=snapshot?new WeakMap():null;
+    }
     shadows=shadow;
     for(const mesh of active)mesh.visible=false;
     active.length=0;slots.length=units.length;
@@ -139,8 +180,18 @@ export function unitLayer(root,initialUnits) {
       const shape=plan?.wing&&lod!=='near'?'flying-wing':form?.kind;
       // Far and medium meshes only depend on the silhouette. The detailed
       // equipment layout remains part of the key for nearby models.
-      const key=shape&&lod!=='near'?lod+':'+Number(fade)+':'+shape:
-        JSON.stringify([shape??symbol,fade,lod,lod==='near'?(plan??form?.layout):null]);
+      let key;
+      if(shape&&lod!=='near')key=lod+':'+Number(fade)+':'+shape;
+      else{
+        const layout=lod==='near'?(plan??form?.layout):null;
+        const source=layout??symbol;
+        const saved=keys?.get(source);
+        if(saved&&saved.shape===shape&&saved.fade===fade&&saved.lod===lod)key=saved.key;
+        else{
+          key=JSON.stringify([shape??symbol,fade,lod,layout]);
+          if(keys&&source&&typeof source==='object'&&!hidden)keys.set(source,{key,shape,fade,lod});
+        }
+      }
       let group=groups.get(key);
       if(!group){group={symbol,count:0,fade,form,lod,shape};groups.set(key,group)}
       group.count++;
@@ -169,10 +220,6 @@ export function unitLayer(root,initialUnits) {
     }
   }
   configure(initialUnits);
-  function upload(attr,count){
-    if(!attr||!count)return;
-    attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;
-  }
   return {
     configure,
     lighting(period,cover=0,illumination,data){
@@ -194,8 +241,8 @@ export function unitLayer(root,initialUnits) {
       if(!(scale>0))return;
       if(wreck){
         const k=wrecks.count++;
-        wrecks.setMatrixAt(k,setUnitMatrix(matrix,pos,0,scale));
-        wrecks.setColorAt(k,red);return;
+        writeMatrix(wrecks,k,setUnitMatrix(matrix,pos,0,scale));
+        writeTint(wrecks,k,red);return;
       }
       const {group,heading,form,tint}=slots[i],mesh=group.mesh,index=mesh.count++;
       setUnitMatrix(matrix,pos,heading,scale);
@@ -204,11 +251,14 @@ export function unitLayer(root,initialUnits) {
         matrix.scale(uniform.set(ship?1:length,ship?Math.sqrt(length):length,length));
       }
       if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
-      mesh.setMatrixAt(index,matrix);mesh.setColorAt(index,tint);
+      writeMatrix(mesh,index,matrix);writeTint(mesh,index,tint);
       const local=mesh.geometry.attributes.amaCover;
       if(local){
         const cloud=weather?.fronts?.length?weatherProfile(weatherAt(weather,{x:pos.x,y:pos.z})).cover:light.value.z;
-        local.setX(index,cloud);
+        if(local.getX(index)!==Math.fround(cloud)){
+          local.setX(index,cloud);
+          changed(local,index);
+        }
       }
       if(form?.kind.startsWith('star')&&group.lod==='near')stars.push({mesh,index,base:matrix.clone(),y:pos.y});
       if(shades&&form&&group.lod!=='far'&&pos.y>=0&&
@@ -217,29 +267,26 @@ export function unitLayer(root,initialUnits) {
         setUnitMatrix(matrix,pos,heading,scale);
         matrix.scale(uniform.set(form.ship?.92:form.length,1,form.length*1.5));
         matrix.elements[12]+=scale*shadowX;matrix.elements[13]+=.02;matrix.elements[14]+=scale*shadowZ;
-        shades.setMatrixAt(shades.count++,matrix);
+        writeMatrix(shades,shades.count++,matrix);
       }
     },
     animate(time){
       for(const s of stars){
         matrix.copy(s.base).multiply(tilt.makeRotationY(time*.36));
         matrix.elements[13]=s.y+Math.sin(time*1.31)*.25;
-        s.mesh.setMatrixAt(s.index,matrix);s.mesh.instanceMatrix.needsUpdate=true;
+        writeMatrix(s.mesh,s.index,matrix);
       }
     },
     get moving(){return stars.length>0},
     finish(){
-      for(const mesh of active){
-        mesh.visible=mesh.count>0;
-        upload(mesh.instanceMatrix,mesh.count);upload(mesh.instanceColor,mesh.count);
-        upload(mesh.geometry.attributes.amaCover,mesh.count);
-      }
+      for(const mesh of active)mesh.visible=mesh.count>0;
     },
     dispose(){
       for(const mesh of pool.values()){
         root.remove(mesh);mesh.geometry.dispose();mesh.dispose();
       }
       pool.clear();slots.length=active.length=stars.length=0;
+      previousSnapshot=keys=null;
       field.dispose();fieldFade.dispose();lit.dispose();litFade.dispose();material.dispose();fading.dispose();folded.dispose();foldedFade.dispose();shadeMaterial.dispose();
     }
   };

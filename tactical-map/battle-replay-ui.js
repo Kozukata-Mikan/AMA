@@ -167,7 +167,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5920');
+        const {play}=await import('./tactical-gl.js?v=5921');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();

@@ -2,7 +2,7 @@ import {normalizeGoals,startGoals,evaluateGoals,goalSummary,validateGoals} from 
 import {resultLosses} from './result-losses.js';
 import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
-import {sealRecords,recordWindow,stringifySimulation} from './record-window.js';
+import {sealRecords,recordWindow,stringifySimulation,createPhaseSerializer} from './record-window.js?v=5921';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet,templateText,sealDeployment} from './fleet-codec.js?v=5919';
 import {buildPhaseReplay} from "./battle-replay-data.js?v=594";
@@ -311,7 +311,7 @@ function requireText(value, label) {
 
 // 仅对完全相同的初始资料去重。
 // 发生过编队重组等变化的资料仍分别保存。
-async function packSaved(value) {
+async function packSaved(value, serializePhase) {
   value = await archiveRounds(value);
   const packed = { ...value };
 
@@ -350,7 +350,7 @@ async function packSaved(value) {
     }
   }
 
-  return stringifySimulation(encodeFleet(encodeSpecialHistory(packed)));
+  return serializePhase ? serializePhase(packed) : stringifySimulation(encodeFleet(encodeSpecialHistory(packed)));
 }
 
 async function unpackSaved(value) {
@@ -480,8 +480,8 @@ async function readSaved(id, raw) {
 
 }
 
-async function writeSaved(value, expectedRaw = null) {
-  const text = await packSaved(value);
+async function writeSaved(value, expectedRaw = null, serializePhase) {
+  const text = await packSaved(value, serializePhase);
   try {
     await writeSave(PREFIX + value.id, text, {expectedRaw, name: value.name});
     return text;
@@ -763,6 +763,7 @@ export async function importSimulationSave(text){
 export async function openSimulation(id) {
   requireText(id, "推演番号");
 
+  const serializePhase = createPhaseSerializer();
   let savedRaw = await readSave(PREFIX + id);
   let saving = false;
   const savingListeners = new Set();
@@ -1083,7 +1084,7 @@ export async function openSimulation(id) {
     ownShipTemplates(candidate.instances);
     freezeSpecialHistory(candidate);
     sealRecords(candidate);
-    savedRaw = await writeSaved(candidate, expectedRaw);
+    savedRaw = await writeSaved(candidate, expectedRaw, serializePhase);
 
     state = candidate;
     notify();

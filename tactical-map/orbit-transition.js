@@ -1,4 +1,4 @@
-import {entryMotion} from './arrival.js?v=5920';
+import {entryMotion} from './arrival.js?v=5921';
 import {mountOrbitCaptions,orbitCaption} from './orbit-captions.js';
 import {qualityTier,intensity,receiverStrength} from './visual-settings.js?v=5920';
 

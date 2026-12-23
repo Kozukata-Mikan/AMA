@@ -26,5 +26,5 @@ test('simulation calculation callback stays synchronous inside the async persist
  const source=await readFile(new URL('../tactical-map/simulation-store.js?v=visual-support-bridge-1',import.meta.url),'utf8');
  assert(source.includes('const result = change(candidate);'));
  assert(!source.includes('const result = await change(candidate);'));
- assert(source.includes('savedRaw = await writeSaved(candidate, expectedRaw);'));
+ assert(source.includes('savedRaw = await writeSaved(candidate, expectedRaw, serializePhase);'));
 });

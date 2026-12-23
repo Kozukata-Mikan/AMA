@@ -1,3 +1,4 @@
+import {lensProjection} from './lens-projection.js';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
@@ -73,7 +74,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  // Owned by the current observation only. Never retain labels from another
  // scene or observer. Font loads and viewport changes invalidate measurements.
  let typography=0;
- function remeasure(){typography++;schedule()}
+ const projection=lensProjection(svg,viewport);
+ function remeasure(){projection.invalidate();typography++;schedule()}
+ function unitsUpdated(){unitsChanged=true;schedule()}
+ svg.addEventListener('chartunitsupdated',unitsUpdated);
+ window.addEventListener('scroll',projection.invalidate,true);
+ window.addEventListener('resize',projection.invalidate);
  const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
  const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
  const card=formationCard({cards,roster,zoom,close,selectUnit});
@@ -302,7 +308,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   tri.addEventListener('click',open);
   tri.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)open(e)});
  }
+ // Keep only ordinary labels that were visible in the preceding draw. Rows
+ // are replaced on a new observation, so neither text nor event targets can
+ // cross a perspective switch. Reattach in fresh priority/collision order.
+ let plainCaptions=new Map();
  function captions(items,scale,matrix){
+  const lastCaptions=plainCaptions;
+  plainCaptions=new Map();
   // The dry slot test only depends on icon geometry and static caption
   // height. Selection can change priority and reserve different label slots
   // but cannot make a blocked position fit. Remember this proof only when
@@ -337,7 +349,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    }
    const old=inspect?row?.inspectMetric:row?.metric;
    const w=old?.typography===typography&&old.label===label&&old.extra===extra&&old.inspect===inspect?old.w:0;
-   const entry={item,h,room,w};
+   const entry={item,h,room,w,plain:!item.g&&!inspect&&!pile};
    if(!w)entry.text=makeText(item);
    labels.push(entry);
   }
@@ -355,8 +367,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    entry.w=Math.ceil(text.getBBox().width)+(inspect?31:12);
    if(row&&entry.w>(inspect?31:12))row[inspect?'inspectMetric':'metric']={typography,label,extra,inspect,w:entry.w};
   }
-  for(const {item,text:measured,w,h,room} of labels){
-   const {x,y,label,priority,pile}=item;
+  for(const {item,text:measured,w,h,room,plain} of labels){
+   const {x,y,label,extra,priority,pile}=item;
    const pos=item.inspect?selectedPosition(item,w,h,index,scale,matrix):placeLabel(x*scale,y*scale,w,h,index,priority>=4,room);
    if(!pos&&!pile){
     measured?.remove();
@@ -365,8 +377,18 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
     continue;
    }
    showName(item.row);
-   const text=measured??makeText(item),g=item.g;
    let [dx,dy]=pos??[22,10];if(pile)dx=dx<0?Math.min(dx,-w-25):Math.max(dx,25);
+   if(plain&&!measured){
+    const prior=lastCaptions.get(item.row);
+    if(prior&&prior.scale===scale&&prior.dx===dx&&prior.dy===dy&&
+       prior.w===w&&prior.h===h&&prior.label===label&&prior.extra===extra){
+     overlay.append(prior.g);
+     plainCaptions.set(item.row,prior);
+     continue;
+    }
+   }
+   const text=measured??makeText(item),g=item.g;
+   if(plain)plainCaptions.set(item.row,{g,scale,dx,dy,w,h,label,extra});
    const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
    if(item.node&&!item.node.classList.contains('ml-locked')){
     box.style.pointerEvents='all';box.style.cursor='pointer';
@@ -461,10 +483,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(previous){draft=null;actorId=''}
   }
   if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
-  // Read projection before touching SVG children to avoid an extra layout
-  // flush of the entire map after erasing the previous overlay.
-  const matrix=viewport.getScreenCTM(),scale=matrix?.a||view.scale;
-  const bounds=svg.getBoundingClientRect();
+  const {matrix,bounds}=projection.read(),scale=matrix?.a||view.scale;
   overlay.replaceChildren();
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(refresh){
@@ -583,6 +602,9 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    document.removeEventListener('glass-aim',changeAim);
    attackActor?.removeEventListener('change',changeActor);
   }
+  svg.removeEventListener('chartunitsupdated',unitsUpdated);
+  window.removeEventListener('scroll',projection.invalidate,true);
+  window.removeEventListener('resize',projection.invalidate);
   delete svg.chartClipped;
   terrainObserver.disconnect();
   document.fonts?.removeEventListener('loadingdone',remeasure);

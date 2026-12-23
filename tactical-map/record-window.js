@@ -1,6 +1,9 @@
 // Movement reports and settled attacks are append-only. Freeze only validated,
 // private simulation records; input from the editor and exports stays independent.
 import {freezeSnapshot} from './read-only-snapshot.js?v=5919';
+import {encodeSpecialHistory} from './special-history-codec.js';
+import {isImmutableSpecialRecord} from './special-history-snapshot.js';
+import {encodeFleet} from './fleet-codec.js?v=5919';
 
 const logs = [
   // The turn-end report needs movement witnesses from the current turn.
@@ -75,7 +78,10 @@ function objectText(object, sections) {
 }
 
 export function stringifySimulation(scene) {
-  const sections = new Map();
+  return writeDocument(scene, new Map());
+}
+
+function writeDocument(scene, sections) {
   for (const {runtime,key} of logs) {
     const records = scene[runtime]?.[key];
     if (!sealed.has(records) || records.length < 3) continue;
@@ -83,4 +89,33 @@ export function stringifySimulation(scene) {
     sections.set(runtime, objectText(scene[runtime], new Map([[key, encoded.get(records)]])));
   }
   return sections.size ? objectText(scene, sections) : JSON.stringify(scene);
+}
+
+// Keep a single active fire/flood history per open simulation. Each completed
+// report is immutable, but the surrounding runtime (and the array itself) is
+// mutable. A report's references are valid only with its own equipment table.
+// Bound retention to one archive block even when compression is unavailable.
+export function createPhaseSerializer() {
+  let last;
+  return scene => {
+    const rows = scene.specialRuntime?.records;
+    if (!Array.isArray(rows) || !rows.length || rows.length > 8 ||
+        Object.hasOwn(scene, 'specialHistoryEncoding') || !rows.every(isImmutableSpecialRecord)) {
+      last = null;
+      return stringifySimulation(encodeFleet(encodeSpecialHistory(scene)));
+    }
+    if (!last || last.rows.length !== rows.length || !last.rows.every((r,i) => r === rows[i])) {
+      const packed = encodeSpecialHistory(scene);
+      last = {
+        rows: Array.from(rows),
+        text: JSON.stringify(packed.specialRuntime.records),
+        dictionary: packed.specialHistoryEncoding
+      };
+    }
+    // Insert the dictionary before fleetEncoding, exactly as in the save codec.
+    const withTable = last.dictionary ? {...scene,specialHistoryEncoding:last.dictionary} : scene;
+    const sections = new Map();
+    sections.set('specialRuntime', objectText(scene.specialRuntime, new Map([['records',last.text]])));
+    return writeDocument(encodeFleet(withTable), sections);
+  };
 }
