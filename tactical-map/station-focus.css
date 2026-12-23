@@ -1,0 +1,206 @@
+/* Keep the original command hierarchy and operation IDs. Thin rules separate
+   groups in a single surface, with a stable search row above the scroll area. */
+body.cd.glass-deck{
+ --station-pad:clamp(15px,1.32vw,24px);
+ --station-size:clamp(14px,.95vw,16px);
+ --station-gap:clamp(9px,1.2vh,14px);
+ --station-rail:clamp(94px,7.3vw,140px);
+}
+body.cd.glass-deck:not(.cd-fold) .cd-rail{left:calc(var(--station-rail) - 68px)}
+body.cd.glass-deck :is(.cd-rail button,.cd-focus,.cd-steps button,.cd-selected,.cd-footer .cd-next),
+body.cd.glass-deck>header :is(#title,summary,button,select,.observation-control span){letter-spacing:normal}
+body.cd.glass-deck .workspace>aside.tool-sidebar{
+ left:var(--station-rail);top:calc(var(--bar) + 14px);bottom:calc(var(--foot) + 14px);
+ padding:0 var(--station-pad) 15px;background:var(--station-surface);backdrop-filter:var(--station-blur);
+ color:var(--station-ink);font:400 var(--station-size)/1.55 var(--station-sans);
+ width:min(clamp(358px,26vw,450px),100vw - var(--station-rail) - 12px);
+ min-width:min(305px,100vw - var(--station-rail) - 10px);
+ max-width:calc(100vw - var(--station-rail) - 10px);
+ box-sizing:border-box;box-shadow:inset 1px 0 #c4e1f225,inset 0 1px #e9d6b268,inset 0 -1px var(--station-line),var(--station-shadow);
+ border:none;border-radius:1px;scrollbar-width:thin;scrollbar-color:#adcad354 transparent;
+ scroll-padding-top:75px;overscroll-behavior:contain;container:station-pane / inline-size;
+}
+body.cd .tool-sidebar :is(h2,h3,h4,summary,button,label,select,input,textarea,p,small){letter-spacing:normal}
+body.cd .tool-sidebar .tool-navigation{
+ top:0;margin:0 calc(-1 * var(--station-pad)) 0;
+ padding:0 var(--station-pad);border:0;background:linear-gradient(102deg,#071422fc,#0b1b2af5);
+ box-shadow:inset 0 -1px var(--station-line),inset 0 1px #f1cea046;
+}
+body.cd .tool-sidebar .tool-search{gap:9px;min-height:clamp(53px,7vh,68px);margin:0}
+body.cd .tool-sidebar .station-title{
+ margin:0 auto 0 0;white-space:nowrap;line-height:1.25;position:relative;
+ color:var(--station-ink);font:700 clamp(21px,1.68vw,26px)/1.3 var(--station-title);
+ font-feature-settings:var(--station-heading-features);padding-inline-end:.4em
+}
+body.ui-simulation.cd dialog.aviation-board .aviation-board-head h2{
+ font:700 clamp(21px,1.56vw,25px)/1.38 var(--station-title);
+ font-feature-settings:var(--station-heading-features);padding-inline-end:.45em;
+}
+body.cd .tool-sidebar .station-title:before{
+ content:"";position:absolute;left:calc(-1 * var(--station-pad));width:2px;height:1.14em;top:.09em;background:var(--station-gold)
+}
+body.cd .tool-sidebar .tool-search>input{
+ background:transparent;border:0;border-bottom:1px solid #b6cddd35;border-radius:0;
+ padding:6px 2px;flex:0 1 48%;font-size:13px
+}
+body.cd .tool-sidebar .tool-search>input::placeholder{color:#a1b5c7}
+body.cd .tool-sidebar .tool-search>input:focus{flex:1}
+body.cd .tool-sidebar .tool-search-result{margin:0;padding:0 0 7px;font-size:13px;color:var(--station-muted)}
+body.cd .tool-sidebar .tool-search button{padding:4px 5px;box-shadow:none;margin:0;min-height:30px;background:transparent}
+body.cd .tool-sidebar .tool-search .cd-close{font:300 21px var(--station-sans);color:#c2d1df;min-width:28px}
+body.cd .tool-sidebar :is(button,select,input,textarea){font-family:inherit;line-height:1.5;min-width:0;max-width:100%;font-size:inherit}
+body.cd .tool-sidebar :is(button,select,input:not([type=checkbox],[type=radio],[type=range]),textarea){
+ padding:6px 8px;color:var(--station-ink);border:0;border-radius:1px;
+ box-shadow:inset 0 -1px #afc6da3d;background:#90bde309
+}
+body.cd .tool-sidebar :is(select,input:not([type=checkbox],[type=radio],[type=range]),textarea){
+ padding:6px 5px;min-height:32px;font-size:var(--station-size)
+}
+body.cd .tool-sidebar button{cursor:pointer;font-weight:500;overflow-wrap:anywhere}
+body.cd .tool-sidebar :is(button,select):disabled{cursor:default;opacity:.52}
+body.cd .tool-sidebar button:is(:enabled:hover,[aria-pressed=true]){
+ color:var(--station-gold);background-color:#f1cea015;box-shadow:inset 0 -1px #f1cea082
+}
+body.cd .tool-sidebar :is(input[type=checkbox],input[type=radio]){margin:2px;accent-color:var(--station-gold);width:15px;height:15px;flex:none}
+body.cd .tool-sidebar :is(button,select,input,summary,textarea):focus-visible{outline:1px solid var(--station-gold);outline-offset:1px}
+body.cd .tool-sidebar label{min-width:0;color:var(--station-muted);font-size:13px;line-height:1.52;gap:4px;margin:0 0 var(--station-gap)}
+body.cd .tool-sidebar label>span{color:var(--station-muted)}
+body.cd .tool-sidebar :is(p,small,.note){line-height:1.65;font-size:13px;color:var(--station-muted);overflow-wrap:anywhere}
+body.cd .tool-sidebar p{margin:6px 0 10px}
+body.cd .tool-sidebar :is(details,.workflow-overview,.workflow-feedback,.unit-entry){
+ min-width:0;border:0;background:transparent;color:var(--station-ink);padding:0;
+ margin:0;border-radius:0;border-bottom:1px solid var(--station-line)
+}
+body.cd .tool-sidebar .unit-entry{padding:10px 4px}
+body.cd .tool-sidebar .unit-entry:hover{background:#94cefb0a}
+body.cd .tool-sidebar details:not(.editor-disclosure)>:not(summary){margin-inline:0;max-width:100%;min-width:0}
+body.cd .tool-sidebar details:not(.editor-disclosure)>:last-child{margin-bottom:0}
+body.cd .tool-sidebar details[open]:not(.editor-disclosure)>:last-child:not(summary){margin-bottom:10px}
+body.cd .tool-sidebar details>summary{
+ display:flex;align-items:center;gap:10px;list-style:none;border:0;margin:0;padding:10px 0;
+ font:500 var(--station-size)/1.5 var(--station-sans);color:#cfdfed;
+}
+body.cd .tool-sidebar details>summary::-webkit-details-marker{display:none}
+body.cd .tool-sidebar details>summary:after{
+ content:"";flex:none;margin-left:auto;margin-right:5px;width:7px;height:7px;
+ border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);opacity:.79
+}
+body.cd .tool-sidebar details[open]>summary:after{transform:rotate(45deg)}
+body.cd .tool-sidebar .tool-pane>details>summary{
+ padding:14px 0 9px;font:700 clamp(16px,1.1vw,19px)/1.4 var(--station-title)
+}
+body.cd .tool-sidebar details[open]>summary{color:var(--station-gold)}
+body.cd .tool-sidebar details>summary:hover{color:#ffe6bd}
+body.cd .tool-sidebar details.workflow-section>p.note{margin:1px 0 8px;font-size:12px;color:#a4b9cc}
+body.cd .tool-sidebar .workflow-section>div>details:first-child{border-top:1px solid var(--station-line)}
+body.cd .tool-sidebar .workflow-section>div>details:last-child{border-bottom:0}
+body.cd .tool-sidebar .workflow-section .note:empty{display:none}
+body.cd .tool-sidebar #attackExecuteBatch,body.cd .tool-sidebar #attackFinishPhase{
+ width:100%;color:#d9e6ef;background:transparent;border-top:1px solid var(--station-line);margin:8px 0
+}
+body.cd .tool-sidebar .attack-desk h4{
+ margin:10px 0 6px;color:var(--station-ink);font:700 15px/1.5 var(--station-title)
+}
+body.cd .attack-origin{display:grid;grid-template-columns: minmax(0, .92fr) minmax(0,1.08fr);gap:14px}
+body.cd .attack-origin>label{min-width:0;margin-bottom:3px}
+body.cd .attack-origin select{width:100%;padding-left:2px}
+body.cd #attackActor{color:var(--station-accent);font-weight:500}
+body.cd .attack-group-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 6px}
+body.cd .attack-group-head .note{margin:0;color:#afcadf;font-variant-numeric:tabular-nums}
+body.cd .tool-sidebar .attack-group-tools button{
+ margin:0 5px 2px 0;padding:4px 0;min-height:26px;
+ color:#c6d9e7;font-size:13px;background:none;box-shadow:none
+}
+body.cd .tool-sidebar .attack-group-tools button:first-child{margin-right:auto}
+body.cd .tool-sidebar .attack-groups{
+ padding:0 4px 0 0;max-height:clamp(150px,31vh,405px);scrollbar-width:thin;
+ scrollbar-color:#a6c4db66 transparent;overscroll-behavior-y:auto;border-top:1px solid var(--station-line)
+}
+body.cd .tool-sidebar .attack-weapon-card{
+ background:none;border:none;border-bottom:1px solid #b1cde325;border-radius:0;
+ padding:8px 4px 7px;margin:0;gap:2px;min-width:0;grid-template-columns:minmax(0,1fr)
+}
+body.cd .tool-sidebar .attack-weapon-card:has(.attack-weapon-card-heading input:checked){
+ background:linear-gradient(90deg,#8edbff13,transparent);border-color:var(--station-line)
+}
+body.cd .tool-sidebar .attack-weapon-card-heading label{display:flex;align-items:center;gap:7px;margin:0}
+body.cd .tool-sidebar .attack-weapon-card-heading strong{font:600 var(--station-size)/1.4 var(--station-title);color:var(--station-ink)}
+body.cd .tool-sidebar .attack-weapon-card-heading :is(select,select:disabled){
+ font:400 13px var(--station-sans);opacity:1;color:var(--station-muted);background:transparent;box-shadow:none;padding:2px;min-height:24px
+}
+body.cd .tool-sidebar .attack-weapon-card-heading select:disabled{appearance:none}
+body.cd .tool-sidebar .attack-weapon-card-heading svg{width:22px;height:22px}
+body.cd .tool-sidebar .attack-weapon-card>small{font-size:12px;padding-left:26px;line-height:1.45;font-variant-numeric:tabular-nums}
+body.cd .tool-sidebar .attack-weapon-card .attack-blocked{color:#ffaf94}
+body.cd .tool-sidebar .attack-aim-target{
+ width:100%;padding:3px 3px 2px 26px;background:none;box-shadow:none;line-height:1.4;
+ font-size:13px;color:var(--station-accent)
+}
+body.cd .tool-sidebar .attack-aim-target span{text-align:left;min-width:0}
+body.cd .tool-sidebar .attack-aim-target b{font-size:12px;font-weight:400}
+body.cd .tool-sidebar .attack-aim-fields:not([hidden]){padding:5px 1px 5px 4px}
+body.cd .tool-sidebar .attack-aim-fields select{width:100%}
+body.cd .tool-sidebar .attack-feedback:not(:empty){border-left:1px solid var(--station-gold);padding:4px 9px;background:none;white-space:pre-line}
+body.cd .tool-sidebar .attack-desk>.attack-save{
+ width:100%;padding:10px 0;margin:10px 0;text-align:right;background:linear-gradient(90deg,transparent,#efbd7509);
+ font:700 17px/1.45 var(--station-print);color:var(--station-gold);box-shadow:inset 0 -1px #efbd7566
+}
+body.cd .tool-sidebar .attack-save:after{content:"→";font-family:var(--station-sans);margin:0 6px 0 14px}
+body.cd .tool-sidebar .attack-save:enabled:hover{background:#f1cea012}
+@container station-pane (max-width:290px){body.cd .attack-origin{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(max-width:1150px){body.cd.glass-deck{--station-rail:73px;--station-pad:14px}}
+@media(max-width:650px){body.cd.glass-deck{--station-rail:65px;--station-pad:12px}}
+@media(max-height:620px){
+ body.cd .tool-sidebar .tool-search{min-height:43px}
+ body.cd .tool-sidebar details>summary,body.cd .tool-sidebar .tool-pane>details>summary{padding:6px 0}
+ body.cd.glass-deck .workspace>aside.tool-sidebar{top:calc(var(--bar) + 6px);bottom:calc(var(--foot) + 6px)}
+}
+
+
+/* The name of the operation and the fixed headings use Suisen. Keep the
+   connected forms out of player text, counters and mixed title/status rows. */
+body.ui-simulation.cd.glass-deck>header #title,
+body.ui-simulation.cd :is(.formation-board,.fleet-status-dialog,.simulation-save-dialog,
+ .ama-goals,.wb-dialog,.formation-dialog,#battleReportDialog) :is(h2,h3,h4,.fleet-status-name),
+body.ui-simulation.cd #wxForecast>div:first-child strong,
+body.ui-simulation.cd .ml-panel>header>strong,
+body.ui-simulation.cd .ml-card>header>strong {
+ font-family:var(--station-title);letter-spacing:normal;
+}
+body.ui-simulation.cd :is(.formation-board,.fleet-status-dialog,.simulation-save-dialog,.ama-goals) h2,
+body.ui-simulation.cd #battleReportDialog:has(>#roundBattleReport[hidden]) h2,
+body.ui-simulation.cd .formation-dialog h2 .station-heading,
+body.ui-simulation.cd .battle-replay:has(>.replay-list)>header h2 .station-heading,
+body.ui-simulation.cd .wb-dialog h3:has(+input[type=search]),
+body.ui-simulation.cd .tool-sidebar details>summary.station-heading,
+body.ui-simulation.cd .tool-sidebar .tool-search-heading,
+body.ui-simulation.cd #wxForecast>div:first-child strong,
+body.ui-simulation.cd .ml-panel>header>strong {
+ font-feature-settings:var(--station-heading-features);padding-inline-end:.45em;
+}
+
+/* Section names are drawn independently. Keep the existing sizes, contrast
+   and reading face for instructions, status, numeric fields and controls. */
+body.ui-simulation.cd .tool-sidebar :is(h2,h3,h4,legend),
+body.ui-simulation.cd .tool-sidebar details:not(:where(#history details))>summary,
+body.ui-simulation.cd .aviation-board :is(h3,h4,summary,legend),
+body.ui-simulation.cd .aviation-board .aviation-card-top strong,
+body.ui-simulation.cd .support-board :is(.support-roster,.support-part header) strong,
+body.ui-simulation.cd .formation-board .fb-heading>strong,
+body.ui-simulation.cd .simulation-save-list article>strong,
+body.ui-simulation.cd .uc-card :is(.uc-title,.uc-heading,.uc-body summary) strong,
+body.ui-simulation.cd .ml-card .ml-list :is(h4,strong),
+body.ui-simulation.cd :is(.cd-menu,.ml-menu)>strong,
+body.ui-simulation.cd .ml-panel>details>summary,
+body.ui-simulation.cd #renderSettings>legend,
+body.ui-simulation.cd .chart-heading>strong,
+body.ui-simulation.cd #battleReportDialog details>summary {
+ font-family:var(--station-title);letter-spacing:normal;
+}
+
+/* The same dialog becomes a remote-view player. Its title must revert
+   immediately when the list is replaced by the playback surface. */
+body.ui-simulation.cd .battle-replay:has(>.replay-list)>header h2,
+body.ui-simulation.cd .battle-replay>.replay-list :is(summary,.replay-entry strong) {
+ font-family:var(--station-title);letter-spacing:normal;
+}

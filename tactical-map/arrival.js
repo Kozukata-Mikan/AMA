@@ -7,17 +7,22 @@ export function consumeArrival(){
  if(requested){
   try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
  }
+ if(window.amaArrivalKind!=null&&window.amaArrivalKind!=='arrival')return null;
  if(!requested&&!window.trialId)return null;
  if(!window.trialId&&['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type))return null;
+ return entryMotion();
+}
+export function entryMotion(){
  let mode=window.amaEntryMotion;
  try{mode??=localStorage.getItem('ama.arrival')}catch{}
  if(mode==='off'||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches||intensity()===0)return null;
  return mode==='short'?'short':'full';
 }
 
-export function showArrival(mode){
+export function showArrival(mode,label='推演開始'){
+ if(!mode||document.getElementById('arrival'))return;
  const root=document.createElement('dialog');
- root.id='arrival';root.setAttribute('aria-label','推演開始');
+ root.id='arrival';root.setAttribute('aria-label',label);
  root.innerHTML='<div class="passage" aria-hidden="true"><canvas width="1600" height="900"></canvas><div class="beacon"></div><div class="scan"></div><div class="sweep"></div><div class="tuning"></div></div><button id="skipArrival" type="button">スキップ　›</button>';
  const film=root.firstElementChild,plate=film.querySelector('canvas');
  const beacon=film.querySelector('.beacon'),grid=film.querySelector('.sweep'),band=film.querySelector('.tuning');
@@ -92,7 +97,7 @@ export function showArrival(mode){
   if(mode==='full'){
    try{
     const [{drawHorizon},engine]=await Promise.all([
-      import('../js/polar-title.js?v=597'),import('./tactical-gl.js?v=597')]);
+      import('../js/polar-title.js?v=5913'),import('./tactical-gl.js?v=597')]);
     if(done)return;
     const ctx=plate.getContext('2d',{willReadFrequently:true});
     let snapshot;

@@ -1,17 +1,20 @@
-import {mountLens} from "./map-lens.js?v=430";
-import {mountWorkbench} from './workbench.js';
+import {consumeArrival,showArrival} from './arrival.js?v=5913';
+import {syncStationQuality} from './station-quality.js';
+syncStationQuality();
+import {mountLens} from "./map-lens.js?v=5911";
+import {mountWorkbench} from './workbench.js?v=5915';
 import {mountCards} from './unit-cards.js?v=350';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
-import {mountAssemblyBoard} from "./assembly-board.js?v=322";
+import {mountAssemblyBoard} from "./assembly-board.js?v=5911";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=322";
-import {mountFormationEditor} from "./formation-editor.js?v=343";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
+import {mountFormationEditor} from "./formation-editor.js?v=5915";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
@@ -21,7 +24,7 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=343";
-import { mountEditor } from "./editor.js?v=597";
+import { mountEditor } from "./editor.js?v=5915";
 import { mountUnitDeployment } from "./unit-deployment.js";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=day-catalog-pas-1";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
@@ -1749,4 +1752,5 @@ async function startEditor() {
 }
 
 
+if(location.hash==='#arrival')showArrival(consumeArrival(),'作戦編集');
 await startEditor();

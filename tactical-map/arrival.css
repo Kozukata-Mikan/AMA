@@ -2,7 +2,7 @@
    A campaign introduction or a load error takes precedence over the flight. */
 html.preparing-map,html.in-flight{background:#0a1221}
 html.preparing-map body:not(:has(.campaign-intro)),html.in-flight body>:not(#arrival){visibility:hidden}
-html.preparing-map #arrival{visibility:visible}
+html.preparing-map :is(#arrival,#orbitTransit){visibility:visible}
 /* The destination map stays at its real zoom behind the last scan. */
 #arrival {
   position:fixed;inset:0;margin:0;border:0;padding:0;overflow:hidden;
@@ -44,3 +44,41 @@ html.preparing-map #arrival{visibility:visible}
    Map symbols, labels and plans still come from the observed SVG layers. */
 html.dissolving #map:has(#terrainCameraDetail image) #terrainLayer{display:none}
 html.dissolving #map #terrainCameraDetail{display:inline}
+
+/* Interference is restricted to the transfer. No persistent compositor or
+   filters are left on the editor, simulation, or viewport. */
+#orbitTransit {
+ position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;
+ overflow:hidden;border:none;border-radius:0;padding:0;isolation:isolate;touch-action:manipulation;
+ background:radial-gradient(ellipse at 48% 47%,#182947,#020614 75%);cursor:pointer;
+ animation:orbit-cut-in .24s both;
+}
+#orbitTransit::backdrop{background:transparent}
+#orbitTransit canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#orbitTransit .orb-signal,#orbitTransit:after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:repeating-linear-gradient(0deg,#2a1d410e 0 1px,transparent 1px 3px),radial-gradient(ellipse,transparent 54%,#290e4a42);
+ opacity:var(--signal)
+}
+#orbitTransit:after {
+ background:linear-gradient(0deg,transparent 27%,#a89bfc20 42%,#eff8ffea 49.6%,#c7ebff98 50.6%,#8672b42d 52%,transparent 66%),repeating-linear-gradient(0deg,#cccaff45 0 1px,#91c2e837 1px 4px),#93afd476;
+ animation:orbit-static .39s both;
+}
+#orbitTransit.returning:after{animation:orbit-return .34s var(--before-return) both}
+#orbitTransit.no-signal{animation:none}
+#orbitTransit[data-phase="exit"]{animation:orbit-cut-out .17s both}
+#orbitTransit button{
+ position:absolute;z-index:1;right:max(4%,20px);bottom:6%;border:0;color:#dde8ff;
+ background:#04081940;padding:10px 15px;font:500 15px/1.4 "Yu Gothic UI","Noto Sans CJK JP",sans-serif;cursor:pointer
+}
+#orbitTransit button:focus:not(:focus-visible){outline:none}
+@keyframes orbit-cut-in{0%{opacity:0}17%{opacity:.84}29%{opacity:.59}44%,100%{opacity:1}}
+@keyframes orbit-static{
+ 0%,100%{opacity:0;transform:scaleY(.06)}19%,39%{opacity:var(--signal);transform:scaleY(1)}
+ 27%,51%{opacity:.05;transform:translateY(-7%)}60%{opacity:calc(.6 * var(--signal));transform:translateY(12%)}
+}
+@keyframes orbit-return{
+ 0%,100%{opacity:0}22%{opacity:var(--signal);transform:translateY(3%)}39%{opacity:.1}
+ 51%{opacity:var(--signal);transform:scaleY(2)}66%{opacity:.22;transform:translateY(-12%)}
+}
+@keyframes orbit-cut-out{0%{opacity:1}100%{opacity:0}}

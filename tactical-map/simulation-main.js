@@ -1,6 +1,9 @@
+import {syncStationQuality} from './station-quality.js';
+syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
-import {mountGlass} from './glass-map.js';
-import {consumeArrival,showArrival} from './arrival.js?v=597';
+import {mountGlass} from './glass-map.js?v=5911';
+import {consumeArrival,showArrival} from './arrival.js?v=5913';
+import {receiveDeployment} from './orbit-transition.js?v=5913';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
@@ -9,36 +12,35 @@ import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5910';
 import {mountTacticalView} from './tactical-view.js?v=597';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5910";
+import {mountLens} from "./map-lens.js?v=5911";
 import {mountCards} from './unit-cards.js?v=5910';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=5910';
+import {mountCommandDeck} from './command-deck.js?v=5911';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
-import {drawAttackPlanLines} from "./attack-plan-lines.js";
 import {createChartPreview} from "./chart-camera-preview.js?v=597";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
-import {mountSupportBoard} from './support-board.js';
+import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=597';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5913';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=322';
+import {mountAviationUI} from './aviation-ui.js?v=5911';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=air-training-1";
-import {mountFormationEditor} from "./formation-editor.js?v=343";
-import {mountFormationAttackUI} from "./formation-attack-ui.js?v=fleet-cohesion-6";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
+import {mountFormationEditor} from "./formation-editor.js?v=5915";
+import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5915";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration} from './relief-display.js';
@@ -74,7 +76,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5910";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5915";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -664,7 +666,6 @@ function drawMap() {
   drawFlightMissions(unitLayer,scene,project);
   drawBallisticOverlay(unitLayer,scene,project);
   drawVisualSupport(unitLayer,scene,project);
-  drawAttackPlanLines(unitLayer, store.getAttackPlanLines(), project);
   renderWeaponCoverage();
   const compactIds=drawFormationViews(unitLayer,scene,project,id=>{
     document.dispatchEvent(new CustomEvent('formation-select',{detail:id}));
@@ -1562,6 +1563,7 @@ registerPageDisposer(mountReliefControls($('axesToggle').parentElement, {
   onChange(){if(store)drawMap();}
 }));
 
+const finishDeployment=receiveDeployment();
 try {
   const id = new URL(location.href).searchParams.get("id");
 
@@ -1576,9 +1578,11 @@ try {
 
 // 开场关闭前，不挂载战斗操作面板，也不绘制战场单位。
 // 模块支持顶层await，当前HTML已使用type="module"。
-await showCampaignIntro(
-  store.getSceneSnapshot().campaignIntro ?? {}
-);
+const introduction=showCampaignIntro(store.getSceneSnapshot().campaignIntro ?? {});
+// A campaign introduction is interactive. Release the camera to this first
+// screen instead of waiting for the click needed to finish mounting the map.
+if(document.querySelector('.campaign-intro'))finishDeployment?.(true);
+await introduction;
 
 mountSimulationRulebook(store);
 registerPageDisposer(mountFormationEditor(store,document.querySelector('aside')));
@@ -1630,6 +1634,7 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGoals(store,rows=>showResult(store,rows,unitHeight)));
   registerPageDisposer(mountGlassDeck());
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
+  finishDeployment?.(true);
   if (arrival && !store.getSimulationStatus().ended && !document.querySelector('dialog[open]')) {
     showArrival(arrival);
   }
@@ -1652,6 +1657,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
 } catch (error) {
+  finishDeployment?.(false);
   console.error(error);
   show(error.message, true);
 } finally {

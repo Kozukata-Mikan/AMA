@@ -10,11 +10,11 @@ const label=(text,control)=>{const l=el('label');l.append(el('span',text),contro
 const reset=(c,options)=>{const old=c.value;c.replaceChildren(...options.map(([id,name])=>new Option(name,id)));if(options.some(([id])=>id===old))c.value=old;};
 const MISSION={parked:'未整備',ready:'発進待機',launching:'離陸中',landing:'着陸中',airborne:'飛行中'};
 export function mountAviationUI(store){
- const css=el('link');css.rel='stylesheet';css.href=new URL('./aviation-deck.css?v=aviation-deck-1',import.meta.url).href;document.head.append(css);
+ const css=el('link');css.rel='stylesheet';css.href=new URL('./aviation-deck.css?v=5911',import.meta.url).href;document.head.append(css);
  const panel=el('details');panel.open=true;panel.dataset.toolCategory='progress';panel.dataset.workflowPanel='aviation';panel.append(el('summary','航空運用｜整備・離陸・着陸'));
  const open=el('button','航空管制盤を開く','aviation-board-open');open.type='button';const compact=el('p','','note');panel.append(el('p','格納庫 → 整備区 → 発進場所をカードで調整します。中隊ごとの一括選択・機数指定・掛載変更・離着陸を同じ画面で行えます。','note'),open,compact);document.querySelector('aside').append(panel);
  const baseDispose=mountAirshipBaseUI(store,panel);
- const dialog=el('dialog','','aviation-board');dialog.setAttribute('aria-label','航空管制盤');const head=el('div','','aviation-board-head'),close=el('button','閉じる'),host=el('select');close.type='button';host.setAttribute('aria-label','航空管制の母艦・飛行場');head.append(el('h2','航空管制盤'),host,close);
+ const dialog=el('dialog','','aviation-board');dialog.setAttribute('aria-label','航空管制盤');const head=el('div','','aviation-board-head'),close=el('button','閉じる'),host=el('select');close.type='button';host.setAttribute('aria-label','航空管制の母艦・飛行場');
  const time=el('p','','aviation-board-time'),stats=el('div','','aviation-board-stats'),toolbar=el('div','','aviation-board-filter'),search=el('input'),squadronFilter=el('select'),selectVisible=el('button','検索結果を一括選択'),clear=el('button','選択解除');search.type='search';search.placeholder='機体・中隊・掛載を検索';search.setAttribute('aria-label','航空カードを検索');squadronFilter.setAttribute('aria-label','中隊で絞り込み');selectVisible.type=clear.type='button';toolbar.append(search,squadronFilter,selectVisible,clear);
  const board=el('div','','aviation-board-zones'),selection=el('p','','aviation-board-selection'),actions=el('div','','aviation-board-actions'),message=el('p','','aviation-board-message');message.setAttribute('role','status');
  const lane=el('select'),loadout=el('select'),squadron=el('input');lane.setAttribute('aria-label','調整先の発進・着陸場所');loadout.setAttribute('aria-label','整備する掛載');loadout.append(new Option('現在の掛載を維持','__keep__'));loadout.value='__keep__';squadron.maxLength=100;squadron.placeholder='中隊名（空欄で所属解除）';
@@ -24,7 +24,7 @@ export function mountAviationUI(store){
  const flightRow=el('div','','aviation-board-action-row');flightRow.append(el('strong','起降'),makeAction('選択機の離陸を指示','takeoff'),makeAction('選択機の着陸を指示','landing',()=>({runwayId:lane.value})),makeAction('離陸待ちを取り消す','cancel-takeoff'));
  actions.append(selection,stageRow,prepRow,flightRow,message);
  const route=el('details','','aviation-board-route');route.append(el('summary','選択機の航路計画（CAR / CAS / CAP）'));const notes=el('details','','aviation-board-notes');notes.append(el('summary','調整と容量のルール'),el('p','カードを選択し、機数を指定して操作します。格納庫・整備区・発進場所へはドラッグでも移せます。整備区に移すだけでは整備されません。「整備・掛載を確定」で回復します。整備区1組＝毎R9機。再配置で整備使用数は戻りません。同Rの整備済み未発進機は掛載だけ変更でき、追加の整備枠や航続・固定武器弾薬の回復はありません。滑走路27機・次R完了、RATO付きカタパルト3機・即時。着陸には先に発進待機機を移してください。水面起降は滑走路不要・各1R。離着陸中の機体は配置変更できません。中隊変更は出撃時の編成に適用し、練度・ACEを再生成しません。'));
- const losses=el('details');losses.append(el('summary','航空機の迷航・不時着記録'));const lossBody=el('div');losses.append(lossBody);dialog.append(head,time,stats,toolbar,board,actions,route,notes,losses);document.body.append(dialog);
+ const losses=el('details');losses.append(el('summary','航空機の迷航・不時着記録'));const lossBody=el('div');losses.append(lossBody);head.append(el('h2','航空管制盤'),time,host,close);dialog.append(head,stats,toolbar,board,actions,route,notes,losses);document.body.append(dialog);
  let data=null,busy=false,currentHost='',selected=new Set(),limits=new Map();
  const selectedPlanes=()=>data?.planes.filter(p=>selected.has(p.instanceId))??[];
  const missionEditor=createFlightMissionEditor(store,()=>selectedPlanes().filter(p=>['parked','ready'].includes(p.aircraftState.mission)));route.append(missionEditor.panel);

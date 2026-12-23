@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#0c1421">
   <title>AMA</title>
   <link rel="stylesheet" href="./css/operations-home.css?v=598">
-  <script type="module" src="./js/operations-home.js?v=598"></script>
+  <link rel="stylesheet" href="./tactical-map/arrival.css?v=5913">
+  <script type="module" src="./js/operations-home.js?v=5914"></script>
 </head>
 <body>
 <div class="ama-home">
@@ -41,9 +42,9 @@
   <footer>
     <div class="signal" lang="ja"><canvas id="voice" width="136" height="56" aria-hidden="true"></canvas>聞こえますか</div>
     <div class="foot-links">
-      <a id="newEditor" data-word="window" href="./tactical-map/" target="_blank" rel="noopener" hidden>別窓で編集　↗</a>
+      <a id="newEditor" data-word="window" href="./tactical-map/#arrival" target="_blank" rel="noopener" hidden>別窓で編集　↗</a>
       <button data-view="catalog"><svg viewBox="0 0 28 24" width="25" height="23" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M14 5 Q8 1 2 3V19Q8 17 14 21 Q20 17 26 19V3Q20 1 14 5V21"/></svg><span data-word="catalog">図鑑</span></button>
-      <span class="edition">v5.9.10</span>
+      <span class="edition">v5.9.15</span>
     </div>
   </footer>
 </div>
@@ -56,7 +57,7 @@
     </div>
     <p data-word="scope"></p>
     <div class="preference motion-setting">
-      <label data-word="arrival" for="entryMotion">推演開始時の演出</label>
+      <label data-word="arrival" for="entryMotion">入場演出</label>
       <select id="entryMotion"><option value="full" data-word="full">標準</option><option value="short" data-word="short">短縮</option><option value="off" data-word="off">オフ</option></select>
     </div>
     <p data-word="skipNote"></p>

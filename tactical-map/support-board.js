@@ -65,7 +65,7 @@ function partCard(part,names){
 }
 const phases={start:'ラウンド開始',movement:'移動',special:'特殊',end:'ラウンド終了',pas:'PAS'};
 export function mountSupportBoard(store,sections){
- const css=el('link');css.rel='stylesheet';css.href=new URL('./support-board.css',import.meta.url).href;document.head.append(css);
+ const css=el('link');css.rel='stylesheet';css.href=new URL('./support-board.css?v=5911',import.meta.url).href;document.head.append(css);
  const entry=el('details');entry.dataset.workflowPanel='support';entry.dataset.toolCategory='progress';entry.open=true;
  const dialog=el('dialog','','aviation-board support-board');dialog.setAttribute('aria-label','支援管制センター');
  const open=button('支援管制センターを開く',()=>{dialog.showModal();refresh();});
@@ -79,7 +79,8 @@ export function mountSupportBoard(store,sections){
  const formation=el('select'),resultCount=el('small');
  formation.setAttribute('aria-label','編隊で絞り込み');formation.className='support-formation';
  resultCount.setAttribute('role','status');
- fleet.append(el('h3','自陣営ユニット'),search,formation,filter,resultCount,roster);
+ const rosterFilter=el('div','','support-filter');rosterFilter.append(filter,resultCount);
+ fleet.append(el('h3','自陣営ユニット'),search,formation,rosterFilter,roster);
  const detail=el('section','','support-column'),unitTitle=el('h3'),condition=el('div','','support-condition'),parts=el('div','','support-parts');
  detail.append(unitTitle,condition,parts);
  const actions=el('section','','support-column'),tabs=el('div','','support-tabs'),actionBody=el('div','','support-action-body'),activeTasks=el('div');
@@ -136,6 +137,7 @@ export function mountSupportBoard(store,sections){
   roster.replaceChildren();
   for(const u of shown.slice(0,visibleCount)){
    const b=button('',()=>{selected=u.instanceId;refresh();});b.setAttribute('aria-pressed',String(selected===u.instanceId));
+   if(damaged.has(u.instanceId))b.classList.add('needs-attention');
    b.append(el('strong',u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp} / ${u.snapshot.maxHp}`));
    b.append(el('small',index.members.get(u.instanceId).group.label||'編隊なし'));roster.append(b);
   }

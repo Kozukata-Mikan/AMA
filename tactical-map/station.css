@@ -1,0 +1,107 @@
+/* Shared typography and translucent surfaces for the editor and command workspace.
+   Keep all graphics local and limit compositing to the active panel. */
+/* AMA Hakumei, derived from Noto Serif CJK JP Bold © 2017–2024 Adobe.
+   SIL OFL 1.1, included in the font and mincho-subset.css. */
+@font-face{
+ font-family:"AMA Hakumei";font-style:normal;font-weight:600 800;
+ font-display:swap;src:url("./hakumei.woff") format("woff");
+}
+/* Custom game lettering. Only the fixed panel heads opt in to the
+   connected display forms. Player text uses separate, unbroken glyphs. */
+@font-face{
+ font-family:"AMA Suisen";font-style:normal;font-weight:500 800;
+ font-display:swap;src:url("./suisen.woff?v=5915") format("woff");
+}
+:root{
+ --station-heading-features:"ss01" 1;
+ --station-title:"AMA Suisen",var(--station-serif);
+ --station-serif:"AMA Hakumei",var(--station-print);
+ --station-print:"AMA Deck Mincho","Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;
+ --station-sans:"Yu Gothic UI","Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Meiryo",sans-serif;
+ --station-num:Consolas,"SFMono-Regular","Liberation Mono",monospace;
+ --station-gold:#f1cea0;--station-ink:#e2edf6;--station-muted:#abc0d2;
+ --station-line:#b1cde334;--station-accent:#8edbff;
+ --station-surface:linear-gradient(112deg,#061321db,#09192bc2 65%,#0b1d30b0);
+ --station-blur:blur(4px);--station-shadow:0 7px 34px #01091852;
+}
+:root[data-station-quality="low"]{
+ --station-blur:none;--station-surface:linear-gradient(112deg,#061321fc,#0a192bf5);
+}
+@media(prefers-reduced-transparency:reduce){
+ :root{--station-blur:none;--station-surface:linear-gradient(112deg,#061321,#0a192b)}
+}
+/* Floating windows share the same surface. Dialogs with a battlefield
+   renderer, observations and the result map keep their own compositing. */
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.ml-card,.map-view-settings-content,
+ .cd-menu,.cd-more>div,.cd-options>div,#wxForecast,.cd-toast,
+ dialog:is(.wb-dialog,.ama-goals,.formation-board,.fleet-status-dialog,.simulation-save-dialog,#battleReportDialog)){
+ color:var(--station-ink);
+ background:var(--station-surface);backdrop-filter:var(--station-blur);
+ border:0;border-radius:2px;box-shadow:inset 0 1px #c8d9e549,inset 0 -1px var(--station-line),var(--station-shadow);
+ font-family:var(--station-sans);letter-spacing:normal;
+ scrollbar-width:thin;scrollbar-color:#8dabc052 transparent;
+}
+body:is(.ui-custom,.ui-simulation) :is(dialog.wb-dialog,dialog.ama-goals,dialog.formation-board,dialog.fleet-status-dialog,dialog.simulation-save-dialog,#battleReportDialog)::backdrop{
+ background:#0109169e;
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.ml-card,.formation-board,.fleet-status-dialog, .simulation-save-dialog,.ama-goals,#battleReportDialog,.wb-dialog) :is(header,h2){
+ background:transparent;border-color:var(--station-line);box-shadow:none;letter-spacing:normal;
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.ml-card,.formation-board,.fleet-status-dialog,.simulation-save-dialog,.ama-goals,#battleReportDialog,.wb-dialog) h2{
+ color:var(--station-ink);font:700 clamp(18px,1.34vw,23px)/1.45 var(--station-title);
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,.map-view-settings-content) :is(button,input,select){
+ font-family:var(--station-sans);letter-spacing:normal;
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast) button:not([aria-pressed=true]):not(.active):not(.danger):not(#endSimulation) {
+ background:#c0dfff07;color:var(--station-ink);border:0;border-radius:1px;box-shadow:inset 0 -1px #a0c1d620;
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast) button:enabled:hover{
+ color:var(--station-gold)!important;background-color:#f1cea015!important
+}
+body:is(.ui-custom,.ui-simulation) :is(.ml-panel,.cd-menu,.cd-options>div,#wxForecast) :is(input,select){
+ accent-color:var(--station-gold);color:var(--station-ink);border-color:var(--station-line);border-radius:1px;
+}
+body:is(.ui-custom,.ui-simulation) select option{background:#0b1a2b;color:var(--station-ink)}
+body:is(.ui-custom,.ui-simulation) #wxForecast{
+ padding:14px 17px;width:min(310px,calc(100vw - 28px));font-size:14px;
+}
+body:is(.ui-custom,.ui-simulation) #wxForecast p{background:none;border-color:var(--station-line);padding:3px 10px}
+body:is(.ui-custom,.ui-simulation) #wxForecast output{color:var(--station-gold);font-variant-numeric:tabular-nums}
+body:is(.ui-custom,.ui-simulation) #wxForecast>div:first-child strong{font:700 19px var(--station-title)}
+body:is(.ui-custom,.ui-simulation) :is(dialog.formation-board,dialog.fleet-status-dialog,dialog.simulation-save-dialog,.ama-goals,#battleReportDialog,.wb-dialog) :is(button,input,select,textarea){
+ border-radius:2px;font-family:var(--station-sans);letter-spacing:normal;accent-color:var(--station-gold)
+}
+body.ui-simulation .formation-board :is(.fb-branch,.fb-heading,.fb-bar,.fb-detail){background:#07132266;border-color:var(--station-line);border-radius:1px}
+body.ui-simulation .formation-board .fb-heading{font:700 16px/1.55 var(--station-title)}
+body.ui-simulation #battleReportDialog .battle-report-table :is(td,th){border-width:0 0 1px;border-color:var(--station-line)}
+body.ui-simulation #battleReportDialog .battle-report-table th{background:#a4ccf20a;color:var(--station-gold)}
+@media(prefers-reduced-motion:no-preference){
+ body:is(.ui-custom,.ui-simulation) :is(.ml-panel:not([hidden]),.cd-menu:not([hidden]),#wxForecast:not([hidden]),dialog[open]:is(.formation-board,.fleet-status-dialog,.wb-dialog,.ama-goals,.simulation-save-dialog)){
+  animation:station-appear .15s ease-out
+ }
+ @keyframes station-appear{from{opacity:.42}to{opacity:1}}
+}
+
+/* Only the catalog in the editor and the in-simulation rulebook use this
+   heading treatment. The standalone home/guide and the 3D canvas stay local. */
+body.ui-custom dialog.catalog-dialog :is(.catalog-header h2,.catalog-detail h3,
+ .catalog-detail h4,.catalog-entry-caption strong,.catalog-section > legend,
+ .catalog-definitions summary,.catalog-edit-guide > strong),
+body.ui-simulation dialog.sim-rulebook :is(h2,h3),
+body.ui-simulation #simulationRulesPanel > h3 {
+ font-family:var(--station-title);letter-spacing:normal;
+}
+body.ui-custom dialog.catalog-dialog .catalog-header h2,
+body.ui-simulation dialog.sim-rulebook .sim-rulebook-header h2 {
+ font-feature-settings:var(--station-heading-features);
+ padding-inline-end:.5em;
+}
+
+/* Briefings can be mounted before the command sidebar adds the mode class.
+   Only the two map documents include this stylesheet. */
+.campaign-intro :is(.campaign-intro__title,.campaign-intro__subtitle),
+body.ui-custom .info-panel #unitName {
+ font-family:var(--station-title);letter-spacing:normal;
+ overflow-wrap:anywhere;
+}

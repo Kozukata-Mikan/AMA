@@ -6,7 +6,9 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
     return node;
   };
   const panel = element("details");
-  panel.append(element("summary", "編隊一括攻撃"));
+  const heading = element("summary", "編隊一括攻撃");
+  heading.className = "station-heading";
+  panel.append(heading);
   const actor = element("select");
   actor.setAttribute("aria-label", "攻撃する編隊");
   const kind = element("select");
@@ -87,7 +89,32 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
       !/^(order-[1-5]|pas)$/.test(scene.turn.phaseId) ||
       store.getSimulationStatus().ended;
   }
+  // Only retire a preview that still belongs to this drawer. Collapsing a
+  // formation after switching to individual weapons must not clear their aim.
+  let ownsPreview = false;
+  const noteAim = ({detail}) => { ownsPreview = detail?.source === "formation"; };
+  document.addEventListener("glass-aim", noteAim);
+  function preview() {
+    if (save.disabled || !panel.open || kind.value !== "unit") {
+      if (ownsPreview) document.dispatchEvent(new CustomEvent("glass-aim", {detail:{id:"", actor:""}}));
+      return;
+    }
+    const scene = store.getSceneSnapshot();
+    const members = actor.value === "@roster"
+      ? scene.instances.filter(unit => selection()?.has(unit.instanceId))
+      : formationMembers(scene, actor.value);
+    const ships = members.filter(unit => unit.branch === "navy" && unit.observationOwn &&
+      unit.observationLevel === "identified" && !["sunk", "sinking"].includes(unit.shipState?.status));
+    const lead = ships.find(unit => unit.isFormationFlagship) ?? ships[0];
+    // The simulation assigns a random ship per group target only upon save.
+    document.dispatchEvent(new CustomEvent("glass-aim", {detail:{
+      actor:lead?.instanceId, actors:ships.map(unit => unit.instanceId),
+      source:"formation", id:target.value
+    }}));
+  }
   kind.addEventListener("change", sync);
+  for (const control of [actor, kind, target]) control.addEventListener("change", preview);
+  panel.addEventListener("toggle", preview);
   save.addEventListener("click", async () => {
     save.disabled = true;
     try {
@@ -114,13 +141,16 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
       if ([...target.options].some((option) => option.value === event.detail))
         target.value = event.detail;
     }
+    preview();
   };
   document.addEventListener("formation-select", selectFormation);
-  document.addEventListener("roster-selection-change",sync);
+  const rosterChanged = () => {sync();preview()};
+  document.addEventListener("roster-selection-change",rosterChanged);
   const unsubscribe = store.subscribe(sync);
   sync();
   return () => {
-    document.removeEventListener("roster-selection-change",sync);
+    document.removeEventListener("glass-aim",noteAim);
+    document.removeEventListener("roster-selection-change",rosterChanged);
     unsubscribe();
     document.removeEventListener("formation-select", selectFormation);
     panel.remove();

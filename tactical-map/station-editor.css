@@ -1,0 +1,403 @@
+/* The operation editor keeps its six tools and their keyboard order.
+   The floating panes occupy only the space their current contents need. */
+body.ui-custom {
+  --ed-gap:clamp(7px, 1.25vw, 20px);
+  --ed-pad:clamp(10px, 1.35vw, 20px);
+  --ed-rule:1px solid var(--station-line);
+  --ed-light:linear-gradient(to top, #8dbde316, transparent);
+  --ed-focus:linear-gradient(to top, #f1cea017, transparent);
+  color-scheme:dark;
+}
+body.ui-custom .app {height:100dvh; min-height:0}
+body.ui-custom .workspace > .map-panel {min-height:0}
+body.ui-custom :is(.topbar,#editor,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog,.assembly-confirm) {
+  color:var(--station-ink);
+  font:14px/1.55 var(--station-sans);
+  letter-spacing:normal;
+  scrollbar-width:thin;
+  scrollbar-color:#779ab65c transparent;
+}
+body.ui-custom .app .topbar {
+  padding:6px var(--ed-gap);
+  gap:8px;
+  border-bottom:var(--ed-rule);
+  background:linear-gradient(105deg,#0a1a2c,#071522 50%,#061321);
+  box-shadow:0 2px 14px #01071055;
+}
+body.ui-custom .topbar h1 {font:700 18px/1.4 var(--station-title);letter-spacing:normal;margin:0}
+body.ui-custom .topbar small {color:var(--station-accent);letter-spacing:normal;font-size:12px}
+body.ui-custom .topbar a:hover {color:var(--station-gold)!important}
+body.ui-custom .topbar .controls {flex:1;min-width:0;justify-content:flex-end;gap:2px}
+body.ui-custom .topbar .wb-tools {display:flex;align-items:center;gap:2px;min-width:0;flex-wrap:wrap}
+body.ui-custom .topbar .controls :is(button,summary) {
+  min-height:34px;
+  padding:7px clamp(6px,.72vw,13px);
+  font:500 14px/1.4 var(--station-sans);
+  color:var(--station-ink);
+  background:none;
+  border:0;
+  border-radius:0;
+  letter-spacing:normal;
+  white-space:nowrap;
+}
+body.ui-custom .topbar .map-view-settings {background:transparent;border:none}
+body.ui-custom .topbar .wb-tools button:nth-child(2) {color:var(--station-accent)}
+body.ui-custom .topbar .wb-tools button:nth-child(6),
+body.ui-custom .topbar .wb-tools button:nth-child(8) {border-left:var(--ed-rule)}
+body.ui-custom .topbar .controls button:enabled:hover,
+body.ui-custom .topbar .controls summary:hover {background:var(--ed-light);color:white}
+body.ui-custom .topbar .controls button[aria-pressed=true],
+body.ui-custom .app:has(.assembly-active) .wb-tools button:nth-child(2),
+body.ui-custom .topbar .map-view-settings[open] summary {
+  color:var(--station-gold);
+  background:var(--ed-focus);
+  box-shadow:inset 0 -1px var(--station-gold);
+}
+
+/* One translucent surface. Only the active row and the editable fields get a tint. */
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,dialog.wb-dialog,dialog.assembly-confirm,dialog.formation-dialog) {
+  background:var(--station-surface);
+  border:0;
+  border-top:var(--ed-rule);
+  border-radius:1px;
+  box-shadow:var(--station-shadow);
+  backdrop-filter:var(--station-blur);
+  overscroll-behavior:contain;
+}
+body.ui-custom #editor,body.ui-custom .assembly-pane {
+  inset:var(--ed-gap) auto auto var(--ed-gap);
+  width:min(400px, 45vw);
+  min-height:0;
+  height:fit-content;
+  max-height:calc(100% - 2 * var(--ed-gap));
+  overflow:auto;
+  padding:0 var(--ed-pad) 12px;
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog,.assembly-confirm) :is(button,input,select,textarea) {
+  color:var(--station-ink);
+  background:#afdaff0c;
+  font:500 13px/1.5 var(--station-sans);
+  letter-spacing:normal;
+  border:none;
+  border-bottom:var(--ed-rule);
+  border-radius:1px;
+  box-shadow:none;
+  min-width:0;
+  max-width:100%;
+  padding:7px 10px;
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog,.assembly-confirm) button {
+  background:#98d6ff10;
+  border-color:#9dcbe545;
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog,.assembly-confirm) button:is(:enabled:hover,[aria-pressed=true],.active,.selected) {
+  color:var(--station-gold);
+  background:#eec49412;
+  border-color:var(--station-gold);
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog,.assembly-confirm) :is(button,input,select,textarea,summary):focus-visible {
+  outline:1px solid var(--station-accent);
+  outline-offset:-1px;
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray,.wb-dialog,.formation-dialog) :is(input,select,textarea) {
+  font-size:14px;
+  border-color:#b4d5f35c;
+}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray) option {background:#0a192b;color:var(--station-ink)}
+body.ui-custom :is(.editor-panel,.assembly-pane) input::placeholder {color:#9fb6c9}
+body.ui-custom :is(.editor-panel,.assembly-pane) input:is([type=checkbox],[type=radio]) {width:16px;height:16px;accent-color:var(--station-gold);flex:none}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray) input[type=number] {font:14px/1.5 var(--station-num)}
+body.ui-custom :is(.editor-panel,.assembly-pane,.wb-dialog,.formation-dialog) :is(h2,h3) {
+  color:var(--station-ink);font:700 17px/1.5 var(--station-title);letter-spacing:normal;
+}
+/* Keep player names and mixed labels in normal unjoined forms. */
+body.ui-custom :is(#editor,.assembly-confirm,.wb-dialog,.formation-dialog,
+  .ama-goals,.simulation-save-dialog) :is(h2,h3,legend),
+body.ui-custom #editor .editor-item-title,
+body.ui-custom .assembly-pane .assembly-heading > button[aria-pressed],
+body.ui-custom .simulation-save-list article > strong,
+body.ui-custom :is(.ml-panel,.ml-card) header > strong,
+body.ui-custom .ml-panel details > summary,
+body.ui-custom .ml-card .ml-list :is(h4,strong),
+body.ui-custom .ml-menu > strong,
+body.ui-custom .uc-card :is(.uc-title,.uc-heading,summary) strong,
+body.ui-custom .uc-mini-name {
+  font-family:var(--station-title);
+  font-weight:700;
+  letter-spacing:normal;
+  overflow-wrap:anywhere;
+}
+/* Only fixed headings opt into a connected crossbar. Separate the
+   static part of mixed headings from the formation name or unit count. */
+body.ui-custom :is(.topbar h1, .station-heading, #editor h2.tool-search-heading,
+  .ml-panel > header > strong, .wb-dialog h3:has(+ input[type=search]),
+  .assembly-confirm h3, .ama-goals h2, .simulation-save-dialog h2) {
+  font-feature-settings:var(--station-heading-features);
+  padding-inline-end:.45em;
+}
+body.ui-custom #editor h3 {font-size:15px;color:var(--station-accent)}
+body.ui-custom #editor .tool-navigation {
+  top:0;
+  padding:10px var(--ed-pad) 0;
+  margin:0 calc(-1 * var(--ed-pad));
+  background:linear-gradient(110deg,#081827fb,#0a1c30f5);
+  border-bottom:var(--ed-rule);
+}
+body.ui-custom #editor .tool-search {position:relative;margin:0 0 4px}
+body.ui-custom #editor .tool-search::before,
+body.ui-custom #editor .tool-search::after {
+  position:absolute;
+  pointer-events:none;
+  content:"";
+  color:var(--station-muted);
+}
+body.ui-custom #editor .tool-search::before {
+  left:6px;top:10px;width:10px;height:10px;border:1.5px solid;border-radius:50%;
+}
+body.ui-custom #editor .tool-search::after {
+  left:16px;top:22px;background:currentColor;width:6px;height:1.5px;transform:rotate(45deg);
+}
+body.ui-custom #editor .tool-search input {padding:7px 8px 7px 30px;background:transparent;border-color:var(--station-line)}
+body.ui-custom #editor .tool-search button {padding:4px 7px;border:0;background:none}
+body.ui-custom #editor .tool-search button:last-child {font:20px/1.3 var(--station-sans)}
+body.ui-custom #editor .tool-tabs {grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+body.ui-custom #editor .tool-tabs button {
+  color:var(--station-muted);
+  font:600 14px/1.5 var(--station-sans);
+  background:none;
+  padding:9px 0;
+  border:0;
+}
+body.ui-custom #editor .tool-tabs button:hover {background:var(--ed-light);color:white}
+body.ui-custom #editor .tool-tabs button[aria-selected=true] {
+  background:var(--ed-focus);
+  color:var(--station-gold);
+  box-shadow:inset 0 -2px var(--station-gold);
+}
+body.ui-custom #editor .tool-search-result {margin:8px 0}
+body.ui-custom #editor details {
+  border:0;
+  border-bottom:var(--ed-rule);
+  background:none;
+  border-radius:0;
+  margin:0;
+}
+body.ui-custom #editor details > summary {
+  color:var(--station-ink);
+  font:700 16px/1.6 var(--station-title);
+  letter-spacing:normal;
+  background:transparent;
+  padding:11px 5px;
+  border:0;
+  margin:0;
+}
+body.ui-custom #editor details > summary:hover {background:var(--ed-light)}
+body.ui-custom #editor details[open] > summary {
+  color:var(--station-gold);
+  background:linear-gradient(90deg,#edc98f0c,transparent 88%);
+  box-shadow:inset 2px 0 var(--station-gold);
+  padding-left:12px;
+  margin:8px 0 14px;
+}
+body.ui-custom #editor .editor-disclosure-title::after {color:inherit;font:16px var(--station-sans)}
+body.ui-custom #editor .editor-disclosure-body {padding:0 2px 12px}
+body.ui-custom #editor :is(label,label span,.editor-note,.note) {font-size:13px;color:var(--station-muted);min-width:0}
+body.ui-custom #editor .editor-status:not(.error) {background:none;border:0;padding:0;margin:12px 0;font-size:12px}
+body.ui-custom #editor .editor-status:empty {display:none}
+body.ui-custom #editor label:has(> input[type=checkbox]) {display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+body.ui-custom #tool-pane-custom-terrain .editor-disclosure-body > label:has(> :is(select,input[type=number])) {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:center;gap:6px;margin-bottom:7px;
+}
+body.ui-custom #editor details:not(.editor-disclosure) > :not(summary) {
+  margin-inline:2px;
+  max-width:calc(100% - 4px);
+}
+body.ui-custom #editor .editor-status.error,
+body.ui-custom .wb-dialog button.wb-error {color:#ffab95}
+body.ui-custom .wb-dialog button.wb-note {color:var(--station-gold)}
+body.ui-custom #editor .tool-pane {scroll-margin-block-start:110px}
+body.ui-custom #editor :is(input,button,select,summary,textarea) {scroll-margin-block-start:110px}
+body.ui-custom #editor .editor-actions button {flex:1 1 auto}
+body.ui-custom #editor .editor-disclosure > .environment-editor > h3:first-child {display:none}
+body.ui-custom #editor .environment-editor > label {
+  display:grid;grid-template-columns:minmax(86px,1fr) minmax(0,2fr);align-items:center;
+}
+body.ui-custom #editor :is(.cluster-card,.cluster-member-list) {
+  border:none;
+  border-top:var(--ed-rule);
+  border-radius:0;
+  padding:10px 0 0;
+  background:transparent;
+}
+body.ui-custom #editor .unit-list {gap:3px}
+body.ui-custom #editor .unit-list small {color:var(--station-muted);font-size:12px}
+body.ui-custom #editor .unit-list button.active {box-shadow:inset 2px 0 var(--station-gold)}
+body.ui-custom #editor .wx-edit {margin:6px 0 12px}
+body.ui-custom #editor .wx-presets button {padding:6px 8px}
+
+/* Assembly uses the same source and destination panes, with lighter group
+   headings and reusable unboxed counters. The map remains interactive between them. */
+body.ui-custom .assembly-pane {
+  padding-block:12px;
+  gap:9px;
+  width:min(400px,37vw);
+}
+body.ui-custom .assembly-right {left:auto;right:var(--ed-gap)}
+body.ui-custom .assembly-pane header {border-bottom:var(--ed-rule);padding:0 0 9px}
+body.ui-custom .assembly-pane header h2 {
+  font:700 clamp(22px,1.68vw,27px)/1.42 var(--station-title);
+  font-feature-settings:var(--station-heading-features);
+  white-space:nowrap;
+  margin:0 auto 0 0;
+  padding-inline-end:.45em;
+}
+body.ui-custom .assembly-pane :is(button,select,input) {font-size:13px;padding:5px 7px}
+body.ui-custom .assembly-pane .assembly-row {gap:5px}
+body.ui-custom .assembly-pane > .assembly-row select {flex:1 1 auto}
+body.ui-custom .assembly-left > .assembly-row:first-of-type {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+body.ui-custom .assembly-right > input + .assembly-row {flex-wrap:nowrap}
+body.ui-custom .assembly-right > input + .assembly-row button {flex:none}
+body.ui-custom .assembly-right > input + .assembly-row select:first-child {flex:0 0 64px}
+body.ui-custom .assembly-right > small {text-wrap:balance}
+body.ui-custom .assembly-pane header button {background:none;border:0}
+body.ui-custom .assembly-pane > strong {font:700 17px/1.5 var(--station-title);color:var(--station-gold)}
+body.ui-custom .assembly-pane :is(small,output) {font-size:12px;color:var(--station-muted)}
+body.ui-custom .assembly-pane .assembly-scroll {
+  border-top:var(--ed-rule);
+  scrollbar-gutter:auto;
+  scrollbar-width:thin;
+}
+body.ui-custom .assembly-pane .assembly-group {border-color:var(--station-line);padding:0 0 0 6px}
+body.ui-custom .assembly-pane .assembly-heading {margin:0}
+body.ui-custom .assembly-pane .assembly-scroll > .assembly-row {margin:10px 0 5px}
+body.ui-custom .assembly-pane .assembly-scroll > .assembly-row button:nth-child(2) {
+  font:700 17px/1.45 var(--station-title);
+  min-width:0;overflow-wrap:anywhere;
+  background:none;
+  border:0;
+  text-align:left;
+  padding-inline:3px;
+  flex:1;
+}
+body.ui-custom .assembly-pane .assembly-scroll > .assembly-row button:first-child {background:none;border:0;color:var(--station-gold);font-size:17px;padding:2px}
+/* Counters keep a solid face even when the map is visible through the pane. */
+body.ui-custom .assembly-pane button.assembly-counter {
+  font-size:13px;
+  line-height:1.3;
+  color:var(--ink);
+  background:#152a38;
+  border:1px solid #628598;
+  border-radius:3px;
+  padding:5px 2px;
+}
+body.ui-custom .assembly-pane .assembly-counter small {color:#cfe7ef;font-size:11px}
+body.ui-custom .assembly-pane .assembly-counter span {line-height:1.35;text-wrap:balance}
+body.ui-custom .assembly-pane .assembly-counter svg {min-height:18px}
+body.ui-custom .assembly-pane button.assembly-counter:enabled:hover {
+  background:#1d3947;
+  color:#dcf7f6;
+  border-color:#87dfd8;
+}
+body.ui-custom .assembly-pane button.assembly-counter[aria-pressed=true]:enabled {
+  background:var(--wash);
+  color:var(--cool);
+  border-color:var(--cool);
+  box-shadow:inset 0 -2px var(--cool);
+}
+/* Use a separate count next to the symbol instead of dimming and covering it. */
+body.ui-custom .assembly-pane .assembly-counter.used svg {opacity:1}
+body.ui-custom .assembly-pane .assembly-counter.used b {
+  position:static;
+  color:var(--station-gold);
+  font:700 14px/1.2 var(--station-num);
+  text-shadow:none;
+}
+body.ui-custom .assembly-scroll:not(.compact-list) .assembly-counter.used {
+  flex-flow:row wrap;
+  align-content:center;
+  column-gap:3px;
+}
+body.ui-custom .assembly-scroll:not(.compact-list) .assembly-counter.used span {order:1;flex-basis:100%}
+body.ui-custom .assembly-pane .compact-list .assembly-counter {padding-inline:8px}
+body.ui-custom .assembly-pane .compact-list .assembly-counter b {margin-left:auto}
+body.ui-custom .wb-tray {
+  gap:8px;
+  width:fit-content;
+  max-width:calc(100% - 2 * var(--ed-gap));
+  inset:auto 0 var(--ed-gap);
+  margin:auto;
+  padding:12px var(--ed-pad);
+  border-top:1px solid #eecfa068;
+  max-height:42dvh;
+  overflow:auto;
+}
+body.ui-custom .wb-tray span {max-width:min(26vw,360px);color:var(--station-muted);font-size:13px;overflow-wrap:anywhere}
+body.ui-custom:has(> .wb-tray:not([hidden])) {--ed-clearance:88px}
+/* Deployment takes over the map gestures, so the tray replaces the regular drag hint. */
+body.ui-custom:has(> .wb-tray:not([hidden])) .map-panel .hint {visibility:hidden}
+body.ui-custom .workspace .assembly-pane {
+  height:fit-content;
+  max-height:calc(100% - 2 * var(--ed-gap) - var(--ed-clearance,0px));
+}
+body.ui-custom .workspace .assembly-scroll {
+  flex:0 1 auto;
+  min-height:min(80px,14dvh);
+}
+body.ui-custom .assembly-left .assembly-scroll {min-height:min(52px,12dvh)}
+body.ui-custom .assembly-left .assembly-heading button:enabled:last-child:not([aria-pressed]) {color:var(--station-accent)}
+body.ui-custom .assembly-pane .assembly-grid {row-gap:7px}
+body.ui-custom .wb-tray select {max-width:155px}
+body.ui-custom .wb-tray :is(select,button,input) {padding:6px 8px}
+body.ui-custom .wb-tray input[type=number] {width:68px}
+body.ui-custom .wb-tray button:last-child:enabled {color:var(--station-gold);border-color:currentColor;background:#f4d29f14}
+body.ui-custom .formation-editor-info {background:#a2d4ff0a;border-left:var(--ed-rule);border-radius:0}
+body.ui-custom :is(.wb-dialog,.formation-dialog,.assembly-confirm)::backdrop {background:#0209139e}
+
+@media(max-width:1250px){
+  body.ui-custom .topbar .controls :is(button,summary) {font-size:13px;padding:6px}
+}
+@media(max-width:1050px){
+  body.ui-custom .app .topbar {gap:4px;padding:4px 7px}
+  body.ui-custom .topbar .controls {gap:1px}
+  body.ui-custom .topbar .controls :is(button,summary) {padding:4px 5px;min-height:30px}
+  body.ui-custom .assembly-pane > strong,body.ui-custom .assembly-pane .assembly-scroll > .assembly-row button:nth-child(2){font-size:15px}
+  body.ui-custom .assembly-pane {width:39vw;gap:6px;padding-block:8px}
+  body.ui-custom .assembly-pane :is(button,select,input) {padding:5px 4px}
+}
+@media(max-width:975px){
+  body.ui-custom .wb-tray {gap:6px;padding:6px 12px}
+  body.ui-custom .wb-tray span {flex-basis:100%;order:1;max-width:100%;text-align:center}
+  body.ui-custom:has(> .wb-tray:not([hidden])) {--ed-clearance:108px}
+}
+@media(min-width:800px) and (max-width:945px){
+  body.ui-custom .topbar .controls :is(button,summary) {font-size:12px;padding-inline:3px}
+}
+@media(max-width:760px){
+  body.ui-custom #editor {width:min(355px,66vw)}
+  body.ui-custom .assembly-pane {width:40vw}
+  body.ui-custom .assembly-right > input + .assembly-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.ui-custom .topbar .controls {justify-content:flex-start}
+  body.ui-custom .assembly-pane header h2 {font-size:20px}
+  body.ui-custom .assembly-pane .assembly-grid {grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}
+}
+@media(max-width:625px){
+  body.ui-custom:has(> .wb-tray:not([hidden])) {--ed-clearance:145px}
+}
+@media(max-width:520px){
+  body.ui-custom #editor {width:min(340px,94vw)}
+  body.ui-custom .workspace .assembly-pane {width:calc(100% - 2 * var(--ed-gap));height:auto;max-height:38%;bottom:auto;top:var(--ed-gap)}
+  body.ui-custom .workspace .assembly-pane > * {flex-shrink:0}
+  body.ui-custom .workspace .assembly-pane > .assembly-scroll {overflow:visible}
+  body.ui-custom .workspace .assembly-pane > header {position:sticky;top:-8px;background:#08182a;z-index:1;padding-block:5px}
+  body.ui-custom .workspace .assembly-right {bottom:calc(var(--ed-gap) + var(--ed-clearance,0px));top:auto}
+  body.ui-custom .workspace .assembly-right > input + .assembly-row {display:flex;flex-wrap:wrap}
+  body.ui-custom .workspace:has(.assembly-right:not([hidden])) #editor {max-height:38%}
+  body.ui-custom:has(> .wb-tray:not([hidden])) .workspace .assembly-pane {max-height:28%}
+  body.ui-custom .assembly-pane .assembly-row select {max-width:100%}
+  body.ui-custom .topbar .controls :is(button,summary) {font-size:12px;padding:4px}
+  body.ui-custom .wb-tray {gap:5px;padding:7px;justify-content:flex-start}
+  body.ui-custom .wb-tray span {max-width:100%}
+}
+@media(max-height:550px), (max-width:520px){
+  body.ui-custom #editor .tool-navigation {position:static}
+}

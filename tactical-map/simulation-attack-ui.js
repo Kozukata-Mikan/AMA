@@ -1,11 +1,11 @@
 import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=597";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5915";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
 import {AIR_ATTACK_MODES,airborneUnit,airAttackModes} from './air-ground-rules.js?v=car-return-1';
-import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
+import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5911";
 import { getPhaseLabel } from "./simulation-rulebook.js?v=visual-support-bridge-1";
 import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 
@@ -69,7 +69,7 @@ export function mountAttackUI(store,deck={}) {
   const manualPasNote=element("p","自動ではPASを一覧から隠し、PAS段階に自動射撃します。手動では指定した計画だけをPAS段階に実行し、未指定の組は待機します。");manualPasNote.className="note";
   manualPas.addEventListener("change",async()=>{manualPas.disabled=true;try{await store.setManualPas(manualPas.checked);}catch(e){saveFeedback.textContent=e.message;}finally{manualPas.disabled=false;}});
   const actor = element("select");
-  const fleetPicker = createFleetUnitSelector(actor, {label:"攻撃する編隊"});
+  const fleetPicker = createFleetUnitSelector(actor, {label:"攻撃する編隊",placeholder:"ユニットを選択"});
   const target = element("select");
   const attackMethod=element("select"),attackMethodControl=labeled("対地・対艦攻撃方式",attackMethod);
   function syncAttackMethod(scene){const unit=scene.instances.find(u=>u.instanceId===actor.value),old=attackMethod.value;attackMethodControl.hidden=!airborneUnit(unit);attackMethod.replaceChildren(new Option("攻撃方式を選択",""),...AIR_ATTACK_MODES.filter(m=>airAttackModes(unit).includes(m[0])).map(m=>new Option(m[1]+(m[2]?`（不利${m[2]}）`:""),m[0])));restoreOption(attackMethod,old);}
@@ -125,8 +125,24 @@ export function mountAttackUI(store,deck={}) {
     catch { return null; }
   }
   function showGlassAim(id) {
-    document.dispatchEvent(new CustomEvent('glass-aim',{detail:{actor:actor.value,id:id||''}}));
+    const targets = [...new Set([...selectedGroupIds]
+      .filter(key => aimModes.get(key) === 'unit')
+      .map(key => assignedTargets.get(key)).filter(Boolean))];
+    let actors = [];
+    if (id && followFormationAttack.checked && targets.length === 1) {
+      const units = store.getSceneSnapshot().instances;
+      const lead = units.find(unit => unit.instanceId === actor.value);
+      if (lead?.groupId) actors = units.filter(unit => unit.groupId === lead.groupId &&
+        unit.observationOwn && unit.branch === 'navy' && !['sunk','sinking'].includes(unit.shipState?.status))
+        .map(unit => unit.instanceId);
+    }
+    document.dispatchEvent(new CustomEvent('glass-aim',{detail:{actor:actor.value,id:id||'',targets,actors}}));
   }
+  function previewTargets() {
+    const key = [...selectedGroupIds].find(k => aimModes.get(k) === 'unit' && assignedTargets.get(k));
+    showGlassAim(assignedTargets.get(key));
+  }
+  followFormationAttack.addEventListener('change',previewTargets);
   function clearRangePanel() { rangeEditors.clear(); aimModes.clear(); clearedAims.clear(); }
   const isRangeAim = group => aimModes.get(group.groupId) !== "unit" && !!rangeScope(group);
 
@@ -555,7 +571,7 @@ function selectableGroups() {
           select.value = draft ?? "";
           select.onchange = () => {
             assignedTargets.set(id,select.value);
-            showGlassAim(select.value);
+            if(select.value) showGlassAim(select.value); else previewTargets();
             saveFeedback.textContent=select.value?"未保存 · 単体目標を指定しました。":"この組の目標を解除しました。";
             refreshLabel(select.value ? {kind:"unit",id:select.value} : null);
             renderReport();
@@ -585,18 +601,18 @@ function selectableGroups() {
           focusAim(id);
         } else {
           selectedGroupIds.delete(id);
-          if(!selectedGroupIds.size||assignedTargets.get(id))showGlassAim('');
           if (openAim === id) focusAim(null);
         }
+        if (assignedTargets.get(id)) previewTargets();
         showFields();
         renderReport();
       };
       mode.onchange = () => {
         saveFeedback.textContent="";
-        showGlassAim(mode.value==='unit'?assignedTargets.get(id):'');
         aimModes.set(id,mode.value);
         rangeEditors.delete(id);
         selectedGroupIds.add(id);
+        previewTargets();
         checkbox.checked = true;
         focusAim(id);
         showFields();
@@ -620,6 +636,7 @@ function selectableGroups() {
     }
 
     renderEquipmentList();
+    previewTargets();
     renderReport();
   });
 
@@ -979,6 +996,7 @@ finishPhase.id = "attackFinishPhase";
 phaseOutput.id = "phaseCommandFeedback";
 
 selectAll.id="attackSelectAll";
+toolbar.className="attack-group-tools";
 toolbar.append(selectAll, clearAll);
 
 const advanced=element("details"),receiptDetails=element("p");
@@ -988,9 +1006,16 @@ saveCommands.className="attack-save";
 saveFeedback.className="attack-feedback";
 target.id="attackCommonTarget";
 actor.id="attackActor";
+// Wrap the existing controls without cloning them. Compact layouts can stack
+// the two source selectors without losing drafts or keyboard navigation.
+const origin=element("div"), choice=element("div");
+origin.className="attack-origin";
+origin.append(fleetPicker.field,labeled("ユニット",actor));
+choice.className="attack-group-head";
+choice.append(element("h4","02　装備を選択"),selectionInfo);
 panel.append(
-  element("h4","01　攻撃元"),fleetPicker.field,labeled("ユニット",actor),attackMethodControl,
-  element("h4","02　装備を選択"),toolbar,selectionInfo,equipmentList,
+  element("h4","01　攻撃元"),origin,attackMethodControl,
+  choice,toolbar,equipmentList,
   element("h4","03　目標を指定"),labeled("選択中の組を単体目標に一括変更",target),
   element("small","個別指定は各組の「目標」から。保存後、表示された次序で結算します。"),
   saveCommands,saveFeedback,advanced,diagnostics,executeBatch,finishPhase,phaseOutput

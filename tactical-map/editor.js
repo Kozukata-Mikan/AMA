@@ -1,5 +1,6 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=597';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5913';
+import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5913';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
@@ -28,6 +29,11 @@ function node(tag, text = "", className = "") {
   result.textContent = text;
   if (className) result.className = className;
   return result;
+}
+
+// Keep designation text separate from descriptions, numbers and drag handles.
+function itemTitle(name) {
+  return node("strong", name, "editor-item-title");
 }
 
 function button(text, action) {
@@ -646,11 +652,9 @@ introSection.append(
 
       const card = node("div", "", "cluster-card");
 
-      card.append(node(
-        "p",
-        `${group.name} *${members.length}\n${reason}`,
-        "editor-note"
-      ));
+      const summary = node("p", "", "editor-note");
+      summary.append(itemTitle(group.name), ` *${members.length}\n${reason}`);
+      card.append(summary);
 
       const details = node("details");
       details.append(node("summary", "メンバーを表示"));
@@ -746,13 +750,10 @@ introSection.append(
     }
 
 
-    form.append(node(
-      "p",
-      `${base.name} · ${getBranchName(unit.branch)}\n` +
-      `識別番号：${unit.instanceId}\n` +
-      `基礎最大耐性：${base.maxHp}`,
-      "editor-note"
-    ));
+    const identity = node("p", "", "editor-note");
+    identity.append(itemTitle(base.name), ` · ${getBranchName(unit.branch)}\n` +
+      `識別番号：${unit.instanceId}\n基礎最大耐性：${base.maxHp}`);
+    form.append(identity);
 
     if (unit.branch === "building") form.append(node("p", buildingDetailLines(unit).join("\n"), "editor-note"));
 
@@ -1090,13 +1091,13 @@ introSection.append(
     const root = node("ul", "", "group-tree");
     const tasks = [];
     for (const section of fleetSideSections(store.getSceneSnapshot(),groups)) {
-      const heading = node("li",section.label), bucket = node("ul","","group-tree");
-      heading.append(bucket);root.append(heading);
+      const heading = node("li"), bucket = node("ul","","group-tree");
+      heading.append(itemTitle(section.label), bucket);root.append(heading);
       const sideIds = new Set(section.groups.map(group=>group.id));
       for (const group of section.groups.filter(group=>!sideIds.has(group.parentId))) {
-        const li=node("li",group.name), children=node("ul","","group-tree");
+        const li=node("li"), children=node("ul","","group-tree");
         for (const unit of instances.filter(unit=>unit.groupId===group.id)) children.append(node("li",getFlagshipDisplayName(unit)));
-        li.append(children);bucket.append(li);
+        li.append(itemTitle(group.name), children);bucket.append(li);
         tasks.push({parentId:group.id,host:children,sideIds});
       }
     }
@@ -1107,7 +1108,7 @@ introSection.append(
       for (const group of groups.filter(
         item => item.parentId === parentId && sideIds.has(item.id)
       )) {
-        const li = node("li", group.name);
+        const li = node("li");
         const children = node("ul", "", "group-tree");
 
         for (const unit of instances.filter(
@@ -1116,7 +1117,7 @@ introSection.append(
           children.append(node("li", getFlagshipDisplayName(unit)));
         }
 
-        li.append(children);
+        li.append(itemTitle(group.name), children);
         host.append(li);
         tasks.push({ parentId: group.id, host: children, sideIds });
       }
@@ -1129,6 +1130,7 @@ introSection.append(
   // 不把推演状态写回自定义场景。
 
   const simulationSection = section("推演モード");
+  let launching=false;
 
   simulationSection.append(
     node(
@@ -1146,29 +1148,32 @@ introSection.append(
         );
       }
 
-      if (!confirm(
+      if (launching) return;
+      if (!await (window.amaConfirm ?? window.confirm.bind(window))(
         "現在の配置から新しい推演を作成しますか？" +
         "自定義モードの作戦データは変更されません。"
       )) return;
 
-      const source = store.getScene();
-
-      // 尚未保存的观察视角也进入初始快照，
-      // 但不触发自定义场景的写入与表单重绘。
-      source.view = getView();
-
-      const id = await createSimulation( prepareSimulationAmmoSource(source, catalog),spatialState);
-
-      const url = new URL("./simulation.html", import.meta.url);
-      url.searchParams.set("id", id);
-      url.hash = "arrival";
-
-      location.assign(url.href);
+      launching=true;
+      try {
+        const source=store.getScene();
+        source.view=getView();
+        // Keep catalog validation feedback on the editor screen.
+        const prepared=prepareSimulationAmmoSource(source,catalog);
+        await beginDeployment();
+        const id=await createSimulation(prepared,spatialState);
+        enterSimulation(id,"orbit");
+      } catch(error) {
+        abortDeployment();
+        throw error;
+      } finally {
+        launching=false;
+      }
     }))
   );
 
 
-  const disposeSimulationSaves=mountSimulationSaveUI({parent:simulationSection});
+  const disposeSimulationSaves=mountSimulationSaveUI({parent:simulationSection,entry:"orbit"});
 
   // ===== 状态与地图同步 =====
 
@@ -1204,7 +1209,7 @@ introSection.append(
     for (const unit of instances) {
       const state = placement(unit);
 
-    const item = button(getFlagshipDisplayName(unit), () => {
+      const item = button("", () => {
         selectedId = unit.instanceId;
         refreshSelection();
         openSection(unitSection);
@@ -1223,7 +1228,7 @@ introSection.append(
       deployHandle.title =
         "地図へドラッグして配置します。ドラッグ中のホイールで方位を変更できます。";
 
-      item.append(deployHandle);
+      item.append(itemTitle(getFlagshipDisplayName(unit)), deployHandle);
 
 
       item.append(node(

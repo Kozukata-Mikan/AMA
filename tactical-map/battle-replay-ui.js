@@ -36,7 +36,9 @@ export function mountBattleReplay(store){
   });
   function showList(){
     stop();content.className='replay-list';content.replaceChildren();
-    title.textContent='戦闘一覧 · R'+saved.data.turnNumber+' · '+getPhaseLabel(saved.data.phaseId);
+    const label = node('span','戦闘一覧');
+    label.className = 'station-heading';
+    title.replaceChildren(label, ' · R'+saved.data.turnNumber+' · '+getPhaseLabel(saved.data.phaseId));
     content.append(roundJournal(store));
     content.append(node('p','再生する交戦を選択してください。×で地図に戻ります。'));
     if(!saved.data.battles.length)content.append(node('p','この段階に表示できる交戦はありません。'));
