@@ -5,7 +5,7 @@ import { TURN_DURATION_MINUTES } from "./rules-engine.js";
 import {
   assertManualControl,
   assertIdentifiedTargets
-} from "./simulation-features.js?v=visual-support-bridge-1";
+} from "./simulation-features.js?v=5919";
 
 import {
   getEquipmentControlCandidates,

@@ -1,4 +1,4 @@
-import {readEffectiveInitialAmmo} from './equipment-runtime.js?v=visual-support-bridge-1';
+import {readEffectiveInitialAmmo} from './equipment-runtime.js?v=5919';
 import {inSupportRange,SUPPORT_NAMES,supportCapacity} from './support-equipment.js?v=visual-support-bridge-1';
 import {needsSupport,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
 import {isAirship,isAirshipBase} from './aviation-services.js?v=visual-support-bridge-1';

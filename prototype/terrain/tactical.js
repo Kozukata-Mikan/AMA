@@ -187,7 +187,8 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   }
   canvas.dataset.terrainHits=cache.hits;
  }
- function render(camera,allow=true){
+ let reflectedAt=-Infinity;
+ function render(camera,allow=true,still=false){
   const enabled=allow&&profile.reflection>0&&(camera.isPerspectiveCamera||profile.shadow===2)&&camera.position.y>0&&ocean.visible;
   water.uniforms.reflecting.value=!!enabled;
   if(sun.castShadow){
@@ -198,10 +199,14 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
    Object.assign(shadow,{left:-span,right:span,top:span,bottom:-span,near:.1,far:4*span});
    shadow.updateProjectionMatrix();
    // The reflection and main pass share the same shadow atlas.
-   renderer.shadowMap.needsUpdate=true;
+   renderer.shadowMap.needsUpdate=!still;
   }
   water.uniforms.resolution.value.set(canvas.width,canvas.height);
-  if(enabled){
+  // Static casters keep their depth atlas. Reflected weather can refresh
+  // at the distant-animation rate while surface ripples run at full rate.
+  const clock=water.uniforms.clock.value;
+  if(enabled&&(!still||clock<reflectedAt||clock-reflectedAt>=.8/profile.farHz)){
+   reflectedAt=clock;
    const mirror=camera.isPerspectiveCamera?perspective:ortho;
    mirror.copy(camera,false);mirror.position.y*=-1;
    camera.getWorldDirection(dir);dir.y*=-1;
@@ -209,7 +214,8 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
    ocean.visible=false;renderer.setRenderTarget(target);
    try{renderer.render(scene,mirror)}finally{renderer.setRenderTarget(null);ocean.visible=true}
   }
-  renderer.render(scene,camera);
+  if(renderer.software)renderer.render(scene,camera,still);
+  else renderer.render(scene,camera);
   if(sun.castShadow)sun.position.copy(sunDirection);
  }
  function dispose(){
@@ -244,12 +250,12 @@ export function chart(host,forceCPU=false){
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
  const point=new T.Vector3(),markers=unitLayer(scene,[]),sky=atmosphere(scene);
  let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false,lastPaint=-Infinity;
- let lastDamage=-Infinity,mixed=false;
+ let lastDamage=-Infinity,mixed=false,steady=false;
  function tick(now){
   if(now-lastPaint<1000/profile.frequency-1){frame=requestAnimationFrame(tick);return}
-  paint(now);
+  paint(now,steady);
  }
- function paint(now){
+ function paint(now,still=false){
   lastPaint=now;frame=0;
   atmosphereFrame(base,sky,data,focus,span,camera,light,now/1000);
   markers.animate(now*.001);
@@ -263,8 +269,9 @@ export function chart(host,forceCPU=false){
    }
    fx.finish();
   }
-  base.render(camera);
-  canvas.dataset.particles=(fx?.count??0)+sky.count+(renderer.weatherCount??0);
+  base.render(camera,true,still);
+  const particles=String((fx?.count??0)+sky.count+(renderer.weatherCount??0));
+  if(canvas.dataset.particles!==particles)canvas.dataset.particles=particles;
   if(animating)frame=requestAnimationFrame(tick);
  }
  function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,terrainSource,terrainKey,reveal=1}){
@@ -308,6 +315,9 @@ export function chart(host,forceCPU=false){
   mixed=damage.some(u=>!u.far);
   if(!fx&&damage.length)fx=effects(scene,profiles.high.puffs);
   Object.assign(canvas.dataset,{fieldModels:markers.models,units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length});
+  // A flash outside the focus and moving auroral light still affect the sea.
+  const volatile=id=>id==='aurora'||id==='thunderstorm';
+  steady=!markers.moving&&!damage.length&&!volatile(data?.base)&&!data?.fronts?.some(f=>volatile(f.weather));
   animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active()||
    renderer.software&&(light.weather!=='clear'||data?.fronts?.length>0));
   cancelAnimationFrame(frame);paint(performance.now());
@@ -325,15 +335,21 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
  const sky=atmosphere(scene);sky.configure(data,profile.weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
  guide.visible=false;guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
- let replay,frame,closed=false,dirty=false,ready=false,time=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let replay,frame,closed=false,dirty=false,ready=false,time=0,light,focus,range;
  function schedule(){
   if(!frame&&!closed)frame=requestAnimationFrame(()=>{
    frame=0;
    const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
-   const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-   const light=base.world.set(data,center,span,crt,motion,profile.name);
-   reportLight(canvas,data,light);
-   replay?.lighting(data?.period,light.cover,light,data);
+   // Weather and campaign time are fixed for the observed replay. Seeking
+   // advances particles but only moving the observer changes the light rig.
+   const motion=!reduced.matches;
+   if(!light||center.x!==focus.x||center.y!==focus.y||span!==range||light.motion!==motion){
+    light=base.world.set(data,center,span,crt,motion,profile.name);
+    range=span;focus=center;
+    reportLight(canvas,data,light);
+    replay?.lighting(data?.period,light.cover,light,data);
+   }
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
    atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
    base.render(camera,units.length<=profile.medium);replay?.names();

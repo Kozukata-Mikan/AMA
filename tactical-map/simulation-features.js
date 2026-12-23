@@ -1,5 +1,5 @@
 import {activeCurtains,insideCurtain,listening} from './signal-support.js';
-import {spatialCandidates} from './phase-spatial.js';
+import {spatialCandidates,observersByReach} from './phase-spatial.js?v=5919';
 import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=5918';
 import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
 import {urgency,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
@@ -317,7 +317,7 @@ function getNormalObserverVisibility(scene, observer, target, conditions) {
     if(air&&(target.altitude??1)-sampleTerrain(scene.terrain,target.x,target.y).surface<=10)return null;
   }
 
-  if(smokeBlocks(scene,observer,target,reconnaissanceHeight(observer,sampleTerrain(scene.terrain,observer.x,observer.y)),reconnaissanceHeight(target,sampleTerrain(scene.terrain,target.x,target.y)),terrainBreaks))return null;
+  if(scene.visualSupportRuntime?.smokes?.length&&smokeBlocks(scene,observer,target,reconnaissanceHeight(observer,sampleTerrain(scene.terrain,observer.x,observer.y)),reconnaissanceHeight(target,sampleTerrain(scene.terrain,target.x,target.y)),terrainBreaks))return null;
   if (isTerrainBlocked(scene.terrain, observer, target)) {
     return null;
   }
@@ -418,10 +418,15 @@ function sideVisibility(scene,side,targetIds,updates,intercepts){
   // Unlimited grades and bridge discoveries can survive outside normal range.
   const receivers=sources.filter(listening);
   const nearReceivers=spatialCandidates(receivers,500);
-  const nearSources=spatialCandidates(sources,400,u=>
-    ['seaRecon','airRecon','aswRecon'].some(k=>u.snapshot?.naval?.[k]==='U') ||
-    (u.branch==='navy' && readRecon(u).damaged));
-  const maxRange=reconRange('S',{timePenalty:0,weatherPenalty:0});
+  // Weather/time can shorten ranges. Use the largest clear range here,
+  // then retain all exact grade, terrain, electronic and weather tests below.
+  const clear={timePenalty:0,weatherPenalty:0};
+  const nearSources=targetIds && targetIds.size<16 ? ()=>sources : observersByReach(sources,u=>{
+    if(u.branch==='navy' && readRecon(u).damaged)return Infinity;
+    const n=u.snapshot?.naval;
+    return Math.max(u.electronicState?.seaAirGradeE?reconRange('E',clear):100,reconRange(n?.seaRecon,clear),
+      reconRange(n?.airRecon,clear),reconRange(n?.aswRecon,clear))+EPSILON;
+  });
 
   for (const target of scene.instances) {
     if(target.transportHostId||isArmy(target)&&!target.currentHp)continue;
@@ -439,7 +444,7 @@ function sideVisibility(scene,side,targetIds,updates,intercepts){
     const witnesses=new Set(continuous&&last.turn===turn?last.sources:[]);
     let fresh=false;
 
-    for (const observer of nearSources(target,maxRange+EPSILON)) {
+    for (const observer of nearSources(target)) {
       const level = observerVisibility(scene,observer,target,readRecon,conditions);
 
       if (level === "identified") {
@@ -554,7 +559,7 @@ function lastContacts(scene,side,visible){
  * 返回页面可用的观察副本，而不是完整战场。
  * 普通发现不携带真实名称、耐性、军种、阵营或图鉴快照。
  */
-import {copyWithTemplates} from './read-only-snapshot.js';
+import {copyWithTemplates} from './read-only-snapshot.js?v=5919';
 export function getObservedScene(scene, {shareTerrain = false} = {}) {
   const side = getObservationSide(scene);
   const intercepts=new Set();

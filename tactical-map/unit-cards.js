@@ -11,7 +11,7 @@ import {getShipDetailLines,readShipProfile} from './ship-runtime.js?v=recon-226'
 import {armyDetails} from './army-runtime.js';
 import {aircraftDetailLines,hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {buildingDetailLines} from './building-runtime.js?v=facility-rules-1';
-import {getObservationSide} from './simulation-features.js?v=visual-support-bridge-1';
+import {getObservationSide} from './simulation-features.js?v=5919';
 
 const fmt=v=>Number.isFinite(v)?Number(v.toFixed(3)):'—';
 const pos=(u,z)=>'X '+fmt(u.x)+'　Y '+fmt(u.y)+'　Z '+fmt(z)+'　 /　'+fmt(u.heading)+'°';

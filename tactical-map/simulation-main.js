@@ -4,17 +4,17 @@ import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5916';
 import {mountLensPanels} from './lens-panels.js?v=5916';
 import {mountGlass} from './glass-map.js?v=5911';
-import {consumeArrival,showArrival} from './arrival.js?v=5918';
-import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5918';
+import {consumeArrival,showArrival} from './arrival.js?v=5919';
+import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5919';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5918';
+import {mountTacticalView} from './tactical-view.js?v=5919';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5911";
+import {mountLens} from "./map-lens.js?v=5919";
 import {mountCards} from './unit-cards.js?v=5916';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5911';
@@ -28,7 +28,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5918';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5919';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=5918';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -41,7 +41,7 @@ import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
-import {mountFormationEditor} from "./formation-editor.js?v=5915";
+import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5915";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
@@ -78,7 +78,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5918";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5919";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -96,7 +96,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5918";
+} from "./simulation-store.js?v=5919";
 
 import {
   gridPosition,
@@ -492,40 +492,44 @@ function getWeaponProfileDetailLines(unit) {
 
 
 
+// Index only the current observer's projected markers. Rebuild with the SVG.
+const displayedMarkers = new Map();
+const activeMarkers = new Set();
+
 function selectUnit(id) {
   selectedId = id;
   unitCards?.select(id);
-  const selected=getRenderScene().instances.find(u=>u.instanceId===id),g=getRenderScene().groups.find(g=>g.id===selected?.groupId);
-  coverageSelection=g?.kind==='cluster'?{kind:'group',id:g.id}:{kind:'unit',id};
+  const scene = getRenderScene();
+  const unit = scene.instances.find(u => u.instanceId === id);
+  const group = scene.groups.find(g => g.id === unit?.groupId);
+  coverageSelection = group?.kind === 'cluster' ? {kind:'group',id:group.id} : {kind:'unit',id};
   renderWeaponCoverage();
 
-  const unit =getRenderScene().instances.find(
-    item => item.instanceId === id
-  );
-
-if (!unit) {
-  selectedId = "";
-  $("unitInfo").textContent = "";
-  clearSelectedUnitPanels();
-
-  for (const element of $("unitLayer").querySelectorAll(".unit")) {
-    element.classList.remove("selected");
+  for (const marker of activeMarkers) marker.classList.remove("selected");
+  activeMarkers.clear();
+  if (!unit) {
+    selectedId = "";
+    $("unitInfo").textContent = "";
+    clearSelectedUnitPanels();
+    return;
   }
 
-  return;
-}
+  syncSelectedUnitPanels(scene, unit);
+  function highlight(member) {
+    const marker = displayedMarkers.get(member.instanceId);
+    if (!marker || activeMarkers.has(marker)) return;
+    marker.classList.add("selected");
+    activeMarkers.add(marker);
+  }
+  highlight(unit);
+  // A shadow or class-only contact must never reveal other members.
+  if (unit.observationLevel === "identified" && group?.kind === "cluster") {
+    for (const member of scene.instances) {
+      if (member.groupId === group.id) highlight(member);
+    }
+  }
 
-syncSelectedUnitPanels(getRenderScene(), unit);
-
-// 先清理旧高亮，避免选择未识别影时保留旧舰船高亮。
-for (const element of $("unitLayer").querySelectorAll(".unit")) {
-  element.classList.toggle(
-    "selected",
-    element.dataset.instanceId === selectedId
-  );
-}
-
-if (unit.observationLevel !== "identified") {
+  if (unit.observationLevel !== "identified") {
     $("unitInfo").textContent =
       unit.observationLevel==="classified"?unit.name+" · 種別判明（再確認待ち）":"未識別の影です。名称・性能・損傷状態は確認できません。";
     return;
@@ -545,8 +549,7 @@ if (unit.observationLevel !== "identified") {
 
 
   
-   const scene = getRenderScene();
-    if (unit.branch === "navy") {
+  if (unit.branch === "navy") {
     $("unitInfo").textContent +=
       "\n\n【艦船性能・推演状態】\n" +
       getShipDetailLines(unit, scene.environment).join("\n");
@@ -572,34 +575,6 @@ if (unit.observationLevel !== "identified") {
     $("unitInfo").textContent +=
       "\n\n" + weaponProfileLines.join("\n");
   }
-
-  
-  const selectedUnit = scene.instances.find(
-    item => item.instanceId === selectedId
-  );
-
-  const selectedGroup = scene.groups.find(
-    group => group.id === selectedUnit?.groupId
-  );
-
-  for (const element of $("unitLayer").querySelectorAll(".unit")) {
-    const displayedId = element.dataset.instanceId;
-
-    const sameUnit = displayedId === selectedId;
-
-    const sameCluster =
-      selectedGroup?.kind === "cluster" &&
-      scene.instances.some(unit =>
-        unit.instanceId === displayedId &&
-        unit.groupId === selectedGroup.id
-      );
-
-    element.classList.toggle(
-      "selected",
-      sameUnit || sameCluster
-    );
-  }
-
 }
 
 const coverageLegend=document.createElement('details');coverageLegend.open=true;coverageLegend.className='weapon-coverage-legend';coverageLegend.dataset.toolCategory='units';const coverageTitle=document.createElement('summary');coverageTitle.textContent='選択ユニットの武器射界';const coverageList=document.createElement('p');coverageLegend.append(coverageTitle,coverageList);document.querySelector('aside').append(coverageLegend);
@@ -662,6 +637,8 @@ function drawMap() {
   );
   renderDistanceGrid();
 
+  displayedMarkers.clear();
+  activeMarkers.clear();
   unitLayer.replaceChildren();
   drawLastContacts(unitLayer,scene.lastContacts,project);
   drawSupportOverlay(unitLayer,scene,project,supportHighlightId);
@@ -755,6 +732,9 @@ function drawMap() {
 
     signalMark(group,pulses.get(unit.instanceId),position,project,performance.now());
     group.chartUnit=unit;group.chartHeight=height;
+    displayedMarkers.set(unit.instanceId, group);
+    for (const member of unit.clusterMembers ?? []) displayedMarkers.set(member.instanceId, group);
+    if (selected) activeMarkers.add(group);
     group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
     const wake=wakes.get(unit.instanceId);

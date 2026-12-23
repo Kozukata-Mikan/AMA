@@ -4,7 +4,7 @@ import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electr
 import {supportCapacity,supportRadius,inSupportRange,supportActive,supportConflicts,synchronizeSupportLocks,SUPPORT_NAMES} from './support-equipment.js?v=visual-support-bridge-1';
 import {readShipProfile,applyShipFireFloodingPhase} from './ship-runtime.js?v=visual-support-bridge-1';
 import {getEquipmentControlCandidates} from './equipment-item-runtime.js?v=visual-support-bridge-1';
-import {readEffectiveInitialAmmo} from './equipment-runtime.js?v=visual-support-bridge-1';
+import {readEffectiveInitialAmmo} from './equipment-runtime.js?v=5919';
 const fail=message=>{throw new Error(message);};
 const find=(scene,id)=>scene.instances.find(u=>u.instanceId===id);
 const alive=unit=>unit&&(unit.branch!=='building'||buildingAlive(unit))&&(!hasAircraftTemplate(unit)||aircraftCanAct(unit,'support'))&&Number.isFinite(unit.x)&&Number.isFinite(unit.y)&&(unit.branch==='navy'?!['sinking','sunk'].includes(unit.shipState?.status):unit.currentHp>0);

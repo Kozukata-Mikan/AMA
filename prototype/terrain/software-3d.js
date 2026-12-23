@@ -58,8 +58,22 @@ export function raster(w,h,rgba,depth){
 }
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+// Most adjacent samples of the monotonic, byte-quantised transfer
+// function agree. Only intervals straddling a code change need pow().
+const channelColor=new T.Color();
+let codes;
+export function srgbByte(linear){
+ if(linear<=0)return 0;
+ if(linear>=1)return 255;
+ if(!codes){
+  codes=new Uint8Array(16385);
+  for(let i=0;i<codes.length;i++)codes[i]=channelColor.setRGB(i/16384,0,0).getHex()>>>16;
+ }
+ const i=linear*16384|0;
+ return codes[i]===codes[i+1]?codes[i]:channelColor.setRGB(linear,0,0).getHex()>>>16;
+}
 function packed(color,alpha){
- const rgb=color.getHex(),a=Math.round(alpha*255);
+ const rgb=srgbByte(color.r)<<16|srgbByte(color.g)<<8|srgbByte(color.b),a=Math.round(alpha*255);
  return littleEndian?(a<<24)|((rgb&255)<<16)|(rgb&0xff00)|(rgb>>>16):(rgb<<8)|a;
 }
 // Sparse compatibility highlights. Draw after the ocean, before land and units,
@@ -96,23 +110,34 @@ function softwareRenderer(canvas){
  const vertexTint=new T.Color(),tint=new T.Color(),lit=new T.Color(),normal=new T.Matrix3(),sun=new T.Vector3(-.46,.82,.34).normalize();
  const points=[],frustum=new T.Frustum(),sphere=new T.Sphere();
  let dpr=1,w,h,image,depth,rgba,triangle;
- let atmosphere,light,time;
+ let atmosphere,light,time,fixed,valid=false;
+ // Keep at most one stationary observation below 25 MiB. A replay never
+ // opts in. A camera, scene, quality, reveal or observer change always
+ // submits an uncached frame before the next weather-only animation tick.
+ function cacheForFrame(still){
+  if(!still||w*h>2100000){valid=false;return null}
+  fixed??={vp:new T.Matrix4(),color:new Uint32Array(w*h),water:new Float32Array(w*h),terrain:new Float32Array(w*h)};
+  return fixed;
+ }
  function setClimate(weather,center,span,seconds,lighting){
+  if(light!==lighting)valid=false;
   light=lighting;time=light.motion===false?0:seconds;
   atmosphere??=softwareWeather();
   atmosphere.set(weather,center,span,time,light,canvas.dataset.quality);
   sun.fromArray(light.solar);sun.y=Math.max(.12,sun.y);sun.normalize();
  }
  function setSize(width,height){
+  fixed=null;valid=false;
   w=canvas.width=Math.max(1,Math.floor(width*dpr));
   h=canvas.height=Math.max(1,Math.floor(height*dpr));
   image=ctx.createImageData(w,h);rgba=new Uint32Array(image.data.buffer);
   depth=new Float32Array(w*h);triangle=raster(w,h,rgba,depth);
  }
- function render(scene,camera){
+ function render(scene,camera,still=false){
   if(!image)return;
   scene.updateMatrixWorld();camera.updateMatrixWorld();
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  if(valid&&!fixed.vp.equals(vp))valid=false;
   frustum.setFromProjectionMatrix(vp);
   const terrain=[],models=[],lines=[],flares=[];
   scene.traverseVisible(o=>{
@@ -124,10 +149,6 @@ function softwareRenderer(canvas){
    else if(!o.material.isShaderMaterial)models.push(o);
   });
   const sea=terrain.find(o=>o.userData.surface==='water')?.material.uniforms;
-  if(sea){
-   const a=sea.high.value,b=sea.haze.value;
-   for(let i=0;i<64;i++)rgba.fill(packed(lit.copy(a).lerp(b,Math.min(1,i/28)),1),Math.floor(i*h/64)*w,Math.floor((i+1)*h/64)*w);
-  }else rgba.fill(0);
   function draw(mesh){
    const g=mesh.geometry,mat=mesh.material,pos=g.attributes.position,colors=g.attributes.color;
    if(!pos||!pos.count||!mat.visible)return;
@@ -155,7 +176,13 @@ function softwareRenderer(canvas){
     for(let i=first;i+2<end;i+=3){
      const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2;
      const p=points[a],q=points[b],r=points[c];
-     if(Math.max(p.z,q.z,r.z)>1||Math.max(p.x,q.x,r.x)<0||Math.min(p.x,q.x,r.x)>w)continue;
+     // No pixel centre in either projection interval means no scanline
+     // can cover this triangle. Skip normals and sRGB transfer entirely.
+     if(Math.max(p.z,q.z,r.z)>1)continue;
+     const top=Math.min(p.y,q.y,r.y),bottom=Math.max(p.y,q.y,r.y);
+     if(bottom<=.5||top>=h||Math.ceil(top-.5)===Math.ceil(bottom-.5))continue;
+     const left=Math.min(p.x,q.x,r.x),right=Math.max(p.x,q.x,r.x);
+     if(right<=.5||left>=w||Math.ceil(left-.5)===Math.ceil(right-.5))continue;
      lit.copy(tint);
      // Terrain vertices already use map x,z; only their elevation is scaled.
      // Instances sample the weather once at their own world-space position.
@@ -209,21 +236,45 @@ function softwareRenderer(canvas){
     }
    }
   }
-  depth.fill(2);
-  for(const o of terrain)if(o.userData.surface==='water')draw(o);
-  if(sea?.windField&&sea.alpha.value>0){
+  function surface(mask){
+   if(!sea?.windField||sea.alpha.value<=0)return;
    const bearing=v.copy(sea.solar.value).transformDirection(camera.matrixWorldInverse);
    const lunar=light?.weather==='full-moon';
    const lane=w*(lunar?moonLane(light.solar,camera):.5+Math.max(-.47,Math.min(.47,.285*bearing.x/Math.max(.46,-bearing.z))));
    const power=lunar?225:186*(1-.58*(light?.night??0))*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
    const noise=sea.windField.value.image.data;
-   atmosphere?.waves(image.data,depth,w,h,vp,noise);
-   seaFlecks(image.data,depth,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);
+   atmosphere?.waves(image.data,mask,w,h,vp,noise);
+   seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);
   }
-  for(const o of terrain)if(o.userData.surface!=='water')draw(o);
-  atmosphere?.prepare(depth,w,h,vp,camera);
-  // Unit markers and the submerged lane intentionally remain readable over water.
-  depth.fill(2);for(const o of models)draw(o);
+  const cache=cacheForFrame(still);
+  if(cache&&valid){
+   rgba.set(cache.color);
+   surface(cache.water);
+   atmosphere?.prepare(cache.terrain,w,h,vp,camera);
+  }else{
+   if(sea){
+    const a=sea.high.value,b=sea.haze.value;
+    for(let i=0;i<64;i++)rgba.fill(packed(lit.copy(a).lerp(b,Math.min(1,i/28)),1),Math.floor(i*h/64)*w,Math.floor((i+1)*h/64)*w);
+   }else rgba.fill(0);
+   depth.fill(2);
+   for(const o of terrain)if(o.userData.surface==='water')draw(o);
+   if(cache)cache.water.set(depth);
+   else surface(depth);
+   for(const o of terrain)if(o.userData.surface!=='water')draw(o);
+   if(cache)cache.terrain.set(depth);
+   atmosphere?.prepare(depth,w,h,vp,camera);
+   // Unit markers and the submerged lane intentionally remain readable over water.
+   depth.fill(2);for(const o of models)draw(o);
+   if(cache){
+    // Do not let animated foam paint over land, hulls or submerged signs.
+    for(let i=0;i<depth.length;i++){
+     if(depth[i]!==2||cache.terrain[i]!==cache.water[i])cache.water[i]=2;
+    }
+    cache.vp.copy(vp);cache.color.set(rgba);
+    valid=true;
+    surface(cache.water);
+   }
+  }
   ctx.putImageData(image,0,0);
   atmosphere?.draw(ctx,w,h);
   ctx.save();
@@ -243,5 +294,5 @@ function softwareRenderer(canvas){
  }
  return {software:true,domElement:canvas,shadowMap:{},setPixelRatio(v){dpr=Math.min(v,1)},getPixelRatio(){return dpr},
   setSize,setClimate,get weatherCount(){return atmosphere?.count??0},render,forceContextLoss(){},
-  dispose(){canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=null;points.length=0}};
+  dispose(){canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=fixed=null;points.length=0}};
 }

@@ -7,7 +7,7 @@ import {
 
 import {
   createBattleStore
-} from "./battle-state.js?v=self-sealing-1";
+} from "./battle-state.js?v=5919";
 
 import {
   previewAction

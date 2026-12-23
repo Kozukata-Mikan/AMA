@@ -43,3 +43,18 @@ test('overlap avoidance tries new slots and reserves the selected caption',()=>{
  for(let i=0;i<10;i++)place();
  assert.equal(place(),null);assert.ok(place(true));
 });
+test('dry label probes only reject captions that cannot fit, without reserving slots',()=>{
+ for(const room of [false,true]){
+  const occupied=[];
+  let rejected=0;
+  for(let i=0;i<600;i++){
+   const x=i*89%413,y=i*293%475,h=18+i%8,w=12+i*13%132;
+   const n=occupied.length;
+   const probe=placeLabel(x,y,12,h,occupied,false,room,false);
+   assert.equal(occupied.length,n);
+   const actual=placeLabel(x,y,w,h,occupied,false,room);
+   if(!probe){rejected++;assert.equal(actual,null);}
+  }
+  assert.ok(rejected>0);
+ }
+});

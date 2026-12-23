@@ -23,3 +23,13 @@ test('compatibility keeps geometry at standard quality without GPU-only passes',
  assert.ok(profiles.standard.reflection>0);
  assert.equal(softwareProfile(profiles.low).detail,0);
 });
+
+import {srgbByte} from './software-3d.js';
+import {Color} from 'three';
+test('software transfer agrees with Three at channel thresholds and overbright levels',()=>{
+ const tone=new Color();
+ for(let i=-500;i<=70000;i++){
+  const linear=i/65536;
+  assert.equal(srgbByte(linear),tone.setRGB(linear,0,0).getHex()>>>16);
+ }
+});

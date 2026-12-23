@@ -1,4 +1,4 @@
-import {equipmentWorkingCopy} from './read-only-snapshot.js';
+import {equipmentWorkingCopy} from './read-only-snapshot.js?v=5919';
 import {
   EQUIPMENT_HIT_ITEMS,
   resolveEquipmentImpacts,
@@ -9,7 +9,7 @@ import {
 
 import {
   ensureEquipmentRuntime
-} from "./equipment-runtime.js?v=visual-support-bridge-1";
+} from "./equipment-runtime.js?v=5919";
 
 const copy = value => JSON.parse(JSON.stringify(value));
 const ITEM_IDS = EQUIPMENT_HIT_ITEMS.map(item => item.id);

@@ -27,21 +27,26 @@ export function journalEntries(events,units,side){
 }
 
 export function mountJournal(left,right,entries){
-  let cursor=0,last=0;
+  let cursor=0;
   return t=>{
-    if(t<last){cursor=0;left.replaceChildren();right.replaceChildren();}
-    last=t;
-    const changed=new Set();
+    // Seeking back keeps the still-valid prefix of each observed feed.
+    const pending=new Map();
+    while(cursor&&entries[cursor-1].t>t){
+      const feed=entries[--cursor].own?left:right;
+      feed.lastElementChild.remove();
+      pending.set(feed,null);
+    }
     while(cursor<entries.length&&entries[cursor].t<=t){
       const e=entries[cursor++],feed=e.own?left:right;
       const item=document.createElement('div'),label=document.createElement('b');
       label.textContent=e.title;
       if(e.hit)label.className='replay-hit';
       item.append(label,document.createTextNode(e.text));
-      feed.append(item);
-      changed.add(feed);
+      if(!pending.get(feed))pending.set(feed,document.createDocumentFragment());
+      pending.get(feed).append(item);
     }
-    for(const feed of changed)feed.scrollTop=feed.scrollHeight;
+    for(const [feed,batch] of pending)if(batch)feed.append(batch);
+    for(const feed of pending.keys())feed.scrollTop=feed.scrollHeight;
   };
 }
 

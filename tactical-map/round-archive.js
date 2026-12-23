@@ -2,7 +2,7 @@
 // exact references it came from. Undo, replacement and imports invalidate it.
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
 import {isImmutableSpecialRecord} from './special-history-snapshot.js';
-import {freezeSnapshot} from './read-only-snapshot.js';
+import {freezeSnapshot} from './read-only-snapshot.js?v=5919';
 
 const blockSize = 8;
 const limit = 256 * 1024 * 1024;

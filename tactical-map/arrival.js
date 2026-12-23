@@ -97,7 +97,7 @@ export function showArrival(mode,label='推演開始'){
   if(mode==='full'){
    try{
     const [{drawHorizon},engine]=await Promise.all([
-      import('../js/polar-title.js?v=5918'),import('./tactical-gl.js?v=5918')]);
+      import('../js/polar-title.js?v=5919'),import('./tactical-gl.js?v=5919')]);
     if(done)return;
     const ctx=plate.getContext('2d',{willReadFrequently:true});
     let snapshot;

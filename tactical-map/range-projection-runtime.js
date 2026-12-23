@@ -4,7 +4,7 @@ import {
 
 import {
   assertIdentifiedTargets
-} from "./simulation-features.js?v=visual-support-bridge-1";
+} from "./simulation-features.js?v=5919";
 
 import {
   resolveHitCoins

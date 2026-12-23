@@ -1,6 +1,6 @@
 import {contactClass} from './contact-class.js';
 import {advanceEnvironment} from './environment-data.js?v=5918';
-import {getObservationSide, getVisibility} from './simulation-features.js?v=visual-support-bridge-1';
+import {getObservationSide, getVisibility} from './simulation-features.js?v=5919';
 
 const sides = ['ally', 'enemy', 'neutral'];
 const unknownUnit = '未確認の艦船';

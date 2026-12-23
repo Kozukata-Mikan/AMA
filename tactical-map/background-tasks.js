@@ -1,6 +1,6 @@
-import {initializeAttackBatchRuntime} from './simulation-attack-batch.js?v=visual-support-bridge-1';
-import {ownAircraftTemplates,sealPhase,ownShipTemplates} from './read-only-snapshot.js';
-import {encodeFleet,decodeFleet} from './fleet-codec.js';
+import {initializeAttackBatchRuntime} from './simulation-attack-batch.js?v=5919';
+import {ownAircraftTemplates,sealPhase,ownShipTemplates} from './read-only-snapshot.js?v=5919';
+import {encodeFleet,decodeFleet} from './fleet-codec.js?v=5919';
 import {planFormationAttack} from "./simulation-formation-attack.js?v=visual-support-bridge-1";
 import {buildObservedRoundReports, captureRoundWitnesses} from "./simulation-round-report.js?v=visual-support-bridge-1";
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
@@ -10,7 +10,7 @@ import {applyBrush,resizeTerrain} from './terrain-data.js';
 import {beginTerrainEdit} from './terrain-edit-history.js';
 import {settleIsolatedAttack,settleAttackPhase,prepareSettlementAttackPlan} from './simulation-settlement.js?v=visual-support-bridge-1';
 import {finishSpecialPhase,finishTurn} from './simulation-phase-finish.js?v=visual-support-bridge-1';
-import {resolveMovementScene} from './simulation-features.js?v=visual-support-bridge-1';
+import {resolveMovementScene} from './simulation-features.js?v=5919';
 const strokes=new Map();
 export function executeBackgroundTask(task,payload,isolated=false){
  if(task==='terrain-generate')return generateTerrainTask(payload);
@@ -28,12 +28,12 @@ export function executeBackgroundTask(task,payload,isolated=false){
   return {changes:stroke.edit.drain()};
  }
  if(task==='simulation-attack-preflight'){
-  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene)));
+  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene,true)));
   prepareSettlementAttackPlan(scene);
   return {validated:true};
  }
  if(task==='simulation'){
-  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene)));let receipt;
+  const scene=freezeSpecialHistory(decodeSpecialHistory(decodeFleet(payload.scene,true)));let receipt;
   ownShipTemplates(scene.instances);ownShipTemplates(scene.attackBatchRuntime?.snapshot?.instances);
   const phase=scene.attackBatchRuntime?.snapshot;
   if(phase&&payload.scene.fleetEncoding&&payload.operation==='attack'){

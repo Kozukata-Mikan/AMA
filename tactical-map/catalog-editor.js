@@ -273,6 +273,23 @@ export function mountCatalogEditor({
 
   const store = getCatalogStore();
 
+  // getData deep-copies the entire catalog. Share a read-only copy for the
+  // open dialog, never its editable drafts, and discard it on every commit.
+  let catalogData;
+  const readCatalog = () => catalogData ??= store.getData();
+  const searchIndex = new WeakMap();
+  function matches(item, term) {
+    if (!term) return true;
+    let fields = searchIndex.get(item);
+    if (!fields) {
+      fields = [item.name, item.naval?.type, ...(item.hullNames ?? [])]
+        .filter(value => value != null)
+        .map(value => value.normalize("NFKC").toLowerCase());
+      searchIndex.set(item, fields);
+    }
+    return fields.some(value => value.includes(term));
+  }
+
   let category = "units";
   let branchFilter = "navy";
   let equipmentFilter="weapon";
@@ -586,7 +603,14 @@ export function mountCatalogEditor({
     renderDetail();
   });
 
-  const refilter=()=>{listLimit=80;list.scrollTop=0;renderList();if(!editing)renderDetail();};
+  const refilter = () => {
+    listLimit = 80;
+    list.scrollTop = 0;
+    const previousId = selectedId;
+    renderList();
+    // Preserve the current model, camera and scroll while it still matches.
+    if (!editing && previousId !== selectedId) renderDetail();
+  };
   factionFilter.addEventListener("change",refilter);
   search.addEventListener("input",refilter);
 
@@ -595,11 +619,10 @@ export function mountCatalogEditor({
     list.replaceChildren();
     for(const tab of categories.children)tab.setAttribute("aria-pressed",String(tab.dataset.category===categorySelect.value));
 
-    const data = store.getData();
+    const data = readCatalog();
     const term = search.value.trim().normalize("NFKC").toLowerCase();
 
     const items = data[category].filter(item =>
-      [item.name, item.naval?.type, ...(item.hullNames ?? [])].some(value => value?.normalize("NFKC").toLowerCase().includes(term)) &&
       (category!=="equipment"||item.kind===equipmentFilter) &&
       (
         category === "equipment" ||
@@ -608,7 +631,7 @@ export function mountCatalogEditor({
       (
         !factionFilter.value ||
         item.faction === factionFilter.value
-      )
+      ) && matches(item, term)
     );
 
 
@@ -625,7 +648,7 @@ export function mountCatalogEditor({
     if(sortOrder.value==='name')items.sort((a,b)=>a.name.localeCompare(b.name,'ja'));
     list.append(node('p',`${items.length}件 / ${category==='units'?branchName(branchFilter):equipmentFilter==='weapon'?'武器':'支援装備'}`,'catalog-list-count'));
     if(!editing&&!items.some(item=>item.id===selectedId))selectedId=items[0]?.id??'';
-    for (const item of items.slice(0,listLimit)) {
+    for (const [index, item] of items.slice(0,listLimit).entries()) {
       const text = category === "units"
         ? `${item.name} · ${branchName(item.branch)}`
         : getEquipmentLabel(item);
@@ -633,10 +656,11 @@ export function mountCatalogEditor({
       const entry = button(text, () => {
         if (!confirmDiscard()) return;
 
+        if (!editing && selectedId === item.id) return;
         selectedId = item.id;
         editing = false;
-
-        renderList();
+        list.querySelector(".catalog-entry.active")?.classList.remove("active");
+        entry.classList.add("active");
         renderDetail();
       });
 
@@ -652,7 +676,7 @@ export function mountCatalogEditor({
       );
 
       if(sortOrder.value==='manual'){
-        const row=node('div','','catalog-order-row'),index=items.indexOf(item);row.append(entry);
+        const row=node('div','','catalog-order-row');row.append(entry);
         for(const [direction,label]of [[-1,'上へ'],[1,'下へ']]){const move=button(label,()=>safely(()=>store.moveItem(category,item.id,items[index+direction].id))());move.setAttribute('aria-label',`${item.name}を${label}`);move.disabled=!items[index+direction];row.append(move);}list.append(row);
       }else list.append(entry);
     }
@@ -690,7 +714,13 @@ export function mountCatalogEditor({
   // the WebGL context between list entries, release it when leaving the dialog.
   let preview;
   const disposePreview=()=>{preview?.dispose();preview=null};
-  dialog.addEventListener('close',()=>{if(!dialog.open)disposePreview()});
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    disposePreview();
+    list.replaceChildren();
+    detail.replaceChildren();
+    catalogData = null;
+  });
   function addPreview(hero,item,data){
     const figure=node('figure','','catalog-preview');
     const host=node('div','立体図を準備中…','catalog-model');
@@ -721,7 +751,7 @@ export function mountCatalogEditor({
       if(!dialog.open||!host.isConnected)return;
       try{
         const [{createCatalogPreview},{gazeForm}]=await Promise.all([
-          import('./catalog-preview.js?v=5918'),import('./unit-icon-renderer.js?v=594')
+          import('./catalog-preview.js?v=5919'),import('./unit-icon-renderer.js?v=594')
         ]);
         if(!dialog.open||!host.isConnected)return;
         preview??=createCatalogPreview();
@@ -756,7 +786,7 @@ export function mountCatalogEditor({
     preview?.clear();
     detail.replaceChildren();
 
-    const data = store.getData();
+    const data = readCatalog();
 
     const item = data[category].find(
       value => value.id === selectedId
@@ -937,7 +967,7 @@ export function mountCatalogEditor({
 
     }
 
-    if(category==='units' && item.branch==='air')appendAircraftSummary(detail,item,store.getData().equipment);
+    if(category==='units' && item.branch==='air')appendAircraftSummary(detail,item,data.equipment);
     if (category === "equipment") {
       detail.append(node(
         "p",
@@ -1383,7 +1413,7 @@ export function mountCatalogEditor({
         allocation.textContent=`配置耐性：${n}か所（中心1か所を含む）。通常配置 ${base}、中心 ${base+extra}。装備組数ではなく配置行数で均等配分します。中心には複数の支援設備を置けますが、耐性区画は常に1か所です。`;
       }
       if(['army','building'].includes(draft.branch)){form.append(allocation);controls.get('maxHp')?.addEventListener('input',updateAllocation);}
-      const equipment = store.getData().equipment;
+      const equipment = readCatalog().equipment;
       const compartment=['navy','building'].includes(draft.branch)?node('fieldset','','catalog-section'):null;
       const compartmentHost=compartment?node('div','','catalog-repeat-list'):null;
       if(compartment){compartment.append(node('legend',draft.branch==='navy'?bridgeTitle:'中心｜偵察・支援設備'),node('p',draft.branch==='navy'?bridgeDescription:'中心は建築に1か所です。複数の支援設備を収容でき、装備を追加しても中心耐性を分割しません。中心停止中は偵察を含む全設備が停止します。'));
@@ -1637,16 +1667,14 @@ export function mountCatalogEditor({
   document.body.append(dialog);
 
   const unsubscribe = store.subscribe(() => {
+    catalogData = null;
     onChanged();
 
-    if (!editing) {
+    if (dialog.open && !editing) {
       renderList();
       renderDetail();
     }
   });
-
-  renderList();
-  renderDetail();
 
   if (store.getRecoveryError()) {
     message(store.getRecoveryError(), true);

@@ -12,7 +12,7 @@ import {
 
 import {
   ensureEquipmentRuntime
-} from "./equipment-runtime.js?v=visual-support-bridge-1";
+} from "./equipment-runtime.js?v=5919";
 
 import {
   validateEquipmentItemControlReport

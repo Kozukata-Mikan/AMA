@@ -1,5 +1,5 @@
-import {spatialCandidates} from './phase-spatial.js';
-import {equipmentWorkingCopy} from './read-only-snapshot.js';
+import {spatialCandidates} from './phase-spatial.js?v=5919';
+import {equipmentWorkingCopy} from './read-only-snapshot.js?v=5919';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {assess} from './autonomous-decisions.js';
@@ -8,7 +8,7 @@ import {armyHits,sectionAlive} from './army-runtime.js';
 import {passiveArmy} from './transport-hold.js';
 import {harborNetProtectedUnits} from './support-equipment.js?v=visual-support-bridge-1';
 import {launchProjectiles,dueProjectiles,markProjectileImpacts,initializeProjectiles} from './ballistic-projectiles.js?v=visual-support-bridge-1';
-import {captureAttackPhaseStart} from './simulation-attack-batch.js?v=visual-support-bridge-1';
+import {captureAttackPhaseStart} from './simulation-attack-batch.js?v=5919';
 import {refreshElectronicEffects} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {spottingBonus} from './support-effects.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -40,7 +40,7 @@ import {
   prepareAttackCommandPreview,
   createAttackCommandPreviewer,
   prepareBatchHitChecks
-} from "./simulation-attack-batch.js?v=visual-support-bridge-1";
+} from "./simulation-attack-batch.js?v=5919";
 
 
 
@@ -54,12 +54,12 @@ import {
 
 import {
   ensureUnitCombatRuntime
-} from "./equipment-runtime.js?v=visual-support-bridge-1";
+} from "./equipment-runtime.js?v=5919";
 
 import {
   getObserverVisibility,
   getEquipmentReconSourceVisibility
-} from "./simulation-features.js?v=visual-support-bridge-1";
+} from "./simulation-features.js?v=5919";
 
 import {
   getEquipmentDamagePlan,
@@ -123,7 +123,7 @@ import {
 
 import {
   getVisibility
-} from "./simulation-features.js?v=visual-support-bridge-1";
+} from "./simulation-features.js?v=5919";
 
 import {
   readFiringArc,

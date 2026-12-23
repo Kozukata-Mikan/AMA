@@ -7,7 +7,7 @@ import {maximumHullDamage} from './simulation-autonomous-weapon.js?v=visual-supp
 import {validateFlightPlan} from './flight-plan-data.js';
 import {hasAircraftTemplate,readAircraftProfile,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aircraftMayFly} from './aviation-time.js?v=visual-support-bridge-1';
-import {getVisibility} from './simulation-features.js?v=visual-support-bridge-1';
+import {getVisibility} from './simulation-features.js?v=5919';
 import {aviationRunways,aviationLanes,aviationHostAlive,landAircraft} from './aviation-operations.js?v=visual-support-bridge-1';
 import {sampleTerrain} from './terrain-data.js';
 import {readWeaponProfile,readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';

@@ -8,14 +8,14 @@ import {initializeAirTraining} from './air-training-runtime.js?v=electronic-ball
 import {hasAircraftTemplate,aircraftCanAct,ensureAircraftRuntime} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aircraftMayFly} from './aviation-time.js?v=visual-support-bridge-1';
 import {buildingAlive,buildingMountAvailable,ensureBuildingState} from './building-state.js?v=visual-support-bridge-1';
-import {ownedTemplate,freezeSnapshot,sealPhase,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
+import {freezeSnapshot,sealPhase,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js?v=5919';
 import {copySceneWithSpecialHistory} from './special-history-snapshot.js';
 import { readWeaponProfile ,readWeaponTargetScope} from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
 import { initializeAttackRuntime } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
-import {ensureUnitCombatRuntime,readEffectiveInitialAmmo} from "./equipment-runtime.js?v=visual-support-bridge-1";
+import {ensureUnitCombatRuntime,readEffectiveInitialAmmo,validatePhaseEquipment} from "./equipment-runtime.js?v=5919";
 import { ensureShipRuntime } from "./ship-runtime.js?v=visual-support-bridge-1";
 import { initializeRayTargetRuntime } from "./ray-target-runtime.js";
-import { assertIdentifiedTargets, getVisibility } from "./simulation-features.js?v=visual-support-bridge-1";
+import { assertIdentifiedTargets, getVisibility } from "./simulation-features.js?v=5919";
 import { resolveHitCoins } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 import { validateFormationTopology, expandFormationMemberIds} from "./formation-target-runtime.js?v=visual-support-bridge-1";
 import { readAttackCommandTarget } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
@@ -169,25 +169,16 @@ export function initializeAttackBatchRuntime(scene) {
 
     ids.add(unit.instanceId);
     if (isSealedPhase(snapshot)) continue;
-        // 在副本上校验，不能在加载校验时补写历史快照。
-    const checked = ownedTemplate(unit.snapshot)?{...copy({...unit,snapshot:null}),snapshot:unit.snapshot}:copy(unit);
-
-    ensureShipRuntime(checked);
-    ensureUnitCombatRuntime(checked);
-
-    // 正式阶段快照必须已经包含完整运行字段。
-    // 若初始化需要补字段，说明它不是完整的阶段开始记录。
-    if (
-      JSON.stringify(checked.shipState) !==
-        JSON.stringify(unit.shipState) ||
-      JSON.stringify(checked.equipmentState) !==
-        JSON.stringify(unit.equipmentState) ||
-      JSON.stringify(checked.trainingState) !==
-        JSON.stringify(unit.trainingState)
-    ) {
-      fail("次序開始スナップショットの実行状態が不足しています。");
+    // Equipment and training can be checked read-only. Ship validation
+    // migrates legacy status fields, so isolate just its mutable state.
+    if(unit.branch==='navy'){
+      const checked={...unit,shipState:unit.shipState===undefined?undefined:copy(unit.shipState)};
+      ensureShipRuntime(checked);
+      if(JSON.stringify(checked.shipState)!==JSON.stringify(unit.shipState)){
+        fail("次序開始スナップショットの実行状態が不足しています。");
+      }
     }
-
+    validatePhaseEquipment(unit);
   }
 
   // 本项目不在战斗中新增或删除实例。

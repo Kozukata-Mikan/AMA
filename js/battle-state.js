@@ -9,7 +9,7 @@ import { normalizeFormationEmblem } from "../tactical-map/flagship-display.js?v=
 import {normalizeFormation, formationOffset, formationMembers, formationCenter, validateFormationMembers} from "../tactical-map/formation-layout.js?v=fleet-cohesion-6";
 import { readSave, writeSave, subscribeSaveChanges } from "./save-database.js";
 import { MAX_SCENE_FILE_BYTES } from "./save-limits.js";
-import { freezeSnapshot } from "../tactical-map/read-only-snapshot.js";
+import { freezeSnapshot } from "../tactical-map/read-only-snapshot.js?v=5919";
 // ===== 共享参战状态 =====
 // 界面和错误文案使用日文，代码注释使用中文。
 import {
@@ -125,7 +125,7 @@ export async function createBattleStore(units) {
     }
   };
 
-  const listeners = new Set();
+  const listeners = new Map();
 
   let scene = emptyScene();
   let snapshotSource = null;
@@ -594,9 +594,9 @@ export async function createBattleStore(units) {
   }
 
   function emit() {
-    for (const listener of listeners) {
+    for (const notify of listeners.values()) {
       try {
-        Promise.resolve(listener(getAll())).catch(console.error);
+        Promise.resolve(notify()).catch(console.error);
       } catch (error) {
         // ある画面の描画失敗で、他の購読者まで停止させない。
         console.error(error);
@@ -1312,13 +1312,16 @@ export async function createBattleStore(units) {
     });
   }
 
-  function subscribe(listener) {
+  // Keep registration order. External subscribers still own an independent
+  // mutable copy. Editor panels already read the shared immutable scene.
+  function register(listener, withInstances) {
     if (typeof listener !== "function") {
       throw new Error("更新通知の登録先が不正です。");
     }
 
-    listeners.add(listener);
-    return () => listeners.delete(listener);
+    const key = withInstances ? listener : Symbol();
+    listeners.set(key, withInstances ? () => listener(getAll()) : listener);
+    return () => listeners.delete(key);
   }
 
   let destroyed = false;
@@ -1358,7 +1361,8 @@ export async function createBattleStore(units) {
     },
     removeUnit,
     clear,
-    subscribe,
+    subscribe: listener => register(listener, true),
+    subscribeChanged: listener => register(listener, false),
     getStorageWarning: () => storageWarning,
 
     // 第一阶段新增接口。

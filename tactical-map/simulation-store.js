@@ -3,7 +3,7 @@ import {resultLosses} from './result-losses.js';
 import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
-import {encodeFleet,decodeFleet} from './fleet-codec.js';
+import {encodeFleet,decodeFleet,templateText,sealDeployment} from './fleet-codec.js?v=5919';
 import {buildPhaseReplay} from "./battle-replay-data.js?v=594";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
@@ -34,17 +34,17 @@ import {copySceneWithSpecialHistory,freezeSpecialHistory} from './special-histor
 import {encodeSpecialHistory,decodeSpecialHistory} from './special-history-codec.js';
 import { readSave, writeSave, listSaveMetadata } from "../js/save-database.js";
 import { runBackgroundTask } from "./background-client.js?v=visual-support-bridge-1";
-import { freezeSnapshot, ownedTemplate, ownShipTemplates, ownAircraftTemplates } from "./read-only-snapshot.js";
+import { freezeSnapshot, ownedTemplate, ownShipTemplates, ownAircraftTemplates } from "./read-only-snapshot.js?v=5919";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=5918";
 import { ensureShipRuntime } from "./ship-runtime.js?v=5918";
-import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=army-230";
+import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=5919";
 
 import {initializeRescueState,createRescueFeatures,reconcileActiveRescues} from "./simulation-rescue.js?v=visual-support-bridge-1";
-import { ensureUnitCombatRuntime } from "./equipment-runtime.js?v=visual-support-bridge-1";
+import { ensureUnitCombatRuntime } from "./equipment-runtime.js?v=5919";
 import { readWeaponProfile, readWeaponTargetScope } from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
-import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=army-230";
+import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=5919";
 
 import {traceAttackTerrainLine,entersTerrainInterior} from "./attack-terrain-runtime.js";
 
@@ -61,7 +61,7 @@ import { initializeRayTargetRuntime, checkRayTarget } from "./ray-target-runtime
 
 import { initializeAttackRuntime, isAttackPhase, replaceAttackCommands,getAttackExecutionPhase,readAttackCommandTarget } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
 
-import {initializeAttackBatchRuntime, captureAttackPhaseStart, prepareAttackBatchResources } from "./simulation-attack-batch.js?v=visual-support-bridge-1";
+import {initializeAttackBatchRuntime, captureAttackPhaseStart, prepareAttackBatchResources } from "./simulation-attack-batch.js?v=5919";
 
 import { initializeUnifiedDamageRuntime } from "./simulation-unified-damage.js?v=visual-support-bridge-1";
 import { initializeSettlementRuntime, settleAttackPhase, validateDeferredAttackPlans , filterUnreachableAttackCommands} from "./simulation-settlement.js?v=visual-support-bridge-1";
@@ -353,7 +353,9 @@ async function packSaved(value) {
 }
 
 async function unpackSaved(value) {
-  value = await restoreRounds(decodeSpecialHistory(decodeFleet(value)));
+  // This decoder only receives private parsed simulation saves. Keep legacy
+  // catalogs that still need per-instance migration independent and mutable.
+  value = await restoreRounds(decodeSpecialHistory(decodeFleet(value,true)));
   const references = value.initialSceneReferences;
 
   // 兼容以前未经去重的存档。
@@ -782,10 +784,10 @@ export async function openSimulation(id) {
       JSON.stringify(state.initialScene.terrain) === JSON.stringify(state.terrain)) {
     state.initialScene.terrain = state.terrain;
   }
-  freezeSnapshot(state.initialScene);
+  sealDeployment(state.initialScene);
   const initialDeployment = state.initialScene;
   const deployment = state.instances.filter(u=>!u.projectileState).map(u=>({
-    id:u.instanceId, template:ownedTemplate(u.snapshot)?u.snapshot:null, text:JSON.stringify(u.snapshot)
+    id:u.instanceId, template:ownedTemplate(u.snapshot)?u.snapshot:null, text:templateText(u.snapshot)
   }));
   let blocked=null;
   let attackLineScene = null;
@@ -844,11 +846,11 @@ export async function openSimulation(id) {
     // 所有修改只发生在独立候选副本。
     const {observedRoundReports, ...transactionState} = state;
     // A real Worker isolates input via postMessage. No local mutations before
-    // its reply on ordinary attacks. Retries edit command arrays, so still copy.
-    const workerAttack = backgroundOperation==='attack' && typeof Worker==='function'
+    // its reply on ordinary phase changes. Retries edit command arrays, so still copy.
+    const isolatedWorker = backgroundOperation && typeof Worker==='function'
       && !backgroundRequest && state.instances.length>=128;
     const candidate = {
-      ...(workerAttack ? transactionState : copySceneWithSpecialHistory({...transactionState, terrain: null, initialScene: null})),
+      ...(isolatedWorker ? transactionState : copySceneWithSpecialHistory({...transactionState, terrain: null, initialScene: null})),
       terrain: state.terrain, initialScene: state.initialScene
     };
 
@@ -888,7 +890,7 @@ export async function openSimulation(id) {
       if (!calculation?.fields || 'terrain' in calculation.fields || 'initialScene' in calculation.fields) {
         throw new Error('計算結果の保存形式が不正です。');
       }
-      const fields = decodeSpecialHistory(decodeFleet(calculation.fields),history.at(-1));
+      const fields = decodeSpecialHistory(decodeFleet(calculation.fields,true),history.at(-1));
       if (compactHistory || history.length===1 && history[0].turnNumber===latest) {
         const returned = fields.specialRuntime?.records;
         if (!Array.isArray(returned) || returned[0]?.turnNumber !== latest ||
@@ -897,12 +899,12 @@ export async function openSimulation(id) {
         }
         fields.specialRuntime.records = history.concat(returned.slice(1));
       }
-      if(workerAttack){
+      if(isolatedWorker){
         // Never fall back to live mutable fields for a partial worker response.
         for(const key of Object.keys(transactionState)){
           if(key!=='terrain'&&key!=='initialScene'&&transactionState[key]!=null&&
              typeof transactionState[key]==='object'&&!Object.hasOwn(fields,key))
-            throw Error('攻撃結算の応答が不完全です。');
+            throw Error('計算の応答が不完全です。');
         }
       }
       Object.assign(candidate, fields);
@@ -973,7 +975,7 @@ export async function openSimulation(id) {
       const old=deployment[i];
       if (u.instanceId!==old.id) return false;
       if (old.template && old.template===u.snapshot) return true;
-      if (old.text!==JSON.stringify(u.snapshot)) return false;
+      if (old.text!==templateText(u.snapshot)) return false;
       // Reattach only after the full catalog integrity comparison.
       if(old.template)u.snapshot=old.template;
       return true;

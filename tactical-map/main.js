@@ -1,20 +1,20 @@
-import {consumeArrival,showArrival} from './arrival.js?v=5918';
+import {consumeArrival,showArrival} from './arrival.js?v=5919';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
-import {mountLens} from "./map-lens.js?v=5911";
+import {mountLens} from "./map-lens.js?v=5919";
 import {mountWorkbench} from './workbench.js?v=5915';
 import {mountCards} from './unit-cards.js?v=350';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
-import {mountAssemblyBoard} from "./assembly-board.js?v=5911";
+import {mountAssemblyBoard} from "./assembly-board.js?v=5919";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
-import {mountFormationEditor} from "./formation-editor.js?v=5915";
+import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
@@ -23,8 +23,8 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
-import { createBattleStore } from "../js/battle-state.js?v=343";
-import { mountEditor } from "./editor.js?v=5918";
+import { createBattleStore } from "../js/battle-state.js?v=5919";
+import { mountEditor } from "./editor.js?v=5919";
 import { mountUnitDeployment } from "./unit-deployment.js";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
@@ -45,7 +45,7 @@ import {
 } from "./cluster-engine.js?v=aviation-operations-1";
 
 
-import { mountTerrainEditor } from "./terrain-editor.js?v=5918";
+import { mountTerrainEditor } from "./terrain-editor.js?v=5919";
 
 let terrain = createDemoTerrain();
 let terrainController = null;
@@ -424,7 +424,19 @@ function drawTerrain(force = true) {
 
 // 参战单位来自共享存储，绘制时附加原绘图代码使用的 id。
 let units = [];
-let displayedMapUnits = [];
+const selectionMarks = new Map();
+let activeMark;
+function showSelectedMark(next) {
+  if (next === activeMark) return;
+  activeMark?.classList.remove("selected");
+  next?.classList.add("selected");
+  activeMark = next;
+}
+function indexMark(unit, group) {
+  group.chartUnit = unit;
+  selectionMarks.set(unit.instanceId, group);
+  for (const member of unit.clusterMembers ?? []) selectionMarks.set(member.instanceId, group);
+}
 let unitGroups = [];
 
 // ===== 图标规则配置 =====
@@ -709,11 +721,7 @@ function drawUnitIcon(unit, parent) {
 
 
 function selectUnit(unit, group) {
-  document.querySelectorAll(".unit.selected").forEach(element => {
-    element.classList.remove("selected");
-  });
-
-  group.classList.add("selected");
+  showSelectedMark(group);
 
    document.querySelector("#unitName").textContent =
     getFlagshipDisplayName(unit);
@@ -842,6 +850,7 @@ function drawInvalidUnit(unit, reason) {
     role: "button",
   "aria-label": `${getFlagshipDisplayName(unit)}：${reason}`
   }, layers.units);
+  indexMark(unit, group);
 
   createSVG("path", {
     d: "M -8 -8 L 8 8 M 8 -8 L -8 8",
@@ -880,6 +889,8 @@ function drawInvalidUnit(unit, reason) {
 
 function drawUnits() {
   // 方便以后重新绘制，避免出现重复单位。
+  selectionMarks.clear();
+  activeMark = undefined;
   layers.units.replaceChildren();
   const compactIds=drawFormationViews(layers.units,{instances:units,groups:unitGroups},project);
 
@@ -890,7 +901,7 @@ function drawUnits() {
     getUnitSpatialState
   );
 
-  displayedMapUnits = displayUnits;
+  layers.units.classList.toggle("dense-fleet", displayUnits.length >= 256);
   for (const unit of displayUnits) {
 
    const spatial = getUnitSpatialState(unit);
@@ -972,6 +983,7 @@ if (unit.branch === "air") {
 
    label.setAttribute("class","ship-name");
     label.textContent = getFlagshipDisplayName(unit);
+    indexMark(unit, group);
     group.rosterMembers=(unit.clusterMembers??[unit]).map(m=>m.instanceId);
 
     if (compactIds.has(unit.instanceId)) compactFormationIcon(group, unit);
@@ -1497,7 +1509,9 @@ async function startEditor() {
 
   try {
     const catalog = await loadUnitData();
-    const store = await createBattleStore(catalog);
+    const battle = await createBattleStore(catalog);
+    // Editor panels pull getSceneSnapshot() and only need a change signal.
+    const store = { ...battle, subscribe: battle.subscribeChanged };
     const disposeSaveIndicator = mountSaveIndicator(store);
 
     terrain = store.getSceneSnapshot().terrain;
@@ -1546,21 +1560,7 @@ async function startEditor() {
           drawUnits();
           mappedInstances = instances; mappedGroups = groups; mappedTerrain = terrain;
         }
-        const displayUnits = displayedMapUnits;
-        const displayedById = new Map(displayUnits.map(unit => [unit.instanceId, unit]));
-
-         for (const element of layers.units.querySelectorAll(".unit")) {
-          const displayed = displayedById.get(element.dataset.instanceId);
-
-          const selected =
-            displayed?.instanceId === selectedId ||
-            displayed?.clusterMembers?.some(
-              member => member.instanceId === selectedId
-            );
-
-          element.classList.toggle("selected", Boolean(selected));
-        }
-
+        showSelectedMark(selectionMarks.get(selectedId));
 
         const selected = units.find(
           unit => unit.instanceId === selectedId
@@ -1577,13 +1577,7 @@ async function startEditor() {
           return;
         }
 
-        const displayedSelection = displayUnits.find(unit =>
-          unit.instanceId === selectedId ||
-          unit.clusterMembers?.some(
-            member => member.instanceId === selectedId
-          )
-        );
-
+        const displayedSelection = activeMark?.chartUnit;
         name.textContent = getFlagshipDisplayName(
           displayedSelection ?? selected
         );

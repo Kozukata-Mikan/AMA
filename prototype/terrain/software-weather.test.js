@@ -82,3 +82,32 @@ test('CPU whitecaps use inverse camera projection and keep clear water and alpha
  depth.fill(2);
  assert.ok(draw(1).every(n=>!n));
 });
+
+test('stationary receiver reuses only its own opaque pass, keeping live weather and invalidating on movement',t=>{
+ const saved=globalThis.document;
+ globalThis.document={createElement:canvas};
+ t.after(()=>{if(saved)globalThis.document=saved;else delete globalThis.document});
+ const renderer=createRenderer({},true),cam=camera(),scene=new T.Scene();
+ const land=new T.Mesh(new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x889978}));
+ land.userData.surface='land';scene.add(land);
+ const data={width:300,height:300,base:'heavy-rain',time:'17:30'};
+ const light=lighting(data,center);
+ const ctx=renderer.domElement.getContext('2d');
+ renderer.setSize(256,160);
+ function paint(t,still){
+  renderer.setClimate(data,center,span,t,light);renderer.render(scene,cam,still);
+  return ctx.pixels.slice();
+ }
+ const expected=paint(.1,false);
+ assert.deepEqual(paint(.1,true),expected);
+ const veil=ctx.veil.slice();
+ assert.deepEqual(paint(.9,true),expected);
+ assert.notDeepEqual(veil,ctx.veil);
+ cam.position.x+=70;cam.updateMatrixWorld();
+ const moved=paint(1,true);
+ assert.notDeepEqual(moved,expected);assert.deepEqual(moved,paint(1,false));
+ paint(1,true);scene.remove(land);
+ assert.ok(paint(1,false).every(v=>v===0));
+ assert.ok(paint(2,true).every(v=>v===0));
+ renderer.dispose();land.geometry.dispose();land.material.dispose();
+});

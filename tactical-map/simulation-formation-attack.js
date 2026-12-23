@@ -1,6 +1,6 @@
 import { assertBroadsideQuotas } from "./weapon-firing-arc.js?v=blast-area-1";
 import { formationMembers } from "./formation-layout.js?v=fleet-cohesion-6";
-import { assertManualControl, getVisibility } from "./simulation-features.js?v=visual-support-bridge-1";
+import { assertManualControl, getVisibility } from "./simulation-features.js?v=5919";
 import {
   readWeaponProfile,
   readWeaponTargetScope,

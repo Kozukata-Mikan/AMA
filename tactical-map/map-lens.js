@@ -2,7 +2,7 @@ import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
-import {panWindow,mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5910';
+import {panWindow,mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5919';
 import {formationCard} from './formation-card.js';
 import {counterIcon,counterState} from './formation-board.js';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
@@ -64,7 +64,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   opticalId=id;schedule();
  }
  if(sim)document.addEventListener('ama-lock',changeLock);
- let filterChanged=false,panOrigin=null;
+ let filterChanged=false,panOrigin=null,unitsChanged=true,ordersChanged=true;
+ let overview=[],arrangement,lastLevel;
+ // Owned by the current observation only. Never retain labels from another
+ // scene or observer. Font loads and viewport changes invalidate measurements.
+ let typography=0;
+ function remeasure(){typography++;schedule()}
  const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
  const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
  const card=formationCard({cards,roster,zoom,close,selectUnit});
@@ -106,12 +111,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  function matching(r){return selection&&r.u.side===selection.side&&r.path.some(g=>g.id===selection.group.id)}
  function readRows(s){
+  for(const r of rows)if(r.tip)r.node.onpointerenter=r.node.onpointerleave=null;
   const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s),result=[];
   for(const node of units.querySelectorAll('.unit[data-instance-id]')){
    const u=byId.get(node.dataset.instanceId);
    if(!u||u.x==null||u.aviationStored||!node.transform.baseVal.length)continue;
    const members=(node.rosterMembers??[u.instanceId]).map(id=>byId.get(id)).filter(Boolean);
-   const lost=counterState(u)==='lost',k=lost?'lost':category(u),z=height(u,s);
+   const state=counterState(u),lost=state==='lost',k=lost?'lost':category(u),z=height(u,s);
    const opacity=p[subtype(u)]===false?0:p[k]*(inBand(u,z,p)?1:p.fade/100)/100;
    const locked=!!p[k+'Lock']||!inBand(u,z,p);
    node.classList.toggle('ml-locked',locked);
@@ -120,7 +126,9 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    node.setAttribute('tabindex',locked||!opacity?'-1':'0');
    if(!opacity)continue;
    const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
-   result.push({node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):''});
+   const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
+   const flagged=p.flags&&members.some(m=>m.isOverallFlagship||m.isFormationFlagship);
+   result.push({node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):'',state,tags,flagged});
   }
   return result;
  }
@@ -186,17 +194,32 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   return {g,x,y,priority:active?5:2,label:p.groupNames?group.name:'',pile};
  }
+ function marker(r,scale){
+  const {u,x,y}=r;
+  return add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
+ }
+ function hiddenName(item,scale){
+  const {row:r,node,label,extra}=item;
+  r.tip=label||extra;r.scale=scale;
+  if(node.onpointerenter)return;
+  // A tooltip only needs a DOM node while the cursor is over its symbol.
+  let host;
+  node.onpointerenter=()=>{
+   host?.remove();
+   host=marker(r,r.scale);
+   add(host,'text',{x:15,y:-16,class:'ml-tip'},r.tip).style.display='block';
+  };
+  node.onpointerleave=()=>{host?.remove();host=null};
+ }
  function single(r,scale,level){
-  const {node,u,x,y,members,alarm,z}=r;
-  node.onpointerenter=node.onpointerleave=null;
+  const {node,u,x,y,members,alarm,z,state,tags}=r;
   const focus=matching(r)||members.some(m=>picked.has(m.instanceId));
-  const g=add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
-  if(focus&&!node.classList.contains('selected'))add(g,'circle',{r:20,class:'ml-ring'});
-  const state=counterState(u);
+  let g;
+  if(focus&&!node.classList.contains('selected'))add(g=marker(r,scale),'circle',{r:20,class:'ml-ring'});
   const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
-  if(p.status&&stroke)add(g,'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
-  if(alarm)add(g,'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
-  drawFlags(g,members,p,-20);
+  if(p.status&&stroke)add(g??=marker(r,scale),'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
+  if(alarm)add(g??=marker(r,scale),'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
+  if(r.flagged)drawFlags(g??=marker(r,scale),members,p,-20);
   const detail=level===3,extra=[];
   if(!['shadow','classified'].includes(u.observationLevel)){
    if(p.type)extra.push(u.snapshot?.name);
@@ -209,7 +232,6 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(p.coords)extra.push('X '+round(u.x)+' Y '+round(u.y));
    if(p.coords||detail)extra.push('Z '+round(z));
   }
-  const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
   if(tags.length)extra.push(...tags);
   const name=members.length>1?(r.path[0]?.name??u.name)+(p.count?' ×'+members.length:''):u.name;
   const sub=level>=2&&p.groupNames&&members.length===1?r.path[0]?.name:'';
@@ -217,14 +239,14 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   // Only known contacts may supply a short code, bearing, or card action.
   if(sim&&(opticalId===u.instanceId||sightActor===u.instanceId)&&!r.locked&&u.observationLevel==='identified'){
    if(sightActor===u.instanceId&&opticalId!==sightActor){
-    add(g,'path',{d:'M-42 -14v-8h8 M34 -22h8v8 M42 14v8h-8 M-34 22h-8v-8',fill:'none',stroke:'currentColor','stroke-width':1.5});
+    add(g??=marker(r,scale),'path',{d:'M-42 -14v-8h8 M34 -22h8v8 M42 14v8h-8 M-34 22h-8v-8',fill:'none',stroke:'currentColor','stroke-width':1.5});
    }
    const type=u.snapshot?.naval?.type||({army:'陸軍',building:'施設',air:'航空機',special:'特殊'})[u.branch]||'';
    const course=Number.isFinite(u.heading)?String(((Math.round(u.heading)%360)+360)%360).padStart(3,'0')+'°':'';
    const subtitle=[type,course].filter(Boolean).join('　');
-   return {g,node,x,y,priority:10,label:p.names?name:sub,extra:p.names?subtitle:'',inspect:u.instanceId};
+   return {g,row:r,node,x,y,priority:10,label:p.names?name:sub,extra:p.names?subtitle:'',inspect:u.instanceId};
   }
-  return {g,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra:extra.filter(Boolean).join('　')};
+  return {g,row:r,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra:extra.filter(Boolean).join('　')};
  }
  function selectedPosition(row,w,h,index,scale){
   const {x,y,node}=row;
@@ -265,29 +287,51 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
   }
   const index=labelIndex(taken),labels=[];
-  for(const item of items.sort((a,b)=>b.priority-a.priority)){
-   const {x,y,g,label,extra,priority,pile}=item;
-   if(!label&&!extra&&!item.inspect)continue;
-   const text=add(g,'text',{class:'ml-name'},label||extra);
-   if(item.inspect)text.classList.add('orbit-name');
-   if(extra&&label)add(text,'tspan',{x:0,dy:item.inspect?22:16,class:'ml-sub'},extra);
-   labels.push({item,text});
+  function showName(r){
+   if(!r?.tip)return;
+   r.tip='';r.node.onpointerenter=r.node.onpointerleave=null;
   }
-  // Measure all text in a single layout pass before writing any boxes.
-  for(const row of labels)row.w=Math.ceil(row.text.getBBox().width)+(row.item.inspect?31:12);
-  for(const {item,text,w} of labels){
-   const {x,y,g,label,extra,priority,pile}=item;
-   const h=extra&&label?(item.inspect?43:36):21;
-   const pos=item.inspect?selectedPosition(item,w,h,index,scale):placeLabel(x*scale,y*scale,w,h,index,priority>=4,sim&&item.node&&scale>=2.1);
+  for(const item of items.sort((a,b)=>b.priority-a.priority)){
+   const {x,y,row,label,extra,priority,pile,inspect}=item;
+   if(!label&&!extra&&!inspect){showName(row);continue}
+   const h=extra&&label?(inspect?43:36):21;
+   const room=sim&&item.node&&scale>=2.1;
+   // Visible labels can only consume more space. A guaranteed collision
+   // needs neither a measurement nor a persistent hidden tooltip.
+   if(!pile&&priority<4&&!placeLabel(x*scale,y*scale,12,h,index,false,room,false)){
+    hiddenName(item,scale);continue;
+   }
+   const old=row?.metric;
+   const w=old?.typography===typography&&old.label===label&&old.extra===extra&&old.inspect===inspect?old.w:0;
+   const entry={item,h,room,w};
+   if(!w)entry.text=makeText(item);
+   labels.push(entry);
+  }
+  function makeText(item){
+   const {label,extra,inspect}=item;
+   const g=item.g??=marker(item.row,scale);
+   const text=add(g,'text',{class:inspect?'ml-name orbit-name':'ml-name'},label||extra);
+   if(extra&&label)add(text,'tspan',{x:0,dy:inspect?22:16,class:'ml-sub'},extra);
+   return text;
+  }
+  // Measure only new strings, in a single read pass. Each marker has one
+  // bounded entry, in screen pixels independent of chart zoom.
+  for(const entry of labels)if(!entry.w){
+   const {item:{inspect,label,extra,row},text}=entry;
+   entry.w=Math.ceil(text.getBBox().width)+(inspect?31:12);
+   if(row&&entry.w>(inspect?31:12))row.metric={typography,label,extra,inspect,w:entry.w};
+  }
+  for(const {item,text:measured,w,h,room} of labels){
+   const {x,y,label,priority,pile}=item;
+   const pos=item.inspect?selectedPosition(item,w,h,index,scale):placeLabel(x*scale,y*scale,w,h,index,priority>=4,room);
    if(!pos&&!pile){
-    text.remove();
-    if(item.node){
-     const tip=add(g,'text',{x:15,y:-16,class:'ml-tip'},label||extra);
-     item.node.onpointerenter=()=>{tip.style.display='block'};
-     item.node.onpointerleave=()=>{tip.style.display='none'};
-    }
+    measured?.remove();
+    if(item.g&&!item.g.childElementCount)item.g.remove();
+    hiddenName(item,scale);
     continue;
    }
+   showName(item.row);
+   const text=measured??makeText(item),g=item.g;
    let [dx,dy]=pos??[22,10];if(pile)dx=dx<0?Math.min(dx,-w-25):Math.max(dx,25);
    const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
    if(item.node&&!item.node.classList.contains('ml-locked')){
@@ -317,13 +361,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    g.prepend(line);
   }
  }
- function layers(s,scale){
+ const terrainVisibility={road:'path[stroke="#f4c478"]',coast:'.chart-coast,.chart-coast-halo',contour:'.chart-contour',river:'.chart-river'};
+ function layers(s,scale,refresh){
   const activeIds=new Set([...picked,...rows.filter(matching).flatMap(r=>r.members.map(m=>m.instanceId))]);
   const active=id=>activeIds.has(id);
   const show=(selector,value)=>{for(const n of svg.querySelectorAll(selector))n.classList.toggle('ml-off',!value)};
-  for(const [key,selector]of Object.entries({formation:'.formation-overview',coverage:'.weapon-coverage-overlay',supportArea:'.unit-support-circle',altitude:'.altitude-label,.altitude-reference,.altitude-foot',road:'path[stroke="#f4c478"]',coast:'.chart-coast,.chart-coast-halo',contour:'.chart-contour',river:'.chart-river',lighting:'#sceneAtmosphereLayer'}))show(selector,p[key]);
-  document.body.classList.toggle('ml-no-link',!p.link);
-  for(const n of svg.querySelectorAll('#terrainLayer,#terrainOverviewLayer,#gridLayer'))n.style.opacity=p.terrain/100;
+  if(refresh){
+   for(const [key,selector]of Object.entries({formation:'.formation-overview',coverage:'.weapon-coverage-overlay',supportArea:'.unit-support-circle',altitude:'.altitude-label,.altitude-reference,.altitude-foot',...terrainVisibility,lighting:'#sceneAtmosphereLayer'}))show(selector,p[key]);
+   document.body.classList.toggle('ml-no-link',!p.link);
+   for(const n of svg.querySelectorAll('#terrainLayer,#terrainOverviewLayer,#gridLayer'))n.style.opacity=p.terrain/100;
+  }else if(!p.coverage)show('.weapon-coverage-overlay',false);
   sightActor='';measureBox=null;
   if(sim&&p.attack!=='off'){
    const {records,primary}=attackFocus(store.getAttackPlanLines(),rows,{
@@ -332,12 +379,19 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    sightActor=primary?.actorId||'';
    measureBox=drawAttackPlanLines(overlay,records,project,{scale,primary});
   }
-  show('.attack-plan-radius',p.radius);
-  show('#movementFeatureLayer polygon',p.moveArea&&p.preset!=='地図のみ');
-  for(const node of svg.querySelectorAll('.attack-plan-overlay,.support-plan-line,.support-direction,.flight-mission-overlay,#movementFeatureLayer polyline,#movementFeatureLayer circle'))node.style.opacity=p.orderOpacity/100;
+  for(const n of overlay.querySelectorAll('.attack-plan-radius'))n.classList.toggle('ml-off',!p.radius);
+  // The attack overlay is new every draw. Other order nodes are reused
+  // across camera-only changes unless the layer filters depend on selection.
+  for(const n of overlay.querySelectorAll('.attack-plan-overlay'))n.style.opacity=p.orderOpacity/100;
+  if(refresh||ordersChanged){
+   show('#movementFeatureLayer polygon',p.moveArea&&p.preset!=='地図のみ');
+   for(const node of svg.querySelectorAll('.support-plan-line,.support-direction,.flight-mission-overlay,#movementFeatureLayer polyline,#movementFeatureLayer circle'))node.style.opacity=p.orderOpacity/100;
+  }
   for(const [key,selector] of Object.entries({support:'.support-plan-line,.support-direction',flight:'.flight-mission-overlay>*',move:'#movementFeatureLayer polyline,#movementFeatureLayer circle,#routeLayer'})){
+   if(!refresh&&!ordersChanged&&p[key]!=='selected')continue;
    for(const n of svg.querySelectorAll(selector))n.classList.toggle('ml-off',p[key]==='off'||p[key]==='selected'&&!active(n.dataset.owner));
   }
+  ordersChanged=false;
   if(p.range==='off')return;
   for(const r of rows){
    const {u}=r;if(!picked.has(u.instanceId)||sim&&!u.observationOwn)continue;
@@ -367,14 +421,19 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  function render(){
   pending=null;if(drag)return;lastScale=view.scale;
   const s=store.getSceneSnapshot(),level=mapLevel(view.scale,p.level);
-  tag.textContent=levels[level];
+  if(tag.textContent!==levels[level])tag.textContent=levels[level];
   if(previous!==s){
    menu.hidden=true;
    if(previous){draft=null;actorId=''}
   }
   if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
   overlay.replaceChildren();
-  rows=readRows(s);
+  const refresh=unitsChanged||previous!==s||filterChanged;
+  if(refresh){
+   unitsChanged=false;
+   rows=readRows(s);
+   overview=units.querySelectorAll('.formation-overview');
+  }
   if(filterChanged&&roster?.selected.size){
    const eligible=rows.filter(r=>!r.locked).flatMap(r=>r.members).filter(u=>roster.selected.has(u.instanceId));
    if(eligible.length!==roster.selected.size)roster.pick(eligible);
@@ -393,7 +452,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   previous=s;
   const matrix=viewport.getScreenCTM(),scale=matrix?.a||view.scale;
-  layers(s,scale);
+  layers(s,scale,refresh);
   const bounds=svg.getBoundingClientRect();
   // Aggregate and select the entire formation first. Clip only display work.
   panOrigin=matrix&&rows.length>=128&&bounds.width&&bounds.height?
@@ -406,20 +465,26 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    return panOrigin.clip.add(sx,sy,pad);
   }
   svg.classList.toggle('ml-hide-names',!p.names);
-  const {singles,piles}=aggregate(rows,level);
-  for(const old of units.querySelectorAll('.formation-overview')){
-   const id=old.dataset.formationId;
-   old.classList.toggle('ml-off',!p.formation||level<2||!rows.some(r=>r.path.some(g=>g.id===id)));
+  if(refresh||lastLevel!==level){
+   lastLevel=level;
+   arrangement=aggregate(rows,level);
+   for(const old of overview){
+    const id=old.dataset.formationId;
+    old.classList.toggle('ml-off',!p.formation||level<2||!rows.some(r=>r.path.some(g=>g.id===id)));
+   }
   }
+  const {singles,piles}=arrangement;
   const items=[];
   for(const r of singles){
    const show=visible(r);
-   r.node.style.display=show?'':'none';
+   const display=show?'':'none';
+   if(r.node.style.display!==display)r.node.style.display=display;
    if(show)items.push(single(r,scale,level));
   }
   const positions=[];
-  for(const pile of piles){
-   for(const r of pile.rows)r.node.style.display='none';
+  for(const source of piles){
+   const pile={...source}; // Collision offsets apply to this frame only.
+   for(const r of pile.rows)if(r.node.style.display!=='none')r.node.style.display='none';
    if(!visible(pile))continue;
    const x=pile.x,y=pile.y;
    for(let i=1;positions.some(v=>Math.hypot(x-v.x,pile.y-v.y)*scale<46);i++){
@@ -433,14 +498,34 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   lastPicked=selection;
  }
  const obs=new MutationObserver(entries=>{
+  for(const e of entries){
+   if(e.target===movement)ordersChanged=true;
+   if(e.target===viewport||e.target===movement||unitsChanged)continue;
+   if(e.type==='childList'){
+    // A selected ship's weapon sector is independent of unit membership.
+    if(e.target===units&&[...e.addedNodes,...e.removedNodes].every(n=>n.classList?.contains('weapon-coverage-overlay')))continue;
+    if(!e.target.closest('.weapon-coverage-overlay'))unitsChanged=true;
+   }else if(e.attributeName==='transform'&&e.target.classList.contains('unit'))unitsChanged=true;
+  }
   if(entries.some(e=>e.target!==viewport||lastScale!==view.scale)||
      panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>88&&
       (!card.panel.hidden||panOrigin.clip.changed((view.x-panOrigin.x)*panOrigin.factor,(view.y-panOrigin.y)*panOrigin.factor)))schedule();
  });
- obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class','transform']});
  obs.observe(viewport,{attributes:true,attributeFilter:['transform']});
  const movement=svg.querySelector('#movementFeatureLayer');if(movement)obs.observe(movement,{childList:true});
- const resize=new ResizeObserver(schedule);resize.observe(svg);
+ // Panning can replace terrain tiles independently of the observed units.
+ const terrainObserver=new MutationObserver(entries=>{
+  for(const [key,selector] of Object.entries(terrainVisibility)){
+   if(p[key])continue;
+   for(const layer of new Set(entries.map(e=>e.target))){
+    for(const node of layer.querySelectorAll(selector))node.classList.add('ml-off');
+   }
+  }
+ });
+ for(const layer of svg.querySelectorAll('#terrainLayer,#terrainOverviewLayer'))terrainObserver.observe(layer,{childList:true});
+ const resize=new ResizeObserver(remeasure);resize.observe(svg);
+ document.fonts?.addEventListener('loadingdone',remeasure);
  const clear=e=>{if(!e.target.closest('.ml-pile')&&lastPicked)close()};
  svg.addEventListener('pointerdown',clear,true);
  document.addEventListener('roster-selection-change',schedule);
@@ -450,5 +535,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    document.removeEventListener('glass-aim',changeAim);
    attackActor?.removeEventListener('change',changeActor);
   }
+  terrainObserver.disconnect();
+  document.fonts?.removeEventListener('loadingdone',remeasure);
   document.removeEventListener('ama-lock',changeLock);menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
 }

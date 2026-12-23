@@ -1,7 +1,7 @@
 import {packWire,unpackWire} from './settlement-wire.js';
 let lastRequest=null;
 import {serializeBackgroundError} from './background-errors.js?v=settlement-audit-1';
-import {executeBackgroundTask} from './background-tasks.js?v=visual-support-bridge-1';
+import {executeBackgroundTask} from './background-tasks.js?v=5919';
 self.onmessage=async event=>{
  const {id,task,payload}=event.data;
  try{
