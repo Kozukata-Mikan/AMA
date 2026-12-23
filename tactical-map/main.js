@@ -1,9 +1,10 @@
-import {consumeArrival,showArrival} from './arrival.js?v=5919';
+import {wheelCamera} from './chart-gesture.js';
+import {consumeArrival,showArrival} from './arrival.js?v=5920';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
-import {mountLens} from "./map-lens.js?v=5919";
+import {mountLens} from "./map-lens.js?v=5920";
 import {mountWorkbench} from './workbench.js?v=5915';
-import {mountCards} from './unit-cards.js?v=350';
+import {mountCards} from './unit-cards.js?v=5920';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
@@ -24,8 +25,8 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5919";
-import { mountUnitDeployment } from "./unit-deployment.js";
+import { mountEditor } from "./editor.js?v=5920";
+import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
@@ -1065,7 +1066,12 @@ const view = {
   scale: 1
 };
 
+const zoomCamera = wheelCamera({svg,plane:document.getElementById('cameraPlane'),
+  view,min:VIEW_SCALE_MIN,max:VIEW_SCALE_MAX,commit:updateView});
+window.addEventListener('pagehide',zoomCamera.dispose,{once:true});
+
 function updateView() {
+  zoomCamera.cancel();
   scheduleTerrainView();
   viewport.setAttribute(
     "transform",
@@ -1288,6 +1294,7 @@ function zoomAt(factor, center) {
 svg.addEventListener("wheel", event => {
   event.preventDefault();
 
+  if(!drag&&!svg.matches('.unit-deploying,.terrain-editing')&&zoomCamera.wheel(event))return;
   const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
   zoomAt(factor, getSVGPoint(event));
 }, { passive: false });

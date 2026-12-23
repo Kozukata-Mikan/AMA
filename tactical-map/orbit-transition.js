@@ -1,6 +1,6 @@
-import {entryMotion} from './arrival.js?v=5919';
+import {entryMotion} from './arrival.js?v=5920';
 import {mountOrbitCaptions,orbitCaption} from './orbit-captions.js';
-import {qualityTier,intensity,receiverStrength} from './visual-settings.js';
+import {qualityTier,intensity,receiverStrength} from './visual-settings.js?v=5920';
 
 let current,localRequest=false;
 function animate(mode,elapsed,caption){
@@ -62,7 +62,7 @@ function animate(mode,elapsed,caption){
   const replacement=document.createElement('canvas');
   canvas.replaceWith(replacement);canvas=replacement;fit();
   try{
-   const {playOrbit}=await import('./orbit-player.js?v=5913');
+   const {playOrbit}=await import('./orbit-player.js?v=5920');
    if(closed)return;
    local=playOrbit({...settings,canvas},report);
    if(released)local.ready();
@@ -81,7 +81,7 @@ function animate(mode,elapsed,caption){
  }};
  try{
   if(!canvas.transferControlToOffscreen)throw Error();
-  worker=new Worker(new URL('./orbit-worker.js?v=5913',import.meta.url),{type:'module'});
+  worker=new Worker(new URL('./orbit-worker.js?v=5920',import.meta.url),{type:'module'});
   worker.onmessage=e=>report(e.data);
   worker.onerror=e=>{e.preventDefault();useLocal()};
   const surface=canvas.transferControlToOffscreen();

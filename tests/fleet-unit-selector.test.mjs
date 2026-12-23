@@ -19,3 +19,19 @@ test('fleet filter separates loose ships, nested fleets and eligible members wit
   assert.ok(!JSON.stringify(model).includes('hidden'));
   assert.ok(!JSON.stringify(model).includes('Secret'));
 });
+test('aviation clusters count only eligible flights while parent fleets keep all members',()=>{
+ const scene={groups:[{id:'wing',parentId:'carrier',aviationCluster:true},{id:'carrier'}],instances:[
+  {instanceId:'stored',groupId:'wing',aircraftState:{mission:'stored'}},
+  {instanceId:'flying',groupId:'wing',aircraftState:{mission:'airborne'}},
+  {instanceId:'lost',groupId:'wing',aircraftState:{mission:'airborne',status:'destroyed'}}
+ ]};
+ const [wing,parent]=fleetSelectionModel(scene,[scene.instances[1]]).groups;
+ assert.equal(wing.whole,true);
+ assert.equal(parent.whole,false);
+ assert.deepEqual(wing.units,[scene.instances[1]]);
+ assert.deepEqual(parent.units,wing.units);
+ scene.groups[1].parentId='wing';
+ const cycle=fleetSelectionModel(scene,scene.instances).groups;
+ assert.deepEqual(cycle[0].units,[scene.instances[1]]);
+ assert.deepEqual(cycle[1].units,scene.instances);
+});

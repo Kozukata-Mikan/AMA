@@ -5,7 +5,7 @@ import {drawSimulationCartography} from './simulation-cartography.js?v=530';
 import {getUnitScale,spatialSymbol} from './unit-icon-renderer.js?v=5910';
 import {buildingPartPresentation} from './building-runtime.js?v=facility-rules-1';
 import {counterState} from './formation-board.js?v=343';
-import {qualityTier,tiers} from './visual-settings.js';
+import {qualityTier,tiers} from './visual-settings.js?v=5920';
 
 const colors={ally:'#8fdaff',enemy:'#ffa476',neutral:'#ffe179',unknown:'#c2c6d3'};
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));

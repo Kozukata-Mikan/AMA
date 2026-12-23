@@ -11,6 +11,13 @@ export function qualityTier(){
  const id=read('quality','standard');
  return Object.hasOwn(tiers,id)?id:'standard';
 }
+// Animation targets are independent of the visual quality budget.
+export function gazeFrameRate(){
+ const value=read('gazeFrameRate','auto');
+ if(value==='display')return value;
+ return ['30','60','120'].includes(value)?Number(value):'auto';
+}
+export const gazeCompatibility=()=>read('gazeCompatibility','off')==='on';
 export function intensity(){
  const n=Number(read('intensity','70'));
  return Number.isFinite(n)?Math.min(100,Math.max(0,n))/100:.7;
@@ -24,7 +31,10 @@ export function mountPreferences(refresh){
  range.value=Math.round(intensity()*100);
  out.value=range.value+'%';
  quality.value=qualityTier();
- for(const [id,key] of [['gazeForms','forms'],['gazeCRT','crt'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
+ const rate=field.querySelector('#gazeFrameRate');
+ rate.value=String(gazeFrameRate());
+ rate.onchange=()=>save('gazeFrameRate',rate.value);
+ for(const [id,key] of [['gazeCompatibility','gazeCompatibility'],['gazeForms','forms'],['gazeCRT','crt'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
    const input=field.querySelector('#'+id);
    input.checked=read(key,'on')!=='off';
    input.onchange=()=>save(key,input.checked?'on':'off');

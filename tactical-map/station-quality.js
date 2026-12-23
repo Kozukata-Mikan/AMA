@@ -1,4 +1,4 @@
-import {qualityTier} from './visual-settings.js';
+import {qualityTier} from './visual-settings.js?v=5920';
 
 // The editor can stay mounted in an iframe while a simulation is in progress.
 export function syncStationQuality(){

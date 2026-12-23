@@ -1,7 +1,7 @@
-import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5919';
-import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5919';
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5920';
+import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5920';
 import {cancelTuning,receive,tune} from './menu-signal.js?v=598';
-import {startReception} from './polar-title.js?v=5919';
+import {startReception} from './polar-title.js?v=5920';
 import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5914';
 
 const get=id=>document.getElementById(id);
@@ -151,13 +151,13 @@ function launch(id,load){
   });
 }
 launch('continue',async()=>{
-  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5919');
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5920');
   return async active=>{
     if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
   };
 });
 launch('resume',async()=>{
-  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5919');
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5920');
   const host=document.createElement('div');prev.append(host);
   mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
 });

@@ -59,7 +59,7 @@ import {
 import {
   getObserverVisibility,
   getEquipmentReconSourceVisibility
-} from "./simulation-features.js?v=5919";
+} from "./simulation-features.js?v=5920";
 
 import {
   getEquipmentDamagePlan,
@@ -123,7 +123,7 @@ import {
 
 import {
   getVisibility
-} from "./simulation-features.js?v=5919";
+} from "./simulation-features.js?v=5920";
 
 import {
   readFiringArc,

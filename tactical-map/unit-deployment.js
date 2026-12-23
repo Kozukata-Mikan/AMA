@@ -33,7 +33,7 @@ export function mountUnitDeployment({
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
   status.hidden = true;
-  svg.parentElement.append(status);
+  (svg.closest('.map-panel')??svg.parentElement).append(status);
 
   function show(text, error = false) {
     status.textContent = text;

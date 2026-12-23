@@ -11,7 +11,7 @@ import {getShipDetailLines,readShipProfile} from './ship-runtime.js?v=recon-226'
 import {armyDetails} from './army-runtime.js';
 import {aircraftDetailLines,hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {buildingDetailLines} from './building-runtime.js?v=facility-rules-1';
-import {getObservationSide} from './simulation-features.js?v=5919';
+import {getObservationSide} from './simulation-features.js?v=5920';
 
 const fmt=v=>Number.isFinite(v)?Number(v.toFixed(3)):'—';
 const pos=(u,z)=>'X '+fmt(u.x)+'　Y '+fmt(u.y)+'　Z '+fmt(z)+'　 /　'+fmt(u.heading)+'°';
@@ -191,6 +191,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   if(open)shimmer(open.root);
  }
  const observer=new MutationObserver(anchor);observer.observe(svg.querySelector('#viewport'),{attributes:true,attributeFilter:['transform']});
+ observer.observe(svg.parentElement,{attributes:true,attributeFilter:['style']});
  if(sim){
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   observer.observe(svg,{attributes:true,attributeFilter:['style']});

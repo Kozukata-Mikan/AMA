@@ -63,3 +63,17 @@ test('two factions share a draw call, sunset changes the lighting only, conceale
  assert.equal(layer.models,0);
  layer.dispose();assert.equal(root.children.length,0);
 });
+
+test('indexed instances retain every triangle, facet normal, paint and recognition boundary',()=>{
+ const form=gazeForm(specimen('navy',defaults.navy));
+ const expected=fieldGeometry(form.layout.plan);
+ const scene=new T.Group(),layer=unitLayer(scene,[{form,side:'ally',lod:'near'}]);
+ const mesh=scene.children.find(m=>m.geometry.userData.fieldModel);
+ assert.ok(mesh.geometry.index);
+ assert.ok(mesh.geometry.attributes.position.count<expected.attributes.position.count);
+ const unpacked=mesh.geometry.toNonIndexed();
+ for(const [key,source] of Object.entries(expected.attributes)){
+  assert.deepEqual(unpacked.attributes[key].array,source.array,key);
+ }
+ layer.dispose();unpacked.dispose();expected.dispose();
+});

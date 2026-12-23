@@ -208,7 +208,7 @@ export function startReception(home) {
     let scene;
     try{
       const [sky,engine]=await Promise.allSettled([
-        drawHorizon(ctx,true),import('../tactical-map/tactical-gl.js?v=5919')
+        drawHorizon(ctx,true),import('../tactical-map/tactical-gl.js?v=5920')
       ]);
       if(sky.status==='rejected')throw sky.reason;
       // Only the single-document preview keeps its title alive across the flight.

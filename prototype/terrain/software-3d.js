@@ -21,7 +21,7 @@ export function createRenderer(options,forceCPU=false){
 }
 
 export function softwareProfile(profile){
- return {...profile,terrain:Math.min(76,profile.terrain),frequency:15,dpr:1,reflection:0,shadow:0,
+ return {...profile,terrain:Math.min(76,profile.terrain),dpr:1,reflection:0,shadow:0,
   detail:Math.min(18,profile.detail),medium:Math.min(72,profile.medium),weather:0,puffs:128,
   trails:900,waves:24,segments:16,labels:Math.min(42,profile.labels)};
 }
@@ -29,8 +29,7 @@ export function softwareProfile(profile){
 // Rasterise a horizontal span per scanline. Screen-space depth is linear even
 // under perspective projection. The shared half-open edge avoids hairline seams.
 export function raster(w,h,rgba,depth){
- function strip(a,b,c,d,y0,y1,color){
-  const start=Math.max(0,Math.ceil(y0-.5)),end=Math.min(h,Math.ceil(y1-.5));
+ function strip(a,b,c,d,start,end,color){
   if(end<=start)return;
   const ax=(b.x-a.x)/(b.y-a.y),az=(b.z-a.z)/(b.y-a.y);
   const bx=(d.x-c.x)/(d.y-c.y),bz=(d.z-c.z)/(d.y-c.y);
@@ -51,9 +50,10 @@ export function raster(w,h,rgba,depth){
   if(a.y>b.y){const t=a;a=b;b=t}
   if(b.y>c.y){const t=c;c=b;b=t}
   if(a.y>b.y){const t=a;a=b;b=t}
-  if(c.y<=0||a.y>=h||Math.max(a.x,b.x,c.x)<0||Math.min(a.x,b.x,c.x)>=w)return;
-  strip(a,b,a,c,a.y,b.y,color);
-  strip(b,c,a,c,b.y,c.y,color);
+  const start=Math.max(0,Math.ceil(a.y-.5)),split=Math.ceil(b.y-.5),end=Math.min(h,Math.ceil(c.y-.5));
+  if(start>=end)return;
+  if(split>start)strip(a,b,a,c,start,Math.min(split,end),color);
+  if(split<end)strip(b,c,a,c,Math.max(split,start),end,color);
  };
 }
 
@@ -133,6 +133,27 @@ function softwareRenderer(canvas){
   image=ctx.createImageData(w,h);rgba=new Uint32Array(image.data.buffer);
   depth=new Float32Array(w*h);triangle=raster(w,h,rgba,depth);
  }
+ function project(pos,vertices){
+  const e=transform.elements,w2=w*.5,h2=h*.5;
+  // This includes the full position and camera matrices, with no
+  // perspective divide for the orthographic chart.
+  if(e[3]===0&&e[7]===0&&e[11]===0&&e[15]===1&&vertices){
+   for(let i=0,k=0;k<vertices.length;i++,k+=3){
+    const x=vertices[k],y=vertices[k+1],z=vertices[k+2],p=points[i]??=new T.Vector3();
+    p.x=(1+(e[0]*x+e[4]*y+e[8]*z+e[12]))*w2;
+    p.y=(1-(e[1]*x+e[5]*y+e[9]*z+e[13]))*h2;
+    p.z=e[2]*x+e[6]*y+e[10]*z+e[14];
+   }
+  }else{
+   const count=vertices?vertices.length/3:pos.count;
+   for(let i=0;i<count;i++){
+    const p=points[i]??=new T.Vector3();
+    if(vertices)p.fromArray(vertices,i*3);else p.fromBufferAttribute(pos,i);
+    p.applyMatrix4(transform);
+    p.x=(1+p.x)*w2;p.y=(1-p.y)*h2;
+   }
+  }
+ }
  function render(scene,camera,still=false){
   if(!image)return;
   scene.updateMatrixWorld();camera.updateMatrixWorld();
@@ -157,21 +178,19 @@ function softwareRenderer(canvas){
    const dusk=light?.dusk??env?.x??0,night=light?.night??env?.y??0;
    const viewRay=new T.Vector3();
    const idx=g.index?.array,first=g.drawRange.start,end=Math.min(first+g.drawRange.count,idx?.length??pos.count);
+   const vertices=!pos.isInterleavedBufferAttribute&&pos.itemSize===3&&!pos.normalized&&!pos.isFloat16BufferAttribute?pos.array:null;
+   const unlit=!water&&mat.isMeshBasicMaterial&&!paint;
    if(!g.boundingSphere)g.computeBoundingSphere();
    for(let j=0,count=mesh.isInstancedMesh?mesh.count:1;j<count;j++){
     if(mesh.isInstancedMesh){
      mesh.getMatrixAt(j,world);world.premultiply(mesh.matrixWorld);
      if(!frustum.intersectsSphere(sphere.copy(g.boundingSphere).applyMatrix4(world)))continue;
     }else world.copy(mesh.matrixWorld);
-    normal.getNormalMatrix(world);
-    const local=atmosphere?.at(world.elements[12],world.elements[14]);
+    if(!unlit&&!water)normal.getNormalMatrix(world);
+    const local=unlit?null:atmosphere?.at(world.elements[12],world.elements[14]);
     if(paint)viewRay.setFromMatrixPosition(world).sub(camera.position).normalize();
     transform.multiplyMatrices(vp,world);
-    for(let i=0;i<pos.count;i++){
-     const p=points[i]??=new T.Vector3();
-     p.fromBufferAttribute(pos,i).applyMatrix4(transform);
-     p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2;
-    }
+    project(pos,vertices);
     if(mesh.instanceColor)mesh.getColorAt(j,tint);else tint.copy(mat.color??sea.sea.value);
     for(let i=first;i+2<end;i+=3){
      const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2;
@@ -184,6 +203,11 @@ function softwareRenderer(canvas){
      const left=Math.min(p.x,q.x,r.x),right=Math.max(p.x,q.x,r.x);
      if(right<=.5||left>=w||Math.ceil(left-.5)===Math.ceil(right-.5))continue;
      lit.copy(tint);
+     if(unlit){
+      if(colors&&mat.vertexColors)lit.multiply(vertexTint.fromBufferAttribute(colors,a));
+      triangle(p,q,r,packed(lit,mat.opacity));
+      continue;
+     }
      // Terrain vertices already use map x,z; only their elevation is scaled.
      // Instances sample the weather once at their own world-space position.
      const zone=atmosphere&&mesh.userData.surface?

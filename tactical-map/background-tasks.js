@@ -10,7 +10,7 @@ import {applyBrush,resizeTerrain} from './terrain-data.js';
 import {beginTerrainEdit} from './terrain-edit-history.js';
 import {settleIsolatedAttack,settleAttackPhase,prepareSettlementAttackPlan} from './simulation-settlement.js?v=visual-support-bridge-1';
 import {finishSpecialPhase,finishTurn} from './simulation-phase-finish.js?v=visual-support-bridge-1';
-import {resolveMovementScene} from './simulation-features.js?v=5919';
+import {resolveMovementScene} from './simulation-features.js?v=5920';
 const strokes=new Map();
 export function executeBackgroundTask(task,payload,isolated=false){
  if(task==='terrain-generate')return generateTerrainTask(payload);

@@ -1,6 +1,6 @@
 import {el,btn} from './workbench.js';
 import {counterIcon,counterState} from './formation-board.js';
-import {category} from './map-levels.js?v=5919';
+import {category} from './map-levels.js?v=5920';
 import {kinds} from './map-layers.js';
 
 export function formationCard({cards,roster,zoom,close,selectUnit}){

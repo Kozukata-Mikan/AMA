@@ -1,6 +1,6 @@
 import {residueTail} from './combat-residue.js';
 import {advanceReplay} from './replay-clock.js?v=594';
-import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js';
+import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
@@ -167,7 +167,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5919');
+        const {play}=await import('./tactical-gl.js?v=5920');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();

@@ -1,5 +1,5 @@
 import {glassMotion} from './glass-motion.js';
-import {intensity,qualityTier} from './visual-settings.js';
+import {intensity,qualityTier} from './visual-settings.js?v=5920';
 const $=s=>document.querySelector(s);
 let g,bend=1;
 const rad=Math.PI/180,clip=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -336,7 +336,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  on(window,'resize',resize);on(document,'visibilitychange',queue);
  const dirtyView=()=>{dirty=true;queue()};
  const viewWatch=new MutationObserver(dirtyView);
- for(const [el,attrs] of [[viewport,['transform']],[root,['class']],[svg,['class','style']]])viewWatch.observe(el,{attributes:true,attributeFilter:attrs});
+ for(const [el,attrs] of [[viewport,['transform']],[root,['class']],[svg,['class','style']],[svg.parentElement,['style']]])viewWatch.observe(el,{attributes:true,attributeFilter:attrs});
  const unitWatch=new MutationObserver(dirtyView);
  unitWatch.observe($('#unitLayer'),{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','transform']});
  on(svg,'layerspainted',dirtyView);

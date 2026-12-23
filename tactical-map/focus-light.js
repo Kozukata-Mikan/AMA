@@ -1,6 +1,6 @@
 import {coldBurst,burstFront,radiantBurst,paintShaft} from './impact-burst.js';
 import {residue,residueKind,paintWisp} from './combat-residue.js';
-import {qualityTier,tiers,intensity} from './visual-settings.js';
+import {qualityTier,tiers,intensity} from './visual-settings.js?v=5920';
 // Reconstruct the light layer from the replay clock. No simulation RNG or history buffers.
 import {artColor} from './guidance-art.js';
 const {sin,cos,PI}=Math, tau=PI*2, sat=n=>Math.min(1,Math.max(0,n));

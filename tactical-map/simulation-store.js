@@ -2,6 +2,7 @@ import {normalizeGoals,startGoals,evaluateGoals,goalSummary,validateGoals} from 
 import {resultLosses} from './result-losses.js';
 import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
+import {sealRecords,recordWindow,stringifySimulation} from './record-window.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet,templateText,sealDeployment} from './fleet-codec.js?v=5919';
 import {buildPhaseReplay} from "./battle-replay-data.js?v=594";
@@ -39,12 +40,12 @@ import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
 import { normalizeEnvironment } from "./environment-data.js?v=5918";
 import { ensureShipRuntime } from "./ship-runtime.js?v=5918";
-import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=5919";
+import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=5920";
 
 import {initializeRescueState,createRescueFeatures,reconcileActiveRescues} from "./simulation-rescue.js?v=visual-support-bridge-1";
 import { ensureUnitCombatRuntime } from "./equipment-runtime.js?v=5919";
 import { readWeaponProfile, readWeaponTargetScope } from "./weapon-profile-runtime.js?v=visual-support-bridge-1";
-import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=5919";
+import { getObserverVisibility , getVisibility} from "./simulation-features.js?v=5920";
 
 import {traceAttackTerrainLine,entersTerrainInterior} from "./attack-terrain-runtime.js";
 
@@ -349,7 +350,7 @@ async function packSaved(value) {
     }
   }
 
-  return JSON.stringify(encodeFleet(encodeSpecialHistory(packed)));
+  return stringifySimulation(encodeFleet(encodeSpecialHistory(packed)));
 }
 
 async function unpackSaved(value) {
@@ -784,6 +785,7 @@ export async function openSimulation(id) {
       JSON.stringify(state.initialScene.terrain) === JSON.stringify(state.terrain)) {
     state.initialScene.terrain = state.terrain;
   }
+  sealRecords(state);
   sealDeployment(state.initialScene);
   const initialDeployment = state.initialScene;
   const deployment = state.instances.filter(u=>!u.projectileState).map(u=>({
@@ -849,8 +851,11 @@ export async function openSimulation(id) {
     // its reply on ordinary phase changes. Retries edit command arrays, so still copy.
     const isolatedWorker = backgroundOperation && typeof Worker==='function'
       && !backgroundRequest && state.instances.length>=128;
+    const local = isolatedWorker ? null : recordWindow(transactionState, false);
     const candidate = {
-      ...(isolatedWorker ? transactionState : copySceneWithSpecialHistory({...transactionState, terrain: null, initialScene: null})),
+      ...(isolatedWorker ? transactionState : local.restore(copySceneWithSpecialHistory(
+        {...local.current, terrain: null, initialScene: null}
+      ))),
       terrain: state.terrain, initialScene: state.initialScene
     };
 
@@ -873,8 +878,10 @@ export async function openSimulation(id) {
     const history = candidate.specialRuntime.records;
     const latest = candidate.specialRuntime.lastFireFloodingTurn;
     const compactHistory = history.length > 1 && history.at(-1).turnNumber === latest;
+    let windowed;
     function workerScene() {
-      const scene = {...candidate, initialScene:null, observedRoundReports:undefined};
+      windowed = recordWindow(candidate, true);
+      const scene = {...windowed.current, initialScene:null, observedRoundReports:undefined};
       if (compactHistory) scene.specialRuntime = {...candidate.specialRuntime, records:[history.at(-1)]};
       const wire = encodeSpecialHistory(scene);
       return typeof Worker === "function" ? encodeFleet(wire) : wire;
@@ -899,6 +906,7 @@ export async function openSimulation(id) {
         }
         fields.specialRuntime.records = history.concat(returned.slice(1));
       }
+      windowed.restore(fields, backgroundOperation);
       if(isolatedWorker){
         // Never fall back to live mutable fields for a partial worker response.
         for(const key of Object.keys(transactionState)){
@@ -1074,6 +1082,7 @@ export async function openSimulation(id) {
     // 写入失败会抛出错误，不更新内存、不通知界面。
     ownShipTemplates(candidate.instances);
     freezeSpecialHistory(candidate);
+    sealRecords(candidate);
     savedRaw = await writeSaved(candidate, expectedRaw);
 
     state = candidate;
