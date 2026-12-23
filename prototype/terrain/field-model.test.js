@@ -77,3 +77,71 @@ test('indexed instances retain every triangle, facet normal, paint and recogniti
  }
  layer.dispose();unpacked.dispose();expected.dispose();
 });
+
+test('camera-only frames keep instance buffers, and single-unit edits dirty only the affected spans',()=>{
+ const root=new T.Group(),layer=unitLayer(root,[]);
+ const form=gazeForm(specimen('navy',defaults.navy));
+ const observed=Array.from({length:5},(_,i)=>({form,side:'ally',heading:23+i,lod:'near'}));
+ const positions=observed.map((_,i)=>new T.Vector3(i*10,0,4));
+ const draw=()=>{
+   layer.configure(observed,1,observed);layer.begin();
+   positions.forEach((point,i)=>layer.set(i,point,1.3));
+   layer.finish();
+ };
+ layer.lighting('dusk',.35);
+ draw();
+ const hull=root.children.find(m=>m.geometry.userData.fieldModel);
+ const shadow=root.children.find(m=>m.renderOrder===1);
+ const matrix=hull.instanceMatrix,tint=hull.instanceColor,cover=hull.geometry.attributes.amaCover;
+ const buffers=[matrix,tint,cover,shadow.instanceMatrix];
+ const versions=()=>buffers.map(a=>a.version);
+ const sent=versions();
+ for(const a of buffers)a.onUploadCallback();
+ draw();
+ assert.deepEqual(versions(),sent);
+ for(const a of buffers)assert.deepEqual(a.updateRanges,[]);
+ positions[2].z++;
+ observed[3].side='enemy';
+ draw();
+ assert.deepEqual(matrix.updateRanges,[{start:32,count:16}]);
+ assert.deepEqual(shadow.instanceMatrix.updateRanges,matrix.updateRanges);
+ assert.deepEqual(tint.updateRanges,[{start:9,count:3}]);
+ assert.deepEqual(cover.updateRanges,[]);
+ // A second edit before upload must not lose the first pending write.
+ positions[1].x++;
+ draw();
+ assert.deepEqual(matrix.updateRanges,[{start:16,count:32}]);
+ for(const a of buffers)a.onUploadCallback();
+ layer.lighting('day',.35,null,{base:'clear',fronts:[]});
+ draw();
+ for(const a of buffers)assert.deepEqual(a.updateRanges,[]);
+ layer.lighting('day',0,null,{base:'clear',fronts:[]});
+ draw();
+ assert.deepEqual(cover.updateRanges,[{start:0,count:5}]);
+ assert.deepEqual(matrix.updateRanges,[]);
+ layer.dispose();
+});
+
+test('near layout keys follow the observed snapshot and cannot disclose a lost identification',()=>{
+ const root=new T.Group(),layer=unitLayer(root,[]);
+ const form=gazeForm(specimen('navy',defaults.navy));
+ let reads=0;
+ const plan=form.layout.plan;
+ form.layout.plan={...plan,toJSON(){reads++;return plan}};
+ const known={form,lod:'near',side:'ally'},snapshot=[known];
+ layer.configure(snapshot,1,snapshot);
+ const first=reads;
+ assert.ok(first>0);
+ layer.configure([{...known}],1,snapshot);
+ assert.equal(reads,first);
+ assert.equal(layer.models,1);
+ layer.configure([{...known,observationLevel:'shadow'}],1,snapshot);
+ assert.equal(layer.models,0);
+ assert.equal(reads,first);
+ layer.configure([{...known,lod:'far'}],1,snapshot);
+ assert.equal(layer.models,0);
+ layer.configure(snapshot,1,[...snapshot]);
+ assert.ok(reads>first);
+ assert.equal(layer.models,1);
+ layer.dispose();
+});

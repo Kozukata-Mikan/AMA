@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Worker as NodeWorker} from 'node:worker_threads';
-import {recordWindow,sealRecords,stringifySimulation} from '../tactical-map/record-window.js';
+import {encodeFleet} from '../tactical-map/fleet-codec.js?v=5919';
+import {freezeSpecialHistory} from '../tactical-map/special-history-snapshot.js';
+import {encodeSpecialHistory} from '../tactical-map/special-history-codec.js';
+import {recordWindow,sealRecords,stringifySimulation,createPhaseSerializer} from '../tactical-map/record-window.js';
 import {initializeSimulationFeatures,getVisibility} from '../tactical-map/simulation-features.js';
 import {shutdownBackground} from '../tactical-map/background-client.js?v=visual-support-bridge-1';
 import {createSimulation,openSimulation} from '../tactical-map/simulation-store.js';
@@ -117,4 +120,39 @@ test('worker and compatibility settlement retain all movement and attacks after 
     shutdownBackground();
     delete globalThis.Worker;
   }
+});
+
+test('phase saves reuse only identical immutable fire reports and preserve dictionary ordering',()=>{
+  const serialize=createPhaseSerializer();
+  const reports=[2,3].map(turnNumber=>({
+    turnNumber, extension:'応答「海風」', shipReports:[{
+      beforeEquipmentState:{groups:[{ammo:turnNumber}]},
+      afterEquipmentState:{groups:[{ammo:turnNumber-1}]}
+    }]
+  }));
+  const scene=freezeSpecialHistory({...history(),
+    instances:Array.from({length:128},(_,i)=>({instanceId:i,snapshot:{size:2}})),
+    specialRuntime:{version:1,records:reports,lastFireFloodingTurn:3}
+  });
+  const verify=s=>assert.equal(serialize(s),JSON.stringify(encodeFleet(encodeSpecialHistory(s))));
+  sealRecords(scene);
+  verify(scene);
+  const runtime=scene.specialRuntime;
+  runtime.records=runtime.records.slice();
+  scene.instances[7].currentHp=0;
+  runtime.lastFireFloodingTurn++;
+  verify(scene);
+  runtime.records.reverse();
+  verify(scene);
+  runtime.records[1]=freezeSpecialHistory({specialRuntime:{records:[{turnNumber:4,shipReports:[]}]}}).specialRuntime.records[0];
+  verify(scene);
+  verify({...scene,specialRuntime:{records:runtime.records.slice(1)}});
+  verify({...scene,specialRuntime:{records:[]}});
+  verify(scene);
+  assert.throws(()=>serialize({...scene,specialHistoryEncoding:{}}));
+  const external=structuredClone(scene);
+  Object.freeze(external.specialRuntime.records[0]);
+  verify(external);
+  external.specialRuntime.records[0].shipReports[0].beforeEquipmentState.groups[0].ammo=42;
+  verify(external);
 });

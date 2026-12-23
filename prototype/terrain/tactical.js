@@ -306,7 +306,7 @@ export function chart(host,forceCPU=false){
     hud.caption(width/2+u.px,height/2+u.py,u.name,u.side,Math.min(height*.26,Math.max(14,u.extent*.68+6)));
   }
   hud.finish();
-  markers.configure(visible,profile.shadow);markers.begin();
+  markers.configure(visible,profile.shadow,observed);markers.begin();
   damage=[];lastDamage=-Infinity;
   visible.forEach((u,i)=>{
    point.set(u.x,u.worldY,u.y);
