@@ -65,3 +65,30 @@ test('environment frame rate is independent of quality and CPU rendering is expl
     assert.equal(gazeFrameRate(),rate===15||rate==='bad'?'auto':rate);
   }
 });
+test('eight wheel events in a single frame rebase only once, with the full zoom factor',t=>{
+  const frames=new Map();
+  let serial=0,count=0;
+  globalThis.window=new EventTarget();
+  globalThis.requestAnimationFrame=f=>{frames.set(++serial,f);return serial};
+  globalThis.cancelAnimationFrame=id=>frames.delete(id);
+  t.after(()=>{
+    delete globalThis.window;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const view={x:0,y:0,scale:1};
+  const plane={getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),
+    style:{removeProperty(k){delete this[k]}},classList:{add(){},remove(){}}};
+  const svg={getScreenCTM:()=>({a:1,d:1,e:0,f:0})};
+  const camera=wheelCamera({svg,plane,view,min:.01,max:8,commit:()=>count++});
+  for(let i=0;i<8;i++)camera.wheel({clientX:400,clientY:300,deltaY:-80});
+  assert.equal(count,0);
+  assert.equal(frames.size,1);
+  assert.ok(plane.style.transform);
+  frames.get(1)();
+  assert.equal(count,1);
+  assert.equal(plane.style.transform,undefined);
+  assert.ok(Math.abs(view.scale-1.1**8)<1e-8);
+  assert.ok(Math.abs(400*view.scale+view.x-400)<1e-8);
+  camera.dispose();
+});

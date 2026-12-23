@@ -154,20 +154,29 @@ try {
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
   await page.click('.formation-board header button');
-  const cameraBefore = await page.$eval("#viewport", node => node.getAttribute("transform"));
-  await page.$eval("#map", svg => {
-    const bounds = svg.getBoundingClientRect();
+  const cameraBefore = await page.$eval("#map", svg => {
+    const bounds = svg.getBoundingClientRect(), plane = svg.parentElement;
+    const viewport = document.querySelector("#viewport");
     const geometry = document.querySelector("#terrainLayer").firstElementChild;
+    const anchor = new DOMPoint(Math.round(bounds.x+bounds.width/2),Math.round(bounds.y+bounds.height/2));
+    const world = anchor.matrixTransform(viewport.getScreenCTM().inverse());
+    const before = viewport.getAttribute("transform");
     for (let i = 0; i < 8; i++) svg.dispatchEvent(new WheelEvent("wheel", {
-      clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2,
-      deltaY: -80, cancelable: true
+      clientX: anchor.x, clientY: anchor.y, deltaY: -80, cancelable: true
     }));
-    if (!svg.classList.contains("camera-moving") || geometry !== document.querySelector("#terrainLayer").firstElementChild)
+    if (!plane.classList.contains("in-flight") || !plane.style.transform)
+      throw Error("Camera preview did not start");
+    if (geometry !== document.querySelector("#terrainLayer").firstElementChild ||
+        before !== viewport.getAttribute("transform"))
       throw Error("Camera input rebuilt detailed chart geometry");
+    return {before,x:world.x,y:world.y,sx:anchor.x,sy:anchor.y};
   });
-  await page.waitForFunction(before =>
-    !document.querySelector("#map").classList.contains("camera-moving") &&
-    document.querySelector("#viewport").getAttribute("transform") !== before, {}, cameraBefore);
+  await page.waitForFunction(({before,x,y,sx,sy}) => {
+    const plane=document.querySelector("#cameraPlane"), viewport=document.querySelector("#viewport");
+    const p=new DOMPoint(x,y).matrixTransform(viewport.getScreenCTM());
+    return !plane.classList.contains("in-flight") && !plane.style.transform &&
+      viewport.getAttribute("transform") !== before && Math.hypot(p.x-sx,p.y-sy)<.1;
+  }, {}, cameraBefore);
   await page.click("#fit");
   const urlBefore=page.url();
   await enterGaze(page);

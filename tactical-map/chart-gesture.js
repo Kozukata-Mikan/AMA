@@ -18,9 +18,11 @@ export function zoomBoundary({scale,x,y},width,height,clipped){
   return Math.max(x,y,(1-scale)*width-x,(1-scale)*height-y)>132*scale;
 }
 export function wheelCamera({svg,plane,view,min,max,commit}){
-  let base,target,rect,origin,timer;
+  let base,target,rect,origin,timer,frame=null;
   function clear(){
     clearTimeout(timer);
+    if(frame!==null)cancelAnimationFrame(frame);
+    frame=null;
     base=target=rect=origin=null;
     plane.style.removeProperty('transform');
     plane.classList.remove('in-flight');
@@ -45,13 +47,13 @@ export function wheelCamera({svg,plane,view,min,max,commit}){
                   y:(event.clientY-rect.top-origin.y)/origin.factor};
     target=zoomView(target,anchor,event.deltaY<0?1.1:1/1.1,min,max);
     const sheet=sheetTransform(base,target,origin);
+    plane.style.transform='translate3d('+sheet.x+'px,'+sheet.y+'px,0) scale('+sheet.scale+')';
+    clearTimeout(timer);
+    // A high-resolution wheel may deliver several events within one frame.
+    // Rebase once before the next paint, never inside that burst of events.
     if(zoomBoundary(sheet,rect.width,rect.height,svg.chartClipped)){
-      finish();
-    }else{
-      plane.style.transform='translate3d('+sheet.x+'px,'+sheet.y+'px,0) scale('+sheet.scale+')';
-      clearTimeout(timer);
-      timer=setTimeout(finish,125);
-    }
+      if(frame===null)frame=requestAnimationFrame(finish);
+    }else if(frame===null)timer=setTimeout(finish,125);
     return true;
   }
   // Resolve the exact map coordinates before a command, drag or edit.
