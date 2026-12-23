@@ -95,6 +95,8 @@ const CHAPTERS = [
   {
     title: "1. 操作と自律行動",
     paragraphs: [
+      "指揮、部隊選択、命令、ターン進行は「集中 2D」で行います。「遥望 3D」は観察専用です。左ドラッグで移動、右ドラッグで回転、ホイールで拡大・縮小、スペースで視点を戻します。右上の「集中に戻る」または Esc で元の指揮画面へ戻ります。戦闘再生は遥望のみで、再生位置と速度は自由に調整できます。",
+      "「レイヤー」→「画質・演出」で画質を選びます。多数の部隊を表示する場合は性能優先をお試しください。立体模型、受像効果、画面切替演出、計算が2秒を超えた際の字幕を個別に切り替えられます。演出の強さを0%にすると字幕は簡易表示になります。",
       "自律行動が無効の場合、観察陣営を味方・敵・中立から選び、その陣営のユニットを手動操作します。有効の場合は味方を操作し、敵・中立の艦船、陸軍、特殊ユニットが自律行動します。観察陣営は味方に固定されます。",
       "設定はラウンド開始または移動段階で切り替えられます。敵・中立の手動計画が残っている場合は、取り消してから自律行動を有効にしてください。",
       "観察陣営による制限は地図・詳細・目標選択・観察JSONに適用されます。敵・中立の行動方針は第17章を参照してください。"
@@ -390,18 +392,84 @@ const CHAPTERS = [
   {title:'33. 戦役目標・戦役結果',paragraphs:[
     '作戦エディターの「戦役目標」で味方・敵・中立ごとに勝利目標と敗北条件を各5件まで設定できます。設定は任意です。推演中は「作戦」から自陣営の進捗を確認できます。',
     '指定対象は全件、種類指定は合計が設定値を超えると成立。占領は施設のみ。偵察は完全識別が必要です。期限は指定ラウンド末の占領までを含みます。',
-    '勝利目標1件につき★1つを獲得し、推演は続きます。いずれかの陣営が敗北条件を満たすと終了し、全陣営の結果を表示します。防衛失敗は指定期間中に同じ陣営の他の敗北条件が成立した場合のみです。'
+    '勝利目標1件につき★1つを獲得し、推演は続きます。いずれかの陣営が敗北条件を満たすと終了し、全陣営の結果を表示します。防衛失敗は指定期間中に同じ陣営の他の敗北条件が成立した場合のみです。',
+    '終局図は終了時の視点で固定されます。地図をドラッグして移動、ホイールで拡大縮小、ダブルクリックで部隊位置に戻ります。右側の陣営名を選ぶと目標と損害が切り替わります。',
+    '損害の「1-1」は喪失1、残存部隊の大破1を表します。艦船と特殊部隊は大破・沈没寸前、航空機は駐機中を含めて損傷の残る機体と大破機、陸軍は耐性を半分より多く失った部隊が後者に入ります。施設は破壊・再建中の件数のみです。'
   ]}
 ];
 
-export function mountSimulationRulebook(store) {
+// Vector figures use only fixed tutorial examples. They never access live units.
+function ruleDiagram(chapter){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const ink='#a1bfd3',teal='#83ddce',warm='#edb682';
+  const put=(tag,attrs,text='')=>{
+    const part=document.createElementNS(svg.namespaceURI,tag);
+    for(const [k,v] of Object.entries(attrs))part.setAttribute(k,v);
+    part.textContent=text;svg.append(part);
+  };
+  const line=(d,color=ink,fill='none',dash='none')=>
+    put('path',{d,fill,stroke:color,'stroke-width':1.6,'stroke-linejoin':'round','stroke-dasharray':dash});
+  const label=(x,y,text,fill=ink)=>put('text',{x,y,fill,'text-anchor':'middle','font-size':15},text);
+  const dot=(cx,cy,r=5,fill=teal)=>put('circle',{cx,cy,r,fill});
+  const arrow=(x,y,w)=>line(`M${x} ${y}h${w}m-7 -5l7 5 -7 5`,teal);
+  const ship=(x,y,color)=>line(`M${x-16} ${y-6}l25 1 10 5 -10 5 -25 1 -5 -6Z`,color);
+  let height=120,title;
+  switch(chapter){
+    case 2:
+      height=93;title='ラウンドの進行順';
+      ['開始','移動','次序 5 → 1','PAS','特殊','終了'].forEach((name,i)=>{
+        const x=50+i*100;
+        if(i<5)arrow(x+14,30,72);
+        dot(x,30,8,i===2?warm:teal);label(x,68,name,i===2?warm:ink);
+      });
+      break;
+    case 10:
+      title='通常偵察による種別と詳細の識別';
+      dot(64,43);line('M48 26a23 23 0 1 0 32 0',ink,'none','6 4');
+      label(64,93,'未識別');arrow(108,43,128);label(170,25,'初回');
+      ship(291,43,teal);label(291,93,'種別判明');
+      arrow(340,43,151);label(416,25,'２部隊目・次の回');
+      ship(546,43,teal);line('M514 32V23H526M564 23H576V32M514 53V62H526M564 62H576V53',teal);
+      label(546,93,'完全識別',teal);
+      break;
+    case 13:
+      height=156;title='射距と射界の関係';
+      line('M105 82L343 16Q374 82 343 148Z',teal,'#83ddce12');
+      line('M105 82H360',ink,'none','4 4');ship(105,82,teal);
+      label(49,87,'自艦');label(204,69,'射界');label(388,88,'射距');
+      dot(292,93);label(292,119,'範囲内',teal);
+      dot(150,27,5,warm);label(96,32,'射界外',warm);
+      dot(475,82,5,warm);label(533,88,'射距外',warm);
+      break;
+    case 19:
+      title='海面を基準とした高度・潜深';height=171;
+      line('M0 85H600V171H0Z','#37697b','#163448');
+      line('M193 36V85M345 85V137',teal,'none','4 4');
+      line('M175 45L193 18L211 45L193 37Z',teal);ship(274,78,teal);ship(345,137,teal);
+      label(92,37,'空中艦');label(92,80,'海面');label(92,142,'潜水艦');
+      label(493,37,'高度　Z > 0');label(493,80,'Z = 0',teal);label(493,142,'潜深　Z < 0');
+      break;
+    case 33:
+      title='勝利目標と敗北条件';
+      label(107,39,'勝利目標を達成');arrow(203,34,126);label(444,39,'★ １つ獲得・推演を続行',teal);
+      label(107,87,'敗北条件が成立');arrow(203,82,126);label(444,87,'推演を終了・結果を表示',warm);
+      break;
+    default:return null;
+  }
+  svg.setAttribute('class','sim-rule-diagram');
+  svg.setAttribute('role','img');svg.setAttribute('aria-label',title);
+  svg.setAttribute('viewBox','0 0 600 '+height);
+  return svg;
+}
+
+export function mountSimulationRulebook(store,{standalone=false}={}) {
   if (document.getElementById("simulationRulesPanel")) {
     throw new Error("ルールブックはすでに表示されています。");
   }
 
   const aside = document.querySelector("aside");
 
-  if (!aside) {
+  if (!aside && !standalone) {
     throw new Error("推演画面のサイドバーが見つかりません。");
   }
 
@@ -427,7 +495,7 @@ export function mountSimulationRulebook(store) {
     styles.id = "simulation-rulebook-styles";
     styles.rel = "stylesheet";
     styles.href = new URL(
-      "./simulation-rulebook.css?v=430",
+      "./simulation-rulebook.css?v=590",
       import.meta.url
     ).href;
     document.head.append(styles);
@@ -542,14 +610,38 @@ export function mountSimulationRulebook(store) {
     heading.focus({preventScroll:true});
   }
 
+  const navItems=[];
+  let current;
+  function syncChapter(){
+    if(!dialog.open||!navItems.length)return;
+    const edge=content.getBoundingClientRect().top+48;
+    let active=navItems[0];
+    for(const item of navItems){
+      if(item.heading.getBoundingClientRect().top>edge)break;
+      active=item;
+    }
+    if(content.scrollTop>0 && content.scrollTop+content.clientHeight>=content.scrollHeight-1) active=navItems.at(-1);
+    if(current!==active.link){
+      current?.removeAttribute('aria-current');
+      current=active.link;
+      current.setAttribute('aria-current','location');
+      current.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  content.addEventListener('scroll',syncChapter,{passive:true});
   function renderChapters() {
+    navItems.length=0;current=null;
     navigation.replaceChildren();
     chaptersHost.replaceChildren();
 
     const term = search.value.trim().toLocaleLowerCase();
     let matched = 0;
+    const groups={1:'操作と進行',7:'艦船と偵察',13:'攻撃と地図',19:'艦種と支援',23:'航空機',32:'陸軍と戦役'};
+    let sectionName,lastGroup;
 
     CHAPTERS.forEach((chapter, index) => {
+      const number=parseInt(chapter.title,10);
+      sectionName=groups[number]??sectionName;
       const searchable = [
         chapter.title,
         ...chapter.paragraphs
@@ -563,6 +655,8 @@ export function mountSimulationRulebook(store) {
       heading.id = `simulation-rulebook-chapter-${index}`;
       heading.tabIndex = -1;
       section.append(heading);
+      const diagram=ruleDiagram(number);
+      if(diagram)section.append(diagram);
 
       const list = element("ul");
 
@@ -581,7 +675,13 @@ export function mountSimulationRulebook(store) {
       section.append(list);
       chaptersHost.append(section);
 
-      navigation.append(makeButton(chapter.title,()=>go(index,heading.id)));
+      if(sectionName!==lastGroup){
+        navigation.append(element('span',sectionName,'sim-rule-group'));
+        lastGroup=sectionName;
+      }
+      const link=makeButton(chapter.title,()=>go(index,heading.id));
+      link.setAttribute('aria-controls',heading.id);
+      navItems.push({heading,link});navigation.append(link);
     });
 
     count.textContent = `${matched} / ${CHAPTERS.length}章`;
@@ -593,18 +693,23 @@ export function mountSimulationRulebook(store) {
       ));
     }
 
-    content.scrollTop = 0;
+    content.scrollTop = 0;navigation.scrollTop = 0;syncChapter();
   }
 
   search.addEventListener("input", renderChapters);
 
   const open = makeButton("ルールブックを開く", () => {
     if (!dialog.open) dialog.showModal();
+    syncChapter();
     search.focus();
   });
   open.setAttribute("aria-haspopup", "dialog");
   open.setAttribute("aria-controls", dialog.id);
 
+  if(standalone){
+    renderChapters();
+    return {open:()=>open.click(),destroy:()=>{dialog.remove();if(ownsStyles)styles.remove()}};
+  }
   panel.append(label, status, open);
   aside.prepend(panel);
 

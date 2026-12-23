@@ -49,8 +49,18 @@ async function transaction(mode,run) {
   });
 }
 function metadata(key,raw,name) {
-  if(name===undefined){try{name=JSON.parse(raw).name}catch{name=key}}
-  return {key,name:typeof name==='string'?name:key,updatedAt:new Date().toISOString()};
+  let updatedAt=new Date().toISOString();
+  if(name===undefined){
+    try{
+      const data=JSON.parse(raw);
+      name=data.name;
+      // Lazy migration should not promote an old backup over a newer operation.
+      if(data.mode==='simulation' && typeof data.updatedAt==='string' && Number.isFinite(Date.parse(data.updatedAt))){
+        updatedAt=new Date(data.updatedAt).toISOString();
+      }
+    }catch{name=key}
+  }
+  return {key,name:typeof name==='string'?name:key,updatedAt};
 }
 function notifyRemote(key) {
   const signal={key,generation:++generation,time:Date.now()};

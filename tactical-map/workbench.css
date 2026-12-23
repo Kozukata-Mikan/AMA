@@ -29,7 +29,12 @@ body.ui-custom .editor-panel,.ui-custom .assembly-pane{position:absolute;z-index
 .wb-dialog button.wb-note{color:#ffda87}
 .wb-highlight{filter:drop-shadow(0 0 5px #89efde) brightness(1.6)}
 .cd-clean .uc-mini,.cd-clean .uc-card{display:none}
-@media(max-width:1050px){body.ui-custom .topbar>div:first-child{display:none}body.ui-custom .topbar{padding:4px}.ui-custom .controls button{font-size:11px;padding:6px}.ui-custom .assembly-pane{width:40vw}.ui-custom .assembly-right{width:39vw}}
+@media(max-width:1050px){
+  /* The embedded editor keeps its menu link even when the heading collapses. */
+  body.ui-custom .topbar>div:first-child:not(:has(small a)),body.ui-custom .topbar h1{display:none}
+  body.ui-custom .topbar small{white-space:nowrap;letter-spacing:.03em}
+  body.ui-custom .topbar{padding:4px;gap:5px}
+  .ui-custom .controls button{font-size:11px;padding:6px}.ui-custom .assembly-pane{width:40vw}.ui-custom .assembly-right{width:39vw}}
 .wb-tray button:last-child,.wb-tools button:nth-child(2){color:#081e26;background:#83eadc}
 .uc-wire{position:fixed;inset:0;width:100%;height:100%;fill:none;stroke:#8eeadd;stroke-width:1.6;pointer-events:none;z-index:3}
 .uc-wire path{stroke-width:1.25;stroke-dasharray:6 5}

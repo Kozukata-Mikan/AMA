@@ -1,0 +1,223 @@
+/* Concentration display · one active trace, one active readout. */
+body.cd .uc-wire {
+  stroke: var(--tone,#adc4d5);
+  color: var(--tone,#adc4d5);
+  z-index: 4;
+}
+body.cd .uc-wire .uc-trace {
+  stroke-width: 1;
+  stroke-dasharray: 100 100;
+  opacity: .49;
+}
+body.cd.gaze-only :is(.uc-wire,.uc-card) {display:none!important}
+body.cd .uc-card {
+  --brass: #f1cea0;
+  --mut: #a5bacb;
+  --edge: #a6bdd427;
+  --light: var(--tone);
+  color: #e1ecf5;
+  --card-mincho: "AMA Deck Mincho", "Noto Serif CJK JP", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "MS PMincho", "Songti SC", "SimSun", serif;
+  font-family:var(--card-mincho);
+  font-weight:600;
+  font-kerning:normal;
+  letter-spacing:normal;
+  font-variant-numeric: tabular-nums;
+  background:
+   linear-gradient(115deg,#18304462,transparent 60%),
+   linear-gradient(178deg, #091624f7,#050f1df5);
+  box-shadow: 0 12px 32px #00050c45;
+  border-radius: 2px;
+  border: 1px solid #c7dcea26;
+}
+/* A lightly frosted surface. Leave the perimeter clear enough to see the chart. */
+body.cd .uc-card {
+  --mut:#b2c8d9;
+  --edge:#aecee61f;
+  --glint:color-mix(in srgb,var(--tone) 42%,transparent);
+  --haze:color-mix(in srgb,var(--tone) 8%,transparent);
+  width:clamp(385px,31vw,484px);
+  height:min(600px,100dvh - var(--bar,62px) - var(--foot,84px) - 105px);
+  max-width:calc(100vw - 8px);
+  min-height:min(390px,90dvh);
+  padding:11px 22px 16px;
+  gap:10px;
+  border:1px solid #badcff2b;
+  border-radius:3px;
+  background:
+    linear-gradient(95deg,transparent,var(--glint) 9%,#dff7ff84 14%,var(--glint) 24%,transparent 79%) top/100% 1px no-repeat,
+    linear-gradient(90deg,transparent 14%,#bcddf221 72%,#d2efff54 94%,transparent) bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 91% 49% at 4% 6%,var(--haze),transparent),
+    linear-gradient(115deg,#679aca19,transparent 34%,#07112518),
+    linear-gradient(175deg,#0815298c,#061324c2 44%,#030e1dbe 83%,#06152a94);
+  backdrop-filter:blur(2px);
+  box-shadow:0 11px 32px #01071736,inset 0 0 22px #c2ecff06;
+  text-shadow:0 1px 4px #020a17;
+  scrollbar-color:#9bbacd60 transparent;
+}
+body.cd .uc-card.uc-current {
+  --glint:color-mix(in srgb,var(--tone) 84%,transparent);
+  border-inline-start-color:color-mix(in srgb,var(--tone) 36%,transparent);
+}
+body.cd .uc-card .uc-handle {
+  border:0;
+  padding:0;
+  margin:0;
+  flex-wrap:nowrap;
+  gap:2px;
+  color:var(--mut);
+  background:none;
+}
+body.cd .uc-card .uc-handle button {
+  color:var(--mut);
+  min-height:30px;
+  min-width:29px;
+  padding:0 5px;
+  font-size:19px;
+}
+body.cd .uc-card .uc-handle button:first-of-type {
+  max-width:calc(100% - 158px);
+  font-size:13px;
+}
+body.cd .uc-card .uc-handle button:nth-last-child(2) {font-size:13px}
+body.cd .uc-card button {
+  font-family:inherit;
+  font-weight:inherit;
+  letter-spacing:normal;
+}
+body.cd .uc-card .uc-title {gap:14px;flex-wrap:nowrap;letter-spacing:normal}
+body.cd .uc-card .uc-title strong {
+  font:700 27px/1.42 var(--card-mincho);
+  letter-spacing:normal;
+  color:var(--tone);
+}
+body.cd .uc-card .uc-title small {font-weight:600}
+body.cd .uc-card .uc-title svg {
+  width:48px;
+  height:48px;
+  padding:4px;
+  color:var(--tone);
+  background:radial-gradient(ellipse,var(--haze),transparent 72%);
+  border-radius:0;
+}
+body.cd .uc-card .uc-title .uc-hull path[fill=currentColor] {
+  stroke:currentColor;
+  stroke-width:1.5;
+  stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;
+  fill:none;
+}
+body.cd .uc-card .uc-title b {font-size:16px;font-weight:700}
+body.cd .uc-card .uc-life {margin:13px 0 8px}
+body.cd .uc-card .uc-life strong {font-size:17px;font-weight:700}
+body.cd .uc-card .uc-track i {
+  height:4px;
+  border-radius:0;
+  background:linear-gradient(to right,color-mix(in srgb,var(--state) 80%,#e6f0fd) var(--fill),#afcce026 var(--fill));
+}
+body.cd .uc-card .uc-data {font-size:13px;color:#c7d8e5}
+body.cd .uc-card .uc-pos {font-size:13px;color:#e3edf7}
+body.cd .uc-card nav button {padding:8px 3px;font-weight:600;color:var(--mut)}
+body.cd .uc-card nav button[aria-pressed=true],
+body.cd .uc-card nav button[aria-pressed=true]:enabled:hover {
+  color:var(--brass);
+  box-shadow:none;
+  font-weight:700;
+  background:
+    linear-gradient(90deg,transparent 0%,#f6d39caa 34%,#fff4cc 50%,#f6d39caa 66%,transparent) bottom/100% 1px no-repeat,
+    radial-gradient(ellipse 56% 72% at 50% 100%,#ffdfae11,transparent);
+}
+body.cd .uc-card .uc-body {font-size:14px;scrollbar-color:#9bbacd60 transparent}
+body.cd .uc-card .uc-body details {
+  background:none;
+  border:0;
+  border-bottom:1px solid var(--edge);
+  border-radius:0;
+  margin:0;
+  padding:0;
+}
+body.cd .uc-card .uc-body details summary {
+  padding:11px 2px;
+  font-weight:600;
+  background:none;
+}
+body.cd .uc-card .uc-body details button,
+body.cd .uc-card .uc-body > button {
+  border-radius:1px;
+  border-color:var(--edge);
+  background:#b3d8ff0a;
+  margin:4px 3px 5px 0;
+}
+body.cd .uc-card .uc-body details summary strong {font-weight:700}
+body.cd .uc-card .uc-body details[open] summary strong {color:var(--brass)}
+body.cd .uc-card .uc-stats {gap:0 15px;margin-bottom:5px}
+body.cd .uc-card .uc-stats > * {
+  padding:5px 2px;
+  min-height:0;
+  border:0;
+  border-radius:0;
+  background:linear-gradient(90deg,var(--edge),transparent) bottom/100% 1px no-repeat;
+}
+body.cd .uc-card .uc-stats strong {font-size:16px;font-weight:700;margin:2px 0;color:#f1f6fa}
+body.cd .uc-card small {font-size:13px}
+body.cd .uc-card .uc-line {padding-block:8px;font-size:14px}
+body.cd .uc-card .uc-detail {font-weight:700}
+body.cd .uc-card .uc-heading strong {font-size:16px;font-weight:700}
+body.cd .uc-card .uc-parts {gap:6px}
+body.cd .uc-card .uc-parts button {
+  border-radius:0;
+  border:0;
+  border-inline-start:1px solid var(--edge);
+  background:linear-gradient(90deg,#8bb1df0e,transparent);
+}
+body.cd .uc-card .uc-parts button span::before {width:8px;height:8px;border-radius:0;outline:0}
+body.cd .uc-card .uc-parts button b {padding-left:17px;font-weight:700}
+body.cd .uc-card .uc-parts button:is(.uc-hot,.uc-broken) {
+  border-color:#ff947c62;
+  background:linear-gradient(90deg,#fb694623,transparent);
+}
+body.cd .uc-card .uc-parts button[aria-pressed=true] {
+  border-color:var(--brass);
+  background:linear-gradient(90deg,#ffdfae1a,transparent);
+}
+body.cd .uc-card .uc-foot {gap:10px}
+body.cd .uc-card .uc-foot button {
+  font-size:14px;
+  font-weight:700;
+  color:#d8e8f3;
+  background:linear-gradient(#acdfff09,transparent);
+  border:0;
+  border-top:1px solid #c5d6e529;
+  border-radius:0;
+}
+body.cd .uc-card .uc-foot button:last-child {
+  color:var(--brass);
+  background:linear-gradient(#e8bb750c,transparent);
+  border-top-color:#f4c38a47;
+}
+body.cd .uc-card button:enabled:hover,
+body.cd .uc-card .uc-body summary:hover {background-color:#a1d7ff14;color:#fff}
+body.cd .uc-card nav button:enabled:hover {background-color:#a1d7ff09}
+@media (max-height:750px),(max-width:850px) {
+  body.cd .uc-card {padding:8px 13px;gap:6px}
+  body.cd .uc-card .uc-title strong {font-size:21px}
+  body.cd .uc-card .uc-title svg {width:39px;height:39px}
+  body.cd .uc-card .uc-life {margin:6px 0}
+  body.cd .uc-card .uc-stats > * {padding:5px 1px}
+}
+@container (max-width:360px) {
+  body.cd .uc-card .uc-data,body.cd .uc-card .uc-pos {font-size:12px;letter-spacing:normal}
+  body.cd .uc-card .uc-stats {column-gap:8px}
+  body.cd .uc-card .uc-foot button {font-size:13px;letter-spacing:normal}
+}
+@media (pointer:coarse) {
+  body.cd .uc-card .uc-handle button {min-width:34px;min-height:36px}
+  body.cd .uc-card .uc-handle button:first-of-type {max-width:calc(100% - 175px)}
+  body.cd .uc-card nav button,body.cd .uc-card .uc-foot button {min-height:40px}
+}
+@media (prefers-reduced-transparency:reduce) {
+  body.cd .uc-card {background:#091729;backdrop-filter:none}
+}
+body.cd .uc-card nav:has(.uc-public){display:flex;justify-content:space-between;align-items:center;gap:6px}
+body.cd .uc-card nav:has(.uc-public) button{flex:0 1 28%}
+body.cd .uc-card .uc-public{color:var(--mut);font-size:12px}
+body.cd .uc-card .uc-body{scrollbar-gutter:stable}

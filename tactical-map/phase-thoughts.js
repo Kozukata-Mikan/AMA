@@ -1,3 +1,4 @@
+import {thoughtsEnabled,intensity} from './visual-settings.js';
 const lines = [
   '…?', '愛してる', "If I hadn't killed you, would I have died ?", 'おやすみ',
   'Ah, all is ash now，Everything,This world of mine.', '祈りを、祈りを',
@@ -17,6 +18,11 @@ export function thoughtSequence(random) {
 
 function mount(){
   const root=document.createElement('div');
+  if(!thoughtsEnabled()){
+    root.className='quiet-wait';root.textContent='推演中…';root.setAttribute('role','status');
+    document.body.append(root);return root;
+  }
+  root.style.setProperty('--thought-strength',intensity());
   root.className='phase-thoughts';
   root.setAttribute('aria-hidden','true');
   const add=(tag,text)=>{

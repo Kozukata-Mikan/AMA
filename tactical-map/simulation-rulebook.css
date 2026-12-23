@@ -192,3 +192,23 @@ dialog.sim-rulebook {
   color:white; background:#215264; text-decoration-style:solid;
 }
 .sim-rulebook .sim-rulebook-chapter h3:focus {color:#83e1d8}
+/* 5.7 — chapter rail, glossary links and scalable diagrams */
+dialog.sim-rulebook { background:#091724; color:#d5e4ec; border:1px solid #324857; border-radius:8px }
+.sim-rulebook .sim-rulebook-header { padding-block:12px 4px;background:#0e2130; border:0 }
+.sim-rulebook .sim-rulebook-toolbar { background:#0e2130;border-color:#263e4b }
+.sim-rulebook .sim-rulebook-toolbar button,.sim-rulebook .sim-rulebook-header button { background:transparent;border-color:#345264;font-size:14px }
+.sim-rulebook .sim-rulebook-nav { background:#081420;gap:1px;padding:12px 8px;scrollbar-width:thin }
+.sim-rulebook .sim-rulebook-nav button { flex-shrink:0;color:#bacdd9; font-size:14px; padding:8px 10px; border:0; border-left:2px solid transparent;border-radius:0 }
+.sim-rulebook .sim-rulebook-nav button[aria-current=location] { color:#83ddce;background:#153340;border-left-color:#83ddce }
+.sim-rulebook .sim-rule-group { display:block;color:#89a8ba; font-size:12px; letter-spacing:.14em; margin:14px 10px 5px }
+.sim-rulebook .sim-rulebook-notice { background:transparent; padding:0; border:0;color:#97b6c5;font-size:14px }
+.sim-rulebook .sim-rulebook-chapter { border-color:#28404e }
+.sim-rulebook .sim-rulebook-chapter h3 { font-size:18px; color:#ecf3f5; letter-spacing:.04em }
+.sim-rulebook .sim-rulebook-chapter li::marker { color:#83ddce }
+.sim-rulebook .sim-rule-diagram { width:100%;max-width:640px; margin:14px auto 20px; display:block; height:auto; border-radius:5px; background:#102635 }
+@media(max-width:700px){
+ .sim-rulebook .sim-rule-group {display:none}
+ .sim-rulebook .sim-rulebook-toolbar {gap:5px}
+ .sim-rulebook .sim-rulebook-toolbar button,.sim-rulebook .sim-rulebook-header button { font-size:12px; padding:7px }
+ .sim-rulebook .sim-rulebook-toolbar input[type=search] { flex-basis:100% }
+}

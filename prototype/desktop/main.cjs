@@ -1,8 +1,8 @@
-const { app, BrowserWindow, Menu, protocol, net } = require("electron");
+const { app, BrowserWindow, Menu, protocol, net, ipcMain } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const root = path.join(__dirname, "web");
-const home = "ama://game/tactical-map/";
+const home = "ama://game/";
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "ama",
@@ -31,6 +31,7 @@ function openWindow(url = home) {
     minHeight: 480,
     title: "AMA",
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
@@ -50,6 +51,10 @@ app.setName("AMA");
 if (!app.commandLine.hasSwitch("user-data-dir"))
   app.setPath("userData", path.join(app.getPath("appData"), "AMA-Desktop"));
 app.whenReady().then(() => {
+  ipcMain.on("ama:quit", ({ sender, senderFrame }) => {
+    if (!senderFrame || senderFrame !== sender.mainFrame || !local(senderFrame.url)) return;
+    if (["/", "/index.html"].includes(new URL(senderFrame.url).pathname)) app.quit();
+  });
   protocol.handle("ama", (request) => {
     if (!local(request.url) || request.method !== "GET")
       return new Response(null, { status: 404 });
@@ -72,7 +77,7 @@ app.whenReady().then(() => {
       {
         label: "AMA",
         submenu: [
-          { label: "作戦エディター", click: () => openWindow() },
+          { label: "作戦エディター", click: () => openWindow("ama://game/tactical-map/") },
           {
             label: "地形エディター",
             click: () => openWindow("ama://game/tactical-map/terrain-3d.html"),

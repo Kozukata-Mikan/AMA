@@ -1,23 +1,30 @@
-import {mountGoals} from './campaign-goals-ui.js';
+import {mountGlassDeck} from './glass-deck.js';
+import {mountGlass} from './glass-map.js';
+import {consumeArrival,showArrival} from './arrival.js?v=597';
+import {qualityTier,tiers,limitSignals} from './visual-settings.js';
+import {transitions,contactMark,signalMark} from './focus-signals.js';
+import {showResult} from './campaign-result.js';
+import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
-import {mountForecast} from './weather-map.js';
-import {mountTacticalView} from './tactical-view.js?v=420';
+import {mountForecast} from './weather-map.js?v=5910';
+import {mountTacticalView} from './tactical-view.js?v=597';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=430";
-import {mountCards} from './unit-cards.js?v=350';
+import {mountLens} from "./map-lens.js?v=5910";
+import {mountCards} from './unit-cards.js?v=5910';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=322';
+import {mountCommandDeck} from './command-deck.js?v=5910';
 import {armyDetails} from './army-runtime.js';
+import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {drawAttackPlanLines} from "./attack-plan-lines.js";
-import {createChartPreview} from "./chart-camera-preview.js";
+import {createChartPreview} from "./chart-camera-preview.js?v=597";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=visual-support-bridge-1';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=597';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -27,7 +34,7 @@ import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-
 import {mountAviationUI} from './aviation-ui.js?v=322';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
-import { navalHeight } from "./naval-kind.js?v=catalog-layout-2";
+import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=air-training-1";
 import {mountFormationEditor} from "./formation-editor.js?v=343";
@@ -39,12 +46,12 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { terrainMaximumHeight } from "./terrain-data.js";
 import { applySceneLighting, drawDistanceGrid } from "./simulation-scene-display.js?v=day-catalog-pas-1";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
-import { drawSimulationCartography } from "./simulation-cartography.js?v=day-catalog-pas-1";
+import { drawSimulationCartography } from "./simulation-cartography.js?v=530";
 import {
   projectMap,
   drawMapAxes,
   renderEnvironmentBadge
-} from "./map-display.js?v=day-catalog-pas-1";
+} from "./map-display.js?v=5910";
 
 import {
   showCampaignIntro
@@ -53,7 +60,7 @@ import {
 import { drawUnitIcon } from "./unit-icon-renderer.js?v=230";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
-import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=430";
+import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5910";
 import {
   getShipDetailLines,
   getReconConditions
@@ -67,12 +74,12 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=400";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5910";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
 
-import { mountBattleReportUI } from "./simulation-battle-report.js?v=blast-area-1";
+import { mountBattleReportUI } from "./simulation-battle-report.js?v=5910";
 
 
 import {
@@ -85,7 +92,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=360";
+} from "./simulation-store.js?v=5910";
 
 import {
   gridPosition,
@@ -140,16 +147,19 @@ function getRenderScene() {
 }
 
 let tactical,forecast;
+let pulses=new Map();
 let wakes=new Map();
 function trackMovement(before,after){
   wakes.clear();
-  if(!tacticalCamera()||before?.turn.phaseId!=='movement'||after.turn.phaseId==='movement'||
+  if(before?.turn.phaseId!=='movement'||after.turn.phaseId==='movement'||
      before.controls.observationSide!==after.controls.observationSide)return;
+  const maxWakes=tiers[qualityTier()].traces;
   const old=new Map(before.instances.filter(u=>u.observationLevel==='identified').map(u=>[u.instanceId,u]));
   for(const u of after.instances){
+    if(wakes.size>=maxWakes)break;
     const a=old.get(u.instanceId);
-    if(!a||!u.observationOwn||u.branch!=='navy'||u.underwater||u.observationLevel!=='identified'||
-       [a.x,a.y,u.x,u.y].some(v=>!Number.isFinite(v))||unitHeight(u,after.terrain)!==0)continue;
+    if(!a||!u.observationOwn||u.branch==='building'||u.observationLevel!=='identified'||
+       [a.x,a.y,u.x,u.y].some(v=>!Number.isFinite(v)))continue;
     const distance=Math.hypot(a.x-u.x,a.y-u.y);
     if(distance>.1)wakes.set(u.instanceId,{dx:(a.x-u.x)/distance,dy:(a.y-u.y)/distance,length:Math.min(26,distance),time:performance.now()});
   }
@@ -292,6 +302,7 @@ function unitHeight(unit, terrain) {
     return unit.altitude ?? 80;
   }
 
+  if (unit.shipState?.status==="sunk"&&navalKind(unit)==="air")return sample.surface;
   if (unit.branch === "navy") return navalHeight(unit,sample);
 
   if (unit.branch === "special") {
@@ -304,8 +315,8 @@ function unitHeight(unit, terrain) {
 function relationColor(side) {
   return {
     ally: "#75cfff",
-    enemy: "#ff8d68",
-    neutral: "#c1c8d0"
+    enemy: "#ff9b65",
+    neutral: "#ffe354"
   }[side] ?? "#c1c8d0";
 }
 
@@ -590,6 +601,29 @@ if (unit.observationLevel !== "identified") {
 const coverageLegend=document.createElement('details');coverageLegend.open=true;coverageLegend.className='weapon-coverage-legend';coverageLegend.dataset.toolCategory='units';const coverageTitle=document.createElement('summary');coverageTitle.textContent='選択ユニットの武器射界';const coverageList=document.createElement('p');coverageLegend.append(coverageTitle,coverageList);document.querySelector('aside').append(coverageLegend);
 function renderWeaponCoverage(){
  if(!store)return;const {records,issues}=drawWeaponCoverage($('unitLayer'),getRenderScene(),project,coverageSelection);coverageLegend.hidden=!records.length&&!issues.length;coverageList.replaceChildren();
+ // Fade the origin of the rays, never the actual limits of a sector.
+ // Large formations keep the batched overlay; no filter is applied per unit.
+ if(coverageSelection?.kind==='unit'&&records.length){
+  const layer=$('unitLayer').querySelector('.weapon-coverage-overlay');
+  const defs=svgNode('defs',{},layer);
+  const scale=layer.getScreenCTM()?.a||1;
+  const gradients=new Map();
+  const polygons=layer.querySelectorAll('polygon');
+  records.forEach((r,i)=>{
+   if(r.half>=180||!polygons[i]||r.range<=0)return;
+   const center=project(r.x,r.y,r.z);
+   const radius=Math.min(133/scale,r.range*.28);
+   const key=r.color+'/'+radius;
+   if(!gradients.has(key)){
+    const id='coverage-ink-'+i;
+    const paint=svgNode('radialGradient',{id,gradientUnits:'userSpaceOnUse',cx:center.x,cy:center.y,r:radius},defs);
+    for(const [offset,alpha] of [[0,0],[.51,0],[1,1]])
+      svgNode('stop',{offset,'stop-color':r.color,'stop-opacity':alpha},paint);
+    gradients.set(key,id);
+   }
+   polygons[i].setAttribute('stroke','url(#'+gradients.get(key)+')');
+  });
+ }
  for(const r of records){const row=document.createElement('div');row.style.color=r.color;row.textContent=`● ${r.name} / ${r.position} / 射距${r.range}${r.pas?'（PAS自動）':''}${r.available?'':'（使用不可）'}`;coverageList.append(row);}
  for(const issue of issues){const row=document.createElement('div');row.textContent='△ '+issue;coverageList.append(row);}
  const note=document.createElement('small');note.textContent='同高度での射程・水平射界です。実射では高度差・地形・識別・弾薬を再判定します。';coverageList.append(note);
@@ -602,6 +636,7 @@ document.addEventListener('formation-select',event=>selectCoverage({kind:'group'
 let supportHighlightId = "";
 document.addEventListener("support-provider-select",event=>{supportHighlightId=event.detail;drawMap();});
 function drawMap() {
+  if(drag?.cached)finishCachedPan();
   const scene = getRenderScene();
   const terrain = scene.terrain;
 
@@ -690,6 +725,7 @@ function drawMap() {
   ];
 
 
+  const ringCache=new Map();
   for (const unit of displayUnits) {
     const spatial = spatialState(unit);
 
@@ -706,7 +742,7 @@ function drawMap() {
       );
 
     const group = svgNode("g", {
-      class: `unit ${unit.side}${selected ? " selected" : ""}${(unit.clusterMembers??[unit]).some(m=>roster?.selected.has(m.instanceId))?" roster-selected":""}`,
+      class: `unit ${unit.observationLevel==="identified"?unit.side:"unknown"}${selected ? " selected" : ""}${(unit.clusterMembers??[unit]).some(m=>roster?.selected.has(m.instanceId))?" roster-selected":""}`,
       transform: `translate(${position.x} ${position.y})`,
       tabindex: 0,
       role: "button",
@@ -714,15 +750,16 @@ function drawMap() {
       "data-instance-id": unit.instanceId
     }, unitLayer);
 
+    signalMark(group,pulses.get(unit.instanceId),position,project,performance.now());
     group.chartUnit=unit;group.chartHeight=height;
     group.rosterMembers = (unit.clusterMembers ?? [unit]).map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
     const wake=wakes.get(unit.instanceId);
-    if(tacticalCamera()&&wake&&performance.now()-wake.time<3600){
+    if(unit.observationOwn&&unit.observationLevel==="identified"&&wake&&performance.now()-wake.time<3600){
       const {dx,dy,length}=wake;
-      const trail=svgNode("g",{class:"motion-wake",style:"animation-delay:"+(wake.time-performance.now())+"ms"},group);
-      for(const sign of [-1,1]){
-        const p=project(unit.x+length*(dx-sign*dy*.22),unit.y+length*(dy+sign*dx*.22),0);
+      const trail=svgNode("g",{class:"motion-wake "+(height<0?"trail-depth":unit.branch==="army"?"trail-land":""),style:"animation-delay:"+(wake.time-performance.now())+"ms"},group);
+      for(const sign of (height===0&&unit.branch==="navy"?[-1,1]:[0])){
+        const p=project(unit.x+length*(dx-sign*dy*.22),unit.y+length*(dy+sign*dx*.22),height);
         svgNode("line",{x1:0,y1:0,x2:p.x-position.x,y2:p.y-position.y},trail);
       }
     }
@@ -767,20 +804,23 @@ function drawMap() {
         let scale;
 
     if (unit.observationLevel !== "identified") {
-      svgNode("ellipse", {
-        cx: 0,
-        cy: 0,
-        rx: 7,
-        ry: 3.5,
-        fill: "none",
-        stroke: "#b7bdcf",
-        "stroke-width": 1.5,
-        "vector-effect": "non-scaling-stroke"
-      }, group);
-
+      contactMark(group,unit);
       scale = 1;
     } else {
+      district(group,unit,height,project,view.scale);
+      const ring=ringCache.get(unit.sizeLevel)??Array.from({length:40},(_,i)=>{
+        const a=i*Math.PI/20,r=6+2*(unit.sizeLevel||1);
+        const v=project(unit.x+r*Math.cos(a),unit.y+r*Math.sin(a),height);
+        return (v.x-position.x)+','+(v.y-position.y);
+      });
+      ringCache.set(unit.sizeLevel,ring);
+      svgNode('polygon',{points:ring.join(' '),class:'focus-ring'},group);
       scale = drawUnitIcon(unit, group);
+      if(unit.observedEffects?.fire&&unit.shipState?.status!=='sunk'){
+        svgNode('path',{class:'focus-fire',d:'M-2 -2Q-4 -6 0 -9L1 -6L3 -7Q5 -1 -2 -2Z',fill:'#ffac55','pointer-events':'none'},group);
+      }
+      if(unit.observationOwn&&unit.shipState?.effects?.flooding&&unit.shipState.status!=='sunk')
+        svgNode('path',{d:'M-6 5q3 -2 6 0t6 0',stroke:'#71d4ff',fill:'none','pointer-events':'none'},group);
       if (unit.branch === "navy" && unit.shipState?.status === "heavy" && !unit.underwater) {
         const smoke=svgNode("g",{class:"damage-smoke","pointer-events":"none","aria-label":"大破・黒煙"},group);
         for(let i=0;i<3;i++)svgNode("circle",{cx:i*1.5,cy:-4-i*3,r:2+i*.6,fill:"#20262a",style:"animation-delay:"+(-i*.6)+"s"},smoke);
@@ -884,11 +924,21 @@ if (statusFlags.length) {
 }
 
 
+// Pan the composited SVG between view-window boundaries. Clipped nodes have
+// a 180px margin in map-lens. Always rebase before that margin runs out.
+function finishCachedPan(){
+  if(!drag?.cached)return;
+  drag.cached=false;
+  svg.classList.remove('pan-sheet');
+  svg.style.removeProperty('transform');
+  paintCamera();
+}
 function paintCamera() {
   tactical?.queue();
   viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
 }
 function settleCamera() {
+  finishCachedPan();
   clearTimeout(cameraSettleTimer);
   if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
   terrainRenderFrame = null;
@@ -942,6 +992,7 @@ function fitMap() {
 
   view.x = 500 - (minX + maxX) / 2 * view.scale;
   view.y = 325 - (minY + maxY) / 2 * view.scale;
+  view.fullExtent={x:view.x,y:view.y,scale:view.scale};
 
   updateView();
 }
@@ -1419,6 +1470,7 @@ function screenPoint(event) {
 
 // 只有观察视角移动，没有单位拖放。
 svg.addEventListener("wheel", event => {
+  if(drag?.cached)finishCachedPan();
   event.preventDefault();
 
   const point = screenPoint(event);
@@ -1445,9 +1497,13 @@ svg.addEventListener("pointerdown", event => {
     return;
   }
 
+  if(drag)return;
+  if(terrainRenderFrame!==null||svg.classList.contains("camera-moving"))settleCamera();
   const point = screenPoint(event);
-
+  const factor=svg.getScreenCTM().a;
   drag = {
+    factor,cached:getRenderScene().instances.length>=256&&factor>0,
+    clientX:event.clientX,clientY:event.clientY,offsetX:0,offsetY:0,
     id: event.pointerId,
     x: point.x,
     y: point.y,
@@ -1461,6 +1517,18 @@ svg.addEventListener("pointerdown", event => {
 svg.addEventListener("pointermove", event => {
   if (!drag || drag.id !== event.pointerId) return;
 
+  if(drag.cached){
+    const x=event.clientX-drag.clientX,y=event.clientY-drag.clientY;
+    view.x=drag.viewX+x/drag.factor;view.y=drag.viewY+y/drag.factor;
+    const dx=x-drag.offsetX,dy=y-drag.offsetY;
+    svg.classList.add('pan-sheet','camera-moving');
+    if(Math.max(Math.abs(dx),Math.abs(dy))>92){
+      drag.offsetX=x;drag.offsetY=y;
+      svg.style.removeProperty('transform');
+      paintCamera();
+    }else {svg.style.transform='translate3d('+dx+'px,'+dy+'px,0)';tactical?.queue()}
+    return;
+  }
   const point = screenPoint(event);
 
   view.x = drag.viewX + point.x - drag.x;
@@ -1472,6 +1540,7 @@ svg.addEventListener("pointermove", event => {
 function endDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
 
+  finishCachedPan();
   drag = null;
   if (svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
 
@@ -1483,6 +1552,7 @@ function endDrag(event) {
 svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("lostpointercapture", () => {
+  finishCachedPan();
   if (drag && svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
   drag = null;
 });
@@ -1499,6 +1569,7 @@ try {
     throw new Error("自定義モードから推演を開始してください。");
   }
 
+  const arrival=consumeArrival();
   store = withPhaseThoughts(await openSimulation(id));
   registerPageDisposer(mountSaveIndicator(store));
   registerPageDisposer(mountSimulationSaveUI({store,parent:document.querySelector('header')}));
@@ -1531,12 +1602,13 @@ registerPageDisposer(mountAttackUI(store,deck));
 registerPageDisposer(mountAirCombatUI(store));
 registerPageDisposer(mountSimulationWorkflow(store));
 registerPageDisposer(mountToolNavigation(store,document.querySelector("aside"),"simulation"));
-registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("signalSetting"),$("axesToggle"),$("gridToggle"),$("colorToggle"),document.querySelector(".relief-control")]));
+registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("renderSettings"),$("axesToggle"),$("gridToggle"),$("colorToggle"),document.querySelector(".relief-control")]));
 
 registerPageDisposer(store.subscribe(() => {
   const before=renderSceneCache;
   renderSceneCache = null;
   trackMovement(before,getRenderScene());
+  pulses=limitSignals(transitions(before,getRenderScene(),performance.now()),tiers[qualityTier()].signals);
   refresh();
 }));
 
@@ -1544,7 +1616,7 @@ registerPageDisposer(store.subscribe(() => {
 
   forecast=mountForecast(svg,getRenderScene,()=>tactical?.queue());
   registerPageDisposer(forecast.destroy);
-  tactical=mountTacticalView({svg,view,weatherEnabled:forecast.enabled,scene:getRenderScene,draw:drawMap,update:updateView,show,colored:()=>terrainColorVisible});
+  tactical=mountTacticalView({svg,view,observedScene:()=>store.getSceneSnapshot(),weatherEnabled:forecast.enabled,scene:getRenderScene,unitHeight,show});
   registerPageDisposer(tactical.dispose);
   refresh();
   fitMap();
@@ -1555,7 +1627,12 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountLens({store,svg,viewport,view,cards:unitCards,height:(u,s)=>unitHeight(u,s.terrain),project,updateView,roster,selectUnit}));
   registerPageDisposer(mountFleetStatusUI(store,{onSelect:id=>{selectUnit(id);unitCards.show(id)}}));
   registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
-  registerPageDisposer(mountGoals(store));
+  registerPageDisposer(mountGoals(store,rows=>showResult(store,rows,unitHeight)));
+  registerPageDisposer(mountGlassDeck());
+  registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
+  if (arrival && !store.getSimulationStatus().ended && !document.querySelector('dialog[open]')) {
+    showArrival(arrival);
+  }
 
 
      if (store.getSimulationStatus().ended) {
@@ -1569,7 +1646,7 @@ registerPageDisposer(store.subscribe(() => {
     }
   } else {
     show(
-      "自軍をクリックして選択 · 地図を右クリックして命令 · 下部のボタンで段階を進めます。"
+      "部隊を選択　／　▸ で部隊情報　／　Esc で選択解除"
     );
   }
 
@@ -1577,4 +1654,6 @@ registerPageDisposer(store.subscribe(() => {
 } catch (error) {
   console.error(error);
   show(error.message, true);
+} finally {
+  document.documentElement.classList.remove('preparing-map');
 }

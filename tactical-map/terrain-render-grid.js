@@ -2,7 +2,7 @@ import {unprojectDisplayPoint} from './relief-display.js';
 import { gridPosition, readTerrainVertex, terrainMaximumHeight } from './terrain-data.js';
 
 // 仅供显示：原始地形不重采样保存，规则继续读取terrain-data的完整网格。
-export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 1) {
+export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 1, unproject = unprojectDisplayPoint) {
   let x0 = -terrain.width / 2, x1 = terrain.width / 2;
   let y0 = -terrain.height / 2, y1 = terrain.height / 2;
   if (view && box && view.scale > 0) {
@@ -11,7 +11,7 @@ export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 
     for (const sx of [box.x, box.x + box.width]) {
       for (const sy of [box.y, box.y + box.height]) {
         for (const z of [0, highest]) {
-          const p = unprojectDisplayPoint({x:(sx-view.x)/view.scale,y:(sy-view.y)/view.scale},z);
+          const p = unproject({x:(sx-view.x)/view.scale,y:(sy-view.y)/view.scale},z);
           xs.push(p.x);ys.push(p.y);
         }
       }

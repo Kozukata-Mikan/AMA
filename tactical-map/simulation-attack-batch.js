@@ -1206,18 +1206,21 @@ const firingReports = assertBroadsideQuotas(
  */
 // A planning transaction may inspect many weapons against the same unchanged
 // positions. Share that isolated snapshot and its per-side visibility queries.
-export function createAttackCommandPreviewer(scene) {
+export function createAttackCommandPreviewer(scene, { includeVisualSupport = false } = {}) {
   initializeAttackRuntime(scene);
   const base = copy({terrain:scene.terrain,environment:scene.environment,controls:scene.controls,
+    ...(includeVisualSupport ? {visualSupportRuntime:scene.visualSupportRuntime} : {}),
     turn:scene.turn,instances:scene.instances,groups:scene.groups,rayTargetRuntime:scene.rayTargetRuntime});
   validateFormationTopology(base);
-  const visibilityBySide = new Map();
   const phases = new Map();
   return command => {
     if (!phases.has(command.phaseId)) {
-      phases.set(command.phaseId,{...base,turn:{...base.turn,phaseId:command.phaseId}});
+      phases.set(command.phaseId,{
+        current:{...base,turn:{...base.turn,phaseId:command.phaseId}},
+        visibilityBySide:new Map()
+      });
     }
-    const current = phases.get(command.phaseId);
+    const {current,visibilityBySide} = phases.get(command.phaseId);
     return {current,entry:prepareCommand(current,command,visibilityBySide)};
   };
 }

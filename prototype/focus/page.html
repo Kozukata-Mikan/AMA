@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>AMA 5.3.2 · 南湾夜战</title><style>
+/*shared*/
+body{margin:0;overflow:hidden;font:14px system-ui,"Microsoft YaHei",sans-serif;background:#0b101b;color:#e2e6eb}
+button,select{font:inherit;color:#cfdbeb;background:#101a29;border:1px solid #344454;padding:8px 14px;cursor:pointer;border-radius:3px}
+button:hover,button[aria-pressed=true]{border-color:#8ddeda;color:#a8fff0;background:#18313c}
+main{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}main>header,main>footer{display:flex;gap:20px;padding:15px 3vw;align-items:center}
+main>header{border-bottom:1px solid #29313f}main>header b{letter-spacing:.18em;color:#9fe4e4;font-size:19px}
+h1{margin:0;font:20px "Noto Serif CJK SC",serif;letter-spacing:.18em}small{font:12px monospace;letter-spacing:.08em;color:#a5b1c9}
+main>section{position:relative;min-height:0}
+#chart{width:100%;height:100%;background:#111728;display:block}
+section:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 45%,transparent 30%,#0705129c 95%),linear-gradient(#9858aa13,transparent 48%)}
+#controls{position:absolute;z-index:1;left:3vw;top:6%;display:grid;gap:5px;width:154px}
+#controls button{display:flex;align-items:center;gap:10px;background:#0c1321db;text-align:left;border:none;border-left:2px solid #465163}
+#controls button[aria-pressed=true]{background:#192c3de8;border-color:#ffde98;color:#ffde98}
+#controls i{height:6px;width:6px;transform:rotate(45deg)}
+main>footer{border-top:1px solid #29313f}input{accent-color:#93e3da;flex:1;min-width:40px}
+#desc{position:absolute;bottom:5%;left:3vw;z-index:1;border-left:2px solid #f7cd78;padding:9px 19px;background:linear-gradient(90deg,#090f1de8,transparent);max-width:80%}
+#desc b{font:21px "Noto Serif CJK SC",serif;letter-spacing:.1em}#desc div{color:#bfcbdd;margin-top:7px}
+#open{margin-left:auto;color:#ffdb9c;border-color:#94794d} .battle-replay{color-scheme:dark}
+#chart .unit-symbol{stroke-width:1.15px}
+@media(max-width:850px),(max-height:680px){main>header,main>footer{padding:7px;gap:6px}main small{display:none}#controls{display:flex;flex-wrap:wrap;width:94%;top:1%;gap:2px}button,select,#controls button{padding:4px;font-size:11px}#desc{bottom:1%;font-size:11px}#desc b{font-size:14px}h1{font-size:14px}}
+body{background:#050b14}main>header,main>footer{background:#070e18;border-color:#23303e;padding:13px 3vw}
+main>header b{font:bold 18px Georgia;letter-spacing:.25em;color:#d7faff}h1{font:18px "Noto Serif CJK SC",serif;border-left:1px solid #304357;padding-left:22px}
+#controls{top:6%;gap:0;width:134px;overflow:auto;bottom:17%;scrollbar-width:thin}
+#controls button{background:none;border:none;border-left:1px solid #374453;min-height:28px;flex:1;font-size:12px;color:#798b9d;padding:6px 12px}
+#controls button:hover,#controls button[aria-pressed=true]{color:#eeffff;background:linear-gradient(90deg,#4380ae30,transparent);border-left:2px solid #aaf6ff}
+#controls button i{width:9px;height:1px;transform:none;opacity:.85}
+#chart{background:#060d19}#desc{bottom:4%;padding:3px 13px;border-color:#739bad}#desc b{font-size:17px}#desc div{color:#7c99ae;font-size:12px}
+#open{color:#9bc8df;border-color:#324452;background:#0a1320}
+section:after{background:radial-gradient(ellipse at 52% 50%,transparent 40%,#02040cb5),linear-gradient(90deg,#040a13bd,transparent 23%)}
+section .focus-light{z-index:1}
+#chart .unit-symbol{stroke-width:1.6px}
+@media(max-height:650px),(max-width:850px){#controls{width:94%;top:1%;bottom:auto;display:flex;max-height:90px}#controls button{white-space:nowrap;justify-content:center;padding:3px 7px;font-size:10px}#desc{bottom:2%}main>header,main>footer{padding:7px}#desc div{display:none}}
+</style><main><header><b>AMA</b><h1>南湾夜战</h1><small>5.3.2　 /　FOCUS　　拖动平移 · 滚轮缩放 · 双击复位</small><button id=open>战斗列表　↗</button></header>
+<section><svg id=chart viewBox="0 0 1300 630" preserveAspectRatio="xMidYMid meet"><g id=viewport><g id=terrainLayer></g><g id=gridLayer></g><g id=unitLayer></g></g></svg><div id=controls></div><div id=desc><b></b><div></div></div></section>
+<footer><button id=toggle>暂停</button><button id=again>重播</button><input id=seek type=range min=0 max=1000 value=0 aria-label=进度><small id=clock></small><select id=moment aria-label="关键帧"><option>关键帧</option><option value=".31">发射</option><option value=".96">飞行</option><option value="1.33">命中</option><option value="1.68">余烟</option></select><select id=speed aria-label=倍速><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select><small>×　预设战报 · 无结算</small></footer></main><script>/*bundle*/</script></html>

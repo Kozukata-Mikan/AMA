@@ -1,4 +1,5 @@
 // Replay reads committed outcomes and observed snapshots; it never rolls or applies damage.
+import {layoutOf,deckCounts} from './gaze-layout.js?v=594';
 export function splitEngagements(events) {
   const byUnit = new Map();
   for (const event of events) {
@@ -31,7 +32,21 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   const raw = new Map(state.instances.map(u => [u.instanceId, u]));
   const record = state.settlementRuntime.attackRecords.findLast(r => r.turnNumber === turnNumber && r.phaseId === phaseId);
   const events = [];
-  function add(actorId, targetId, groupId, hits, override, blast) {
+  // Expose only a visual cue for the observer's own losses. No raw reports or damage pools.
+  const cues=new Map();
+  const key=(id,r)=>JSON.stringify([id,r.commandId,r.occurrenceIndex??0]);
+  for(const report of record?.targetReports??[]){
+    if(!visible.get(report.targetId)?.observationOwn)continue;
+    for(const r of report.cannonImpacts??[]){
+      const id=key(report.targetId,r);
+      if(r.impact?.finalCategory==='shatter'){
+        if(!cues.has(id))cues.set(id,'shatter');
+      }else cues.set(id,'impact');
+    }
+    for(const r of report.equipmentReports??[])
+      if(r.damage?.applications?.some(x=>x.changed))cues.set(key(report.targetId,r),'equipment');
+  }
+  function add(actorId, targetId, groupId, hits, override, blast, cue, ram=false) {
     if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
     const actor = visible.get(actorId);
     const known = !['shadow','classified'].includes(actor.observationLevel);
@@ -39,7 +54,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     const group = source?.equipmentState?.groups.find(g => g.id === groupId);
     const weapon = source?.snapshot?.equipmentSnapshots?.find(e => e.id === group?.equipmentId);
     events.push({
-      actorId, targetId, ...(blast?{blast}:{}), hits: Number(hits) || 0,
+      actorId, targetId, ...(ram?{ram:true}:{}), ...(cue?{cue}:{}), ...(blast?{blast}:{}), hits: Number(hits) || 0,
       weapon: known ? override ?? weapon?.name ?? '攻撃' : '未識別兵装',
       guidance: known ? weapon?.guidance ?? '平射' : '平射'
     });
@@ -54,7 +69,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   }
   for(const hit of record?.hitReports??[]){
     const blast=visible.get(hit.unitId)?.observationOwn?blasts.get(hit.commandId):null;
-    add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,null,blast);
+    add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,null,blast,cues.get(key(hit.targetId,hit)));
     if(blast&&visible.has(hit.targetId))shown.add(hit.commandId);
   }
   for(const r of record?.resourceReports??[]){
@@ -62,7 +77,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     add(r.unitId,null,r.groupId,0,null,blasts.get(r.commandId));
     shown.add(r.commandId);
   }
-  for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, '体当たり');
+  for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, '体当たり',null,null,true);
   for (const combat of state.airCombatRuntime?.records ?? []) {
     if (combat.turnNumber !== turnNumber || combat.phaseId !== phaseId) continue;
     for (const duel of combat.duels ?? []) {
@@ -79,6 +94,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   }
   const involved = new Set(events.flatMap(e => [e.actorId, e.targetId]).filter(Boolean));
   const formations = new Map([...before.groups, ...after.groups].map(g => [g.id, g]));
+  const decks=deckCounts(after.instances),previousDecks=deckCounts(before.instances);
   const units = [...involved].map(id => {
     const unit = visible.get(id), previous = old.get(id) ?? unit;
     // Destroyed aircraft leave the observed list immediately. Carry only the
@@ -95,6 +111,14 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
       x: previous.x, y: previous.y, heading: ['shadow','classified'].includes(previous.observationLevel) ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
+      filled:unit.filled,
+      ...(unit.observationLevel==='identified'?{gazeLayout:layoutOf(unit,decks.get(id)),beforeLayout:layoutOf(previous,previousDecks.get(id))}:{}),
+      beforeSevere:!!(previous.observationOwn&&['large','uncontrolled'].includes(previous.shipState?.effects?.fire?.level)),
+      severe:!!(unit.observationOwn&&['large','uncontrolled'].includes(unit.shipState?.effects?.fire?.level)),
+      beforeZone:previous.observationOwn?previous.shipState?.effects?.fire?.zones?.[0]:undefined,
+      zone:unit.observationOwn?unit.shipState?.effects?.fire?.zones?.[0]:undefined,
+      beforeFlood:!!(previous.observationOwn&&previous.shipState?.effects?.flooding),
+      flood:!!(unit.observationOwn&&unit.shipState?.effects?.flooding),
       sizeLevel:unit.sizeLevel,projectileState:unit.projectileState?{visible:true}:undefined,
       beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
       beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,

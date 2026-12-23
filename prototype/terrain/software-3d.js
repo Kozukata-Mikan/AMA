@@ -1,0 +1,210 @@
+import * as T from 'three';
+import {paintCombat} from './combat-canvas.js';
+
+// The compatibility path consumes only the same, already observed scene graph.
+// It never asks the simulation for a second, unfiltered set of units.
+export function createRenderer(options,forceCPU=false){
+ if(!forceCPU){
+  const canvas=document.createElement('canvas');
+  try{
+   const context=canvas.getContext('webgl2',{...options,depth:true,alpha:true});
+   if(context){
+    const renderer=new T.WebGLRenderer({...options,canvas,context});
+    canvas.dataset.backend='webgl2';
+    return renderer;
+   }
+  }catch(e){console.warn('WebGL 2 initialization failed, switching to compatibility 3D',e)}
+ }
+ return softwareRenderer(document.createElement('canvas'));
+}
+
+export function softwareProfile(profile){
+ return {...profile,terrain:Math.min(76,profile.terrain),frequency:15,dpr:1,reflection:0,shadow:0,
+  detail:Math.min(18,profile.detail),medium:Math.min(72,profile.medium),weather:0,puffs:128,
+  trails:900,waves:24,segments:16,labels:Math.min(42,profile.labels)};
+}
+
+// Rasterise a horizontal span per scanline. Screen-space depth is linear even
+// under perspective projection. The shared half-open edge avoids hairline seams.
+export function raster(w,h,rgba,depth){
+ function strip(a,b,c,d,y0,y1,color){
+  const start=Math.max(0,Math.ceil(y0-.5)),end=Math.min(h,Math.ceil(y1-.5));
+  if(end<=start)return;
+  const ax=(b.x-a.x)/(b.y-a.y),az=(b.z-a.z)/(b.y-a.y);
+  const bx=(d.x-c.x)/(d.y-c.y),bz=(d.z-c.z)/(d.y-c.y);
+  for(let y=start;y<end;y++){
+   const va=y+.5-a.y,vb=y+.5-c.y;
+   let lo=a.x+va*ax,hi=c.x+vb*bx,z0=a.z+va*az,z1=c.z+vb*bz;
+   if(hi<lo){const x=lo,z=z0;lo=hi;hi=x;z0=z1;z1=z}
+   const first=Math.max(0,Math.ceil(lo-.5)),last=Math.min(w,Math.ceil(hi-.5));
+   if(first>=last)continue;
+   const step=(z1-z0)/(hi-lo);
+   let z=z0+(first+.5-lo)*step;
+   for(let i=y*w+first,m=y*w+last;i<m;i++,z+=step){
+    if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=color}
+   }
+  }
+ }
+ return function triangle(a,b,c,color){
+  if(a.y>b.y){const t=a;a=b;b=t}
+  if(b.y>c.y){const t=c;c=b;b=t}
+  if(a.y>b.y){const t=a;a=b;b=t}
+  if(c.y<=0||a.y>=h||Math.max(a.x,b.x,c.x)<0||Math.min(a.x,b.x,c.x)>=w)return;
+  strip(a,b,a,c,a.y,b.y,color);
+  strip(b,c,a,c,b.y,c.y,color);
+ };
+}
+
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+function packed(color,alpha){
+ const rgb=color.getHex(),a=Math.round(alpha*255);
+ return littleEndian?(a<<24)|((rgb&255)<<16)|(rgb&0xff00)|(rgb>>>16):(rgb<<8)|a;
+}
+// Sparse compatibility highlights. Draw after the ocean, before land and units,
+// so the existing depth clear value doubles as the ocean mask. Cost is bounded
+// independently of map area. Only touch RGB, preserving submerged transparency.
+export function seaFlecks(bytes,depth,w,h,field,lane,power,tint){
+ const count=Math.min(2048,Math.floor(w*h/350));
+ const halfWidth=Math.min(w*.34,h*.58);
+ for(let i=0;i<count;i++){
+  const k=i*5;
+  const y=(field[k]*h/256+field[k+1]*h/65536)|0;
+  const offset=(field[k+2]+field[k+3]-255)/255;
+  const x=(lane+halfWidth*offset)|0;
+  const falloff=1-Math.abs(offset),sparkle=field[k+4]/255;
+  const shine=power*falloff*falloff*(1-.79*y/h)*(.17+.83*sparkle*sparkle);
+  for(let j=Math.max(0,x),end=Math.min(w,x+1+sparkle*5);j<end;j++){
+   const n=y*w+j;
+   if(depth[n]===2)continue;
+   bytes[n*4]+=shine*tint.r;
+   bytes[n*4+1]+=shine*tint.g;
+   bytes[n*4+2]+=shine*tint.b;
+  }
+ }
+}
+function softwareRenderer(canvas){
+ const ctx=canvas.getContext('2d');
+ if(!ctx)throw Error('Canvas 2D unavailable');
+ canvas.dataset.backend='cpu';
+ const vp=new T.Matrix4(),world=new T.Matrix4(),transform=new T.Matrix4();
+ const v=new T.Vector3(),va=new T.Vector3(),vb=new T.Vector3(),vc=new T.Vector3();
+ const vertexTint=new T.Color(),tint=new T.Color(),lit=new T.Color(),normal=new T.Matrix3(),sun=new T.Vector3(-.46,.82,.34).normalize();
+ const points=[],frustum=new T.Frustum(),sphere=new T.Sphere();
+ let dpr=1,w,h,image,depth,rgba,triangle;
+ function setSize(width,height){
+  w=canvas.width=Math.max(1,Math.floor(width*dpr));
+  h=canvas.height=Math.max(1,Math.floor(height*dpr));
+  image=ctx.createImageData(w,h);rgba=new Uint32Array(image.data.buffer);
+  depth=new Float32Array(w*h);triangle=raster(w,h,rgba,depth);
+ }
+ function render(scene,camera){
+  if(!image)return;
+  scene.updateMatrixWorld();camera.updateMatrixWorld();
+  vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(vp);
+  const terrain=[],models=[],lines=[],flares=[];
+  scene.traverseVisible(o=>{
+   if(o.isLineSegments)lines.push(o);
+   if(!o.isMesh)return;
+   const g=o.geometry;
+   if(o.userData.surface)terrain.push(o);
+   else if(g.isInstancedBufferGeometry&&g.attributes.style&&g.attributes.origin)flares.push(g);
+   else if(!o.material.isShaderMaterial)models.push(o);
+  });
+  const sea=terrain.find(o=>o.userData.surface==='water')?.material.uniforms;
+  if(sea){
+   const a=sea.high.value,b=sea.haze.value;
+   for(let i=0;i<64;i++)rgba.fill(packed(lit.copy(a).lerp(b,Math.min(1,i/28)),1),Math.floor(i*h/64)*w,Math.floor((i+1)*h/64)*w);
+  }else rgba.fill(0);
+  function draw(mesh){
+   const g=mesh.geometry,mat=mesh.material,pos=g.attributes.position,colors=g.attributes.color;
+   if(!pos||!pos.count||!mat.visible)return;
+   const water=mesh.userData.surface==='water';
+   const paint=g.attributes.paintRole,env=paint&&mat.userData.appearance.value;
+   const dusk=env?env.x*(1-env.z*.63):0,night=env?.y??0;
+   const viewRay=new T.Vector3();
+   const idx=g.index?.array,first=g.drawRange.start,end=Math.min(first+g.drawRange.count,idx?.length??pos.count);
+   if(!g.boundingSphere)g.computeBoundingSphere();
+   for(let j=0,count=mesh.isInstancedMesh?mesh.count:1;j<count;j++){
+    if(mesh.isInstancedMesh){
+     mesh.getMatrixAt(j,world);world.premultiply(mesh.matrixWorld);
+     if(!frustum.intersectsSphere(sphere.copy(g.boundingSphere).applyMatrix4(world)))continue;
+    }else world.copy(mesh.matrixWorld);
+    normal.getNormalMatrix(world);
+    if(paint)viewRay.setFromMatrixPosition(world).sub(camera.position).normalize();
+    transform.multiplyMatrices(vp,world);
+    for(let i=0;i<pos.count;i++){
+     const p=points[i]??=new T.Vector3();
+     p.fromBufferAttribute(pos,i).applyMatrix4(transform);
+     p.x=(1+p.x)*w/2;p.y=(1-p.y)*h/2;
+    }
+    if(mesh.instanceColor)mesh.getColorAt(j,tint);else tint.copy(mat.color??sea.sea.value);
+    for(let i=first;i+2<end;i+=3){
+     const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2;
+     const p=points[a],q=points[b],r=points[c];
+     if(Math.max(p.z,q.z,r.z)>1||Math.max(p.x,q.x,r.x)<0||Math.min(p.x,q.x,r.x)>w)continue;
+     lit.copy(tint);
+     if(water){
+      const shallow=pos.getY(a)>0||pos.getY(b)>0||pos.getY(c)>0;
+      lit.multiplyScalar(sea.tint.value*(shallow?1.65:1));
+      const distance=Math.min(1,Math.max(0,1-(p.y+q.y+r.y)/(3*h)));
+      lit.lerp(sea.haze.value,(.17+.17*sea.cover.value)*distance**3);
+     }else{
+      if(paint){
+       // The same recognition mask as WebGL. Do not tint the entire hull.
+       const role=paint.getX(a);
+       if(role!==7)lit.fromBufferAttribute(colors,a);
+       va.fromBufferAttribute(pos,a);vb.fromBufferAttribute(pos,b);vc.fromBufferAttribute(pos,c);
+       v.crossVectors(vb.sub(va),vc.sub(va)).applyNormalMatrix(normal);
+       if(v.dot(viewRay)>0)v.negate();
+       const shade=.46+.31*v.y;
+       const key=Math.max(0,v.dot(sun))*(1-.49*env.z);
+       const rim=.061*Math.pow(1+v.dot(viewRay),3);
+       const strength=1-night*.65;
+       if(role!==7){
+        lit.r=(lit.r*(shade*.92+key*(1+.56*dusk))+rim)*strength;
+        lit.g=(lit.g*(shade+key*(1-.32*dusk))+rim)*strength;
+        lit.b=(lit.b*(shade*1.13+key*(1-.71*dusk))+rim)*strength;
+        if(role===6){lit.r+=.094;lit.g+=.049;lit.b+=.04}
+       }else lit.multiplyScalar(1-night*.37);
+      }else if(colors&&mat.vertexColors)lit.multiply(vertexTint.fromBufferAttribute(colors,a));
+      if(!paint&&!mat.isMeshBasicMaterial){
+       va.fromBufferAttribute(pos,a);vb.fromBufferAttribute(pos,b);vc.fromBufferAttribute(pos,c);
+       v.crossVectors(vb.sub(va),vc.sub(va)).applyNormalMatrix(normal);
+       lit.multiplyScalar(.55+1.18*Math.max(0,v.dot(sun)));
+      }
+     }
+     triangle(p,q,r,packed(lit,water?sea.alpha.value:mat.opacity));
+    }
+   }
+  }
+  depth.fill(2);
+  for(const o of terrain)if(o.userData.surface==='water')draw(o);
+  if(sea?.windField&&sea.alpha.value>0){
+   const bearing=v.copy(sea.solar.value).transformDirection(camera.matrixWorldInverse);
+   const lane=w*(.5+Math.max(-.47,Math.min(.47,.285*bearing.x/Math.max(.46,-bearing.z))));
+   const power=186*(1-.9*sea.cover.value)*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
+   seaFlecks(image.data,depth,w,h,sea.windField.value.image.data,lane,power,sea.lightTint.value);
+  }
+  for(const o of terrain)if(o.userData.surface!=='water')draw(o);
+  // Unit markers and the submerged lane intentionally remain readable over water.
+  depth.fill(2);for(const o of models)draw(o);
+  ctx.putImageData(image,0,0);
+  ctx.save();
+  for(const o of lines){
+   const g=o.geometry,attr=g.attributes.position,color=g.attributes.color;
+   transform.multiplyMatrices(vp,o.matrixWorld);
+   ctx.globalAlpha=o.material.opacity;
+   for(let i=g.drawRange.start,n=Math.min(attr.count,i+g.drawRange.count,i+8000);i+1<n;i+=2){
+    va.fromBufferAttribute(attr,i).applyMatrix4(transform);vb.fromBufferAttribute(attr,i+1).applyMatrix4(transform);
+    if(Math.abs(va.z)>1||Math.abs(vb.z)>1)continue;
+    ctx.strokeStyle=(color?lit.fromBufferAttribute(color,i):o.material.color).getStyle();
+    ctx.beginPath();ctx.moveTo((1+va.x)*w/2,(1-va.y)*h/2);ctx.lineTo((1+vb.x)*w/2,(1-vb.y)*h/2);ctx.stroke();
+   }
+  }
+  ctx.restore();
+  for(const g of flares)paintCombat(ctx,g,camera,w,h);
+ }
+ return {software:true,domElement:canvas,shadowMap:{},setPixelRatio(v){dpr=Math.min(v,1)},getPixelRatio(){return dpr},
+  setSize,render,forceContextLoss(){},dispose(){canvas.width=canvas.height=0;image=rgba=depth=triangle=null;points.length=0}};
+}

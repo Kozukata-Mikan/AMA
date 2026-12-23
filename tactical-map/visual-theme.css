@@ -1,0 +1,149 @@
+/* AMA 5.7 · shared command surfaces. Keep map paths and allegiance colours intact. */
+:root{
+ --ink:#e1ecf4;--dim:#94afc3;--cool:#87dfd8;--wash:#143841;--line:#a4d5ed21;
+ --station:#0a1824;--glass:linear-gradient(130deg,#102331fa,#0a1723fc 60%);
+ --numeric:"Bahnschrift","Segoe UI","Yu Gothic UI",sans-serif;
+}
+body:is(.ui-custom,.cd),body :is(dialog,.uc-card,.ml-panel,.wb-dialog,.ml-card){
+ font-family:"Yu Gothic UI","Noto Sans JP","Meiryo",system-ui,sans-serif;
+ color:var(--ink);font-variant-numeric:tabular-nums;scrollbar-color:#36505e transparent;
+}
+:is(.ui-custom,.cd) :is(button,select,input,summary):focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+:is(.ui-custom,.cd) :is(button,select,input){font-family:inherit;accent-color:var(--cool)}
+body.cd>header,body.ui-custom .topbar,body.cd .cd-footer{
+ background:#081621fa;border-color:var(--line);box-shadow:0 2px 15px #010a122b
+}
+body.cd>header .toolbar,body.ui-custom .controls{gap:5px}
+body.ui-custom .topbar h1,body.cd>header #title{font-size:14px;letter-spacing:.04em;font-weight:600}
+body.cd .cd-brand{font:600 17px var(--numeric);letter-spacing:.18em;border-color:#8ed4e644}
+body.cd>header :is(.toolbar button,.toolbar summary,.toolbar select),body.ui-custom .controls :is(button,summary,select),body.cd .cd-focus{
+ border:1px solid transparent;border-radius:4px;background:#92b8c009;color:#bfd2df;box-shadow:none;
+ font-size:13px;padding:7px 10px;line-height:1.4
+}
+body.cd .toolbar #viewMode{color:#a8e9e6;border-color:#88e1da45;background:#143239;letter-spacing:.06em}
+body.cd .toolbar #viewMode[aria-pressed=true]{background:#27253d;border-color:#a993d669;color:#e5d7ff}
+body.cd .toolbar .map-view-settings summary{background:#132935;color:var(--cool)}
+body.cd .cd-rail,body.cd .map-environment-badge,body.cd .chart-legend,body.cd #cameraTools{
+ background:#0a1824e8;border:1px solid var(--line);border-radius:5px;box-shadow:0 5px 20px #0002
+}
+body.cd .map-environment-badge{border-inline-start:2px solid var(--cool);font-size:13px}
+body.cd .cd-rail{padding:4px;gap:2px}
+body.cd .cd-rail button{border:none;border-radius:3px;color:#a9c1d2;gap:4px}
+body.cd .cd-rail button[aria-pressed=true],body.ui-custom .controls button[aria-pressed=true],
+body.ui-custom .wb-tools button[aria-pressed=true],body.cd .cd-steps button[aria-current=step]{
+ background:#163740;color:#9aeee1;box-shadow:inset 0 -2px var(--cool);border-color:transparent
+}
+body.cd .cd-rail button[aria-pressed=true]{box-shadow:inset 2px 0 var(--cool)}
+body.cd .cd-steps{gap:1px}
+body.cd .cd-steps button{font-size:13px;border:0;border-radius:2px;color:#9fb7cb;background:transparent}
+body.cd .cd-steps button.done{color:#8eacb4;box-shadow:inset 0 -1px #496469}
+body.cd .cd-round{color:var(--cool);font:600 17px var(--numeric);letter-spacing:.05em}
+body.cd .cd-next:not(:disabled){background:#91ddd3;color:#071e24;border:0;border-radius:4px;box-shadow:none}
+body.cd .cd-next:not(:disabled):hover{background:#b8ede6}
+body.cd .cd-toast{color:#bed1dc;font-size:13px;border:0;border-radius:4px;background:#071621ed}
+body.cd .cd-menu,body .ml-panel,body .ml-card,body.ui-custom :is(.editor-panel,.assembly-pane,.wb-tray),body .uc-card,
+body dialog:is(.wb-dialog,.aviation-board,.support-board,.formation-board,.battle-replay,.ama-goals){
+ border:1px solid #6f9eae4a;border-radius:7px;background:var(--glass);box-shadow:0 15px 45px #0006;color:var(--ink)
+}
+body .ml-panel>header,body .aviation-board-head,body dialog.ama-goals>header,body .uc-handle{
+ padding-bottom:12px;margin-bottom:7px;border-block-end:1px solid var(--line);color:#cfe1eb
+}
+body :is(.ml-panel,.uc-card,.assembly-pane,.aviation-board,.support-board,.formation-board,.ama-goals,.battle-replay,.wb-dialog) :is(h2,h3){
+ letter-spacing:.045em;font-weight:600;line-height:1.5
+}
+body :is(.aviation-board-head,.support-board,.battle-replay,.ama-goals,.wb-dialog) h2{font-size:19px}
+body :is(.support-column,.aviation-deck-zone,.ml-panel,.uc-card,.assembly-pane) h3{font-size:14px;color:#b2d4dd}
+body :is(.assembly-pane,.uc-card,.support-board,.aviation-board,.wb-dialog,.formation-board,.ml-panel,.ama-goals,.battle-replay) :is(button,select,input[type=search]){
+ background:#152a38;color:var(--ink);border:1px solid var(--line);border-radius:4px;box-shadow:none;line-height:1.5
+}
+body :is(.assembly-pane,.support-board,.aviation-board,.wb-dialog,.formation-board,.ml-panel) button:is([aria-pressed=true],.selected),
+body.ui-custom .assembly-counter[aria-pressed=true]{background:var(--wash);color:var(--cool);border-color:#65b4b272;outline:none}
+body:is(.cd,.ui-custom) :is(header,.assembly-pane,.uc-card,.ml-panel,.cd-rail,.cd-steps,dialog,.wb-tray) button:enabled:hover{
+ color:#dcf7f6;background:#1d3947;border-color:#609da191
+}
+body :is(dialog,.ml-panel) button:disabled{opacity:.47}
+body .uc-card .uc-handle{font-size:12px;color:var(--dim)}
+body .uc-card .uc-title{letter-spacing:.045em;font-weight:650;font-size:20px}
+body .uc-card .uc-pos{color:#c3d6e2;font-size:13px;line-height:1.6}
+body .uc-card nav button{border:0;border-radius:0;background:none;color:#9fb4c5}
+body .uc-card nav button[aria-pressed=true],body .uc-card nav button[aria-selected=true]{color:var(--cool);box-shadow:inset 0 -2px var(--cool)}
+body .uc-card .uc-stats{gap:1px;background:var(--line)}
+body .uc-card .uc-stats>*{border:none;background:#112635;border-radius:0;padding:9px 11px}
+body .uc-card .uc-line{padding-block:10px;border-color:var(--line)}
+body .uc-card .uc-parts>*{border-radius:4px}
+body .uc-card .uc-parts .uc-hot{border-inline-start:3px solid #ecb568}
+body .uc-card .uc-parts .uc-broken{border-inline-start:3px solid #f78970}
+body .uc-card .uc-foot button:last-child,body .ama-goals button.goals-primary{background:var(--wash);border-color:#67b5b34d;color:var(--cool)}
+body .assembly-pane .assembly-row{gap:7px;align-items:center}
+body.ui-custom .assembly-heading{padding-block:8px;color:var(--cool)}
+body .aviation-board .aviation-board-stats,body .support-board .support-stats{gap:1px;border-block:1px solid var(--line);margin:16px 0}
+body .aviation-board .aviation-board-stats>*,body .support-board .support-metric{background:#abc8e405;border-radius:0;border:0;color:var(--dim);padding:13px}
+body :is(.aviation-board-stats,.support-metric) strong{font:600 20px var(--numeric);color:var(--cool)}
+body .aviation-board .aviation-deck-zone,body .support-board .support-column{border:none;border-top:1px solid #609eac69;border-radius:0;background:#14293470;padding:15px 12px}
+body .aviation-board .aviation-air-card{background:#172e3c;border-radius:4px;border-color:transparent}
+body .aviation-board .aviation-air-card.selected{background:#1b3d47;border-color:var(--cool)}
+body .aviation-board .aviation-card-task{color:#9adfdc;font-size:13px}
+body .aviation-board .aviation-card-warning,body .support-board .support-alert{color:#ffbd88}
+body .support-board .support-roster button{border:none;border-radius:0;background:#aaccde08;border-inline-start:2px solid transparent}
+body .support-board .support-roster button[aria-pressed=true]{border-inline-start-color:var(--cool);color:var(--cool);background:#132f3b}
+body .support-board .support-equipment-line{border-color:var(--line);padding-block:9px}
+body .battle-replay .replay-list button.replay-entry{
+ display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:18px;align-items:center;
+ border:0;border-top:1px solid var(--line);border-radius:0;background:#112431;text-align:left;padding:17px
+}
+body .battle-replay button.replay-entry b{font:500 21px var(--numeric);color:#7ca5b4}
+body .battle-replay button.replay-entry :is(strong,small){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+body .battle-replay button.replay-entry small{font-size:12px;color:var(--dim);margin-top:4px}
+body .battle-replay button.replay-entry em{font-style:normal;color:var(--cool);font-size:13px}
+body .ama-goals .goals-row{padding-block:9px;border-color:var(--line)}
+body .ama-goals .goals-gold{color:#ffda90;letter-spacing:.06em}
+body .ama-goals .goals-error{color:#ffa389}
+#renderSettings{display:grid;min-width:0;gap:12px;padding:9px 3px 14px;border:0;margin:0}
+#renderSettings legend{position:absolute;clip-path:inset(50%)}
+#renderSettings label{display:flex;align-items:center;gap:9px;font-size:13px;color:#d8e7f4}
+#renderSettings :is(select,input[type=range]){flex:1;min-width:32px}
+#renderSettings output{min-width:40px;color:var(--cool);text-align:right}
+#renderSettings input[type=checkbox]{width:16px;height:16px;margin:0}
+/* 5.8 · the map is the transition surface. Exclude dialogs and toolbars. */
+.switching #map,.switching #cameraTools{pointer-events:none}
+.switching #map :is(#unitLayer,.ml-overlay,#gridLayer,#movementFeatureLayer),.switching #cameraTools{
+ transition:opacity .145s ease-out;opacity:0
+}
+.switching.restoring #map :is(#unitLayer,.ml-overlay,#gridLayer,#movementFeatureLayer),.switching.restoring #cameraTools{opacity:1}
+.switching #tacticalSurface{opacity:var(--world-reveal,1)}
+.switching #signalTransition.signal-on{display:block;animation:rxSignal .6s both;
+ background:repeating-linear-gradient(0deg,#aed5e531 0 1px,transparent 1px 4px),linear-gradient(0deg,#251841,#0a1426 53%,#24173b)}
+.switching #signalTransition.signal-on::after{animation:rxStrip .56s steps(2) both}
+.switching.into-focus #signalTransition.signal-on{animation-duration:.72s}
+.switching.into-focus #signalTransition.signal-on::after{animation-delay:.1s}
+@keyframes rxSignal{0%,100%{opacity:0}25%{opacity:calc(.4 * var(--signal-power))}34%,46%{opacity:var(--signal-power)}51%{opacity:calc(.58 * var(--signal-power))}72%{opacity:calc(.14 * var(--signal-power))}}
+@keyframes rxStrip{0%,100%{opacity:0;transform:scaleY(.03)}29%,51%{opacity:.7;transform:scaleY(.003) translateX(-3%);box-shadow:0 0 36px #cbbaff}38%{opacity:.42;transform:scaleY(.08) translateX(4%)}}
+body .phase-thoughts{opacity:var(--thought-strength,1)}
+.quiet-wait{position:fixed;z-index:2147483646;bottom:80px;left:50%;transform:translateX(-50%);background:#0d1928ef;padding:10px 22px;color:#c8ebed;pointer-events:none}
+@media(max-width:1150px){
+ body.cd>header .toolbar :is(button,summary,select),body.ui-custom .controls :is(button,summary,select){font-size:12px;padding:6px}
+ body.cd>header{gap:7px;padding-inline:9px}
+ body.cd .cd-steps button{font-size:12px;padding-inline:2px}
+}
+@media(prefers-reduced-motion:reduce){.phase-thoughts::before,.phase-thoughts::after,.phase-thoughts>*{animation:none!important}.phase-thoughts :is(i,b){display:none}}
+/* Reuse a composited layer on dense charts until the next culling boundary. */
+body.cd .simulation-map-panel{overflow:clip}
+body.cd #map.pan-sheet{will-change:transform;overflow:visible}
+body.cd:has(#map.pan-sheet) :is(.uc-wire,.uc-mini){visibility:hidden!important}
+.toolbar>#renderSettings{display:none}
+body .switching #map :is(#distanceGridLayer,#axesLayer){opacity:0;transition:opacity .14s}
+body .switching.restoring #map :is(#distanceGridLayer,#axesLayer){opacity:1}
+body .aviation-board .flight-state{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;font-size:13px}
+.flight-state strong{font-size:13px;color:#aec2d0}
+[data-mission=airborne] .flight-state strong,[data-mission=ready] .flight-state strong{color:var(--cool)}
+.aviation-air-card :is(.aviation-card-task,.aviation-card-squadron):empty{display:none}
+body .aviation-air-card .aviation-card-task:not(:empty){padding:6px 0 6px 9px;background:#7cd1cb08;border-inline-start:2px solid #5dadab78}
+body .support-route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:12px 0;gap:6px 10px;align-items:center;border-block-start:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.support-route small{grid-column:1/-1}
+.support-route span{color:var(--cool)}
+.support-route strong:last-child{text-align:right}
+body .uc-card .uc-body details>summary{border-radius:0;background:#93cada06;border-color:var(--line)}
+body .uc-card .uc-body details[open]>summary{background:#12303c;color:var(--cool)}
+body .aviation-board.no-bases :is(.aviation-board-filter,.aviation-board-head select,.aviation-board-stats,.aviation-board-actions,.aviation-board-route){display:none}
+body .aviation-board.no-bases .aviation-board-zones{display:block;min-height:0}
+body .aviation-no-base{padding:28px 12px;color:var(--dim);border-block:1px solid var(--line)}

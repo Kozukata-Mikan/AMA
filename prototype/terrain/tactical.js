@@ -1,3 +1,8 @@
+import {receiverHud} from './receiver-hud.js';
+import {createRenderer,softwareProfile} from './software-3d.js';
+import {profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
+import {horizon} from './horizon.js';
+import {seaLightGLSL} from './sea-light.js';
 import {chartGrid} from './chart-grid.js';
 import {atmosphere} from './weather.js';
 import * as T from 'three';
@@ -6,8 +11,8 @@ import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
 import {mountReplay} from './replay.js';
 
-function stage(view){
- const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+export function stage(view,forceCPU=false){
+ const renderer=createRenderer({antialias:true,alpha:true},forceCPU);
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
  const canvas=renderer.domElement;
  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%';
@@ -15,140 +20,275 @@ function stage(view){
  const scene=new T.Scene();
  const sun=new T.DirectionalLight(0xfff0d3,2);
  sun.position.set(-5,8,3);
- scene.add(sun,new T.HemisphereLight(0xd6edff,0x627583,1.7));
+ const ambient=new T.HemisphereLight(0xd6edff,0x627583,1.7);scene.add(sun,ambient);
  const material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.88,side:T.DoubleSide});
+ // Orthographic camera distance is artificial. Use map distance for aerial perspective.
  const ground=new T.Mesh(new T.BufferGeometry(),material);
+ const perspective=new T.PerspectiveCamera(),ortho=new T.OrthographicCamera(),target=new T.WebGLRenderTarget(512,288);
+ const reflections=Array.from({length:4},()=>new T.Vector4(0,0,1,0));
  const water=new T.ShaderMaterial({
-  uniforms:{alpha:{value:1},clock:{value:0},tint:{value:1}},
+  uniforms:{flashes:{value:reflections},glare:{value:1},refl:{value:target.texture},reflecting:{value:false},resolution:{value:new T.Vector2()},alpha:{value:1},clock:{value:0},tint:{value:1}},
   vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 p;uniform float clock,tint,alpha;
+  fragmentShader:`
+${seaLightGLSL}
+uniform sampler2D windField;
+float windAt(vec2 p){return texture2D(windField,p/128.).r;}
+uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform bool reflecting;varying vec3 p;uniform float glare,clock,tint,alpha,cover,range;uniform vec3 solar,haze,sea,lightTint,focus;
   void main(){
    vec2 q=p.xz;
-   float swell=sin(q.x*.034+sin(q.y*.042)+clock*.23)+sin(q.y*.053+q.x*.012-clock*.2);
-   float a=sin(q.x*.22+q.y*1.32+clock+2.*swell)+sin(q.x*.38-q.y*.85+clock*.7+sin(q.y*.14));
-   float glint=smoothstep(1.66,2.,a)*smoothstep(.2,1.95,swell);
-   vec3 c=mix(vec3(.014,.072,.124),vec3(.058,.32,.36),p.y*50.);
-   gl_FragColor=vec4((c+.003*a+.003*swell+.058*glint)*tint,alpha);
+   float swell=(windAt(q*vec2(.041,.19)+clock*vec2(.025,.14))-.5)*2.;
+   float h1=glare>.5?windAt(q*vec2(.19,1.1)+vec2(swell,clock*.36)):.5+.4*swell;
+   float a=swell*.53+(h1-.5)*3.2;
+   vec3 v=normalize(cameraPosition-p);
+   float shore=clamp(p.y*50.,0.,1.);
+   float grazing=pow(1.-clamp(v.y,0.,1.),4.);
+   vec3 c=sea*(.94+.14*swell+.09*a);
+   c=mix(c,haze,.46*grazing);
+   float wave=h1-.5;
+   if(glare>.5){
+    float ripples=windAt(q*vec2(.81,4.8)+vec2(h1-clock*.31,clock*.81))-.5;
+    wave=wave*.54+ripples*.46;
+    a=.78*a+ripples*1.8;
+    c+=vec3(.11,.14,.16)*(.09*wave+.2*smoothstep(1.08,1.89,a)*(.14+.86*lightTint.b));
+   }
+   if(reflecting){
+    vec2 uv=gl_FragCoord.xy/resolution;
+    vec2 at=vec2(uv.x,1.-uv.y)+vec2(wave*.021,wave*.125+swell*.016)*min(1.,85./distance(cameraPosition,p));
+    vec3 reflected=texture2D(refl,clamp(at,.001,.999)).rgb;
+    c=mix(c,reflected,.20+.54*grazing);
+    float horizonFade=(1.-smoothstep(.10,.37,v.y))*(1.-smoothstep(18.,48.,range));
+    c=mix(c,mix(sea,haze,.18+grazing*.48),horizonFade*.82);
+   }
+   c+=shore*vec3(.021,.092,.081)*(.75+smoothstep(.96,1.78,a+swell*.23));
+   if(isOrthographic){
+    // Project the sun's bearing onto the film plane. Ripples stay readable
+    // when hundreds of cells occupy a pixel and fade when looking away.
+    vec2 clip=gl_FragCoord.xy/resolution*2.-1.;
+    vec3 bearing=(viewMatrix*vec4(solar,0.)).xyz;
+    float distanceBand=clamp(.5+.5*clip.y,0.,1.);
+    float front=smoothstep(-.36,.65,-bearing.z);
+    float lane=clip.x-clamp(.57*bearing.x/max(.46,-bearing.z),-.94,.94)+.038*swell;
+    float fade=exp2(-abs(lane)*6.8)*(1.-cover*.88)*(.21+.79*front);
+    float facets=glare>.5?windAt(vec2(clip.x*74.,clip.y*310.)+vec2(wave+clock*.8,swell*.6+clock*1.66)):h1;
+    float ridge=smoothstep(.67,1.13,facets+.175*a);
+    c=mix(c,sea,.125);
+    c+=vec3(.015,.018,.026)*(.22+.65*distanceBand)*(.34+.33*a+facets*.8);
+    c+=lightTint*fade*(.008+.093*distanceBand*distanceBand+(.16+.72*glare)*ridge)*(.20+.84*distanceBand);
+    c=mix(c,haze,.19*pow(distanceBand,3.));
+   }else{
+    if(glare>.5)c+=seaLight(q,v,solar,lightTint,clock,cover);
+    c=mix(c,haze,smoothstep(.54,2.2,length(p-focus)/range)*.84);
+   }
+   for(int i=0;i<4;i++){
+    vec4 pulse=flashes[i];
+    if(pulse.w<=0.)break;
+    vec2 d=(q-pulse.xy)/pulse.z;
+    vec2 forward=normalize(cameraPosition.xz-q+.0001);
+    float lane=dot(forward,d);
+    vec2 crossway=d-forward*lane;
+    float footprint=dot(crossway,crossway)*5.+lane*lane*(lane>0.?.86:5.);
+    float scatter=.17+.83*smoothstep(.25,1.83,a+.21*swell);
+    c+=vec3(1.,.46,.115)*pulse.w*scatter*exp(-footprint)*1.4;
+   }
+   gl_FragColor=vec4(max(vec3(0.),c)*tint,alpha);
    #include <colorspace_fragment>
   }`,side:T.DoubleSide
  });
  const ocean=new T.Mesh(new T.BufferGeometry(),water);
+ ocean.renderOrder=-2;water.depthWrite=false;
+ ground.userData.surface='land';ocean.userData.surface='water';
  scene.add(ground,ocean);
- function terrain(grid,colored=true){
-  const buffers=chartGrid(grid,colored,new T.Color());
+ const world=horizon(scene,water,sun,ambient,view);
+ material.onBeforeCompile=shader=>{
+  for(const name of ['focus','range','haze','cover'])shader.uniforms[name]=water.uniforms[name];
+  shader.vertexShader='varying vec3 groundPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n groundPoint=(modelMatrix*vec4(position,1.)).xyz;');
+  shader.fragmentShader='varying vec3 groundPoint;uniform vec3 focus,haze;uniform float range,cover;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   if(isOrthographic){
+    float f=smoothstep(.16,1.08,length(groundPoint-focus)/range);
+    outgoingLight=mix(outgoingLight,haze,f*(.29+cover*.45));
+   }
+   #include <opaque_fragment>`);
+ };
+ const cache=windowCache(),dir=new T.Vector3(),sunDirection=new T.Vector3();
+ let profile=profiles.standard;
+ scene.add(sun.target);
+ renderer.shadowMap.type=T.PCFShadowMap;
+ renderer.shadowMap.autoUpdate=false;
+ sun.shadow.mapSize.set(1024,1024);
+ sun.shadow.normalBias=.015;
+ function configure(quality){
+  profile=qualitySettings(quality);
+  if(renderer.software)profile=softwareProfile(profile);
+  const dpr=Math.min(devicePixelRatio,profile.dpr);
+  if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);
+  target.setSize(profile.reflection||1,Math.ceil(profile.reflection*9/16)||1);
+  ground.receiveShadow=sun.castShadow=renderer.shadowMap.enabled=profile.shadow===2;
+  sun.target.position.set(0,0,0);
+  water.uniforms.glare.value=Number(!!profile.reflection);
+  canvas.dataset.quality=profile.name;
+  return profile;
+ }
+ configure();
+ function terrain(grid,colored=true,source=grid,key='grid'){
+  const buffers=cache.get(source,JSON.stringify([profile.name,key,colored]),profile.terrainSlots,()=>
+   chartGrid(sampleGrid(grid,profile.terrain),colored,new T.Color()).map((data,i)=>{
+    const geom=new T.BufferGeometry();
+    geom.setAttribute('position',new T.BufferAttribute(data.position,3));
+    geom.setIndex(new T.BufferAttribute(data.indices,1));
+    if(i===0)geom.setAttribute('color',new T.BufferAttribute(data.colors,3));
+    return geom;
+   }));
   for(const [i,mesh] of [ground,ocean].entries()){
-   const data=buffers[i];
-   mesh.geometry.dispose();
-   mesh.geometry=new T.BufferGeometry();
-   mesh.geometry.setAttribute('position',new T.BufferAttribute(data.position,3));
-   mesh.geometry.setIndex(new T.BufferAttribute(data.indices,1));
-   if(i===0)mesh.geometry.setAttribute('color',new T.BufferAttribute(data.colors,3));
-   mesh.visible=data.indices.length>0;
+   mesh.geometry=buffers[i];
+   mesh.visible=mesh.geometry.index.count>0;
   }
-  // Flat shading derives face normals from screen-space derivatives.
+  canvas.dataset.terrainHits=cache.hits;
  }
- function dispose(){
-  for(const m of [ground,ocean]){m.geometry.dispose();m.material.dispose()}
-  renderer.dispose();renderer.forceContextLoss();canvas.remove();
- }
- return {renderer,canvas,scene,ground,ocean,terrain,dispose};
-}
-
-export function chart(host){
- const base=stage(host),{scene,renderer,canvas,ground,ocean}=base;
- const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
- const point=new T.Vector3();
- const sky=atmosphere(scene);
- let focus,span;
- let markers,fx,layout=[],units=[],frame,animating=false,lastPaint=-Infinity;
- function tick(now){
-  if(now-lastPaint<32){frame=requestAnimationFrame(tick);return}
-  paint(now);
- }
- function paint(now=0){
-  lastPaint=now;frame=0;sky.paint(now/1000,focus,span);
-  ocean.material.uniforms.clock.value=now*.0008;
-  if(fx){
-   fx.begin();
-   for(const u of units)if(u.heavy||u.fire)fx.damage(u.point,u.size,now/1000,u.heavy,u.fire);
-   fx.finish();
+ function render(camera,allow=true){
+  const enabled=allow&&profile.reflection>0&&(camera.isPerspectiveCamera||profile.shadow===2)&&camera.position.y>0&&ocean.visible;
+  water.uniforms.reflecting.value=!!enabled;
+  if(sun.castShadow){
+   const span=water.uniforms.range.value,shadow=sun.shadow.camera;
+   sunDirection.copy(sun.position);
+   sun.target.position.copy(water.uniforms.focus.value);
+   sun.position.normalize().multiplyScalar(span*2).add(sun.target.position);
+   Object.assign(shadow,{left:-span,right:span,top:span,bottom:-span,near:.1,far:4*span});
+   shadow.updateProjectionMatrix();
+   // The reflection and main pass share the same shadow atlas.
+   renderer.shadowMap.needsUpdate=true;
+  }
+  water.uniforms.resolution.value.set(canvas.width,canvas.height);
+  if(enabled){
+   const mirror=camera.isPerspectiveCamera?perspective:ortho;
+   mirror.copy(camera,false);mirror.position.y*=-1;
+   camera.getWorldDirection(dir);dir.y*=-1;
+   mirror.lookAt(dir.add(mirror.position));
+   ocean.visible=false;renderer.setRenderTarget(target);
+   try{renderer.render(scene,mirror)}finally{renderer.setRenderTarget(null);ocean.visible=true}
   }
   renderer.render(scene,camera);
+  if(sun.castShadow)sun.position.copy(sunDirection);
+ }
+ function dispose(){
+  cache.clear();target.dispose();world.dispose();sun.shadow.dispose();
+  for(const m of [ground,ocean])m.material.dispose();
+  renderer.dispose();renderer.forceContextLoss();canvas.remove();
+ }
+ return {render,target,world,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,dispose};
+}
+
+export function chart(host,forceCPU=false){
+ const base=stage(host,forceCPU),{scene,renderer,canvas,ground,ocean}=base;
+ const hud=receiverHud(host);
+ const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
+ const point=new T.Vector3(),markers=unitLayer(scene,[]),sky=atmosphere(scene);
+ let focus,span,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false,lastPaint=-Infinity;
+ let lastDamage=-Infinity,mixed=false;
+ function tick(now){
+  if(now-lastPaint<1000/profile.frequency-1){frame=requestAnimationFrame(tick);return}
+  paint(now);
+ }
+ function paint(now){
+  lastPaint=now;frame=0;sky.paint(now/1000,focus,span,camera);
+  ocean.material.uniforms.clock.value=now*.0008;
+  markers.animate(now*.001);
+  if(fx&&(mixed||now-lastDamage>=1000/profile.farHz)){
+   lastDamage=now;
+   fx.begin(profile.density,profile.puffs);
+   for(const u of damage){
+    if(fx.full)break;
+    const time=u.far?Math.floor(now*profile.farHz/1000)/profile.farHz:now/1000;
+    fx.damage(u.point,u.size,time,u.heavy,u.fire,u.air?u.heading??0:null);
+   }
+   fx.finish();
+  }
+  base.render(camera);
+  canvas.dataset.particles=(fx?.count??0)+sky.count;
   if(animating)frame=requestAnimationFrame(tick);
  }
- function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion}){
-  sky.configure(weather);focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
-  if(grid)base.terrain(grid,colored);
+ function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,terrainSource,terrainKey,reveal=1}){
+  profile=base.configure(quality);
+  sky.configure(weather?.showEffects===false?null:weather,profile.weather);focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
+  markers.lighting(weather?.period,base.world.set(weather?.showEffects===false?{period:weather.period}:weather,center,span,crt,motion,profile.name));
+  scene.fog.density=0; // orthographic camera uses a fixed large offset
+  if(grid)base.terrain(grid,colored,terrainKey==null?grid:terrainSource,terrainKey);
   ground.scale.y=vertical;
   ground.material.transparent=opacity<1;ground.material.opacity=opacity;
   ocean.material.transparent=opacity<1||submerged;ocean.material.opacity=opacity;
   ocean.material.uniforms.tint.value=submerged?.38:colored?1:.55;
   ocean.material.uniforms.alpha.value=opacity*(submerged?.54:1);
   const {c,s,k,down,up}=basis;
-  if(canvas.clientWidth!==width||canvas.clientHeight!==height||canvas.width!==Math.floor(width*renderer.getPixelRatio())||canvas.height!==Math.floor(height*renderer.getPixelRatio()))renderer.setSize(width,height,false);
+  if(canvas.width!==Math.floor(width*renderer.getPixelRatio())||canvas.height!==Math.floor(height*renderer.getPixelRatio()))renderer.setSize(width,height,false);
   camera.right=width/(2*zoom*k);camera.left=-camera.right;
   camera.top=height/(2*zoom*k);camera.bottom=-camera.top;
   camera.position.set(center.x+s*up*50000,down*50000,center.y+c*up*50000);
-  camera.lookAt(center.x,0,center.y);camera.updateProjectionMatrix();
-  if(items){
-   // Reuse instance buffers across pans, rotations and zoom changes.
-   const same=markers&&layout.length===items.length&&items.every((u,i)=>
-    u.side===layout[i].side&&u.heading===layout[i].heading&&
-    JSON.stringify(u.symbol)===JSON.stringify(layout[i].symbol));
-   if(!same){
-    markers?.dispose();
-    markers=unitLayer(scene,items);
-    layout=items;
-   }
-   markers.begin();
-   const damaged=[];
-   items.forEach((u,i)=>{
-    point.set(u.x,u.z*vertical,u.y);
-    markers.set(i,point,u.size,u.flood?.18:0,u.wreck);
-    if(u.heavy||u.fire)damaged.push({...u,point:point.clone()});
-   });
-   markers.finish();
-   if(units.length!==damaged.length){
-    fx?.dispose();
-    fx=damaged.length?effects(scene,damaged.length*14):null;
-   }
-   units=damaged;
-   canvas.dataset.units=items.length;
-   canvas.dataset.smoke=units.filter(u=>u.heavy).length;
+  camera.lookAt(center.x,0,center.y);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  // Camera updates can omit items. Keep only the latest authorised snapshot.
+  if(items)observed=items;
+  const {visible,detailed,medium,wrecks,culled}=visibleChart(observed,{basis,center,width,height,vertical,zoom},profile);
+  // Resolve from the observed military sign to geometry only after the camera lowers.
+  if(reveal<.42)for(const u of visible){u.form=null;u.lod='far'}
+  hud.start(width,height,weather,center,profile.labels);
+  if(reveal>.8)for(const u of visible){
+    hud.caption(width/2+u.px,height/2+u.py,u.name,u.side,Math.min(height*.26,Math.max(14,u.extent*.68+6)));
   }
-  animating=motion&&(ocean.visible||!!fx||sky.active());
+  hud.finish();
+  markers.configure(visible,profile.shadow);markers.begin();
+  damage=[];lastDamage=-Infinity;
+  visible.forEach((u,i)=>{
+   point.set(u.x,u.worldY,u.y);
+   markers.set(i,point,u.size*(u.form?.kind?Math.min(1,.52+reveal*.55):1),u.flood?.18:0,u.wreck);
+   if(!u.wreck&&(u.heavy||u.fire))damage.push({...u,point:point.clone()});
+  });
+  markers.finish();
+  mixed=damage.some(u=>!u.far);
+  if(!fx&&damage.length)fx=effects(scene,profiles.high.puffs);
+  Object.assign(canvas.dataset,{fieldModels:markers.models,period:weather?.period??'day',units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length});
+  animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active());
   cancelAnimationFrame(frame);paint(performance.now());
  }
- return {update,dispose(){sky.dispose();animating=false;cancelAnimationFrame(frame);markers?.dispose();fx?.dispose();base.dispose()}};
+ return {update,dispose(){hud.dispose();sky.dispose();animating=false;cancelAnimationFrame(frame);markers.dispose();fx?.dispose();base.dispose()}};
 }
 
-export function play(view,grid,units,shots,weather){
- const base=stage(view),{scene,renderer,canvas}=base;
+export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7){
+ const base=stage(view,forceCPU),{scene,renderer,canvas}=base;
+ const profile=base.configure(quality);
+ canvas.dataset.period=weather?.period??'day';
  base.terrain(grid);
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
- const sky=atmosphere(scene);sky.configure(weather);
+ const sky=atmosphere(scene);sky.configure(weather?.showEffects===false?null:weather,profile.weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
- guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
- let replay,frame,closed=false;
+ guide.visible=false;guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
+ let replay,frame,closed=false,dirty=false,time=0;
  function schedule(){
   if(!frame&&!closed)frame=requestAnimationFrame(()=>{
-   frame=0;renderer.render(scene,camera);replay?.names();
+   frame=0;
+   if(dirty){replay?.refresh();dirty=false}
+   const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
+   const cover=base.world.set(weather?.showEffects===false?{period:weather.period}:weather,center,span,crt,!matchMedia('(prefers-reduced-motion: reduce)').matches,profile.name);
+   replay?.lighting(weather?.period,cover);
+   sky.paint(time*6,center,span,camera);
+   base.render(camera,units.length<=profile.medium);replay?.names();
   });
  }
+ function moved(){dirty=true;schedule()}
  function resize(){
   const w=view.clientWidth||1,h=view.clientHeight||1;
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();schedule();
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();moved();
  }
  resize();
  const observer=new ResizeObserver(resize);
- observer.observe(view);controls.addEventListener('change',schedule);
- try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots})}
- catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();base.dispose();throw e}
- return {...replay,paint(t){
-  sky.paint(t*6,{x:controls.target.x,y:controls.target.z},camera.position.distanceTo(controls.target));
-  replay.paint(t);
+ observer.observe(view);controls.addEventListener('change',moved);
+ try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
+ catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();guide.dispose();base.dispose();throw e}
+ return {...replay,paint(t,tail){
+  time=t;dirty=false;
+  base.ocean.material.uniforms.clock.value=t*5;
+  replay.paint(t,true,tail);
  },grid(){guide.visible=!guide.visible;schedule()},dispose(){
-  closed=true;observer.disconnect();cancelAnimationFrame(frame);guide.dispose();sky.dispose();replay.dispose();canvas.remove();
+  closed=true;observer.disconnect();cancelAnimationFrame(frame);controls.removeEventListener('change',moved);
+  guide.dispose();sky.dispose();replay.dispose();base.dispose();
  }};
 }
+export {makePassage} from './passage.js';

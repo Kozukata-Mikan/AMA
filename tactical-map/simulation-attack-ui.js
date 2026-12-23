@@ -1,6 +1,6 @@
 import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=400";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=597";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -123,6 +123,9 @@ export function mountAttackUI(store,deck={}) {
   function rangeScope(group) {
     try { const scope=readWeaponTargetScope(group.profile?.targetScope); return scope.kind==='range'?scope:null; }
     catch { return null; }
+  }
+  function showGlassAim(id) {
+    document.dispatchEvent(new CustomEvent('glass-aim',{detail:{actor:actor.value,id:id||''}}));
   }
   function clearRangePanel() { rangeEditors.clear(); aimModes.clear(); clearedAims.clear(); }
   const isRangeAim = group => aimModes.get(group.groupId) !== "unit" && !!rangeScope(group);
@@ -552,6 +555,8 @@ function selectableGroups() {
           select.value = draft ?? "";
           select.onchange = () => {
             assignedTargets.set(id,select.value);
+            showGlassAim(select.value);
+            saveFeedback.textContent=select.value?"未保存 · 単体目標を指定しました。":"この組の目標を解除しました。";
             refreshLabel(select.value ? {kind:"unit",id:select.value} : null);
             renderReport();
           };
@@ -580,6 +585,7 @@ function selectableGroups() {
           focusAim(id);
         } else {
           selectedGroupIds.delete(id);
+          if(!selectedGroupIds.size||assignedTargets.get(id))showGlassAim('');
           if (openAim === id) focusAim(null);
         }
         showFields();
@@ -587,6 +593,7 @@ function selectableGroups() {
       };
       mode.onchange = () => {
         saveFeedback.textContent="";
+        showGlassAim(mode.value==='unit'?assignedTargets.get(id):'');
         aimModes.set(id,mode.value);
         rangeEditors.delete(id);
         selectedGroupIds.add(id);
@@ -617,6 +624,8 @@ function selectableGroups() {
   });
 
   const clearAll = button("選択を解除", () => {
+    showGlassAim('');
+    saveFeedback.textContent="装備組の選択を解除しました。";
     selectedGroupIds.clear();
     openAim = null;
     renderEquipmentList();
@@ -641,10 +650,13 @@ function selectableGroups() {
     const rest=selectedGroups().length-applied;
     saveFeedback.textContent=applied ? "未保存 · "+applied+"組に割り当て済み"+(rest?"　個別指定が必要 "+rest+"組":"") :
       (rest?"各組の目標を個別に指定してください。":"先に装備組を選択してください。");
+    if(applied)showGlassAim(target.value);
     target.value="";
   }
 
   const removeAssignment = button("選択した組の目標を解除", () => {
+    showGlassAim('');
+    saveFeedback.textContent=selectedGroupIds.size?"選択した組の目標を解除しました。":"装備組を選択してください。";
     for (const group of selectedGroups()) {
       assignedTargets.delete(group.groupId);
       clearedAims.add(group.groupId);
@@ -878,7 +890,6 @@ function selectableGroups() {
   executeBatch.disabled = true;
 
   try {
-    const map = replay.captureMap();
     const result = await store.settleAttackPhase(scene.revision);
 
 
@@ -888,7 +899,7 @@ function selectableGroups() {
     try {
       if(result.replay){
         const empty=!result.replay.battles.length;
-        if(!empty||(!confirmed&&!deck.skipEmpty?.checked))replay.open(result.replay,map,scene.terrain);
+        if(!empty||(!confirmed&&!deck.skipEmpty?.checked))replay.open(result.replay,scene.terrain);
         return {empty,revision:result.revision};
       }
       else phaseOutput.textContent += "\nリプレイを表示できませんでした。結算結果は保存済みです。";
@@ -1159,6 +1170,7 @@ finishPhase.textContent = scene.turn.phaseId === "end"
           assignedTargets.delete(id);count++;
         }
         renderEquipmentList();renderReport();
+        if(count)showGlassAim('');
         saveFeedback.textContent=count?'未保存 · '+count+'組の爆心を指定しました。':'手動指定が可能な装備を選択してください。';
       }
       return saveFeedback.textContent;

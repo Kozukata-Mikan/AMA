@@ -21,7 +21,9 @@ export function createChartPreview(layer) {
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.ceil(bounds.width * pixels));
       canvas.height = Math.max(1, Math.ceil(bounds.height * pixels));
-      const ctx = canvas.getContext("2d");
+      // This layer is read back once for SVG. Avoid a GPU upload and readback
+      // while the 3D entry scene is using the graphics queue.
+      const ctx = canvas.getContext("2d", {willReadFrequently:true});
       if (!ctx) return;
       ctx.setTransform(canvas.width / bounds.width, 0, 0, canvas.height / bounds.height,
         -bounds.x * canvas.width / bounds.width, -bounds.y * canvas.height / bounds.height);

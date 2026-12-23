@@ -1,0 +1,93 @@
+<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMA　遥望 ／ 塗装と光の比較</title>
+<style>
+:root{color-scheme:dark;--ink:#ebf3fa;--dim:#9bb1c4;--ice:#92e7e0;--line:#243747;--bg:#091420;font-family:'Yu Gothic UI','Hiragino Sans','Noto Sans JP',system-ui,sans-serif;font-size:14px}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(132deg,#0b1a27,transparent 57%) fixed,var(--bg);color:var(--ink)}button,input,select{font:inherit}button,select{border:none;border-radius:4px;color:#afc2d1;padding:9px 14px;cursor:pointer;background:transparent;white-space:nowrap}button:is(:hover,:focus-visible),select:hover{background:#254158;color:white}button[aria-pressed=true]{color:var(--ice);background:#17353d}button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ice);outline-offset:1px}button:disabled{opacity:.5;cursor:default}select{background:#122537;border:1px solid #284052;color:var(--ink);padding:8px 26px 8px 10px;max-width:100%}option{background:var(--bg)}
+h1,h2,h3,figure,p{margin:0}svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vertical-align:middle}
+header,.tools,.bar,.stage,.legend,.hstack,.row,.section,footer,.tabs,#presets{display:flex;align-items:center}
+header{min-height:68px;padding:0 clamp(16px,3.3vw,70px);background:#091521e6;border-bottom:1px solid var(--line);gap:26px}
+.brand{font:700 22px Arial;letter-spacing:.19em;color:#abfaf0;display:flex;gap:13px;align-items:center}.brand svg{width:27px;height:27px}
+.tabs{margin-left:20px;align-self:stretch}.tabs button{height:100%;padding:12px 24px;color:#8fa6bc;border-radius:0;letter-spacing:.08em;font-weight:600}.tabs button svg{margin-right:7px}.tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--ice);background:linear-gradient(to top,#15333c7a,transparent);color:#dafffb}
+#openFile,#export{border:1px solid #354b5c;color:#cbe1e9}#openFile{margin-left:auto}header button svg{margin-right:6px}
+main{max-width:1900px;margin:auto;padding:clamp(20px,3vh,40px) clamp(16px,3.3vw,70px) 22px}
+.bar,.tools,.legend,.section,footer{justify-content:space-between;gap:10px;flex-wrap:wrap}
+.eyebrow,.serial,.approx,.kicker{font:500 11px 'Cascadia Mono',Consolas,monospace;letter-spacing:.14em;color:#80adb9}
+h1{font-size:clamp(20px,1.85vw,31px);font-weight:540;margin:3px 0 2px;letter-spacing:.045em}
+h1 small{font-weight:400;letter-spacing:.02em;font-size:14px;color:var(--dim);margin-left:16px}
+.subtle{font-size:12px;color:var(--dim);line-height:1.7}
+.controls{display:flex;align-items:center;gap:8px}.hstack{gap:4px;flex-wrap:wrap}
+#sides button::before{display:inline-block;content:'';margin-right:7px;border-radius:1px;width:8px;height:8px;background:var(--side)}#sides button{padding:8px 12px}
+#views{margin-top:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.2vw,24px)}#views.single{grid-template-columns:1fr}
+figure{min-width:0;position:relative}
+.stage{position:relative;height:clamp(234px,23vw,445px);background:#133248;overflow:hidden;border-radius:6px;isolation:isolate}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+.single .stage{height:clamp(300px,53vh,680px)}
+.stage button{position:absolute;right:12px;bottom:12px;display:flex;background:#07142380;backdrop-filter:blur(5px);padding:8px;color:#e3f3ff;gap:5px;align-items:center;font-size:12px}.stage button:hover{background:#16354f}
+.serial{color:#bfe7ee;font-size:13px}.title{position:absolute;top:16px;left:18px;display:flex;gap:12px;align-items:baseline;pointer-events:none;text-shadow:0 1px 7px #02141c}
+h2{font-size:22px;font-weight:500;letter-spacing:.09em}
+figure figcaption{display:flex;align-items:center;justify-content:space-between;padding:14px 1px 12px;font-size:13px;color:#c2d0de;gap:14px;line-height:1.6}
+.swatch{display:flex;gap:3px}.swatch i{width:13px;height:11px}
+.tools{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0;margin-top:5px;color:#93afc1}
+.tools button{font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:7px 13px}#source button{font-size:12px;padding:8px 15px}#source{gap:6px}.tools svg{width:16px;height:16px}
+.section{margin:22px 0 16px}h3{font-size:17px;font-weight:550;letter-spacing:.065em}
+#fields{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:end}
+.field{flex:1;min-width:94px}.field.lg{flex:1.36;min-width:140px}.field select{width:100%;min-height:39px}
+.field>span{display:block;color:var(--dim);font-size:12px;margin:0 0 8px 1px}.field>button{border:1px solid var(--line);width:100%;min-height:39px}.field>button[aria-pressed=true]{border-color:#386266}
+.field>button[aria-pressed=true]::before{content:'✓ ';margin-right:4px}.field>button[data-logic=true]::before{display:none}
+#summary{font-size:13px;color:#a9c4d7;line-height:1.9;margin-top:17px;letter-spacing:.015em}
+#summary b{color:var(--ice);font-weight:560;margin-right:16px}#summary span{display:inline-block}
+footer{margin-top:25px;border-top:1px solid var(--line);padding:16px 0;color:#87a0b5;font-size:12px}
+#message{color:#ffc987;margin-top:12px}footer button{font-size:12px}#switcher{display:none}#switcher.visible{display:flex}
+[hidden]{display:none!important}
+@media(max-width:1150px){.field{min-width:114px}header{gap:10px}.tabs{margin-left:0}.tabs button{padding:10px 13px}.swatch{display:none}#version{display:none}.tools>.subtle{display:none}}
+@media(max-width:790px){header{flex-wrap:wrap;padding:13px 15px 0}.brand{font-size:18px}.tabs{width:100%;justify-content:space-around;order:4}.tabs button{flex:auto}header button svg{display:none}header>button{padding:8px!important;font-size:12px}#views{grid-template-columns:1fr}.stage{height:clamp(255px,56vw,390px)}.single .stage{height:42vh}h1 small{display:block;margin:3px 0}.section{margin-top:16px}.field{min-width:86px}figure figcaption{padding:8px 0 10px}.tools button{padding:7px}.tools{gap:3px}.title{top:10px;left:12px}.swatch{display:flex}main{padding-top:20px}}
+
+:root{--ink:#e4e5e4;--bg:#0c1115;--dim:#9da8af;--ice:#c2d7da;--line:#2c343a}
+body{background:linear-gradient(155deg,#151d23,transparent 62%) fixed,var(--bg)}
+header{background:#11181d;border-color:var(--line)}
+.stage{background:#192329;border-radius:2px}.stage button{background:#0c10189e}
+button[aria-pressed=true],.field>button[aria-pressed=true],select{background:#1a242b;border-color:#36424a}
+button[aria-pressed=true]{color:#dceaee}
+.settings label{font-size:12px;display:flex;align-items:center;gap:10px;margin-left:6px}
+.settings select{padding:5px 10px;font-size:13px}
+#camera{gap:2px}.tools{justify-content:flex-start}.settings{margin-left:auto;gap:12px}
+.title{color:#fcf9f6;text-shadow:0 1px 6px #0a1017,0 0 14px #101117}.title span{color:#d4dfe1}
+.eyebrow,.brand{color:#b6c9cf}.swatch i{width:14px}
+@media(max-width:790px){.settings{margin-left:0;gap:3px}.settings select{padding:6px}.settings label{margin-left:0;gap:4px}#reset{margin-left:auto}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M3 23 14 3l11 20-11-6zM3 23l11-11 11 11M14 3v9"/></svg>AMA</div>
+<div class="tabs" id="tabs">
+<button data-branch="navy"><svg viewBox="0 0 24 24"><path d="M2 12l10-4 10 4-4 7H6zm4-2V5h12v5M9 5V2h6v3M12 9v9M4 22h16"/></svg>艦船</button>
+<button data-branch="air"><svg viewBox="0 0 24 24"><path d="M12 2l2 8 8 4v2l-8-2-1 5 3 2v1l-4-1-4 1v-1l3-2-1-5-8 2v-2l8-4z"/></svg>航空機</button>
+<button data-branch="army"><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 5l20 14M2 19 22 5"/></svg>陸軍</button>
+</div>
+<button id="openFile"><svg viewBox="0 0 24 24"><path d="M4 6v-2h6l2 3h8v3M2 10h20l-3 10H5z"/></svg>図鑑を開く</button>
+<input type="file" accept=".json,application/json" id="file" hidden>
+<button id="export"><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>比較図を保存</button>
+</header>
+<main>
+<div class="bar">
+ <div><div class="eyebrow">遥望　 /　 MATERIAL STUDY <span id="version">　 5.9.3</span></div><h1><span id="heading"></span><small id="subtitle"></small></h1></div>
+ <div class="hstack" id="sides"><button style="--side:#5796be" data-side="ally">味方</button><button style="--side:#da7f4a" data-side="enemy">敵</button><button style="--side:#d9b65d" data-side="neutral">中立</button></div>
+</div>
+<div id="switcher" class="hstack"></div>
+<div id="views"></div>
+<div class="tools">
+ <div class="hstack" id="camera"><button data-view="normal">斜め上</button><button data-view="low">低い視点</button><button data-view="top">真上</button><button data-view="side">側面</button><button data-view="belly" id="belly">機体下面</button><button data-view="far">遠景</button></div>
+ <div class="settings hstack">
+  <label>照明<select id="light" aria-label="照明"><option value="-1">各案の光</option><option value="3">共通光</option><option value="0">曇天</option><option value="1">薄日</option><option value="2">夕暮れ</option></select></label>
+  <label>摩耗<select id="wear" aria-label="摩耗"><option value="0">なし</option><option value="0.5">弱</option><option value="1" selected>標準</option><option value="1.65">強</option></select></label>
+ </div>
+ <button id="snapshot" hidden>模型画像を保存　↓</button><button id="reset"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 1 1 1.6 9M4 3v6h6"/></svg>視点を戻す</button>
+</div>
+<div class="section"><h3 id="configTitle">模型設定</h3><div id="source" class="hstack"></div></div>
+<div id="fields"></div>
+<div id="summary" aria-live="polite"></div>
+<div id="message" role="alert"></div>
+<footer><span>ドラッグで連動回転。ホイールで拡大・縮小。図鑑はこの端末でのみ読み込み、元のデータと戦況を変更しません。</span><button id="layouts">装備の見本を保存</button><button id="overview">全兵種の見本を保存</button><button id="clear">設定を初期化　↺</button></footer>
+</main>
+<!--STUDY-->
+</body></html>

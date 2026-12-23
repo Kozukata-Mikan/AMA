@@ -1,3 +1,6 @@
+import {fieldMaterial,recognition} from './field-model.js';
+import {detailedGeometry} from './parametric.js';
+import {formGeometry} from './forms.js';
 import * as T from 'three';
 
 // Local map paths use M/L/Q/Z only. Extrude closed silhouettes and give
@@ -41,52 +44,139 @@ export function setUnitMatrix(matrix,position,heading,scale=1) {
   return matrix.makeRotationY(-angle*Math.PI/180).scale(uniform.setScalar(scale)).setPosition(position);
 }
 
-// One instanced draw per distinct map silhouette, not per participant.
-export function unitLayer(root,units) {
-  const groups=new Map(),matrix=new T.Matrix4(),tilt=new T.Matrix4();
+// Keep a bounded pool per viewer. A changed visible set reuses geometry,
+// materials and instance buffers when its layout and required capacity fit.
+export function unitLayer(root,initialUnits) {
+  const pool=new Map(),matrix=new T.Matrix4(),tilt=new T.Matrix4();
   const material=new T.MeshBasicMaterial({transparent:true,depthTest:false,side:T.DoubleSide});
+  material.forceSinglePass=true;
   const fading=material.clone();
-  const slots=units.map(u=>{
-    const fade=u.status==="sunk"&&u.beforeStatus!=="sunk";
-    const key=JSON.stringify([u.symbol,fade]);
-    if(!groups.has(key))groups.set(key,{symbol:u.symbol,count:0,fade});
-    const group=groups.get(key);
-    return {group,index:group.count++};
-  });
-  function mesh(symbol,count,fade=false){
-    const m=new T.InstancedMesh(unitGeometry(symbol),fade?fading:material,count);
-    m.frustumCulled=false;m.renderOrder=6;root.add(m);return m;
+  const folded=material.clone();folded.vertexColors=true;
+  const foldedFade=folded.clone();
+  const lit=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const litFade=lit.clone();litFade.transparent=true;litFade.forceSinglePass=true;
+  const light={value:new T.Vector3()};
+  const field=fieldMaterial(light),fieldFade=fieldMaterial(light,true);
+  const red=new T.Color('#ff635c'),white=new T.Color(0xffffff);
+  const shadeMaterial=new T.MeshBasicMaterial({color:0x0b1125,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide});
+  shadeMaterial.forceSinglePass=true;
+  const slots=[],active=[],stars=[];
+  let wrecks,shades,shadows;
+  function acquire(key,count,make,mat,order=6){
+    let mesh=pool.get(key);
+    if(mesh)pool.delete(key);
+    if(!mesh||mesh.instanceMatrix.count<count){
+      const geom=mesh?.geometry??make();
+      if(mesh){root.remove(mesh);mesh.dispose()}
+      // Some headroom prevents a new allocation on every pan.
+      const capacity=Math.max(1,2**Math.ceil(Math.log2(Math.max(1,count))));
+      mesh=new T.InstancedMesh(geom,mat,capacity);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.frustumCulled=false;mesh.renderOrder=order;root.add(mesh);
+    }
+    mesh.visible=true;mesh.count=count;
+    pool.set(key,mesh);active.push(mesh);
+    return mesh;
   }
-  for(const group of groups.values())group.mesh=mesh(group.symbol,group.count,group.fade);
-  const wrecks=mesh(cross,units.length),red=new T.Color('#ff635c');
-  wrecks.count=0;
-  units.forEach((u,i)=>{
-    const {group,index}=slots[i];
-    group.mesh.setColorAt(index,new T.Color(u.color??(u.side==='ally'?0x68bdff:u.side==='enemy'?0xf6a466:0xc9d2db)));
-  });
+  function configure(units,shadow=0){
+    shadows=shadow;
+    for(const mesh of active)mesh.visible=false;
+    active.length=0;slots.length=units.length;
+    const groups=new Map();
+    for(const [i,u] of units.entries()){
+      const fade=u.status==='sunk'&&u.beforeStatus!=='sunk';
+      const hidden=u.symbol?.shadow||['classified','shadow'].includes(u.observationLevel);
+      const form=hidden?null:u.form;
+      const symbol=hidden?{shadow:true}:u.symbol;
+      const lod=u.lod??(u.far?'far':'near');
+      const plan=form?.layout?.plan;
+      const shape=plan?.wing&&lod!=='near'?'flying-wing':form?.kind;
+      const key=JSON.stringify([shape??symbol,fade,lod,lod==='near'?(plan??form?.layout):null]);
+      if(!groups.has(key))groups.set(key,{symbol,count:0,fade,form,lod,shape});
+      const group=groups.get(key);group.count++;
+      const tint=(slots[i]?.tint??new T.Color()).set(u.color??(u.side==='ally'?0x68bdff:u.side==='enemy'?0xff9b65:u.side==='neutral'?0xffe354:0xb7bdcf));
+      if(hidden)tint.set(0xb7bdcf);
+      else if(plan&&lod==='near')tint.set(recognition(u.side));
+      else if(form&&lod==='near')tint.lerp(white,.72);
+      else if(plan&&lod==='medium')tint.lerp(white,.54);
+      slots[i]={group,tint,heading:u.heading,form};
+    }
+    for(const [key,g] of groups){
+      const {form,lod,fade}=g,detail=form&&lod==='near';
+      const mat=detail&&form.layout?.plan?(fade?fieldFade:field):detail?(fade?litFade:lit):form?(fade?foldedFade:folded):fade?fading:material;
+      g.mesh=acquire(key,g.count,()=>detail?detailedGeometry(form.kind,form.layout):form?formGeometry(g.shape,lod==='far'):unitGeometry(g.symbol),mat);
+      g.mesh.castShadow=g.mesh.receiveShadow=!!detail&&shadow===2;
+    }
+    wrecks=acquire('wrecks',units.length,()=>unitGeometry(cross),material);
+    wrecks.count=0;
+    shades=shadow?acquire('shades',units.length,()=>new T.CircleGeometry(1,10).rotateX(-Math.PI/2),shadeMaterial,1):null;
+    if(shades)shades.count=0;
+    // Never draw stale instances or retain references to a previous snapshot.
+    while(pool.size>active.length+12){
+      const [key,old]=pool.entries().next().value;
+      pool.delete(key);root.remove(old);old.geometry.dispose();old.dispose();
+    }
+  }
+  configure(initialUnits);
+  function upload(attr,count){
+    if(!attr||!count)return;
+    attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true;
+  }
   return {
-    begin(opacity=1){fading.opacity=opacity;wrecks.count=0;},
+    configure,
+    lighting(period,cover=0){
+      light.value.set(+(period==='dusk'),+(period==='night'),cover);
+    },
+    get models(){return active.reduce((n,m)=>n+(m.geometry.userData.fieldModel?m.count:0),0)},
+    begin(opacity=1){
+      stars.length=0;fieldFade.opacity=litFade.opacity=foldedFade.opacity=fading.opacity=opacity;
+      for(const mesh of active)mesh.count=0;
+    },
     set(i,pos,scale,pitch=0,wreck=false){
-      const {group,index}=slots[i];
-      setUnitMatrix(matrix,pos,units[i].heading,wreck?0:scale);
-      if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
-      group.mesh.setMatrixAt(index,matrix);
+      if(!(scale>0))return;
       if(wreck){
         const k=wrecks.count++;
         wrecks.setMatrixAt(k,setUnitMatrix(matrix,pos,0,scale));
-        wrecks.setColorAt(k,red);
+        wrecks.setColorAt(k,red);return;
+      }
+      const {group,heading,form,tint}=slots[i],mesh=group.mesh,index=mesh.count++;
+      setUnitMatrix(matrix,pos,heading,scale);
+      if(form){
+        const {length,ship}=form;
+        matrix.scale(uniform.set(ship?1:length,ship?Math.sqrt(length):length,length));
+      }
+      if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
+      mesh.setMatrixAt(index,matrix);mesh.setColorAt(index,tint);
+      if(form?.kind.startsWith('star')&&group.lod==='near')stars.push({mesh,index,base:matrix.clone(),y:pos.y});
+      if(shades&&form&&group.lod!=='far'&&pos.y>=0&&
+        !['skyship','wing','rotor'].includes(form.kind)&&!form.kind.startsWith('star')&&
+        (shadows===1||pos.y===0)){
+        setUnitMatrix(matrix,pos,heading,scale);
+        matrix.scale(uniform.set(form.ship?.92:form.length,1,form.length*1.5));
+        matrix.elements[12]+=scale*.21;matrix.elements[13]+=.02;matrix.elements[14]+=scale*.26;
+        shades.setMatrixAt(shades.count++,matrix);
       }
     },
+    animate(time){
+      for(const s of stars){
+        matrix.copy(s.base).multiply(tilt.makeRotationY(time*.36));
+        matrix.elements[13]=s.y+Math.sin(time*1.31)*.25;
+        s.mesh.setMatrixAt(s.index,matrix);s.mesh.instanceMatrix.needsUpdate=true;
+      }
+    },
+    get moving(){return stars.length>0},
     finish(){
-      for(const group of groups.values())group.mesh.instanceMatrix.needsUpdate=true;
-      wrecks.instanceMatrix.needsUpdate=true;
-      if(wrecks.instanceColor)wrecks.instanceColor.needsUpdate=true;
+      for(const mesh of active){
+        mesh.visible=mesh.count>0;
+        upload(mesh.instanceMatrix,mesh.count);upload(mesh.instanceColor,mesh.count);
+      }
     },
     dispose(){
-      for(const m of [wrecks,...Array.from(groups.values(),g=>g.mesh)]){
-        root.remove(m);m.geometry.dispose();m.dispose();
+      for(const mesh of pool.values()){
+        root.remove(mesh);mesh.geometry.dispose();mesh.dispose();
       }
-      material.dispose();fading.dispose();
+      pool.clear();slots.length=active.length=stars.length=0;
+      field.dispose();fieldFade.dispose();lit.dispose();litFade.dispose();material.dispose();fading.dispose();folded.dispose();foldedFade.dispose();shadeMaterial.dispose();
     }
   };
 }

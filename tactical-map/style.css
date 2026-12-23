@@ -497,7 +497,7 @@ button:focus-visible {
 }
 
 .unit.neutral {
-  color: #b7bdcf;
+  color: #ffe354;
 }
 
 @media (max-width: 960px) {
@@ -734,7 +734,7 @@ button:focus-visible {
 }
 
 .deployment-preview.neutral {
-  color: #b7bdcf;
+  color: #ffe354;
 }
 
 .deployment-preview.invalid {

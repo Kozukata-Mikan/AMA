@@ -34,7 +34,8 @@ aside summary { color: #b8d7de; font-weight: 600; }
 .chart-side-key span::before { content: ''; display: inline-block; height: 5px; width: 5px; margin: 0 5px 1px 0; border-radius: 50%; background: currentColor; }
 .chart-side-key .ally { color: #83dcff; }
 .chart-side-key .enemy { color: #ff9b65; }
-.chart-side-key .neutral { color: #b7bdcf; }
+.chart-side-key .unknown, #unitLayer .unit.unknown { color: #b7bdcf; }
+.chart-side-key .neutral { color: #ffe354; }
 .chart-legend p { margin: 10px 0 0; color: #829fa9; }
 .map-environment-badge { right: 24px; bottom: 28px; padding: 10px 12px; border-left: 2px solid #6c9eab70; background: #0d202bbd; border-radius: 0 6px 6px 0; }
 #unitLayer .unit text { stroke: #0c202a; stroke-width: 3.8px; letter-spacing: .02em; }

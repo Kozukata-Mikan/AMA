@@ -1,0 +1,271 @@
+// Draw once in short slices. The title never accesses the current battle or save data.
+export async function drawHorizon(c, openSea=false, signal) {
+  const W = 1600, H = 900, sea = 442;
+  let seed = 93;
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+  function rand() {
+    seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+    return seed / 4294967296;
+  }
+  const pow = Math.pow, sin = Math.sin, cos = Math.cos, pi = Math.PI, min = Math.min, max = Math.max, abs = Math.abs, cl = (t) => min(1, max(t, 0)), lerp = (a, b, f) => a + (b - a) * f, sm = (t) => t * t * (3 - 2 * t);
+  const arr = Float32Array.from({ length: 65536 }, rand);
+  function noise(x, y) {
+    let a = Math.floor(x), b = Math.floor(y), k = a + 256 * b, u = sm(x - a), v = sm(y - b);
+    return lerp(lerp(arr[k & 65535], arr[k + 1 & 65535], u), lerp(arr[k + 256 & 65535], arr[k + 257 & 65535], u), v);
+  }
+  function fbm(x, y, n = 6) {
+    let z = 0, f = 0.52;
+    for (let i = 0; i < n; i++) {
+      z += f * noise(x, y);
+      x = x * 2.04 + 3.4;
+      y = y * 2.07 - 9.1;
+      f *= 0.515;
+    }
+    return z;
+  }
+  function grad(x, y, a, b, col) {
+    let g = c.createLinearGradient(x, y, a, b);
+    for (let [f, v] of col) g.addColorStop(f, v);
+    return g;
+  }
+  function box(x, y, w, h, col) {
+    c.fillStyle = col;
+    c.fillRect(x, y, w, h);
+  }
+  function path(p, col, w = 1, d = []) {
+    c.beginPath();
+    c.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]);
+    if (col) {
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.setLineDash(d);
+      c.stroke();
+      c.setLineDash([]);
+    }
+  }
+  function ln(x, y, X, Y, col, w = 1, d = []) {
+    path([x, y, X, Y], col, w, d);
+  }
+  function poly(p, col) {
+    path(p);
+    c.closePath();
+    c.fillStyle = col;
+    c.fill();
+  }
+  function circle(x, y, r, col, w = 0) {
+    c.beginPath();
+    c.arc(x, y, r, 0, 2 * pi);
+    if (w) {
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.stroke();
+    } else {
+      c.fillStyle = col;
+      c.fill();
+    }
+  }
+  function glow(x, y, r, col, stretch = 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(1, stretch);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, col);
+    g.addColorStop(1, col.slice(0, 7) + "00");
+    box(-r, -r, 2 * r, 2 * r, g);
+    c.restore();
+  }
+  const skyGlow = [255, 239, 240];
+  async function sky() {
+    let img = c.createImageData(W, sea + 2), pix = img.data, [sx, sy] = [1025, 305], t = [34, 38, 64], b = [227, 224, 239], g = skyGlow;
+    for (let y = 0; y <= sea + 1; y++) {
+      if (y % 24 === 0) {await pause();signal?.throwIfAborted()}
+      let f = y / sea, h = cl(f), q = pow(h, 1.45);
+      for (let x = 0; x < W; x++) {
+        let a = x - sx, v = y - sy, T = (x + y * 0.37) * 2e-3 + 22, V = y * 5e-3 + 34, J = fbm(T, V, 4), d = fbm(T * 1.03 + J * 1.7, V * 1.8 + J * 0.9, 7), fibre = fbm(T * 2 + 8, V * 8.2 + J * 3, 6);
+        let shade = (d - 0.48) * 0.72 + (J - 0.5) * 0.58 + (fibre - 0.5) * 0.38, br = cl(q + shade * (1.18 - 0.65 * q)), halo = Math.exp(-a * a / 248e3 - v * v / 78e3), haze = pow(h, 6), nn = rand() * 5 - 2.5;
+        let i = (y * W + x) * 4;
+        for (let j = 0; j < 3; j++) {
+          let z = lerp(t[j], b[j], br);
+          z = lerp(z, g[j], halo * cl(0.24 + (d - 0.25) * 0.6)) + haze * 12;
+          pix[i + j] = z + nn + halo * 27 + pow(h, 8) * (fibre - 0.5) * 45;
+        }
+        pix[i + 3] = 255;
+      }
+    }
+    c.putImageData(img, 0, 0);
+    glow(sx, sy, 257, "#fff5e675");
+    glow(sx, sy, 87, "#fffcecb3");
+    circle(sx, sy, 27, "#ffffedc9");
+    glow(sx, sy, 128, "#fffadba6", 0.09);
+    for (let i = 0; i < 280; i++) {
+      let x = rand() * W, y = sea - rand() ** 2 * 240;
+      glow(x, y, rand() * 225 + 5, rand() > 0.31 ? "#fff7e915" : "#3644640e", 6e-3 + rand() * 0.066);
+    }
+  }
+  function coast(ix, freq, amp, baseY, color, snow, offset = 0) {
+    let p = [-10, sea + 3], pts = [];
+    for (let x = -10; x < 1615; x += 2) {
+      let h = (0.19 + fbm(x * freq, ix + 10, 7) - 0.35) * amp * (0.27 + 1.4 * abs(x - 935) / 850), y = baseY - h + offset;
+      p.push(x, y);
+      pts.push(y);
+    }
+    poly([...p, 1615, sea + 3], color);
+    for (let i = 1; i < pts.length - 1; i++) {
+      let x = i * 2 - 10, dy = pts[i] - pts[i - 1], len = (0.3 + fbm(x / 120, ix + 9.3, 5)) * (sea - pts[i]) * 0.64;
+      if (len > 0 && rand() < 0.55 - dy * 0.22) poly([x, pts[i], x + 3, pts[i + 1], x - 9 - rand() * 30, pts[i] + len * rand()], snow);
+    }
+  }
+  async function seaBase() {
+    let im = c.createImageData(W, H - sea), p = im.data, sx = 1025, end = [23, 30, 52], start = [149, 158, 182];
+    for (let y = 0; y < H - sea; y++) {
+      if (y % 24 === 0) {await pause();signal?.throwIfAborted()}
+      let h = y / (H - sea), hp = pow(h, 0.48), sY = Math.log(y + 14) * 54;
+      for (let x = 0; x < W; x++) {
+        let raw = fbm(x / (63 + 110 * h), sY, 4), q = noise(x / (9 + 32 * h), sY * 4), wp = fbm(x * 3e-3, y * 0.03, 4), wave = (raw - 0.5) * 0.5 + (q - 0.5) * 0.17 + (wp - 0.5) * 0.56;
+        let w = cl(hp - wave), k = Math.exp(-((x - sx) ** 2) / (14e3 + 35500 * hp)), lt = cl(k * ((raw + 0.55 * q - 0.5) * 1.9)) * pow(1 - h, 2), j = (y * W + x) * 4;
+        let glare = lt * lt * (0.7 + rand() * 0.45);
+        for (let m = 0; m < 3; m++) p[j + m] = lerp(start[m], end[m], w) + glare * skyGlow[m] * 0.68 + wave * 18;
+        p[j + 3] = 255;
+      }
+    }
+    c.putImageData(im, 0, sea);
+    for (let i = 0; i < 9600; i++) {
+      let y = rand() ** 2 * 450, x = rand() * W, w = (6 + y * 0.13) * rand(), a = rand() * 0.2;
+      box(x, y + sea, w, 0.25 + rand() * (0.5 + y / 350), rand() < 0.45 ? "rgba(10,22,36," + a + ")" : "rgba(212,229,243," + a * 0.56 + ")");
+    }
+    for (let i = 0; i < 510; i++) {
+      let y = rand() ** 2 * 255 + 1, x = sx + (rand() + rand() + rand() - 1.5) * (80 + y);
+      box(x, sea + y, rand() * (15 + y * 0.06), rand() * 1.4 + 0.1, "rgba(255,239,240," + 0.86 * rand() * cl(1 - y / 240) + ")");
+    }
+  }
+  function ice(x, y, w, alpha) {
+    let d = w * (0.04 + rand() * 0.09), p = [x - w * 0.56, y, x - w * 0.4, y - d * 0.57, x + w * 0.26, y - d, x + w * 0.49, y - d * 0.53, x + w * 0.27, y + d * 0.18, x - w * 0.35, y + d * 0.46];
+    poly(p.map((t, i) => i % 2 ? t + d * 0.38 : t), "rgba(8,19,31," + alpha + ")");
+    poly(p, "rgba(169,191,205," + alpha + ")");
+    path(p.slice(0, 8), "rgba(239,246,252," + alpha + ")", 0.8 + rand());
+    ln(x - w * 0.62, y + d, x + w * 0.4, y + d * 0.75, "#7ea3b450", 0.8);
+  }
+  function grain() {
+    let img = c.getImageData(0, 0, W, H), a = img.data;
+    for (let i = 0; i < a.length; i += 4) {
+      let g = (rand() + rand() - 1) * 12;
+      a[i] += g;
+      a[i + 1] += g;
+      a[i + 2] += g;
+    }
+    c.putImageData(img, 0, 0);
+  }
+  seed = 71;
+  await sky();
+  coast(6, 3e-3, 200, 438, "#596d8170", "#faf8e914");
+  coast(15, 56e-4, 115, 451, "#435769aa", "#f7f8ff16");
+  box(0, 356, W, 98, grad(0, 356, 0, 455, [[0, "#ffffef00"], [1, "#fff6dfb0"]]));
+  await seaBase();
+  for (let i = 0; i < 6; i++) {
+    let x = 1060 + i * 99, h = 22 + rand() * 106;
+    poly([x, 444, x + 31, 443 - h * 0.5, x + 106, 452 - h, x + 160, 467 - h * 0.6, x + 156, 458, x, 458], "#75859db0");
+    poly([x + 31, 443 - h * 0.5, x + 106, 452 - h, x + 165, 467 - h * 0.6, x + 121, 465 - h * 0.55], "#eeeef8a2");
+  }
+  if(openSea){grain();return}
+  poly([966, 448, 970, 426, 972, 413, 974, 400, 976, 415, 982, 448], "#484a5e");
+  for (const [y, w] of [[440, 17], [431, 13], [420, 9], [412, 7]]) box(974 - w / 2, y, w, 1.6, "#575364");
+  glow(974, 399, 28, "#ece6ffb5");
+  circle(974, 399, 1.6, "#fff");
+  for (let n = 0; n < 880; n++) {
+    const h = rand() ** 2;
+    ice(rand() * W, sea + 27 + h * 447, (0.08 + h ** 1.7) * rand() ** 3 * 360 + 2, 0.12 + rand() * 0.36);
+  }
+  for (let i = 0; i < 65; i++) ice(1220 + rand() * 265, 549 + rand() * 33, 3 + rand() * 49, rand() * 0.5);
+  box(0, 0, W, H, grad(0, 0, 0, H, [[0, "#06101e49"], [0.26, "#06101e00"], [0.6, "#06101e00"], [0.95, "#060e1bbb"], [1, "#050911eb"]]));
+  box(0, 0, W, H, grad(0, 0, 825, 0, [[0, "#07101ef3"], [0.25, "#081323dd"], [0.56, "#0b16269a"], [0.82, "#101b2b39"], [1, "#101b2b00"]]));
+  grain();
+}
+
+// Snow, short ripples in the sun's reflection and the answering waveform.
+// Skip frames entirely while the map, a dialog or the offline exercise covers the title.
+export function startReception(home) {
+  const plate = home.querySelector('#horizon');
+  const flakes = home.querySelector('#snow').getContext('2d');
+  const voice = home.querySelector('#voice').getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let lightX=972,lightY=395;
+  const flurry = Array.from({ length: 260 }, () => {
+    const scale = Math.random() ** 2;
+    return [Math.random()*1600, Math.random()*900, scale, 10+scale*30];
+  });
+  const reflections = Array.from({ length: 92 }, () =>
+    [900+Math.random()*250,442+Math.random()**2*192,2+Math.random()*14]);
+  function draw(t) {
+    flakes.clearRect(0,0,1600,900);
+    flakes.fillStyle = '#eff4ff';
+    for (const [x,y,size,speed] of flurry) {
+      const left = (x + t*speed/2)%1600;
+      if (left < 310) continue;
+      flakes.globalAlpha = (.15+.38*size)*Math.min(1,(left-310)/380);
+      flakes.fillRect(left,(y+t*speed)%900,.45+size*1.55,.6+size*2.5);
+    }
+    flakes.fillStyle = '#fff5e4';
+    for (const [x,y,w] of reflections) {
+      flakes.globalAlpha = .4*Math.max(0,Math.sin(x+y+t*1.43))**3;
+      flakes.fillRect(x,y,w,1);
+    }
+    flakes.globalAlpha = .5+.5*Math.max(0,Math.cos(t*2.25))**6;
+    flakes.fillRect(lightX,lightY,4,4);
+    voice.clearRect(0,0,136,56);
+    voice.fillStyle = '#efe6ff';
+    for (let j=0;j<31;j++) {
+      const pulse=(.5+.5*Math.cos(j*1.73+t*2.3))*(.5+.5*Math.cos(j*.38-t*1.5));
+      const h = 1.5+pulse*24*Math.sin(Math.PI*j/30);
+      voice.fillRect(4.4*j,28-h,2.1,2*h);
+    }
+  }
+  let timer;
+  function schedule() {
+    clearInterval(timer);
+    if (document.hidden || home.hidden || document.querySelector('#trial:not([hidden]),dialog[open]')) return;
+    draw(1.7);
+    if (!reduced.matches) timer=setInterval(()=>draw(performance.now()/1000),65);
+  }
+  // One exposure, no live 3D context left behind while the menu is idle.
+  // Keep a procedural 2D fallback for devices without the renderer.
+  const ctx=plate.getContext('2d',{willReadFrequently:true});
+  async function expose(){
+    let scene;
+    try{
+      const [sky,engine]=await Promise.allSettled([
+        drawHorizon(ctx,true),import('../tactical-map/tactical-gl.js?v=597')
+      ]);
+      if(sky.status==='rejected')throw sky.reason;
+      // Only the single-document preview keeps its title alive across the flight.
+      if(document.getElementById('trial'))plate.toBlob(blob=>{window.amaHorizon=blob},'image/jpeg',.94);
+      if(engine.status!=='fulfilled')throw engine.reason;
+      let tier='standard';
+      try{tier=localStorage.getItem('ama.quality')||tier}catch{}
+      scene=engine.value.makePassage(tier);
+      scene.resize(1600);
+      const light=scene.draw(0,0);
+      lightX=light.x*1600-2;lightY=light.y*900-2;
+      ctx.drawImage(scene.canvas,0,0,1600,900);
+      plate.dataset.backend=scene.canvas.dataset.backend;
+      const shade=ctx.createLinearGradient(0,0,800,0);
+      shade.addColorStop(0,'#06101ee8');shade.addColorStop(1,'#0a132100');
+      ctx.fillStyle=shade;ctx.fillRect(0,0,800,900);
+      const foot=ctx.createLinearGradient(0,554,0,900);
+      foot.addColorStop(0,'#070c1700');foot.addColorStop(1,'#060a15ad');
+      ctx.fillStyle=foot;ctx.fillRect(0,554,1600,346);
+    }catch{
+      plate.dataset.backend='canvas';
+      await drawHorizon(ctx);
+    }finally{
+      scene?.dispose();
+      plate.parentElement.classList.add('visible');
+      schedule();
+    }
+  }
+  expose();
+  document.addEventListener('visibilitychange',schedule);
+  reduced.addEventListener('change',schedule);
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','open']});
+}

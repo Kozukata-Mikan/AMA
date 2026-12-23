@@ -309,7 +309,7 @@ if (!confirm(
 
       const scene = store.getSceneSnapshot();
 
-      const spatial=tacticalCamera()&&new Map(scene.instances.map(u=>[u.instanceId,u]));
+      const spatial=new Map(scene.instances.map(u=>[u.instanceId,u]));
       for (const plan of scene.movementPlans) {
         for (const destination of plan.destinations) {
             const route = destination.route ?? [
@@ -336,20 +336,27 @@ if (!confirm(
               .map(point => `${point.x},${point.y}`)
               .join(" "),
             fill: "none",
-            stroke: plan.mode === "follow" ? "#9ce6b3" : "#f6d65b",
-            "stroke-dasharray": "5 4",
+            stroke: plan.mode === "follow" ? "#9ce6b3" : "#89deeb",
+            "stroke-dasharray": plan.mode==="follow"?"5 4":"none",
             "stroke-width": 1.5,
             "vector-effect": "non-scaling-stroke"
           }, layer);
 
 
+          if(projected.length>1){
+            const from=projected.at(-2);
+            const a=Math.atan2(to.y-from.y,to.x-from.x);
+            svgElement("path",{"data-owner":destination.instanceId,
+              d:"M-6 -3L0 0L-6 3",transform:"translate("+to.x+" "+to.y+") rotate("+a*180/Math.PI+")",
+              fill:"none",stroke:"#93ecf4","vector-effect":"non-scaling-stroke","pointer-events":"none"},layer);
+          }
           svgElement("circle", {
             cx: to.x,
             "data-owner":destination.instanceId,
             cy: to.y,
             r: 4,
             fill: "none",
-            stroke: "#f6d65b",
+            stroke: "#89deeb",
             "vector-effect": "non-scaling-stroke"
           }, layer);
         }
