@@ -2,6 +2,7 @@ import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {createRenderer,softwareProfile} from './software-3d.js';
 import {profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
 import {horizon} from './horizon.js';
+import {surfaceGLSL} from './sea-weather.js';
 import {seaLightGLSL} from './sea-light.js';
 import {chartGrid} from './chart-grid.js';
 import {atmosphere} from './weather.js';
@@ -31,29 +32,46 @@ export function stage(view,forceCPU=false){
   vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
 ${seaLightGLSL}
+${surfaceGLSL}
 uniform sampler2D windField;
 float windAt(vec2 p){return texture2D(windField,p/128.).r;}
-uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform bool reflecting;varying vec3 p;uniform float glare,clock,tint,alpha,cover,range;uniform vec3 solar,haze,sea,lightTint,focus;
+uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform bool reflecting;varying vec3 p;uniform float glare,clock,tint,alpha,flash,night,range;uniform vec3 solar,haze,sea,lightTint,focus;
   void main(){
    vec2 q=p.xz;
-   float swell=(windAt(q*vec2(.041,.19)+clock*vec2(.025,.14))-.5)*2.;
-   float h1=glare>.5?windAt(q*vec2(.19,1.1)+vec2(swell,clock*.36)):.5+.4*swell;
-   float a=swell*.53+(h1-.5)*3.2;
+   float kind,weight;
+   vec4 flow=conditionsAt(q,kind,weight);
+   float cover=flow.x,wind=flow.y;
+   vec2 along=vec2(dot(q,vec2(-flow.w,flow.z)),dot(q,flow.zw));
+   float drift=clock*(.29+2.12*wind);
+   if(kind==1.){
+    // A tangent projected against its own radius collapses to zero.
+    // Advect a broken field instead, crossfading two offset wind phases
+    // to keep shear bounded even after a long time in the same view.
+    float phase=fract(drift*.12);
+    vec2 crest=q+flow.zw*(4.-phase*8.);
+    vec2 other=q+flow.zw*(4.-fract(phase+.5)*8.);
+    float broken=mix(windAt(crest*.11),windAt(other*.11),abs(phase*2.-1.));
+    along=vec2(.81*q.x-.58*q.y,.81*q.y+.58*q.x)+flow.zw*5.+vec2(2.,4.)*broken;
+   }
+   float swell=(windAt(along*vec2(.041,.19)+drift*vec2(.025,-.14))-.5)*2.;
+   float h1=glare>.5?windAt(along*vec2(.19,1.1)+vec2(swell,-drift*.36)):.5+.4*swell;
+   float a=(swell*.53+(h1-.5)*3.2)*(.61+wind);
    vec3 v=normalize(cameraPosition-p);
    float shore=clamp(p.y*50.,0.,1.);
    float grazing=pow(1.-clamp(v.y,0.,1.),4.);
-   vec3 c=sea*(.94+.14*swell+.09*a);
+   vec3 c=sea*(.94+.14*swell+.09*a)*(1.-cover*.48);
+   c=mix(c,dot(c,vec3(.21,.72,.07))*vec3(.73,1.,1.12),cover*.68);
    c=mix(c,haze,.46*grazing);
    float wave=h1-.5;
    if(glare>.5){
-    float ripples=windAt(q*vec2(.81,4.8)+vec2(h1-clock*.31,clock*.81))-.5;
+    float ripples=windAt(along*vec2(.81,4.8)+vec2(h1-drift*.31,-drift*.81))-.5;
     wave=wave*.54+ripples*.46;
     a=.78*a+ripples*1.8;
     c+=vec3(.11,.14,.16)*(.09*wave+.2*smoothstep(1.08,1.89,a)*(.14+.86*lightTint.b));
    }
    if(reflecting){
     vec2 uv=gl_FragCoord.xy/resolution;
-    vec2 at=vec2(uv.x,1.-uv.y)+vec2(wave*.021,wave*.125+swell*.016)*min(1.,85./distance(cameraPosition,p));
+    vec2 at=vec2(uv.x,1.-uv.y)+vec2(wave*.021,wave*.125+swell*.016)*(.55+wind)*(isOrthographic?1.:min(1.,85./distance(cameraPosition,p)));
     vec3 reflected=texture2D(refl,clamp(at,.001,.999)).rgb;
     c=mix(c,reflected,.20+.54*grazing);
     float horizonFade=(1.-smoothstep(.10,.37,v.y))*(1.-smoothstep(18.,48.,range));
@@ -73,12 +91,23 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
     float ridge=smoothstep(.67,1.13,facets+.175*a);
     c=mix(c,sea,.125);
     c+=vec3(.015,.018,.026)*(.22+.65*distanceBand)*(.34+.33*a+facets*.8);
-    c+=lightTint*fade*(.008+.093*distanceBand*distanceBand+(.16+.72*glare)*ridge)*(.20+.84*distanceBand);
+    c+=lightTint*fade*(1.-night*.84)*(.008+.093*distanceBand*distanceBand+(.16+.72*glare)*ridge)*(.20+.84*distanceBand);
     c=mix(c,haze,.19*pow(distanceBand,3.));
    }else{
-    if(glare>.5)c+=seaLight(q,v,solar,lightTint,clock,cover);
+    if(glare>.5)c+=seaLight(q,v,solar,lightTint*(1.-night*.84),drift,cover);
     c=mix(c,haze,smoothstep(.54,2.2,length(p-focus)/range)*.84);
    }
+   // Wind-driven crests, bright current lines and stationary, cracked ice.
+   float foam=smoothstep(.33,.97,wind)*smoothstep(.81,2.04,a+swell*.57);
+   if(kind==3.)foam+=weight*.49*smoothstep(.81,.99,sin(along.y*.78+4.*swell-drift))*smoothstep(-.31,.81,a);
+   if(kind==2.){
+    float ice=windAt(q*.19)+.19*windAt(q*.77);
+    float veins=1.-smoothstep(.0,.038,abs(ice-.61));
+    c=mix(c,vec3(.24,.39,.49)*(.24+ice*.61+veins*.72)*(1.-.84*night),.77*weight);
+   }
+   if(glare>.5&&kind>=4.)foam+=weight*.22*wind*smoothstep(.78,.94,windAt(q*3.2+vec2(drift,0.)));
+   if(kind==4.)c+=vec3(.19,.26,.41)*weight*flash*(.22+max(0.,a)*.38);
+   c+=vec3(.22,.31,.35)*foam*(1.-.83*night);
    for(int i=0;i<4;i++){
     vec4 pulse=flashes[i];
     if(pulse.w<=0.)break;
@@ -100,12 +129,15 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
  scene.add(ground,ocean);
  const world=horizon(scene,water,sun,ambient,view);
  material.onBeforeCompile=shader=>{
-  for(const name of ['focus','range','haze','cover'])shader.uniforms[name]=water.uniforms[name];
+  for(const name of ['focus','range','haze','cover','zoneArea','zoneSea','zoneCount'])shader.uniforms[name]=water.uniforms[name];
   shader.vertexShader='varying vec3 groundPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n groundPoint=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader='varying vec3 groundPoint;uniform vec3 focus,haze;uniform float range,cover;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=surfaceGLSL+'varying vec3 groundPoint;uniform vec3 focus,haze;uniform float range,cover;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float surfaceKind,edgeWeight;
+   float localCover=conditionsAt(groundPoint.xz,surfaceKind,edgeWeight).x;
+   outgoingLight*=clamp((1.-.56*localCover)/(1.-.56*cover),.42,2.);
    if(isOrthographic){
     float f=smoothstep(.16,1.08,length(groundPoint-focus)/range);
-    outgoingLight=mix(outgoingLight,haze,f*(.29+cover*.45));
+    outgoingLight=mix(outgoingLight,haze,f*(.29+localCover*.45));
    }
    #include <opaque_fragment>`);
  };
@@ -177,20 +209,36 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
  return {render,target,world,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,dispose};
 }
 
+// Both cameras use the same scene snapshot. Disabling the weather effect
+// leaves sunlight and the receiver's actual forecast untouched.
+function visualWeather(weather){
+ return weather?.showEffects===false?{...weather,base:'clear',fronts:[]}:weather;
+}
+function atmosphereFrame(base,sky,weather,center,span,camera,light,seconds){
+ const time=light.motion?seconds:0;
+ base.world.tick(light,time);
+ base.renderer.setClimate?.(weather,center,span,time,light);
+ sky.paint(time,center,span,camera,light);
+}
+function reportLight(canvas,weather,light){
+ Object.assign(canvas.dataset,{period:weather?.period??'day',time:weather?.time??'',
+  weather:light.weather,wind:light.wind,solar:light.solar.join(',')});
+}
+
 export function chart(host,forceCPU=false){
  const base=stage(host,forceCPU),{scene,renderer,canvas,ground,ocean}=base;
  const hud=receiverHud(host);
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
  const point=new T.Vector3(),markers=unitLayer(scene,[]),sky=atmosphere(scene);
- let focus,span,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false,lastPaint=-Infinity;
+ let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false,lastPaint=-Infinity;
  let lastDamage=-Infinity,mixed=false;
  function tick(now){
   if(now-lastPaint<1000/profile.frequency-1){frame=requestAnimationFrame(tick);return}
   paint(now);
  }
  function paint(now){
-  lastPaint=now;frame=0;sky.paint(now/1000,focus,span,camera);
-  ocean.material.uniforms.clock.value=now*.0008;
+  lastPaint=now;frame=0;
+  atmosphereFrame(base,sky,data,focus,span,camera,light,now/1000);
   markers.animate(now*.001);
   if(fx&&(mixed||now-lastDamage>=1000/profile.farHz)){
    lastDamage=now;
@@ -203,13 +251,16 @@ export function chart(host,forceCPU=false){
    fx.finish();
   }
   base.render(camera);
-  canvas.dataset.particles=(fx?.count??0)+sky.count;
+  canvas.dataset.particles=(fx?.count??0)+sky.count+(renderer.weatherCount??0);
   if(animating)frame=requestAnimationFrame(tick);
  }
  function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,terrainSource,terrainKey,reveal=1}){
   profile=base.configure(quality);
-  sky.configure(weather?.showEffects===false?null:weather,profile.weather);focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
-  markers.lighting(weather?.period,base.world.set(weather?.showEffects===false?{period:weather.period}:weather,center,span,crt,motion,profile.name));
+  data=visualWeather(weather);sky.configure(data,profile.weather);
+  focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
+  light=base.world.set(data,center,span,crt,motion,profile.name);
+  reportLight(canvas,data,light);
+  markers.lighting(data?.period,light.cover,light,data);
   scene.fog.density=0; // orthographic camera uses a fixed large offset
   if(grid)base.terrain(grid,colored,terrainKey==null?grid:terrainSource,terrainKey);
   ground.scale.y=vertical;
@@ -243,8 +294,9 @@ export function chart(host,forceCPU=false){
   markers.finish();
   mixed=damage.some(u=>!u.far);
   if(!fx&&damage.length)fx=effects(scene,profiles.high.puffs);
-  Object.assign(canvas.dataset,{fieldModels:markers.models,period:weather?.period??'day',units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length});
-  animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active());
+  Object.assign(canvas.dataset,{fieldModels:markers.models,units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length});
+  animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active()||
+   renderer.software&&(light.weather!=='clear'||data?.fronts?.length>0));
   cancelAnimationFrame(frame);paint(performance.now());
  }
  return {update,dispose(){hud.dispose();sky.dispose();animating=false;cancelAnimationFrame(frame);markers.dispose();fx?.dispose();base.dispose()}};
@@ -253,23 +305,26 @@ export function chart(host,forceCPU=false){
 export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7){
  const base=stage(view,forceCPU),{scene,renderer,canvas}=base;
  const profile=base.configure(quality);
- canvas.dataset.period=weather?.period??'day';
+ const data=visualWeather(weather);
  base.terrain(grid);
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
- const sky=atmosphere(scene);sky.configure(weather?.showEffects===false?null:weather,profile.weather);
+ const sky=atmosphere(scene);sky.configure(data,profile.weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
  guide.visible=false;guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
- let replay,frame,closed=false,dirty=false,time=0;
+ let replay,frame,closed=false,dirty=false,ready=false,time=0;
  function schedule(){
   if(!frame&&!closed)frame=requestAnimationFrame(()=>{
    frame=0;
-   if(dirty){replay?.refresh();dirty=false}
    const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
-   const cover=base.world.set(weather?.showEffects===false?{period:weather.period}:weather,center,span,crt,!matchMedia('(prefers-reduced-motion: reduce)').matches,profile.name);
-   replay?.lighting(weather?.period,cover);
-   sky.paint(time*6,center,span,camera);
+   const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const light=base.world.set(data,center,span,crt,motion,profile.name);
+   reportLight(canvas,data,light);
+   replay?.lighting(data?.period,light.cover,light,data);
+   if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
+   atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
    base.render(camera,units.length<=profile.medium);replay?.names();
+   canvas.dataset.particles=sky.count+(renderer.weatherCount??0);
   });
  }
  function moved(){dirty=true;schedule()}
@@ -284,7 +339,6 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
  catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();guide.dispose();base.dispose();throw e}
  return {...replay,paint(t,tail){
   time=t;dirty=false;
-  base.ocean.material.uniforms.clock.value=t*5;
   replay.paint(t,true,tail);
  },grid(){guide.visible=!guide.visible;schedule()},dispose(){
   closed=true;observer.disconnect();cancelAnimationFrame(frame);controls.removeEventListener('change',moved);

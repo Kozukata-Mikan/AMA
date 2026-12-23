@@ -1,4 +1,4 @@
-import {consumeArrival,showArrival} from './arrival.js?v=5913';
+import {consumeArrival,showArrival} from './arrival.js?v=5917';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5911";
@@ -24,7 +24,7 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=343";
-import { mountEditor } from "./editor.js?v=5916";
+import { mountEditor } from "./editor.js?v=5917";
 import { mountUnitDeployment } from "./unit-deployment.js";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=day-catalog-pas-1";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";

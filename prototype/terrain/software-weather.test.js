@@ -1,0 +1,84 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {createRenderer} from './software-3d.js';
+import {softwareWeather} from './software-weather.js';
+import {lighting} from './climate.js';
+import {windLattice} from './sea-light.js';
+
+const center={x:0,y:0},span=100;
+function camera(){
+ const camera=new T.OrthographicCamera(-100,100,60,-60,.1,500);
+ camera.position.set(0,130,100);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ return camera;
+}
+function canvas(){
+ const ctx={
+  createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},
+  putImageData(image){this.pixels=image.data},
+  drawImage(layer){this.veil=layer.getContext('2d').pixels},
+  widths:[],save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},
+  stroke(){this.widths.push(this.lineWidth)}
+ };
+ return {dataset:{},getContext:()=>ctx};
+}
+test('CPU projection shades the same terrain and switches bounded precipitation without reloading',t=>{
+ const saved=globalThis.document;
+ globalThis.document={createElement:canvas};
+ t.after(()=>{if(saved)globalThis.document=saved;else delete globalThis.document});
+ const renderer=createRenderer({},true),cam=camera(),scene=new T.Scene();
+ const ground=new T.Mesh(new T.PlaneGeometry(240,240).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:0x889978}));
+ ground.userData.surface='land';scene.add(ground);
+ renderer.setSize(240,144);
+ const ctx=renderer.domElement.getContext('2d');
+ function frame(base,time='12:00',seconds=0,extra={}){
+  const data={width:300,height:300,base,time,...extra};
+  ctx.widths.length=0;ctx.veil=null;
+  renderer.setClimate(data,center,span,seconds,lighting(data,center,seconds));
+  renderer.render(scene,cam);
+  return ctx.pixels[(72*240+120)*4];
+ }
+ const noon=frame('clear');
+ assert.ok(noon>frame('clear','19:50')&&noon>frame('clear','00:00')*2);
+ const rain=frame('heavy-rain');
+ assert.ok(rain<noon&&renderer.weatherCount>0&&renderer.weatherCount<=1050);
+ assert.ok(ctx.widths.length&&ctx.widths.every(w=>w<=1));
+ frame('heavy-snow');
+ assert.ok(renderer.weatherCount>0&&ctx.widths.every(w=>w>1));
+ const overcast=frame('thunderstorm');
+ assert.ok(frame('thunderstorm','12:00',.33)>overcast&&ctx.widths.includes(7));
+ frame('light-rain','12:00',0,{fronts:[{...center,radius:180,weather:'dense-fog'}]});
+ assert.equal(renderer.weatherCount,0);
+ const veil=ctx.veil.slice();
+ assert.ok(veil.some((v,i)=>i%4===3&&v>100));
+ frame('dense-fog','12:00',1);
+ assert.notDeepEqual(veil,ctx.veil);
+ assert.equal(frame('typhoon','12:00',.33,{showEffects:false}),noon);
+ assert.equal(renderer.weatherCount,0);assert.equal(ctx.veil,null);
+ renderer.dispose();
+});
+
+test('CPU whitecaps use inverse camera projection and keep clear water and alpha intact',()=>{
+ const cam=camera(),vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+ const w=640,h=320,noise=windLattice(),depth=new Float32Array(w*h);
+ const field=softwareWeather();
+ const data={width:400,height:400,fronts:[{x:-60,y:0,radius:35,bearing:38,weather:'typhoon'}]};
+ const level=new T.Vector3().project(cam).z;
+ depth.fill(level);
+ function draw(time,motion=true){
+  field.set(data,center,span,time,{...lighting(data,center,time),motion},'standard');
+  const bytes=new Uint8ClampedArray(4*w*h);
+  field.waves(bytes,depth,w,h,vp,noise);
+  return bytes;
+ }
+ const first=draw(0);
+ assert.ok(first.some(v=>v>0));
+ for(let i=0;i<depth.length;i++){
+  if(i%w>=w/2)assert.equal(first[4*i],0);
+  assert.equal(first[4*i+3],0);
+ }
+ assert.notDeepEqual(first,draw(1));
+ assert.deepEqual(first,draw(1,false));
+ depth.fill(2);
+ assert.ok(draw(1).every(n=>!n));
+});

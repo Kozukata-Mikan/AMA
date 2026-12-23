@@ -1,6 +1,6 @@
 import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5915";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5917";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';

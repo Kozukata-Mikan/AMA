@@ -1,4 +1,4 @@
-import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5916';
+import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5917';
 import {TURN_PHASES} from './rules-engine.js';
 import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=596';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';

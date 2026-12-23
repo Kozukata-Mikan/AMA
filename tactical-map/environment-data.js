@@ -206,6 +206,8 @@ export function weatherFronts(env,ahead=0){
 function strength(id){
   return id==='high-temperature'||id==='icing'?0:ranks.indexOf(WEATHER_BY_ID.get(id)?.level);
 }
+// Renderers use the same ordering as weatherAlong. Equal ranks keep the later front.
+export {strength as weatherStrength};
 export function weatherAlong(env,a,b=a,fronts=weatherFronts(env)){
   let result=env?.weather??'clear';
   if(!fronts.length||![a?.x,a?.y,b?.x,b?.y].every(Number.isFinite))return result;

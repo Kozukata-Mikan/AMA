@@ -1,3 +1,4 @@
+import {weatherAt,weatherProfile} from './climate.js';
 import {fieldMaterial,recognition} from './field-model.js';
 import {detailedGeometry} from './parametric.js';
 import {formGeometry} from './forms.js';
@@ -58,6 +59,7 @@ export function unitLayer(root,initialUnits) {
   const light={value:new T.Vector3()};
   const field=fieldMaterial(light),fieldFade=fieldMaterial(light,true);
   const red=new T.Color('#ff635c'),white=new T.Color(0xffffff);
+  let weather,shadowX=.21,shadowZ=.26;
   const shadeMaterial=new T.MeshBasicMaterial({color:0x0b1125,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide});
   shadeMaterial.forceSinglePass=true;
   const slots=[],active=[],stars=[];
@@ -70,6 +72,12 @@ export function unitLayer(root,initialUnits) {
       if(mesh){root.remove(mesh);mesh.dispose()}
       // Some headroom prevents a new allocation on every pan.
       const capacity=Math.max(1,2**Math.ceil(Math.log2(Math.max(1,count))));
+      if(mat===field||mat===fieldFade){
+        // One sample per observed model, even on high-detail vessels with
+        // thousands of vertices. No new materials or per-front draw calls.
+        geom.setAttribute('amaCover',new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+          .setUsage(T.DynamicDrawUsage));
+      }
       mesh=new T.InstancedMesh(geom,mat,capacity);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled=false;mesh.renderOrder=order;root.add(mesh);
@@ -124,8 +132,15 @@ export function unitLayer(root,initialUnits) {
   }
   return {
     configure,
-    lighting(period,cover=0){
-      light.value.set(+(period==='dusk'),+(period==='night'),cover);
+    lighting(period,cover=0,illumination,data){
+      weather=data;
+      const night=illumination?.night??+(period==='night');
+      light.value.set(illumination?.dusk??+(period==='dusk'),night,cover);
+      shadeMaterial.opacity=.32*(1-.71*cover)*(1-.48*night);
+      if(illumination){
+        const [x,y,z]=illumination.solar,d=.55-.34*y;
+        shadowX=-x*d;shadowZ=-z*d;
+      }
     },
     get models(){return active.reduce((n,m)=>n+(m.geometry.userData.fieldModel?m.count:0),0)},
     begin(opacity=1){
@@ -147,13 +162,18 @@ export function unitLayer(root,initialUnits) {
       }
       if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
       mesh.setMatrixAt(index,matrix);mesh.setColorAt(index,tint);
+      const local=mesh.geometry.attributes.amaCover;
+      if(local){
+        const cloud=weather?.fronts?.length?weatherProfile(weatherAt(weather,{x:pos.x,y:pos.z})).cover:light.value.z;
+        local.setX(index,cloud);
+      }
       if(form?.kind.startsWith('star')&&group.lod==='near')stars.push({mesh,index,base:matrix.clone(),y:pos.y});
       if(shades&&form&&group.lod!=='far'&&pos.y>=0&&
         !['skyship','wing','rotor'].includes(form.kind)&&!form.kind.startsWith('star')&&
         (shadows===1||pos.y===0)){
         setUnitMatrix(matrix,pos,heading,scale);
         matrix.scale(uniform.set(form.ship?.92:form.length,1,form.length*1.5));
-        matrix.elements[12]+=scale*.21;matrix.elements[13]+=.02;matrix.elements[14]+=scale*.26;
+        matrix.elements[12]+=scale*shadowX;matrix.elements[13]+=.02;matrix.elements[14]+=scale*shadowZ;
         shades.setMatrixAt(shades.count++,matrix);
       }
     },
@@ -169,6 +189,7 @@ export function unitLayer(root,initialUnits) {
       for(const mesh of active){
         mesh.visible=mesh.count>0;
         upload(mesh.instanceMatrix,mesh.count);upload(mesh.instanceColor,mesh.count);
+        upload(mesh.geometry.attributes.amaCover,mesh.count);
       }
     },
     dispose(){

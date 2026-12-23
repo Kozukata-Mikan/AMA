@@ -102,8 +102,8 @@ function layout(){
 let data;
 function sync(){
  for(const [id,key] of [['hours',hour],['shots',shot]])[...$('#'+id).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===key));
- data={period:getTimePeriod(times[hour]).id,base:$('#wx').value,fronts:[],width:660,height:660};
- sky.configure(shot===2?null:data);
+ data={time:times[hour],period:getTimePeriod(times[hour]).id,base:$('#wx').value,fronts:[],width:660,height:660};
+ sky.configure(shot===2||renderer.software?null:data);
  $('#loc').textContent='DAY 01　/　'+times[hour]+'　·　'+$('#wx').selectedOptions[0].textContent;
  $('#play').textContent=run?'暂停':'播放';dirty=true;
 }
@@ -136,9 +136,11 @@ function frame(now){
  if(run)time+=Math.min(100,now-last)/1000;
  last=now;dirty=false;
  const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
- world.set(data,center,span,$('#crt').checked,run&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
- sky.paint(time,center,span);
- ocean.material.uniforms.clock.value=time*.76;
+ const light=world.set(data,center,span,$('#crt').checked,run&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ world.tick(light,time);
+ markers.lighting(data.period,light.cover,light,data);
+ renderer.setClimate?.(shot===2?null:data,center,span,time,light);
+ sky.paint(time,center,span,camera,light);
  const elapsed=time-tankTime;
  tanks.forEach((m,i)=>{
    m.visible=shot===5&&!alt&&jettison&&elapsed<1.6;
