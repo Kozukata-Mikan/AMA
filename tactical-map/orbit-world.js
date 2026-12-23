@@ -1,5 +1,5 @@
 import {orbitTilt,viewLongitude} from './orbit-clock.js?v=5913';
-import {drawOrbiter} from './orbit-satellite.js';
+import {drawOrbiter} from './orbit-satellite.js?v=5920';
 import {drawSalvos} from './orbit-salvo.js';
 import {polarField,polarGlow as glow,polarLight} from '../js/polar-field.js';
 import {coastPath} from './orbit-coast.js';

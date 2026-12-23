@@ -105,6 +105,17 @@ function operational(unit) {
   return Number.isFinite(unit.currentHp) && unit.currentHp > 0;
 }
 
+// A healthy, migrated bridge has no discoveries to clone. Mark ownership,
+// not the result: every query still tests current damage and section loss.
+const validatedBridges = new WeakSet();
+function bridgeRecon(unit) {
+  const runtime = unit.equipmentState?.itemDamage;
+  const bridge = runtime?.items?.bridge;
+  if (runtime?.version === 2 && validatedBridges.has(bridge) &&
+      bridge.damaged === false && unit.shipState?.sections?.bridge !== 0) return bridge;
+  return readEquipmentItemState(unit, "sea-recon");
+}
+
 export function initializeSimulationFeatures(scene) {
   initializeSupportRuntime(scene);
   for (const unit of scene.instances) normalizeAircraftPosition(normalizeBuildingUnit(normalizeNavalPosition(unit)));
@@ -188,7 +199,7 @@ export function initializeSimulationFeatures(scene) {
 
 for (const unit of scene.instances) {
   if (unit.branch === "navy") {
-    ensureEquipmentItemRuntime(unit);
+    validatedBridges.add(ensureEquipmentItemRuntime(unit).items.bridge);
   }
 }
 
@@ -411,7 +422,7 @@ function sideVisibility(scene,side,targetIds,updates,intercepts){
   // Only this synchronous query owns the cache. Mutable states are never cached across calls.
   const reconStates=new Map();
   const readRecon=observer=>{
-    if(!reconStates.has(observer))reconStates.set(observer,readEquipmentItemState(observer,"sea-recon"));
+    if(!reconStates.has(observer))reconStates.set(observer,bridgeRecon(observer));
     return reconStates.get(observer);
   };
 
@@ -421,7 +432,10 @@ function sideVisibility(scene,side,targetIds,updates,intercepts){
   // Weather/time can shorten ranges. Use the largest clear range here,
   // then retain all exact grade, terrain, electronic and weather tests below.
   const clear={timePenalty:0,weatherPenalty:0};
-  const nearSources=targetIds && targetIds.size<16 ? ()=>sources : observersByReach(sources,u=>{
+  // Own contacts need no range checks. Build the observer index only if
+  // this query actually reaches an eligible foreign contact.
+  let nearSources;
+  const buildSources=()=>targetIds && targetIds.size<16 ? ()=>sources : observersByReach(sources,u=>{
     if(u.branch==='navy' && readRecon(u).damaged)return Infinity;
     const n=u.snapshot?.naval;
     return Math.max(u.electronicState?.seaAirGradeE?reconRange('E',clear):100,reconRange(n?.seaRecon,clear),
@@ -444,6 +458,7 @@ function sideVisibility(scene,side,targetIds,updates,intercepts){
     const witnesses=new Set(continuous&&last.turn===turn?last.sources:[]);
     let fresh=false;
 
+    nearSources ??= buildSources();
     for (const observer of nearSources(target)) {
       const level = observerVisibility(scene,observer,target,readRecon,conditions);
 
@@ -504,7 +519,7 @@ function sameObservationInputs(scene,prior){
        balloonActive(unit)!==balloonActive(old)||
        JSON.stringify(unit.electronicState)!==JSON.stringify(old.electronicState))return false;
     if(unit.branch!=='navy'||!operational(unit))return true;
-    const a=readEquipmentItemState(unit,'sea-recon'),b=readEquipmentItemState(old,'sea-recon');
+    const a=bridgeRecon(unit),b=bridgeRecon(old);
     return !a.damaged&&!b.damaged;
   });
 }

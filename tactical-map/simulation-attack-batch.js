@@ -15,7 +15,7 @@ import { initializeAttackRuntime } from "./simulation-attack-runtime.js?v=visual
 import {ensureUnitCombatRuntime,readEffectiveInitialAmmo,validatePhaseEquipment} from "./equipment-runtime.js?v=5919";
 import { ensureShipRuntime } from "./ship-runtime.js?v=visual-support-bridge-1";
 import { initializeRayTargetRuntime } from "./ray-target-runtime.js";
-import { assertIdentifiedTargets, getVisibility } from "./simulation-features.js?v=5919";
+import { assertIdentifiedTargets, getVisibility } from "./simulation-features.js?v=5920";
 import { resolveHitCoins } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 import { validateFormationTopology, expandFormationMemberIds} from "./formation-target-runtime.js?v=visual-support-bridge-1";
 import { readAttackCommandTarget } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";

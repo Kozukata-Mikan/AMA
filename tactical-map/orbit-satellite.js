@@ -1,6 +1,6 @@
 // The same small depth buffer serves every satellite, in the worker and on
 // the main thread. Keep the local camera independent of globe resolution.
-import {points,faces,paint,signal,raster} from './orbit-mesh.js';
+import {points,faces,paint,signal,raster} from './orbit-mesh.js?v=5920';
 
 const w=144,h=72,scale=3;
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;

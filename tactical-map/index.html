@@ -7,7 +7,7 @@
   <title>AMA 作戦エディター</title>
   <link rel="stylesheet" href="./arrival.css?v=5916">
   <link rel="stylesheet" href="./style.css?v=5919">
-  <script type="module" src="./main.js?v=5919"></script>
+  <script type="module" src="./main.js?v=5920"></script>
 <link rel="stylesheet" href="./terrain-generation.css">
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./assembly-board.css">
   <link rel="stylesheet" href="./workbench.css?v=5910">
   <link rel="stylesheet" href="./weather.css?v=410">
-  <link rel="stylesheet" href="./visual-theme.css?v=590">
+  <link rel="stylesheet" href="./visual-theme.css?v=5920">
 
   <link rel="stylesheet" href="./mincho-subset.css">
   <link rel="stylesheet" href="./station.css?v=5915">
@@ -44,7 +44,8 @@
   </aside>
 
     <section class="map-panel">
-      <svg
+      <div id="cameraPlane">
+    <svg
         id="map"
         viewBox="0 0 1000 650"
         role="img"
@@ -69,6 +70,7 @@
         </defs>
 
         <!-- 地図上の全要素をまとめて移動・拡大縮小します -->
+        <rect x="-3000" y="-3000" width="7000" height="6650" fill="none" pointer-events="all" aria-hidden="true"/>
         <g id="viewport">
           <g id="gridLayer"></g>
           <g id="terrainLayer"></g>
@@ -76,6 +78,7 @@
           <g id="unitLayer"></g>
         </g>
       </svg>
+    </div>
 
       <aside class="info-panel" aria-live="polite">
         <small>ユニット情報</small>

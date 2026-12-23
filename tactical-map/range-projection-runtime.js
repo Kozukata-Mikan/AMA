@@ -4,7 +4,7 @@ import {
 
 import {
   assertIdentifiedTargets
-} from "./simulation-features.js?v=5919";
+} from "./simulation-features.js?v=5920";
 
 import {
   resolveHitCoins

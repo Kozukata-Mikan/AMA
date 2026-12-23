@@ -1,6 +1,6 @@
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {createRenderer,softwareProfile} from './software-3d.js';
-import {profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
+import {framePacer,profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
 import {horizon} from './horizon.js';
 import {nightSky} from './night-sky.js';
 import {skyConditions} from './climate.js';
@@ -249,14 +249,16 @@ export function chart(host,forceCPU=false){
  const hud=receiverHud(host);
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
  const point=new T.Vector3(),markers=unitLayer(scene,[]),sky=atmosphere(scene);
- let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false,lastPaint=-Infinity;
+ let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false;
  let lastDamage=-Infinity,mixed=false,steady=false;
+ const pacing=framePacer();
+ function suspend(){cancelAnimationFrame(frame);frame=0}
  function tick(now){
-  if(now-lastPaint<1000/profile.frequency-1){frame=requestAnimationFrame(tick);return}
+  if(!pacing.due(now)){frame=requestAnimationFrame(tick);return}
   paint(now,steady);
  }
  function paint(now,still=false){
-  lastPaint=now;frame=0;
+  frame=0;
   atmosphereFrame(base,sky,data,focus,span,camera,light,now/1000);
   markers.animate(now*.001);
   if(fx&&(mixed||now-lastDamage>=1000/profile.farHz)){
@@ -274,7 +276,7 @@ export function chart(host,forceCPU=false){
   if(canvas.dataset.particles!==particles)canvas.dataset.particles=particles;
   if(animating)frame=requestAnimationFrame(tick);
  }
- function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,terrainSource,terrainKey,reveal=1}){
+ function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,frameRate,terrainSource,terrainKey,reveal=1}){
   profile=base.configure(quality);
   data=visualWeather(weather);sky.configure(data,profile.weather);
   focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
@@ -320,9 +322,12 @@ export function chart(host,forceCPU=false){
   steady=!markers.moving&&!damage.length&&!volatile(data?.base)&&!data?.fronts?.some(f=>volatile(f.weather));
   animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active()||
    renderer.software&&(light.weather!=='clear'||data?.fronts?.length>0));
-  cancelAnimationFrame(frame);paint(performance.now());
+  suspend();
+  const now=document.timeline?.currentTime??performance.now();
+  pacing.reset(frameRate,now);
+  paint(now);
  }
- return {update,dispose(){hud.dispose();sky.dispose();animating=false;cancelAnimationFrame(frame);markers.dispose();fx?.dispose();base.dispose()}};
+ return {update,suspend,dispose(){hud.dispose();sky.dispose();animating=false;suspend();markers.dispose();fx?.dispose();base.dispose()}};
 }
 
 export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {profiles,qualitySettings,visibleChart,sampleGrid,windowCache} from './quality.js';
+import {framePacer,profiles,qualitySettings,visibleChart,sampleGrid,windowCache} from './quality.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
 import {blastWaves} from './wave.js';
@@ -112,4 +112,20 @@ test('replay culls after camera motion and puts crash markers at the saved groun
  assert.equal(wrecks.count,0);
  replay.home();replay.paint(0);assert.equal(wrecks.count,0);
  replay.dispose();assert.equal(scene.children.length,0);
+});
+
+test('gaze cadence tracks the requested refresh across uneven displays, quality levels and stalls',()=>{
+ const clock=framePacer();
+ for(const hz of [60,90,120,144,165]){
+  for(const rate of ['auto',undefined,'display','30',60,120]){
+   clock.reset(rate,0);
+   let frames=0;
+   for(let i=1;i<=hz*5;i++)if(clock.due(i*1000/hz))frames++;
+   assert.equal(frames,5*Math.min(hz,rate==='display'?hz:+rate||60));
+  }
+ }
+ clock.reset(60,17);
+ assert.equal(clock.due(1017),true);
+ assert.equal(clock.due(1018),false);
+ assert.equal(clock.due(1033.5),true);
 });

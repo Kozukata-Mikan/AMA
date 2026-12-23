@@ -1,4 +1,4 @@
-import {intensity,qualityTier} from './visual-settings.js';
+import {intensity,qualityTier} from './visual-settings.js?v=5920';
 
 // The URL carries presentation intent only. Bookmarking, refresh, and going
 // back to an existing tab must not start the sequence again.
@@ -97,7 +97,7 @@ export function showArrival(mode,label='推演開始'){
   if(mode==='full'){
    try{
     const [{drawHorizon},engine]=await Promise.all([
-      import('../js/polar-title.js?v=5919'),import('./tactical-gl.js?v=5919')]);
+      import('../js/polar-title.js?v=5920'),import('./tactical-gl.js?v=5920')]);
     if(done)return;
     const ctx=plate.getContext('2d',{willReadFrequently:true});
     let snapshot;

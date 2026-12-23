@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mapLevel,formations,aggregate,inBand,placeLabel,subtype} from '../tactical-map/map-levels.js';
+import {mapLevel,formations,aggregate,inBand,labelIndex,pilePositions,placeLabel,subtype} from '../tactical-map/map-levels.js';
 import {ship} from './fixtures.mjs';
 const fleet={id:'fleet',name:'Fleet'},group={id:'g',parentId:'fleet',name:'Division'};
 const rows=units=>{
@@ -57,4 +57,30 @@ test('dry label probes only reject captions that cannot fit, without reserving s
   }
   assert.ok(rejected>0);
  }
+});
+test('indexed label placement keeps the same slots at cell boundaries and for wide names',()=>{
+ const rects=Array.from({length:160},(_,i)=>({a:i%16*64-448,b:Math.floor(i/16)*64-320,w:20,h:14}));
+ const indexed=labelIndex(rects);
+ for(let i=0;i<480;i++){
+  const params=[(i*71%601)-300,(i*199%650)-325,i%83?12+i%100:1800,18+i%5];
+  const place=taken=>placeLabel(...params,taken,i%37===0,!!(i%2),!!(i%3));
+  assert.deepEqual(place(indexed),place(rects));
+ }
+});
+test('flag positions reproduce alternating displacement, including coincident formations',()=>{
+ for(const scale of [.04,.75,3]){
+  const place=pilePositions(scale),positions=[];
+  for(let j=0;j<140;j++){
+   const x=j%5?j*43%601-300:0,y=j%5?j*199%650-325:0;
+   let next=y,i=0;
+   while(positions.some(p=>Math.hypot(x-p.x,next-p.y)*scale<46)){
+    i++;
+    next=y+(i%2?1:-1)*Math.ceil(i/2)*48/scale;
+   }
+   assert.equal(place(x,y),next);
+   positions.push({x,y:next});
+  }
+ }
+ const stacked=pilePositions(1);
+ for(let i=0;i<5000;i++)assert.equal(stacked(10,5),5+(i%2?1:-1)*Math.ceil(i/2)*48);
 });

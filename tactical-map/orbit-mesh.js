@@ -4,8 +4,7 @@ export const faces=[[0,1,2,4],[0,2,3,4],[1,4,5,4],[1,5,2,4],[4,6,7,4],[4,7,5,4],
 export const paint=[[142,158,154],[87,96,99],[173,185,183],[28,32,34],[63,70,74],[127,118,100],[35,56,67],[220,176,76],[153,83,52],[189,191,182],[20,25,29]];
 export const signal=[255,176,105];
 export function raster(w,h,rgba,depth){
- function strip(a,b,c,d,y0,y1,color){
-  const start=Math.max(0,Math.ceil(y0-.5)),end=Math.min(h,Math.ceil(y1-.5));
+ function strip(a,b,c,d,start,end,color){
   if(end<=start)return;
   const ax=(b.x-a.x)/(b.y-a.y),az=(b.z-a.z)/(b.y-a.y);
   const bx=(d.x-c.x)/(d.y-c.y),bz=(d.z-c.z)/(d.y-c.y);
@@ -26,8 +25,9 @@ export function raster(w,h,rgba,depth){
   if(a.y>b.y){const t=a;a=b;b=t}
   if(b.y>c.y){const t=c;c=b;b=t}
   if(a.y>b.y){const t=a;a=b;b=t}
-  if(c.y<=0||a.y>=h||Math.max(a.x,b.x,c.x)<0||Math.min(a.x,b.x,c.x)>=w)return;
-  strip(a,b,a,c,a.y,b.y,color);
-  strip(b,c,a,c,b.y,c.y,color);
+  const start=Math.max(0,Math.ceil(a.y-.5)),split=Math.ceil(b.y-.5),end=Math.min(h,Math.ceil(c.y-.5));
+  if(start>=end)return;
+  if(split>start)strip(a,b,a,c,start,Math.min(split,end),color);
+  if(split<end)strip(b,c,a,c,Math.max(split,start),end,color);
  };
 }

@@ -1,7 +1,7 @@
 {
   "name": "ama-desktop",
   "productName": "AMA",
-  "version": "5.9.19",
+  "version": "5.9.20",
   "main": "main.cjs",
   "private": true
 }

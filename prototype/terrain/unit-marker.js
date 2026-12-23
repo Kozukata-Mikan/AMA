@@ -38,6 +38,44 @@ export function unitGeometry(symbol) {
   return geo.center().scale(scale,scale,.85).rotateX(Math.PI/2);
 }
 
+// Reuse exact vertices across triangles before the first upload. A point
+// on a paint or shading boundary must retain both copies. No positional
+// tolerance, normal averaging, triangle reordering or equipment removal.
+function indexModel(g){
+  if(g.index)return g;
+  const attributes=Object.values(g.attributes),count=g.attributes.position.count;
+  const refs=[],indices=[],lookup=new Map();
+  const streams=attributes.map(({array,itemSize})=>({
+    data:array instanceof Float32Array?new Uint32Array(array.buffer,array.byteOffset,array.length):array,itemSize
+  }));
+  // Bucket by position bits rather than allocating a long string for
+  // every vertex. Check all attributes on collisions, including normals.
+  const pos=streams[attributes.indexOf(g.attributes.position)].data;
+  const next=new Int32Array(count);
+  function same(i,j){
+    for(const {data,itemSize} of streams){
+      for(let k=0;k<itemSize;k++)if(data[i*itemSize+k]!==data[j*itemSize+k])return false;
+    }
+    return true;
+  }
+  for(let i=0,j=0;i<count;i++,j+=3){
+    const key=Math.imul(pos[j],73856093)^Math.imul(pos[j+1],19349663)^Math.imul(pos[j+2],83492791);
+    const first=lookup.get(key)??-1;
+    let id=first;
+    while(id>=0&&!same(i,refs[id]))id=next[id];
+    if(id<0){id=refs.length;next[id]=first;lookup.set(key,id);refs.push(i)}
+    indices.push(id);
+  }
+  if(refs.length===count)return g;
+  for(const [name,attr] of Object.entries(g.attributes)){
+    const {array,itemSize}=attr,compact=new array.constructor(refs.length*itemSize);
+    for(let i=0,j=0;i<refs.length;i++)for(let k=0;k<itemSize;k++)compact[j++]=array[refs[i]*itemSize+k];
+    g.setAttribute(name,new T.BufferAttribute(compact,itemSize,attr.normalized));
+  }
+  g.setIndex(indices);
+  return g;
+}
+
 const cross={parts:[{d:'M -9 -9 L 9 9 M -9 9 L 9 -9'}]};
 const uniform=new T.Vector3();
 export function setUnitMatrix(matrix,position,heading,scale=1) {
@@ -68,7 +106,7 @@ export function unitLayer(root,initialUnits) {
     let mesh=pool.get(key);
     if(mesh)pool.delete(key);
     if(!mesh||mesh.instanceMatrix.count<count){
-      const geom=mesh?.geometry??make();
+      const geom=mesh?.geometry??indexModel(make());
       if(mesh){root.remove(mesh);mesh.dispose()}
       // Some headroom prevents a new allocation on every pan.
       const capacity=Math.max(1,2**Math.ceil(Math.log2(Math.max(1,count))));

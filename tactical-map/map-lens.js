@@ -2,7 +2,7 @@ import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
-import {panWindow,mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5919';
+import {panWindow,mapLevel,subtype,formations,aggregate,pilePositions,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5920';
 import {formationCard} from './formation-card.js';
 import {counterIcon,counterState} from './formation-board.js';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
@@ -66,6 +66,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  if(sim)document.addEventListener('ama-lock',changeLock);
  let filterChanged=false,panOrigin=null,unitsChanged=true,ordersChanged=true;
  let overview=[],arrangement,lastLevel;
+ // Per-observation caches. Discard membership and measurements when the
+ // observer, visibility filters or the backing unit layer changes.
+ const selectedRows=new Set(),byNode=new WeakMap();
+ let layout=0,lastLayoutScale;
  // Owned by the current observation only. Never retain labels from another
  // scene or observer. Font loads and viewport changes invalidate measurements.
  let typography=0;
@@ -110,8 +114,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   cards.select('');card.render(rows,group,u.side);schedule();
  }
  function matching(r){return selection&&r.u.side===selection.side&&r.path.some(g=>g.id===selection.group.id)}
+ function trackSelection(row){
+  if(row.node.classList.contains('selected'))selectedRows.add(row);
+  else selectedRows.delete(row);
+ }
  function readRows(s){
-  for(const r of rows)if(r.tip)r.node.onpointerenter=r.node.onpointerleave=null;
+  selectedRows.clear();
+  for(const r of rows){
+   byNode.delete(r.node);
+   if(r.tip)r.node.onpointerenter=r.node.onpointerleave=null;
+  }
   const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s),result=[];
   for(const node of units.querySelectorAll('.unit[data-instance-id]')){
    const u=byId.get(node.dataset.instanceId);
@@ -128,7 +140,9 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
    const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
    const flagged=p.flags&&members.some(m=>m.isOverallFlagship||m.isFormationFlagship);
-   result.push({node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):'',state,tags,flagged});
+   const row={node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):'',state,tags,flagged,shown:node.style.display!=='none'};
+   byNode.set(node,row);trackSelection(row);
+   result.push(row);
   }
   return result;
  }
@@ -200,9 +214,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  function hiddenName(item,scale){
   const {row:r,node,label,extra}=item;
+  const attach=!r.tip;
   r.tip=label||extra;r.scale=scale;
-  if(node.onpointerenter)return;
-  // A tooltip only needs a DOM node while the cursor is over its symbol.
+  if(attach)attachTip(r,node);
+ }
+ // Keep handlers on the observed symbol while its label is crowded, so a
+ // camera movement does not assign thousands of DOM listeners repeatedly.
+ function attachTip(r,node){
   let host;
   node.onpointerenter=()=>{
    host?.remove();
@@ -211,15 +229,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   };
   node.onpointerleave=()=>{host?.remove();host=null};
  }
- function single(r,scale,level){
-  const {node,u,x,y,members,alarm,z,state,tags}=r;
-  const focus=matching(r)||members.some(m=>picked.has(m.instanceId));
-  let g;
-  if(focus&&!node.classList.contains('selected'))add(g=marker(r,scale),'circle',{r:20,class:'ml-ring'});
-  const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
-  if(p.status&&stroke)add(g??=marker(r,scale),'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
-  if(alarm)add(g??=marker(r,scale),'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
-  if(r.flagged)drawFlags(g??=marker(r,scale),members,p,-20);
+ function caption(r,level){
+  const {u,members,z,tags}=r;
   const detail=level===3,extra=[];
   if(!['shadow','classified'].includes(u.observationLevel)){
    if(p.type)extra.push(u.snapshot?.name);
@@ -236,6 +247,18 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const name=members.length>1?(r.path[0]?.name??u.name)+(p.count?' ×'+members.length:''):u.name;
   const sub=level>=2&&p.groupNames&&members.length===1?r.path[0]?.name:'';
   const label=[p.names?name:'',sub].filter(Boolean).join(' · ');
+  return {name,sub,label,level,extra:extra.filter(Boolean).join('　')};
+ }
+ function single(r,scale,level){
+  const {node,u,x,y,members,alarm,state}=r;
+  const focus=matching(r)||picked.size&&members.some(m=>picked.has(m.instanceId));
+  let g;
+  if(focus&&!selectedRows.has(r))add(g=marker(r,scale),'circle',{r:20,class:'ml-ring'});
+  const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
+  if(p.status&&stroke)add(g??=marker(r,scale),'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
+  if(alarm)add(g??=marker(r,scale),'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
+  if(r.flagged)drawFlags(g??=marker(r,scale),members,p,-20);
+  const {name,sub,label,extra}=r.caption?.level===level?r.caption:(r.caption=caption(r,level));
   // Only known contacts may supply a short code, bearing, or card action.
   if(sim&&(opticalId===u.instanceId||sightActor===u.instanceId)&&!r.locked&&u.observationLevel==='identified'){
    if(sightActor===u.instanceId&&opticalId!==sightActor){
@@ -246,15 +269,15 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const subtitle=[type,course].filter(Boolean).join('　');
    return {g,row:r,node,x,y,priority:10,label:p.names?name:sub,extra:p.names?subtitle:'',inspect:u.instanceId};
   }
-  return {g,row:r,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra:extra.filter(Boolean).join('　')};
+  return {g,row:r,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra};
  }
- function selectedPosition(row,w,h,index,scale){
+ function selectedPosition(row,w,h,index,scale,mat){
   const {x,y,node}=row;
   const box=node.querySelector('.unit-icon')?.getBoundingClientRect();
   const rad=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
   const d=Math.ceil(rad+18),hi=-Math.round(.64*rad)-28;
   const right=d,left=-w-d;
-  const mat=viewport.getScreenCTM(),px=x*scale,py=y*scale;
+  const px=x*scale,py=y*scale;
   const candidates=[[right,hi],[left,hi],[right,12],[left,12],[right,-h/2],[left,-h/2]];
   // Keep both nameplates outside the selected attack vector when possible.
   if(measureBox&&px<measureBox.a+measureBox.w/2)candidates.unshift([left,hi]);
@@ -262,7 +285,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const a=px+dx,b=py+dy,X=a+mat.e,Y=b+mat.f;
    const clip=Math.max(0,6-X)+Math.max(0,X+w-innerWidth+8)+Math.max(0,63-Y)+Math.max(0,Y+h-innerHeight+72);
    const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
-   return clip*10+((index.overlap?index.overlap(a,b,w,h,hit):index.some(hit))?160:0)+(X<160&&Y>156&&Y<innerHeight-123?105:0);
+   return clip*10+((index.overlap?index.overlap(a,b,w,h):index.some(hit))?160:0)+(X<160&&Y>156&&Y<innerHeight-123?105:0);
   };
   const [dx,dy]=candidates.sort((a,b)=>score(a)-score(b))[0];
   index.push({a:px+dx,b:py+dy,w,h});return [dx,dy];
@@ -279,11 +302,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   tri.addEventListener('click',open);
   tri.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)open(e)});
  }
- function captions(items,scale){
+ function captions(items,scale,matrix){
+  // The dry slot test only depends on icon geometry and static caption
+  // height. Selection can change priority and reserve different label slots
+  // but cannot make a blocked position fit. Remember this proof only when
+  // no moving measurement, pile displacement or card can enter the index.
+  const reusable=!measureBox&&card.panel.hidden&&!arrangement.piles.length;
   const taken=items.map(({x,y})=>({a:x*scale-10,b:y*scale-10,w:20,h:20}));
   if(measureBox)taken.push(measureBox);
   if(!card.panel.hidden){
-   const b=card.panel.getBoundingClientRect(),matrix=viewport.getScreenCTM();
+   const b=card.panel.getBoundingClientRect();
    taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
   }
   const index=labelIndex(taken),labels=[];
@@ -298,10 +326,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const room=sim&&item.node&&scale>=2.1;
    // Visible labels can only consume more space. A guaranteed collision
    // needs neither a measurement nor a persistent hidden tooltip.
-   if(!pile&&priority<4&&!placeLabel(x*scale,y*scale,12,h,index,false,room,false)){
-    hiddenName(item,scale);continue;
+   if(!pile&&priority<4){
+    let blocked;
+    if(reusable&&row.layout===layout)blocked=row.blocked;
+    else{
+     blocked=!placeLabel(x*scale,y*scale,12,h,index,false,room,false);
+     if(reusable){row.layout=layout;row.blocked=blocked}
+    }
+    if(blocked){hiddenName(item,scale);continue}
    }
-   const old=row?.metric;
+   const old=inspect?row?.inspectMetric:row?.metric;
    const w=old?.typography===typography&&old.label===label&&old.extra===extra&&old.inspect===inspect?old.w:0;
    const entry={item,h,room,w};
    if(!w)entry.text=makeText(item);
@@ -319,11 +353,11 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   for(const entry of labels)if(!entry.w){
    const {item:{inspect,label,extra,row},text}=entry;
    entry.w=Math.ceil(text.getBBox().width)+(inspect?31:12);
-   if(row&&entry.w>(inspect?31:12))row.metric={typography,label,extra,inspect,w:entry.w};
+   if(row&&entry.w>(inspect?31:12))row[inspect?'inspectMetric':'metric']={typography,label,extra,inspect,w:entry.w};
   }
   for(const {item,text:measured,w,h,room} of labels){
    const {x,y,label,priority,pile}=item;
-   const pos=item.inspect?selectedPosition(item,w,h,index,scale):placeLabel(x*scale,y*scale,w,h,index,priority>=4,room);
+   const pos=item.inspect?selectedPosition(item,w,h,index,scale,matrix):placeLabel(x*scale,y*scale,w,h,index,priority>=4,room);
    if(!pos&&!pile){
     measured?.remove();
     if(item.g&&!item.g.childElementCount)item.g.remove();
@@ -363,7 +397,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  const terrainVisibility={road:'path[stroke="#f4c478"]',coast:'.chart-coast,.chart-coast-halo',contour:'.chart-contour',river:'.chart-river'};
  function layers(s,scale,refresh){
-  const activeIds=new Set([...picked,...rows.filter(matching).flatMap(r=>r.members.map(m=>m.instanceId))]);
+  const activeIds=selection?new Set([...picked,...rows.filter(matching).flatMap(r=>r.members.map(m=>m.instanceId))]):picked;
   const active=id=>activeIds.has(id);
   const show=(selector,value)=>{for(const n of svg.querySelectorAll(selector))n.classList.toggle('ml-off',!value)};
   if(refresh){
@@ -427,6 +461,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(previous){draft=null;actorId=''}
   }
   if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
+  // Read projection before touching SVG children to avoid an extra layout
+  // flush of the entire map after erasing the previous overlay.
+  const matrix=viewport.getScreenCTM(),scale=matrix?.a||view.scale;
+  const bounds=svg.getBoundingClientRect();
   overlay.replaceChildren();
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(refresh){
@@ -440,7 +478,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   filterChanged=false;
   picked=new Set(roster?.selected??[]);
-  for(const r of rows)if(r.node.classList.contains('selected'))picked.add(r.u.instanceId);
+  for(const r of selectedRows)picked.add(r.u.instanceId);
   if(selection&&!card.panel.hidden){
    const member=rows.find(matching);
    if(!member)close();
@@ -451,18 +489,20 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    }
   }
   previous=s;
-  const matrix=viewport.getScreenCTM(),scale=matrix?.a||view.scale;
   layers(s,scale,refresh);
-  const bounds=svg.getBoundingClientRect();
+  if(refresh||lastLevel!==level||scale!==lastLayoutScale){layout++;lastLayoutScale=scale}
   // Aggregate and select the entire formation first. Clip only display work.
   panOrigin=matrix&&rows.length>=128&&bounds.width&&bounds.height?
     {x:view.x,y:view.y,factor:scale/view.scale,
      clip:panWindow(bounds.left,bounds.top,bounds.right,bounds.bottom)}:null;
+  let clipped=false;
   function visible({x,y,u}){
    if(!panOrigin)return true;
    const pad=180+(u?.branch==='building'?50*scale:0);
    const sx=x*scale+matrix.e,sy=y*scale+matrix.f;
-   return panOrigin.clip.add(sx,sy,pad);
+   const show=panOrigin.clip.add(sx,sy,pad);
+   if(!show)clipped=true;
+   return show;
   }
   svg.classList.toggle('ml-hide-names',!p.names);
   if(refresh||lastLevel!==level){
@@ -477,23 +517,24 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const items=[];
   for(const r of singles){
    const show=visible(r);
-   const display=show?'':'none';
-   if(r.node.style.display!==display)r.node.style.display=display;
+   if(show!==r.shown){
+    r.shown=show;r.node.style.display=show?'':'none';
+    layout++;
+   }
    if(show)items.push(single(r,scale,level));
   }
-  const positions=[];
+  const placePile=piles.length?pilePositions(scale):null;
   for(const source of piles){
    const pile={...source}; // Collision offsets apply to this frame only.
-   for(const r of pile.rows)if(r.node.style.display!=='none')r.node.style.display='none';
+   for(const r of pile.rows)if(r.shown){r.shown=false;r.node.style.display='none'}
    if(!visible(pile))continue;
    const x=pile.x,y=pile.y;
-   for(let i=1;positions.some(v=>Math.hypot(x-v.x,pile.y-v.y)*scale<46);i++){
-    pile.y=y+(i%2?1:-1)*Math.ceil(i/2)*48/scale;
-   }
+   pile.y=placePile(x,y);
    if(pile.y!==y)add(overlay,'line',{x1:x,y1:y,x2:x,y2:pile.y,stroke:'#aac6d6','vector-effect':'non-scaling-stroke'});
-   positions.push(pile);items.push(pileMark(pile,scale));
+   items.push(pileMark(pile,scale));
   }
-  captions(items,scale);
+  captions(items,scale,matrix);
+  svg.chartClipped=clipped;
   svg.dispatchEvent(new Event("layerspainted"));
   lastPicked=selection;
  }
@@ -506,9 +547,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
     if(e.target===units&&[...e.addedNodes,...e.removedNodes].every(n=>n.classList?.contains('weapon-coverage-overlay')))continue;
     if(!e.target.closest('.weapon-coverage-overlay'))unitsChanged=true;
    }else if(e.attributeName==='transform'&&e.target.classList.contains('unit'))unitsChanged=true;
+   else if(e.attributeName==='class'){
+    const row=byNode.get(e.target);
+    if(row)trackSelection(row);
+   }
   }
+  // A following compositor gesture can move the cached chart another
+  // 132 px. Leave that much room within the 180 px clip pad across drags.
+  const tolerance=svg.chartClipped?40:88;
   if(entries.some(e=>e.target!==viewport||lastScale!==view.scale)||
-     panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>88&&
+     panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>tolerance&&
       (!card.panel.hidden||panOrigin.clip.changed((view.x-panOrigin.x)*panOrigin.factor,(view.y-panOrigin.y)*panOrigin.factor)))schedule();
  });
  obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class','transform']});
@@ -535,6 +583,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    document.removeEventListener('glass-aim',changeAim);
    attackActor?.removeEventListener('change',changeActor);
   }
+  delete svg.chartClipped;
   terrainObserver.disconnect();
   document.fonts?.removeEventListener('loadingdone',remeasure);
   document.removeEventListener('ama-lock',changeLock);menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};

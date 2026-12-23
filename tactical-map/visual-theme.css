@@ -128,8 +128,11 @@ body .phase-thoughts{opacity:var(--thought-strength,1)}
 @media(prefers-reduced-motion:reduce){.phase-thoughts::before,.phase-thoughts::after,.phase-thoughts>*{animation:none!important}.phase-thoughts :is(i,b){display:none}}
 /* Reuse a composited layer on dense charts until the next culling boundary. */
 body.cd .simulation-map-panel{overflow:clip}
-body.cd #map.pan-sheet{will-change:transform;overflow:visible}
-body.cd:has(#map.pan-sheet) :is(.uc-wire,.uc-mini){visibility:hidden!important}
+#cameraPlane {width:100%;height:100%;transform-origin:0 0;will-change:transform}
+#cameraPlane #map {overflow:visible}
+#cameraPlane.in-flight #viewport:has(#terrainCameraBase image) #terrainCameraBase {display:inline}
+body.cd .simulation-map-panel {background:radial-gradient(ellipse at 52% 43%,#0c192b,#030713 96%)}
+body.cd .simulation-map-panel #cameraPlane #map {background:transparent}
 .toolbar>#renderSettings{display:none}
 body .switching #map :is(#distanceGridLayer,#axesLayer){opacity:0;transition:opacity .14s}
 body .switching.restoring #map :is(#distanceGridLayer,#axesLayer){opacity:1}

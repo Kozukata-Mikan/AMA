@@ -22,13 +22,14 @@ export function formations(scene){
 }
 // Keep outlying detachments separate, including aircraft of the same wing.
 export function aggregate(rows,level){
+ if(level>1)return {singles:rows,piles:[]};
  const singles=[],groups=new Map();
  const teams=level===0?aggregate(rows,1).piles.map(c=>c.rows):rows.map(r=>[r]);
  if(level===0)singles.push(...rows.filter(r=>!r.path.length||r.lost));
  for(const team of teams){
   const row=team[0];
   const {u,path}=row,g=level===0?path.at(-1):path[0];
-  if(level>1||!g||row.lost){singles.push(row);continue}
+  if(!g||row.lost){singles.push(row);continue}
   const key=JSON.stringify([g.id,u.side,category(u),row.locked]);
   if(!groups.has(key))groups.set(key,[]);
   const cells=groups.get(key);
@@ -42,46 +43,94 @@ export function aggregate(rows,level){
   return {...c,x:flagship?.x??avg('x'),y:flagship?.y??avg('y'),rep:flagship??c.first};
  })};
 }
-// Screen-space bins bound collision searches without changing label order.
+// Formation flags compete for a 46 px disk. Preserve the original placement
+// sequence (centre, down, up, …) and skip slots that an earlier flag at this
+// exact origin has already tested. Entries are never moved during a pass.
+export function pilePositions(scale){
+ const cells=new Map(),origins=new Map();
+ function occupied(x,y,col,row){
+  for(let i=col-1;i<=col+1;i++)for(let j=row-1;j<=row+1;j++){
+   const bucket=cells.get(i*1048576+j);
+   if(bucket)for(const point of bucket){
+    if(Math.hypot(x-point.x,y-point.y)*scale<46)return true;
+   }
+  }
+  return false;
+ }
+ return (x,y)=>{
+  const key=x+','+y,col=Math.floor(x*scale/48);
+  let step=origins.get(key)??0;
+  for(;;step++){
+   const next=step===0?y:y+(step%2?1:-1)*Math.ceil(step/2)*48/scale;
+   const row=Math.floor(next*scale/48);
+   if(occupied(x,next,col,row))continue;
+   const bin=col*1048576+row;
+   let bucket=cells.get(bin);
+   if(!bucket)cells.set(bin,bucket=[]);
+   bucket.push({x,y:next});
+   origins.set(key,step+1);
+   return next;
+  }
+ };
+}
+
+// Each cell covers roughly one icon. Use numeric keys so dense fleets do
+// not allocate strings or arrays for every one of eight candidate offsets.
+// Even if distant coordinates share a key, the exact overlap test below
+// still decides visibility.
 export function labelIndex(rects){
  if(rects.length<96)return rects;
  const cells=new Map(),wide=[];
- function scan(a,b,w,h,visit){
-  const x0=Math.floor(a/96),x1=Math.floor((a+w)/96);
-  const y0=Math.floor(b/64),y1=Math.floor((b+h)/64);
-  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(visit(x+','+y))return true;
-  return false;
- }
  function push(r){
   if(r.w>1536||r.h>1024){wide.push(r);return}
-  scan(r.a,r.b,r.w,r.h,key=>{
-   if(!cells.has(key))cells.set(key,[]);
-   cells.get(key).push(r);
-  });
- }
- rects.forEach(push);
- return {push,overlap(a,b,w,h,hit){
-  if(w>1536||h>1024){
-   for(const bucket of cells.values())if(bucket.some(hit))return true;
-   return wide.some(hit);
+  const x0=Math.floor(r.a/32),x1=Math.floor((r.a+r.w)/32);
+  const y0=Math.floor(r.b/32),y1=Math.floor((r.b+r.h)/32);
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+   const key=x*1048576+y,bucket=cells.get(key);
+   if(bucket)bucket.push(r);else cells.set(key,[r]);
   }
-  return wide.some(hit)||scan(a-3,b-2,w+6,h+4,key=>cells.get(key)?.some(hit));
- }};
+ }
+ for(const r of rects)push(r);
+ function overlap(a,b,w,h){
+  const x0=Math.floor((a-3)/32),x1=Math.floor((a+w+3)/32);
+  const y0=Math.floor((b-2)/32),y1=Math.floor((b+h+2)/32);
+  if(hits(wide,a,b,w,h))return true;
+  if(w>1536||h>1024){
+   for(const bucket of cells.values())if(hits(bucket,a,b,w,h))return true;
+  }else{
+   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+    const bucket=cells.get(x*1048576+y);
+    if(bucket&&hits(bucket,a,b,w,h))return true;
+   }
+  }
+  return false;
+ }
+ return {push,overlap};
+}
+function hits(bucket,a,b,w,h){
+ for(let i=0;i<bucket.length;i++){
+  const r=bucket[i];
+  if(a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b)return true;
+ }
+ return false;
 }
 
-// A caption is anchored on the left, right, or middle of its box. Widening
-// it never frees a slot that was already blocked at the minimum width.
-// Probe without reserving space before creating SVG text for a crowded field.
+// Slots are evaluated in the original, deterministic reading order.
+// A dry width-12 probe only rejects slots that a wider label cannot fit.
 export function placeLabel(x,y,w,h,taken,priority,room=false,reserve=true){
- const offsets=room?[[34,-h-22],[-w-34,-h-22],[34,22],[-w-34,22],[24,-h-8],[-w-24,-h-8],[14,8],[-w-14,8]]:[[14,-h-8],[14,8],[-w-14,-h-8],[-w-14,8],[-w/2,-h-32],[-w/2,32],[38,-h-34],[-w-38,-h-34]];
- for(const [dx,dy] of offsets){
+ const low=-h-8,high=-h-22;
+ function slot(dx,dy){
   const a=x+dx,b=y+dy;
-  const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
-  if(taken.overlap?taken.overlap(a,b,w,h,hit):taken.some(hit))continue;
+  if(taken.overlap?taken.overlap(a,b,w,h):hits(taken,a,b,w,h))return null;
   if(reserve)taken.push({a,b,w,h});
   return [dx,dy];
  }
- return priority?offsets[0]:null;
+ const pos=room?
+  slot(34,high)||slot(-w-34,high)||slot(34,22)||slot(-w-34,22)||
+  slot(24,low)||slot(-w-24,low)||slot(14,8)||slot(-w-14,8):
+  slot(14,low)||slot(14,8)||slot(-w-14,low)||slot(-w-14,8)||
+  slot(-w/2,-h-32)||slot(-w/2,32)||slot(38,-h-34)||slot(-w-38,-h-34);
+ return pos||(priority?(room?[34,high]:[14,low]):null);
 }
 export function inBand(u,z,p){
  const surface=['building','army'].includes(u.branch)||u.snapshot?.naval?.kind==='land';

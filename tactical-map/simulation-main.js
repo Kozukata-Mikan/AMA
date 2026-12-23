@@ -1,21 +1,22 @@
+import {wheelCamera} from './chart-gesture.js';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5916';
 import {mountLensPanels} from './lens-panels.js?v=5916';
-import {mountGlass} from './glass-map.js?v=5911';
-import {consumeArrival,showArrival} from './arrival.js?v=5919';
-import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5919';
-import {qualityTier,tiers,limitSignals} from './visual-settings.js';
+import {mountGlass} from './glass-map.js?v=5920';
+import {consumeArrival,showArrival} from './arrival.js?v=5920';
+import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5920';
+import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5919';
+import {mountTacticalView} from './tactical-view.js?v=5920';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5919";
-import {mountCards} from './unit-cards.js?v=5916';
+import {mountLens} from "./map-lens.js?v=5920";
+import {mountCards} from './unit-cards.js?v=5920';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5911';
 import {armyDetails} from './army-runtime.js';
@@ -28,7 +29,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5919';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5920';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=5918';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -39,7 +40,7 @@ import {mountAviationUI} from './aviation-ui.js?v=5911';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
-import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
+import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5915";
@@ -70,7 +71,7 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=5918";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=400";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5920";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
 import { drawSupportOverlay } from "./support-map-display.js?v=350";
@@ -78,7 +79,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5919";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5920";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -96,7 +97,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5919";
+} from "./simulation-store.js?v=5920";
 
 import {
   gridPosition,
@@ -245,6 +246,9 @@ const SIDE_LABELS = {
 const svg = $("map");
 const viewport = $("viewport");
 const view = { x: 0, y: 0, scale: 1 };
+const plane = $("cameraPlane");
+const zoomCamera = wheelCamera({svg,plane,view,min:.01,max:8,commit:settleCamera});
+registerPageDisposer(zoomCamera.dispose);
 
 function node(tag, text = "") {
   const result = document.createElement(tag);
@@ -615,6 +619,7 @@ document.addEventListener('formation-select',event=>selectCoverage({kind:'group'
 let supportHighlightId = "";
 document.addEventListener("support-provider-select",event=>{supportHighlightId=event.detail;drawMap();});
 function drawMap() {
+  zoomCamera.finish();
   if(drag?.cached)finishCachedPan();
   const scene = getRenderScene();
   const terrain = scene.terrain;
@@ -912,8 +917,8 @@ if (statusFlags.length) {
 function finishCachedPan(){
   if(!drag?.cached)return;
   drag.cached=false;
-  svg.classList.remove('pan-sheet');
-  svg.style.removeProperty('transform');
+  plane.classList.remove('in-flight');
+  plane.style.removeProperty('transform');
   paintCamera();
 }
 function paintCamera() {
@@ -921,6 +926,7 @@ function paintCamera() {
   viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
 }
 function settleCamera() {
+  zoomCamera.cancel();
   finishCachedPan();
   clearTimeout(cameraSettleTimer);
   if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
@@ -1202,7 +1208,7 @@ function renderUnitList() {
 
 function renderEnvironment(scene) {
   const environment = normalizeEnvironment(scene.environment);
-  const lighting = applySceneLighting($("map").parentElement, $("sceneAtmosphereLayer"), scene.terrain, environment.time);
+  const lighting = applySceneLighting(plane.parentElement, $("sceneAtmosphereLayer"), scene.terrain, environment.time);
   $("scenePeriodHint").textContent = lighting.label + (lighting.direction === "east" ? " · 東の空" : lighting.direction === "west" ? " · 西の空" : "");
   const recon = getReconConditions(environment);
 
@@ -1456,6 +1462,7 @@ svg.addEventListener("wheel", event => {
   if(drag?.cached)finishCachedPan();
   event.preventDefault();
 
+  if(!drag && zoomCamera.wheel(event))return;
   const point = screenPoint(event);
   const oldScale = view.scale;
 
@@ -1485,7 +1492,7 @@ svg.addEventListener("pointerdown", event => {
   const point = screenPoint(event);
   const factor=svg.getScreenCTM().a;
   drag = {
-    factor,cached:getRenderScene().instances.length>=256&&factor>0,
+    factor,cached:factor>0,
     clientX:event.clientX,clientY:event.clientY,offsetX:0,offsetY:0,
     id: event.pointerId,
     x: point.x,
@@ -1504,12 +1511,14 @@ svg.addEventListener("pointermove", event => {
     const x=event.clientX-drag.clientX,y=event.clientY-drag.clientY;
     view.x=drag.viewX+x/drag.factor;view.y=drag.viewY+y/drag.factor;
     const dx=x-drag.offsetX,dy=y-drag.offsetY;
-    svg.classList.add('pan-sheet','camera-moving');
-    if(Math.max(Math.abs(dx),Math.abs(dy))>92){
+    if(!plane.classList.contains('in-flight'))plane.classList.add('in-flight');
+    const reach=svg.chartClipped?132:Math.max(300,Math.min(innerWidth,innerHeight)*.43);
+    if(Math.max(Math.abs(dx),Math.abs(dy))>reach){
       drag.offsetX=x;drag.offsetY=y;
-      svg.style.removeProperty('transform');
+      plane.style.removeProperty('transform');
       paintCamera();
-    }else {svg.style.transform='translate3d('+dx+'px,'+dy+'px,0)';tactical?.queue()}
+      renderSimulationTerrain(getRenderScene().terrain,terrainColorVisible);
+    }else {plane.style.transform='translate3d('+dx+'px,'+dy+'px,0)';tactical?.queue()}
     return;
   }
   const point = screenPoint(event);
@@ -1525,7 +1534,7 @@ function endDrag(event) {
 
   finishCachedPan();
   drag = null;
-  if (svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
+  settleCamera();
 
   if (svg.hasPointerCapture(event.pointerId)) {
     svg.releasePointerCapture(event.pointerId);
@@ -1536,7 +1545,7 @@ svg.addEventListener("pointerup", endDrag);
 svg.addEventListener("pointercancel", endDrag);
 svg.addEventListener("lostpointercapture", () => {
   finishCachedPan();
-  if (drag && svg.classList.contains("camera-moving")) cameraSettleTimer = setTimeout(settleCamera, 100);
+  if(drag)settleCamera();
   drag = null;
 });
 

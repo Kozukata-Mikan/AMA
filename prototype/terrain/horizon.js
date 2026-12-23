@@ -135,9 +135,12 @@ export function horizon(scene,water,sun,ambient,view){
    },mode==='high'?112:78);
  }
  function adjust(crt,motion,quality){
-   mode=quality;power=Math.min(1,Math.max(0,Number(crt)||0));
+   const strength=Math.min(1,Math.max(0,Number(crt)||0));
+   const active=!!(strength&&motion&&!document.hidden);
+   // Panning should not restart the grain animation or invalidate CSS.
+   if(mode===quality&&power===strength&&running===active&&(!active||mode==='low'||timer))return;
+   mode=quality;power=strength;
    glass.hidden=!power;glass.style.opacity=String(power);
-   const active=!!(power&&motion&&!document.hidden);
    if(running!==active){
      running=active;
      for(const a of [grainAnim,flutter,roll]){if(active)a.play();else {a.pause();a.currentTime=0}}

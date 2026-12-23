@@ -1,6 +1,6 @@
 // One short interruption for the lettering. No copy of the menu, canvas
 // readback or full-screen filter. The seascape keeps its own animation clock.
-import {intensity} from '../tactical-map/visual-settings.js';
+import {intensity} from '../tactical-map/visual-settings.js?v=5920';
 
 let pending;
 function strength(){

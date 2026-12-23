@@ -593,7 +593,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css">
 
-  <script type="module" src="./simulation-main.js?v=5919"></script>
+  <script type="module" src="./simulation-main.js?v=5920"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -603,7 +603,7 @@
   <link rel="stylesheet" href="./tactical-view.css?v=595">
   <link rel="stylesheet" href="./weather.css?v=410">
 <link rel="stylesheet" href="focus.css">
-  <link rel="stylesheet" href="./visual-theme.css?v=590">
+  <link rel="stylesheet" href="./visual-theme.css?v=5920">
   <link rel="stylesheet" href="./focus-command.css">
   <link rel="stylesheet" href="./campaign-result.css?v=5915">
 <link rel="stylesheet" href="./glass-map.css"><link rel="stylesheet" href="./glass-deck.css"><link rel="stylesheet" href="./mincho-subset.css"><link rel="stylesheet" href="./glass-card.css">
@@ -630,6 +630,12 @@
       <fieldset id="renderSettings">
         <legend>画質と演出</legend>
         <label>画質<select id="qualityTier"><option value="low">性能優先</option><option value="standard" selected>標準</option><option value="high">高画質</option></select></label>
+        <label title="次に遥望画面を開く際、WebGL を使用せず互換描画に切り替えます。"><input type="checkbox" id="gazeCompatibility"> 遥望・互換描画（CPU）</label>
+        <label>遥望・環境の更新<select id="gazeFrameRate" title="固定カメラでの海面・天候などの更新頻度。実際の描画速度は端末と画面の更新頻度に依存します。">
+          <option value="auto">自動（最大60 FPS）</option>
+          <option value="30">30 FPS</option><option value="60">60 FPS</option>
+          <option value="120">120 FPS</option><option value="display">画面に同期</option>
+        </select></label>
         <label><input id="gazeForms" type="checkbox">遥望・立体模型</label>
       <label><input id="gazeCRT" type="checkbox">遥望・受像効果</label>
       <label id="signalSetting"><input id="signalEnabled" type="checkbox">画面切替演出</label>
@@ -797,12 +803,14 @@
         <label>表示面<select id="gridPlanes"><option value="xy">XY平面</option><option value="xyz">XY・XZ・YZ</option></select></label>
         <span id="gridReadout" title="実際の表示間隔です。大域表示では線が密集しない間隔に調整し、拡大すると指定間隔に戻ります。"></span>
       </div>
+    <div id="cameraPlane">
     <svg
       id="map"
       viewBox="0 0 1000 650"
       role="img"
       aria-label="推演観察地図。地形とユニットは自由編集できません。"
     >
+      <rect x="-3000" y="-3000" width="7000" height="6650" fill="none" pointer-events="all" aria-hidden="true"/>
       <g id="viewport">
         <g id="terrainOverviewLayer" pointer-events="none" aria-hidden="true"></g>
         <g id="terrainCameraBase" pointer-events="none" aria-hidden="true"></g>
@@ -814,6 +822,7 @@
         <g id="unitLayer"></g>
       </g>
     </svg>
+    </div>
     <div class="chart-legend" aria-label="地図の凡例">
       <div class="chart-terrain-key"><span>海域</span><i></i><span>高地</span></div>
       <div class="chart-side-key"><span class="ally">味方</span><span class="enemy">敵</span><span class="neutral">中立</span><span class="unknown">未識別</span></div>

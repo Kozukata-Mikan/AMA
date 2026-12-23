@@ -2,16 +2,36 @@
 export const profiles = Object.freeze({
  low:Object.freeze({name:'low',density:.44,dpr:1,terrain:96,terrainSlots:2,reflection:0,shadow:0,
    detail:0,medium:96,nearPx:Infinity,midPx:18,wrecks:200,labels:42,
-   weather:640,puffs:512,trails:2500,waves:48,segments:12,frequency:20,farHz:6}),
+   weather:640,puffs:512,trails:2500,waves:48,segments:12,farHz:6}),
  standard:Object.freeze({name:'standard',density:1,dpr:1.45,terrain:190,terrainSlots:3,reflection:384,shadow:1,
    detail:144,medium:384,nearPx:18,midPx:8,wrecks:420,labels:82,
-   weather:2400,puffs:2304,trails:10000,waves:144,segments:24,frequency:30,farHz:10}),
+   weather:2400,puffs:2304,trails:10000,waves:144,segments:24,farHz:10}),
  high:Object.freeze({name:'high',density:1.5,dpr:1.8,terrain:288,terrainSlots:3,reflection:640,shadow:2,
    detail:320,medium:800,nearPx:11,midPx:6,wrecks:800,labels:130,
-   weather:4200,puffs:4800,trails:24000,waves:320,segments:36,frequency:45,farHz:15})
+   weather:4200,puffs:4800,trails:24000,waves:320,segments:36,farHz:15})
 });
 export function qualitySettings(name){
  return Object.hasOwn(profiles,name)?profiles[name]:profiles.standard;
+}
+
+// Render cadence is independent of model, shadow and weather quality.
+// Advance by whole periods instead of rounding each period to RAF ticks.
+// This preserves 60 Hz on e.g. a 90 Hz panel and skips missed deadlines.
+export function framePacer(){
+ let interval=0,next=0;
+ return {
+  reset(rate,now){
+   interval=rate==='display'?0:1000/(+rate===30?30:+rate===120?120:60);
+   next=now+interval;
+  },
+  due(now){
+   if(!interval)return true;
+   const elapsed=now+.5-next; // allow sub-ms RAF timestamp jitter
+   if(elapsed<0)return false;
+   next+=(Math.floor(elapsed/interval)+1)*interval;
+   return true;
+  }
+ };
 }
 
 // Tier by projected size, prioritising selected and central units. Budget only

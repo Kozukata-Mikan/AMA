@@ -3,7 +3,7 @@ import {specialZ,specialRange} from '../js/special.js';
 import {groundPassage} from './army-route.js';
 import {hasAircraftTemplate,aircraftCanAct} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
-import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=air-training-1";
+import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
 export function mountSimulationFeatures(store, context) {
   const {
     svg, viewport, view, project, screenPoint, roster

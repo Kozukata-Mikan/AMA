@@ -1,4 +1,4 @@
-import {qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js';
+import {gazeCompatibility,gazeFrameRate,qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js?v=5920';
 import {deckCounts} from './gaze-layout.js?v=594';
 import {weatherScene} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
@@ -16,6 +16,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
  const abort=new AbortController(),opts={signal:abort.signal};
  const blocked=new Set(),terrainCache=new Map(),pointers=new Map();
  let chart,frame=0,optics,previous,key,closed=false,dirty=true,items=[],reveal=1,serial=0;
+ let lastSize=0;
  let snapshot,weather,animate=false,leaving=false,opening=false;
  mountPreferences(queue);
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -36,7 +37,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
   const decks=deckCounts(observedScene().instances),models=by('gazeForms').checked;
   const {terrain,environment}=snapshot;
   weather={...weatherScene(environment,terrain,true),day:environment.day,time:environment.time,showEffects:weatherEnabled()};
-  items=[];
+  items=[];lastSize=0;
   for(const u of snapshot.instances){
    if(!Number.isFinite(u.x)||!Number.isFinite(u.y)||Math.abs(u.x)>terrain.width/2||Math.abs(u.y)>terrain.height/2)continue;
    const known=u.observationLevel==='identified';
@@ -75,8 +76,11 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    }
    previous=terrain;key=next;
    const size=Math.max(1.24,Math.min(6,4/zoom));
-   for(const u of items)u.size=size;
-   chart.update({reveal,quality,terrainSource:terrain,terrainKey:next,weather,crt:receiverStrength()*reveal,
+   if(size!==lastSize){
+    lastSize=size;
+    for(const u of items)u.size=size;
+   }
+   chart.update({reveal,quality,frameRate:gazeFrameRate(),terrainSource:terrain,terrainKey:next,weather,crt:receiverStrength()*reveal,
     items,grid,center,width,height,zoom,basis,vertical,colored:true,opacity:1,
     submerged:items.some(u=>u.z<0&&u.observationLevel==='identified'&&
      Math.hypot(u.x-center.x,u.y-center.y)*zoom<Math.min(width,height)*.21),
@@ -87,6 +91,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
  function queue(rebuild=false){
   dirty||=!!rebuild;
   if(!chart||frame||closed)return;
+  chart.suspend?.();
   frame=requestAnimationFrame(render);
  }
  function finish(){
@@ -137,9 +142,9 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    panel.showModal();
    for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
    transition(true);
-   const engine=await import('./tactical-gl.js?v=5919');
+   const engine=await import('./tactical-gl.js?v=5920');
    if(closed||serial!==id)return;
-   start(engine);dirty=false;
+   start(engine,gazeCompatibility());dirty=false;
    const begin=performance.now();
    while(animate&&id===serial&&!document.hidden){
     const t=Math.min(1,(performance.now()-begin)/490);
