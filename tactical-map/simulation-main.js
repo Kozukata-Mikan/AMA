@@ -6,15 +6,15 @@ import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5916';
 import {mountLensPanels} from './lens-panels.js?v=5916';
 import {mountGlass} from './glass-map.js?v=5920';
-import {consumeArrival,showArrival} from './arrival.js?v=5921';
-import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5920';
+import {consumeArrival,showArrival} from './arrival.js?v=5922';
+import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5922';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5921';
+import {mountTacticalView} from './tactical-view.js?v=5922';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5921";
 import {mountCards} from './unit-cards.js?v=5920';
@@ -30,7 +30,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5921';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5922';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=5918';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -63,7 +63,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon } from "./unit-icon-renderer.js?v=230";
+import { drawUnitIcon } from "./unit-icon-renderer.js?v=5922";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5918";
@@ -80,7 +80,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5921";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5922";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -98,7 +98,7 @@ import {
 import {
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5921";
+} from "./simulation-store.js?v=5922";
 
 import {
   gridPosition,

@@ -1,11 +1,11 @@
 import {residueTail} from './combat-residue.js';
-import {advanceReplay} from './replay-clock.js?v=594';
+import {advanceReplay} from './replay-clock.js?v=5922';
 import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=594';
-import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
+import {replayShots} from './battle-replay-data.js?v=5922';
+import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5922';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5919';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
@@ -110,6 +110,7 @@ export function mountBattleReplay(store){
       return {...event,kind:kind.id,large:kind.large,underwater:kind.underwater,
         skipFlash:event.ram||['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)};
     });
+    const beam=shots.some(shot=>shot.kind==='ray'&&!shot.skipFlash);
     const controls=node('div');controls.className='replay-controls';
     const state=node('span'),speed=node('select');speed.setAttribute('aria-label','再生速度');
     for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value=saved.preview?'1':'2';
@@ -167,7 +168,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5921');
+        const {play}=await import('./tactical-gl.js?v=5922');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();
@@ -200,7 +201,7 @@ export function mountBattleReplay(store){
         if(['shadow','classified'].includes(u.observationLevel)){hp.textContent='';continue}
         const value=after?u.afterHp:u.beforeHp;
         const health=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
-        const damage=after&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
+        const damage=after&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',impacted:'着弾',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
         const text=damage?health+' · '+damage:health;
         if(hp.textContent!==text)hp.textContent=text;
       }
@@ -226,7 +227,7 @@ export function mountBattleReplay(store){
       if(last!==null){
         if(elapsed>=2300&&now-last<40&&elapsed<end){schedule();return}
         const delta=(now-last)*Number(speed.value);
-        elapsed=elapsed<2300?advanceReplay(elapsed,delta,true,reduced.matches):
+        elapsed=elapsed<2300?advanceReplay(elapsed,delta,true,reduced.matches,beam):
           reduced.matches?end:Math.min(end,elapsed+delta);
       }
       last=now;paint();

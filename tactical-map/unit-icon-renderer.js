@@ -217,11 +217,10 @@ function projectIconPoint(unit, localX, localY) {
   };
 }
 
-// 当前四种形状只使用 M、L、Z 指令。
-// 将这些形状的每个顶点转换为投影后的顶点。
+// 弹头的二次曲线要同时投影控制点和终点。
 function projectIconPath(unit, pathData) {
   const tokens = pathData.match(
-    /[MLZ]|[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi
+    /[MLQZ]|[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi
   );
 
   if (!tokens) return "";
@@ -237,22 +236,20 @@ function projectIconPath(unit, pathData) {
       continue;
     }
 
-    if (command !== "M" && command !== "L") {
-      throw new Error("アイコンの経路はM・L・Z命令に限り対応しています。");
+    if (command !== "M" && command !== "L" && command !== "Q") {
+      throw new Error("アイコンの経路はM・L・Q・Z命令に限り対応しています。");
     }
-
-    const x = Number(tokens[index++]);
-    const y = Number(tokens[index++]);
-
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      throw new Error("アイコンの頂点データが不正です。");
+    result.push(command);
+    const pairs = command === "Q" ? 2 : 1;
+    for (let pair = 0; pair < pairs; pair++) {
+      const x = Number(tokens[index++]);
+      const y = Number(tokens[index++]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        throw new Error("アイコンの頂点データが不正です。");
+      }
+      const point = projectIconPoint(unit, x, y);
+      result.push(point.x.toFixed(3), point.y.toFixed(3));
     }
-
-    const point = projectIconPoint(unit, x, y);
-
-    result.push(
-      `${command} ${point.x.toFixed(3)} ${point.y.toFixed(3)}`
-    );
   }
 
   return result.join(" ");
@@ -330,12 +327,16 @@ export function spatialSymbol(unit) {
 // Observations without full identification must never request a real mesh.
 import {layoutOf} from './gaze-layout.js?v=594';
 export function gazeForm(u,deck=0){
+ // Only a positive identification is needed. Both the receiver and the
+ // replay's redacted {visible:true} marker use this single generic body.
+ if(u.projectileState)return u.observationLevel==='identified'
+  ?{kind:'ballistic',length:1,layout:{plan:{branch:'ballistic'}}}:null;
  const f=baseForm(u);
  if(f)f.layout=u.gazeLayout??layoutOf(u,deck);
  return f;
 }
 function baseForm(u){
- if(u.projectileState||['shadow','classified'].includes(u.observationLevel))return null;
+ if(['shadow','classified'].includes(u.observationLevel))return null;
  const s=u.snapshot??{},level=Math.max(1,Math.min(5,Number(u.sizeLevel)||1));
  const length=1+(level-1)*.5;
  if(u.branch==='special'||s.special)return {kind:'star'+(['5','6','7'].includes(String(s.special?.star))?s.special.star:5),length};

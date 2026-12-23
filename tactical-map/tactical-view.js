@@ -3,7 +3,7 @@ import {deckCounts} from './gaze-layout.js?v=594';
 import {weatherScene} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
-import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
+import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5922';
 import {receiverCamera,frameReceiver} from './receiver-camera.js';
 
 // The receiver takes an observed snapshot. Its lens never calls the map's
@@ -142,7 +142,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    panel.showModal();
    for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
    transition(true);
-   const engine=await import('./tactical-gl.js?v=5921');
+   const engine=await import('./tactical-gl.js?v=5922');
    if(closed||serial!==id)return;
    start(engine,gazeCompatibility());dirty=false;
    const begin=performance.now();

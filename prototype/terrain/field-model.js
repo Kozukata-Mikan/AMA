@@ -7,7 +7,26 @@ import {paintColors} from './field-finish.js';
 import {accent} from './study-atmosphere.js';
 
 export const recognition=side=>accent(0,side)??'#8b989d';
-const makers={navy:drawNavy,air:drawAir,army:drawArmy};
+// One faceted body for all identified large inertial projectiles. The
+// recessed bell stays dark at rest. Flight light belongs to the replay.
+function drawBallistic({skin,quad}){
+ const stations=[
+  [-1.8,.012,'ink'],[-1.31,.17,'light'],[-1.12,.205,'hull'],
+  [-.99,.205,'mark'],[.46,.205,'white'],[.54,.228,'steel'],
+  [1.43,.228,'hull'],[1.56,.116,'facet'],[1.8,.171,'steel'],
+  [1.8,.129,'light'],[1.63,.084,'ink']
+ ];
+ skin(stations.map(([z,r])=>Array.from({length:8},(_,i)=>{
+  const angle=(i+.5)*Math.PI/4;
+  return [Math.cos(angle)*r,Math.sin(angle)*r,z];
+ })),(_,j)=>stations[j][2]);
+ for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const p=(r,z)=>[x*r,y*r,z];
+  quad(p(.18,.73),p(.53,1.29),p(.53,1.57),p(.18,1.43),'facet');
+  quad(p(.53,1.29),p(.60,1.40),p(.60,1.60),p(.53,1.57),'mark');
+ }
+}
+const makers={navy:drawNavy,air:drawAir,army:drawArmy,ballistic:drawBallistic};
 export function fieldGeometry(plan){
  const b=conceptKit(),build=makers[plan.branch];
  if(!build)return;

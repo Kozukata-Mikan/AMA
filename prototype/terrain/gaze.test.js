@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Scene,Vector3,Matrix4} from 'three';
-import {gazeForm} from '../../tactical-map/unit-icon-renderer.js';
+import {gazeForm,spatialSymbol} from '../../tactical-map/unit-icon-renderer.js';
 import {formGeometry} from './forms.js';
 import {unitLayer} from './unit-marker.js';
 import {lighting} from './horizon.js';
@@ -10,6 +10,54 @@ test('contact silhouettes never disclose a model',()=>{
  for(const observationLevel of ['shadow','classified'])assert.equal(gazeForm({branch:'navy',observationLevel,snapshot:{naval:{iconType:'carrier'}}}),null);
  assert.equal(gazeForm({branch:'navy',projectileState:{}}),null);
  assert.equal(gazeForm({branch:'navy',snapshot:{naval:{kind:'submarine',iconType:'carrier'}}}).kind,'subdeck');
+});
+test('identified projectiles share a static shape across the receiver and redacted replay only',()=>{
+ const u={branch:'navy',observationLevel:'identified',snapshot:{naval:{kind:'air'}},
+  projectileState:{status:'flying',sourceId:'concealed',weapon:{name:'unavailable'},center:{x:12,y:42}}};
+ const replay={...u,projectileState:{visible:true}};
+ const form=gazeForm(u);
+ assert.deepEqual(form,{kind:'ballistic',length:1,layout:{plan:{branch:'ballistic'}}});
+ assert.deepEqual(gazeForm(replay),form);
+ assert.match(spatialSymbol(u).parts[0].d,/^M 0 -22 Q/);
+ const root=new Scene(),layer=unitLayer(root,[]);
+ const units=[u,replay].map((x,i)=>({...x,side:i?'ally':'enemy',form:gazeForm(x),lod:'near'}));
+ const draw=items=>{
+  layer.configure(items,1);layer.begin();
+  items.forEach((_,i)=>layer.set(i,new Vector3(i,250,0),1,Math.PI/2));
+  layer.finish();
+ };
+ draw(units);
+ const mesh=root.children.find(m=>m.geometry.userData.fieldModel==='ballistic');
+ assert.equal(mesh.count,2);
+ assert.ok(mesh.geometry.attributes.paintRole.array.includes(7));
+ assert.notDeepEqual(mesh.instanceColor.array.slice(0,3),mesh.instanceColor.array.slice(3,6));
+ assert.equal(root.children.filter(m=>m.visible).length,1,'no ground contact shadow at altitude');
+ const matrix=new Matrix4();mesh.getMatrixAt(0,matrix);
+ assert.ok(new Vector3(0,0,-1.8).applyMatrix4(matrix).y>251.79);
+ for(const observationLevel of ['shadow','classified']){
+  assert.equal(gazeForm({...replay,observationLevel}),null);
+  draw(units.map(item=>({...item,observationLevel})));
+  assert.equal(mesh.visible,false);
+  assert.equal(layer.models,0);
+ }
+ layer.dispose();
+});
+test('projectile LODs retain the nose, nozzle and four aft fins',()=>{
+ const {kind,layout}=gazeForm({observationLevel:'identified',projectileState:{visible:true}});
+ const levels=[detailedGeometry(kind,layout),formGeometry(kind),formGeometry(kind,true)];
+ let limit=190;
+ for(const g of levels){
+  const p=g.attributes.position;
+  assert.ok(p.array.every(Number.isFinite));
+  assert.ok(p.count/3<limit);limit=p.count/3;
+  g.computeBoundingBox();
+  const {min,max}=g.boundingBox;
+  assert.ok(Math.abs(min.z+1.8)<1e-5&&Math.abs(max.z-1.8)<1e-5);
+  for(const k of ['x','y'])assert.ok(min[k]<-.59&&max[k]>.59);
+  for(let i=0;i<p.count;i++)if(p.getZ(i)<0)assert.ok(Math.hypot(p.getX(i),p.getY(i))<.35);
+  g.dispose();
+ }
+ assert.ok(limit<=16);
 });
 test('folded forms have bounded triangle counts and a compact far level',()=>{
  for(const kind of ['combat','auxiliary','recon','armored','carrier','skyship','crawler','sub','subdeck','wing','rotor','column','battery','armor','city','port','airport','star5','star6','star7']){

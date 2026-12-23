@@ -46,38 +46,48 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     for(const r of report.equipmentReports??[])
       if(r.damage?.applications?.some(x=>x.changed))cues.set(key(report.targetId,r),'equipment');
   }
-  function add(actorId, targetId, groupId, hits, override, blast, cue, ram=false) {
+  const identified=id=>visible.has(id)&&!['shadow','classified'].includes(visible.get(id).observationLevel);
+  function add(actorId, targetId, groupId, hits, {override,blast,cue,ram,pendingImpact,reentry}={}) {
     if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
-    const actor = visible.get(actorId);
-    const known = !['shadow','classified'].includes(actor.observationLevel);
+    const known = identified(actorId);
+    // An anonymous contact cannot disclose a launch link or a warhead's result.
+    if((pendingImpact||reentry)&&(!known||(targetId!==null&&!identified(targetId))))return;
     const source = raw.get(actorId);
     const group = source?.equipmentState?.groups.find(g => g.id === groupId);
     const weapon = source?.snapshot?.equipmentSnapshots?.find(e => e.id === group?.equipmentId);
     events.push({
       actorId, targetId, ...(ram?{ram:true}:{}), ...(cue?{cue}:{}), ...(blast?{blast}:{}), hits: Number(hits) || 0,
+      ...(pendingImpact?{pendingImpact:true}:{}), ...(reentry?{reentry:true}:{}),
       weapon: known ? override ?? weapon?.name ?? '攻撃' : '未識別兵装',
-      guidance: known ? weapon?.guidance ?? '平射' : '平射'
+      guidance: pendingImpact||reentry ? '慣性（大型）' : known ? weapon?.guidance ?? '平射' : '平射'
     });
+    return true;
   }
-  // Keep target reports separate, but give each visible manual order just
-  // one visual impact. Never expose candidate lists or hidden contacts.
+  // A launch also has a point selection, but it has no explosion this turn.
+  // Only post-interception impacts create temporary point orders next turn.
+  const launched=new Set((record?.ballisticLaunches??[]).map(r=>r.projectileId));
+  const impacts=new Map((record?.ballisticImpactIds??[]).map(id=>[id+':impact',id]));
+  const reentryOf=r=>impacts.get(r.commandId)===r.unitId;
   const blasts=new Map(),shown=new Set();
   for(const selection of record?.rangeSelections??[]){
-    if(!selection.blast||!pointOrders.has(selection.commandId))continue;
-    const {center,radius}=selection.blast;
-    blasts.set(selection.commandId,{center:{...center},radius,index:blasts.size});
+    const id=selection.commandId;
+    if(!selection.blast||launched.has('ballistic:'+id))continue;
+    if(!pointOrders.has(id)&&!visible.get(impacts.get(id))?.observationOwn)continue;
+    const {center:{x,y,z},radius}=selection.blast;
+    blasts.set(id,{center:{x,y,z},radius,index:blasts.size});
   }
   for(const hit of record?.hitReports??[]){
     const blast=visible.get(hit.unitId)?.observationOwn?blasts.get(hit.commandId):null;
-    add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,null,blast,cues.get(key(hit.targetId,hit)));
-    if(blast&&visible.has(hit.targetId))shown.add(hit.commandId);
+    const added=add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,
+      {blast,cue:cues.get(key(hit.targetId,hit)),reentry:reentryOf(hit)});
+    if(blast&&added)shown.add(hit.commandId);
   }
   for(const r of record?.resourceReports??[]){
     if(!blasts.has(r.commandId)||shown.has(r.commandId)||!visible.get(r.unitId)?.observationOwn)continue;
-    add(r.unitId,null,r.groupId,0,null,blasts.get(r.commandId));
+    add(r.unitId,null,r.groupId,0,{blast:blasts.get(r.commandId),reentry:reentryOf(r)});
     shown.add(r.commandId);
   }
-  for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, '体当たり',null,null,true);
+  for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, {override:'体当たり',ram:true});
   for (const combat of state.airCombatRuntime?.records ?? []) {
     if (combat.turnNumber !== turnNumber || combat.phaseId !== phaseId) continue;
     for (const duel of combat.duels ?? []) {
@@ -85,23 +95,21 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     }
   }
   for (const launch of record?.ballisticLaunches ?? []) {
-    add(launch.sourceId, launch.projectileId, null, 0, '弾道弾発射');
-    const event = events.at(-1);
-    if(event?.actorId === launch.sourceId && event?.targetId === launch.projectileId){
-      event.guidance = '慣性（大型）';
-      event.pendingImpact = true;
-    }
+    add(launch.sourceId, launch.projectileId, null, 0, {override:'弾道弾発射',pendingImpact:true});
   }
   const involved = new Set(events.flatMap(e => [e.actorId, e.targetId]).filter(Boolean));
   const formations = new Map([...before.groups, ...after.groups].map(g => [g.id, g]));
   const decks=deckCounts(after.instances),previousDecks=deckCounts(before.instances);
   const units = [...involved].map(id => {
     const unit = visible.get(id), previous = old.get(id) ?? unit;
-    // Destroyed aircraft leave the observed list immediately. Carry only the
+    // Destroyed aircraft and spent missiles leave the observed list. Carry only the
     // terminal flag of an already identified participant, never its hidden state.
     const lostAircraft=unit.branch==='air' && previous.observationLevel==='identified' &&
       unit.observationLevel==='identified' && raw.get(id)?.aircraftState?.status==='destroyed';
     const lostArmy=unit.branch==='army'&&previous.observationLevel==='identified'&&raw.get(id)?.armyState?.status==='destroyed';
+    const missile=unit.projectileState&&previous.observationLevel==='identified'&&unit.observationLevel==='identified'
+      ?raw.get(id)?.projectileState?.status:null;
+    const terminal=lostAircraft||lostArmy||missile==='destroyed'?'destroyed':missile==='impacted'?'impacted':null;
     const names = [], seen = new Set();
     let group = formations.get(unit.groupId);
     while (group && !seen.has(group.id)) {
@@ -125,8 +133,8 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       underwater: previous.underwater, snapshot: {
         naval: unit.snapshot?.naval, special:unit.snapshot?.special, army:unit.snapshot?.army, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },
-      beforeHp: previous.currentHp, afterHp: lostAircraft||lostArmy ? 0 : unit.currentHp,
-      status: lostAircraft||lostArmy ? "destroyed" : unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
+      beforeHp: previous.currentHp, afterHp: terminal ? 0 : unit.currentHp,
+      status: terminal ?? unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
     };
   });
   return {turnNumber, phaseId, units, battles: splitEngagements(events)};
