@@ -208,7 +208,7 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   if(enabled&&(!still||clock<reflectedAt||clock-reflectedAt>=.8/profile.farHz)){
    reflectedAt=clock;
    const mirror=camera.isPerspectiveCamera?perspective:ortho;
-   mirror.copy(camera,false);mirror.position.y*=-1;
+   mirror.copy(camera,false);mirror.userData.reflection=true;mirror.position.y*=-1;
    camera.getWorldDirection(dir);dir.y*=-1;
    mirror.lookAt(dir.add(mirror.position));
    ocean.visible=false;renderer.setRenderTarget(target);
@@ -357,7 +357,7 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
    }
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
    atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
-   base.render(camera,units.length<=profile.medium);replay?.names();
+   replay.draw(()=>base.render(camera,units.length<=profile.medium));replay.names();
    canvas.dataset.particles=sky.count+(renderer.weatherCount??0);
   });
  }

@@ -5,7 +5,7 @@ import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {sealRecords,recordWindow,stringifySimulation,createPhaseSerializer} from './record-window.js?v=5921';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet,templateText,sealDeployment} from './fleet-codec.js?v=5919';
-import {buildPhaseReplay} from "./battle-replay-data.js?v=594";
+import {buildPhaseReplay} from "./battle-replay-data.js?v=5922";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';

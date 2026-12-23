@@ -14,3 +14,10 @@ test('regular 2x and 4x frames, pauses and reduced motion keep the original cloc
  assert.equal(advanceReplay(100,4000,true,true),2300);
  assert.equal(advanceReplay(100,-2),100);
 });
+test('slow renders preserve both beam charge and discharge, without stretching normal playback',()=>{
+ let t=0;
+ for(const cue of [170,855,1090,1280,1370,1580,2300])
+  assert.equal(t=advanceReplay(t,4000,true,false,true),cue);
+ assert.equal(advanceReplay(800,67,true,false,true),867);
+ assert.equal(advanceReplay(800,1800,true,true,true),2300);
+});

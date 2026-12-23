@@ -1,3 +1,4 @@
+import {flightProgress,beamStart} from './replay-flight.js';
 import {coldBurst,burstFront,radiantBurst} from '../../tactical-map/impact-burst.js';
 import {residue,residueKind} from '../../tactical-map/combat-residue.js';
 import * as T from 'three';
@@ -6,12 +7,17 @@ import * as T from 'three';
 // endpoints. The shader expands streaks in camera space and rings in world space.
 // No pictures, random dice, timer state, extra lights or full-screen bloom.
 const vertexShader=`
+ uniform bool mirrorPass;
  attribute vec3 origin,delta,hue;
  attribute vec4 style;
  varying vec4 v;
  varying vec3 dye;
  varying vec2 uv0;
  void main(){
+   // A wake beneath the surface has no second image in the sky.
+   if(mirrorPass&&(origin.y<-.001||style.y==6.)){
+     gl_Position=vec4(2.,2.,2.,1.);return;
+   }
    v=style;dye=hue;uv0=position.xy;
    vec4 a=modelViewMatrix*vec4(origin,1.);
    vec3 d=mat3(modelViewMatrix)*delta;
@@ -20,7 +26,7 @@ const vertexShader=`
      vec3 normal=normalize(d);
      vec3 right=normalize(cross(normal,abs(normal.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.)));
      a.xyz+=size*(position.x*right+position.y*cross(normal,right));
-   }else if(style.y==0.||style.y==5.){
+   }else if(style.y==0.||style.y==5.||style.y==6.){
      vec2 axis=length(d.xy)>.0001?normalize(d.xy):vec2(1.,0.);
      a.xyz+=d*(position.x*.5+.5);
      a.xy+=size*((style.y==0.?position.x:0.)*axis+position.y*vec2(-axis.y,axis.x));
@@ -47,7 +53,10 @@ const fragmentShader=`
    vec3 c=dye;
    // Rounded type avoids branch noise from perspective interpolation.
    float mode=floor(v.y+.5);
-   if(mode==5.){
+   if(mode==6.){
+     float ripple=.62+.38*noise(p*3.+v.w);
+     amp=ripple*exp(-3.1*abs(p.y));
+   }else if(mode==5.){
      float along=.5+.5*p.x;
      float width=.042+1.18*min(1.,along*6.25)*pow(max(0.,1.-along),.88);
      float across=abs(p.y)/width;
@@ -94,7 +103,7 @@ const fragmentShader=`
 
 const tau=Math.PI*2;
 const clamp=x=>Math.min(1,Math.max(0,x));
-export const flightProgress=t=>clamp((t-.085)/.615);
+export {flightProgress};
 const palettes={direct:0xff751a,lobbed:0xff9e38,inertial:0xffb24d,ray:0xab88ff,radar:0xff5934,computer:0x3aeebd};
 export function attackEffects(root,profile,shots,gain=1){
  const capacity=Math.max(1,Math.min(profile.trails,shots*164));
@@ -106,70 +115,98 @@ export function attackEffects(root,profile,shots,gain=1){
   attr.setUsage(T.DynamicDrawUsage);geometry.setAttribute(name,attr);return attr;
  }
  const origin=stream('origin',3),delta=stream('delta',3),hue=stream('hue',3),style=stream('style',4);
- const material=new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,
+ const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{mirrorPass:{value:false}},transparent:true,
   side:T.DoubleSide,depthTest:false,depthWrite:false,blending:T.CustomBlending,
   blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
  material.forceSinglePass=true;
  const layer=new T.Mesh(geometry,material);
+ layer.onBeforeRender=(_renderer,_scene,camera)=>{
+  material.uniforms.mirrorPass.value=!!camera.userData.reflection;
+  material.uniformsNeedUpdate=true;
+ };
  layer.frustumCulled=false;layer.renderOrder=12;layer.visible=false;layer.name='replay-attack-batch';root.add(layer);
  const color=new T.Color(),up=new T.Vector3(0,1,0),axis=new T.Vector3(),side=new T.Vector3();
  const p=new T.Vector3(),q=new T.Vector3(),head=new T.Vector3();
  const slope=new T.Vector3(.23,.91,.34).normalize();
  const launches=new Set(),impacts=new Map();
- let n=0,end=capacity;
- // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke, 5 = tapered shaft.
+ let n=0,end=capacity,attenuation=1;
+ // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke, 5 = tapered shaft, 6 = diffuse wake.
  function emit(mode,at,towards,radius,tint,power,seed=0){
-  power*=gain;
+  power*=gain*attenuation;
   if(n>=end||power<.004||radius<=0)return;
   origin.setXYZ(n,at.x,at.y,at.z);
-  if(mode===0||mode===5)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
+  if(mode===0||mode===5||mode===6)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
   else if(mode===3)delta.setXYZ(n,towards.x,towards.y,towards.z);
   color.set(tint);hue.setXYZ(n,color.r,color.g,color.b);
   style.setXYZW(n,radius,mode,power,seed);n++;
  }
- function launch(c,t,s,tint,water){
-  const age=clamp(t/.36),burst=1-clamp((t-.095)/.16),remain=1-age;
-  const {a,curve,i}=c;
-  const length=curve.getPoint(.04,axis).sub(a).length();
-  if(length<.0001)return;
+ const normal=new T.Vector3(),anchor=new T.Vector3();
+ function basis(){
   axis.normalize();side.crossVectors(axis,up);
   if(side.lengthSq()<.001)side.set(1,0,0);else side.normalize();
-  // Water launch is pressure and bubbles only. No flame or powder smoke.
+  normal.crossVectors(side,axis).normalize();
+ }
+ function launch(c,t,s,tint,water){
+  const {a,curve,i,shot}=c;
+  if(shot.reentry||shot.kind==='ray'||shot.underwater&&a.y>0)return;
+  if(curve.getPoint(.04,axis).sub(a).lengthSq()<1e-9)return;
+  basis();
+  const age=clamp((t-.04)/.27),remain=1-age;
   if(water){
-   emit(3,a,axis,s*(.3+age*3.4),0x6aebff,remain*.7,i);
+   emit(3,a,axis,s*(.3+age*3.4),0x66c6d4,remain*.35,i);
    for(let j=0;j<12&&n<end;j++){
     const k=j*2.4+i;
     p.copy(a).addScaledVector(axis,s*age*(j*.32+.35)).addScaledVector(side,s*.56*Math.sin(k));
     p.y+=s*(.45*Math.cos(k)+age*age);
-    emit(1,p,null,s*(.26+j*.044),0x77dfff,.55*remain);
+    emit(1,p,null,s*(.26+j*.044),0x89cfda,.27*remain);
    }
    return;
   }
-  const h=s*.55;
-  head.copy(a);head.y+=h;
-  emit(1,head,null,s*(5.8+age*2),tint,burst*1.5);
-  p.copy(head).addScaledVector(axis,s*(2.8+age*4.3));
-  emit(0,head,p,1.06*s,tint,1.4*burst);
-  emit(3,p,axis,s*(.55+age*4.1),0xffcb89,.56*remain,i);
-  for(let j=0;j<5&&n<end;j++){
-   p.copy(head).addScaledVector(axis,s*(1.7+2.2*age+j*.42));
-   p.addScaledVector(side,(j%2?-1:1)*s*(.28+.15*j));
-   p.y+=s*.58*Math.sin(j*7.5);
-   emit(2,p,null,s*(1.75-j*.16),tint,burst*.94,i+j*.72+age);
+  const gun=shot.kind==='lobbed'||shot.kind==='direct';
+  const burst=(1-clamp((t-.072)/(gun?.13:.18)))**2;
+  if(!burst)return;
+  const r=s*(shot.kind==='direct'?.84:gun?1:.61);
+  head.copy(a);head.y+=s*.54;
+  const blast=1-Math.exp(-.45-16*age);
+  emit(1,head,null,r*(gun?9.2:6),tint,burst*(gun?2.32:1.35));
+  p.copy(head).addScaledVector(axis,r*(gun?9.6:5)*blast);
+  emit(5,head,p,1.65*r,tint,1.65*burst);
+  if(gun){
+   // A compact overpressure disc and two lateral vents at the muzzle.
+   anchor.copy(head).addScaledVector(axis,r*(.8+age*9));
+   emit(3,anchor,axis,r*(.28+blast*2.7+age*4.2),0xffd696,.76*burst,i);
+   for(const sign of [-1,1]){
+    q.copy(head).addScaledVector(side,sign*r*(2+blast*4)).addScaledVector(axis,r*.68);
+    emit(5,head,q,r*1.24,0xff8b2e,burst*1.24);
+   }
+   for(let j=0;j<14&&n<end;j++){
+    const k=j*2.4+i;
+    p.copy(head).addScaledVector(axis,r*blast*(3+6*(.5+.5*Math.sin(j*49))));
+    p.addScaledVector(side,r*blast*Math.cos(k)*3).addScaledVector(normal,r*blast*Math.sin(k)*2.6);
+    q.copy(head).lerp(p,.18+.63*age);
+    emit(5,q,p,r*(j%4?.19:.52),j%3?tint:0xffdb86,burst);
+   }
+  }
+  for(let j=0;j<6&&n<end;j++){
+   p.copy(head).addScaledVector(axis,r*blast*(1.7+j*.84));
+   p.addScaledVector(side,(j%2?-1:1)*r*(.28+.19*j));
+   p.y+=r*.58*Math.sin(j*7.5);
+   emit(2,p,null,r*(2.1-j*.17),tint,burst*.91,i+j*.72+age);
   }
  }
  function muzzleSmoke(c,t,s,water){
-  const age=t/.47;
-  if(age>=1||water||c.shot.kind==='ray')return;
-  const strength=.38*clamp(age*4.8)*(1-age**3);
-  const count=Math.ceil(4*profile.density);
+  const age=(t-.04)/.60;
+  if(age>=1||water||c.shot.kind==='ray'||c.shot.reentry||c.shot.underwater)return;
+  const strength=.57*clamp(age*6.8)*(1-age**2);
+  const count=Math.ceil(7*profile.density);
+  c.curve.getPoint(.04,axis).sub(c.a);basis();
   for(let j=0;j<count&&n<end;j++){
    const k=c.i+j*2.39996;
-   const drift=age*(1+j/count)*s*1.66;
-   p.copy(c.a);
-   p.x+=drift*(Math.cos(k)+.59);p.z+=drift*Math.sin(k);
-   p.y+=age*s*(1.2+4.2*j/count);
-   emit(4,p,null,s*(.74+age*2.7),0x767779,strength,k+age*.9);
+   const drift=Math.sqrt(age)*(1+j/count)*s*2;
+   p.copy(c.a).addScaledVector(axis,drift*(.35+.8*Math.sin(k*4)));
+   p.addScaledVector(side,drift*Math.cos(k));
+   p.x+=drift*.38;p.y+=age*s*(1.2+3.6*j/count);
+   emit(4,p,null,s*(1.15+Math.sqrt(age)*2.9),j%2?0x909197:0x626674,strength,k+age*.9);
   }
  }
  function lingeringCloud(c,age,s){
@@ -177,29 +214,170 @@ export function attackEffects(root,profile,shots,gain=1){
   const limit=Math.min(end-n,Math.ceil(16*profile.density));
   residue(type,age,c.i,limit,(x,y,z,r,tint,opacity,phase)=>{
    p.set(c.b.x+x*s,c.b.y+y*s,c.b.z+z*s);
-   emit(type==='bubbles'?1:4,p,null,r*s*1.24,tint,opacity,phase);
+   emit(type==='bubbles'?1:4,p,null,r*s*1.24,tint,type==='bubbles'?opacity*.48:opacity,phase);
   });
  }
- function trail(c,f,s,tint,reduced,water){
-  const ray=c.shot.kind==='ray';
-  const k=ray?1:f;
-  if(k<=0)return;
-  const length=ray?1:Math.min(f,water?.23:c.shot.large?.17:.102);
-  c.curve.getPoint(k,head);
-  const width=s*(ray?.84:water?.55:.69);
-  const steps=ray||reduced?1:Math.min(8,Math.max(1,end-n-1));
+ function beam(c,t,s,tint,reduced){
+  const {a,b,shot}=c;
+  const elapsed=t-beamStart;
+  if(elapsed<0){
+   if(reduced||shot.skipFlash)return;
+   const u=clamp((t-.19)/(beamStart-.19));
+   if(!u)return;
+   axis.subVectors(b,a);if(!axis.lengthSq())return;
+   basis();
+   head.copy(a);head.y+=s*.55;
+   emit(1,head,null,s*(1.16+7.7*u),tint,u*u*1.65);
+   emit(3,head,axis,s*(.56+6.75*(1-u)),0xc8b3ff,u*1.08,c.i);
+   emit(3,head,up,s*(.8+5.42*(1-u)),0x9674fc,u*.81,c.i+.32);
+   for(let i=0;i<18&&n<end;i++){
+    const k=i*2.4+c.i,phase=(u*1.32+i/18)%1;
+    p.copy(head).addScaledVector(side,s*Math.cos(k)*7.3).addScaledVector(normal,s*Math.sin(k)*7.3);
+    p.addScaledVector(axis,s*2.4*Math.sin(k*4.1));
+    q.copy(p).lerp(head,.3+.7*phase);
+    p.lerp(head,phase);
+    emit(5,p,q,s*(.18+.37*u),tint,1.3*u*Math.sin(phase*Math.PI));
+   }
+   return;
+  }
+  // The target and the emitter are bridged within the very same frame.
+  const amp=Math.exp(-elapsed*12.4);
+  emit(0,a,b,s*(.62+amp*1.19),tint,(reduced?.28:1.76)*amp);
+  if(reduced)return;
+  emit(0,a,b,s*4.8,tint,.46*amp);
+  emit(1,a,null,s*5.9,tint,1.52*amp);
+  emit(1,b,null,s*4.2,tint,1.13*amp);
+ }
+ function wake(c,f,s,reduced){
+  const {curve,i,shot}=c,entry=curve.entry||0;
+  const count=reduced?3:Math.ceil(profile.density*19);
+  const L=Math.min(f-entry,.34);
+  if(L<.001)return;
+  emit(1,head,null,s*1.42,0x80cbd7,reduced?.19:.46);
+  // A widening pair of cool, broken eddies. No hot filament in water.
+  for(const sign of [-1,1]){
+   p.copy(head);
+   for(let j=1;j<=count&&n<end;j++){
+    const u=j/count,k=f-L*u;
+    curve.getPoint(k,q);
+    axis.subVectors(head,q);axis.y=0;basis();
+    const phase=i+sign*3+k*126;
+    q.addScaledVector(side,sign*s*(.10+u*.77+.09*Math.cos(phase)));
+    q.y+=s*u*(.3+.18*Math.cos(phase*2));
+    emit(6,p,q,s*(.20+.42*u),0x7cbdc7,(reduced?.18:.51)*(1-u*.94),phase);
+    p.copy(q);
+    if(!reduced&&j%2){
+     q.addScaledVector(side,s*.43*Math.sin(phase));
+     q.y+=s*u*(.55+.4*Math.sin(phase));
+     emit(1,q,null,s*(.26+.17*Math.cos(phase)),0x91d5df,.41*(1-u));
+    }
+   }
+  }
+  const since=f-entry;
+  if(!reduced&&entry>0&&since<.26){
+   curve.getPoint(entry,anchor);
+   const u=since/.26;
+   emit(3,anchor,up,s*(.42+u**.6*4.8),0x93d1e1,.66*(1-u),i);
+   for(let j=0;j<14&&n<end;j++){
+    const a=j*2.4+i;
+    q.set(anchor.x+s*u*2*Math.cos(a),s*(2+1.85*Math.sin(j*8))*4*u*(1-u),anchor.z+s*u*2*Math.sin(a));
+    p.copy(q).lerp(anchor,.46);
+    emit(6,p,q,.33*s,0xb5e5ef,.57*(1-u),j);
+   }
+  }
+  if(!reduced&&shot.kind==='computer'){
+   for(const k of [.28,.57,.8]){
+    const u=(f-k)/.16;
+    if(k<=entry||u<0||u>=1)continue;
+    curve.getPoint(k,p);
+    emit(3,p,up,s*(.48+u*1.42),0x93dadd,.32*(1-u),i);
+   }
+  }
+  if(!reduced&&shot.kind==='radar')emit(3,head,up,s*(.5+2*(f*4%1)),0x86dae5,.25*(1-f*4%1),i);
+ }
+ function trail(c,f,s,tint,reduced){
+  if(f<=0)return;
+  const {shot,curve,i}=c;
+  curve.getPoint(f,head);
+  const wet=shot.underwater&&f>=(curve.entry||0)&&f<=(curve.exit??1);
+  if(wet){wake(c,f,s,reduced);return}
+  if(shot.underwater){
+   // A released store coasts unpowered until it physically reaches the sea.
+   curve.getPoint(Math.max(0,f-.029),p);
+   emit(6,p,head,s*.24,0xcbe0e8,.78);
+   emit(1,head,null,s*.96,0xbcd9ee,reduced?.26:.65);return;
+  }
+  if(shot.large&&(shot.pendingImpact||shot.reentry)){
+   curve.getPoint(Math.max(0,f-.008),axis).sub(head).normalize();
+   const heat=shot.reentry?clamp((f-.25)*1.5):clamp((.90-f)*3);
+   p.copy(head).addScaledVector(axis,(shot.reentry?-1:1)*s*.96);
+   emit(1,p,null,s*(1+3.4*heat),shot.reentry?0xff481c:0xffb05a,heat*(reduced?.28:1.31));
+   if(reduced)return;
+   if(shot.reentry){
+    // Incandescent nose and a pair of short swept plasma edges.
+    basis();
+    for(const sign of [-1,1]){
+     q.copy(p).addScaledVector(axis,s*3.42).addScaledVector(side,sign*s*.67);
+     emit(5,p,q,s*.42,0xff6b31,heat);
+    }
+   }else{
+    q.copy(p).addScaledVector(axis,s*(1.4+4*heat));
+    emit(5,p,q,s*.95,0xff9236,1.46*heat);
+    for(let j=0;j<15&&n<end;j++){
+     const u=(j+1)/15,k=f-u*.19;
+     if(k<0)break;
+     curve.getPoint(k,q);q.x+=s*u*.6*Math.cos(k*82);
+     emit(4,q,null,s*(.5+u*1.45),0x888688,.46*heat*(1-u),k*86);
+    }
+   }
+   return;
+  }
+  if(shot.kind==='inertial'){
+   // A specular point, never a burning exhaust or a painted route.
+   emit(1,head,null,s*2.82,0xff384d,reduced?.42:1.52);
+   if(!reduced)emit(1,head,null,s*1.1,0xffd5cc,1);
+   return;
+  }
+  const radar=shot.kind==='radar',computer=shot.kind==='computer',guided=radar||computer;
+  const length=Math.min(f,radar?.20:computer?.115:shot.kind==='direct'?.15:.092);
+  const width=s*(guided?.59:shot.kind==='direct'?.78:.98);
+  const steps=reduced?1:guided?8:4;
+  emit(1,head,null,s*(guided?2.24:2.7),tint,reduced?.27:1.48);
   p.copy(head);
   for(let j=1;j<=steps&&n<end;j++){
-   c.curve.getPoint(k-length*j/steps,q);
-   emit(0,p,q,width*(1-.4*j/steps),tint,(reduced?.42:1.23)*(1-.88*(j-1)/steps));
+   curve.getPoint(f-length*j/steps,q);
+   emit(0,p,q,width*(1-.34*j/steps),tint,(reduced?.33:1.47)*(1-.86*(j-1)/steps));
    p.copy(q);
   }
   if(reduced)return;
-  emit(1,head,null,s*(c.shot.large?3.4:water?1.6:2.2),tint,1.26);
-  if(!ray)for(let j=0;j<8&&n<end;j++){
-   c.curve.getPoint(k-length*(j+1)/9,p);
-   p.x+=s*.37*Math.cos(j*3.32+c.i);p.y+=s*(water?.33:-.14)*Math.sin(j*6.7+c.i);
-   emit(1,p,null,s*(.28+.33*(1-j/8)),tint,.54*(1-j/9));
+  if(!guided){
+   emit(5,head,p,s*.64,0xffd676,1.1);
+   return;
+  }
+  if(radar){
+   // A continuous seeker sweep tightens on a disclosed contact.
+   for(let j=1;j<=12&&n<end;j++){
+    if(f<=.022*j)break;
+    curve.getPoint(f-.022*j,p);p.y+=s*.09*j;
+    emit(4,p,null,s*(.38+j*.066),0x959393,.26*(1-j/13),f*30-j);
+   }
+   if(!shot.pendingImpact&&f>.36){
+    const u=(f-.36)/.64;
+    emit(3,c.b,up,s*(1.26+6*(1-u)**2),0xff7557,.68*Math.sin(Math.PI*u),i);
+   }
+  }else{
+   // Short transverse light gates mark the successive course corrections.
+   for(const k of [.28,.57,.8]){
+    const u=(f-k)/.16;
+    if(u<-.45||u>1)continue;
+    curve.getPoint(k,anchor);
+    curve.getPoint(k+.03,axis).sub(anchor);basis();
+    for(const sign of [-1,1]){
+     p.copy(anchor).addScaledVector(side,sign*s*(.55+Math.abs(u)));
+     q.copy(p).addScaledVector(side,sign*s*1.6);
+     emit(0,p,q,s*.42,tint,1.1*(1-Math.abs(u)));
+    }
+   }
   }
  }
  function impact(c,age,s,water,hit,reduced){
@@ -228,7 +406,19 @@ export function attackEffects(root,profile,shots,gain=1){
    }
    return;
   }
+  const inertial=hit&&!water&&shot.kind==='inertial';
   const front=burstFront(age);
+  if(inertial&&shot.large){
+   // A transient planar pressure pulse, independent of the recorded area
+   // shell. The second, paler condensation front follows the initial shock.
+   for(let j=0;j<2&&n<end;j++){
+    const u=age-j*.075;
+    if(u<0||u>.85)continue;
+    const radius=s*((1-Math.exp(-4.2*u))*22+u*4);
+    emit(3,b,up,radius,j?0xffcc9d:0xff7c3d,(1-u/.85)**2*(j?.61:1.08),i+j);
+    emit(3,b,up,radius*.936,0xffebcc,(1-u/.85)**3*.42,i+j);
+   }
+  }
   // The shock shell for an area event is drawn at its actual radius by wave.js.
   if(hit)emit(1,b,null,s*(5+7*front+age*2),hue,1.93*flash);
   if(!shot.blast){
@@ -236,11 +426,12 @@ export function attackEffects(root,profile,shots,gain=1){
    if(hit)emit(3,b,slope,s*(front*5.6+age*5.1),cold?0xceffff:0xffd799,.55*remain**3,i+.38);
   }
   if(hit){
-   const limit=Math.min(Math.ceil((cold?83:65)*profile.density),Math.floor((end-n)*.65));
+   const limit=Math.min(Math.ceil((inertial?94:water?39:cold?83:65)*profile.density),Math.floor((end-n)*.65));
+   const reach=s*(inertial?shot.large?1.59:1.34:water?.68:1);
    radiantBurst(i,age*1.058,cold,water,limit,(x,y,z,X,Y,Z,r,dye,power)=>{
-    p.set(b.x+x*s,b.y+y*s,b.z+z*s);
-    q.set(b.x+X*s,b.y+Y*s,b.z+Z*s);
-    emit(5,p,q,s*r,dye,power);
+    p.set(b.x+x*reach,b.y+y*reach,b.z+z*reach);
+    q.set(b.x+X*reach,b.y+Y*reach,b.z+Z*reach);
+    emit(5,p,q,s*r*(inertial?1.25:1),dye,power*(inertial?1.22:1));
    });
   }
   if(hit&&!cold){
@@ -263,10 +454,10 @@ export function attackEffects(root,profile,shots,gain=1){
    const dt=Math.min(age,.018+.094*k);
    const gravity=(water?1.1:spray?9.6:6.3)*s;
    const place=(v,a)=>{
-    const d=travel*a*(1-.31*a);
+    const d=travel*(inertial?1.28*(1-Math.exp(-4.6*Math.max(0,a))):a*(1-.31*a));
     v.set(b.x+d*Math.cos(angle),b.y+speed*a-gravity*a*a,b.z+d*Math.sin(angle));
    };
-   place(p,age);place(q,age-dt);
+   place(p,age);place(q,Math.max(0,age-dt));
    if(spray&&!water&&p.y<0)continue;
    emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,remain*(spray?.61:1.63));
   }
@@ -283,11 +474,13 @@ export function attackEffects(root,profile,shots,gain=1){
    }
   }
   const per=Math.max(1,Math.floor(capacity/Math.max(1,t<.7?active.length:impacts.size)));
-  const f=flightProgress(t),age=clamp((t-.7)/.3);
+  const age=clamp((t-.7)/.3);
   for(const c of active){
    if(n>=capacity||!gain||t<.04||t>=1&&(!Number.isFinite(tail)||reduced))break;
    const {shot,a,b}=c;
-   const water=shot.underwater||b.y<0&&t>=.7;
+   const f=flightProgress(t,shot);
+   const water=t<.7?shot.underwater&&a.y<=0:b.y<0||shot.underwater&&b.y===0;
+   attenuation=t>=.7&&water?.41:1;
    const tint=water?0x34dcff:shot.large?0xff6227:palettes[shot.kind]??0xff922d;
    const s=scale*(shot.large?1.49:1.24)*(active.length<=6?1.30:1);
    const endpoint=b;
@@ -295,20 +488,25 @@ export function attackEffects(root,profile,shots,gain=1){
    const start=n;
    // Reserve a projectile for every visible lane before spending detail.
    end=Math.min(capacity,start+per);
-   if(t<.7&&!reduced&&t<.47&&!shot.skipFlash&&!launches.has(a)&&visible(a,9*s)){
+   if(t<.7&&!reduced&&t<.64&&!shot.skipFlash&&!launches.has(a)&&visible(a,9*s)){
     launches.add(a);
     const budget=end;
     end=start+Math.floor(per*.18);muzzleSmoke(c,t,s,water);
     end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s,tint,water);
     end=budget;
    }
-   if(t<.7){trail(c,f,s,tint,reduced,water);continue}
-   if(impacts.get(endpoint)!==c||!visible(endpoint,12*s))continue;
+   if(t<.7){
+    if(shot.kind==='ray')beam(c,t,s,tint,reduced);
+    else trail(c,f,s,tint,reduced);
+    continue;
+   }
+   if(impacts.get(endpoint)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
    impacts.delete(endpoint);
    end=Math.min(capacity,start+Math.floor(per*.24));
    if(!reduced)lingeringCloud(c,age*1.058+(t>=1?tail:0),s*.8);
    if(t>=1)continue;
    end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced);
+   if(shot.kind==='ray'&&age<.18&&!reduced)emit(0,a,b,s*.64,tint,.41*(1-age/.18)**2);
   }
   geometry.instanceCount=n;layer.visible=n>0;
   if(n)for(const attr of [origin,delta,hue,style]){

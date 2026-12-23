@@ -1,7 +1,7 @@
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
 import {profiles} from './quality.js';
-import {artColor,flightPoint} from '../../tactical-map/guidance-art.js';
+import {replayCurve,renderImpulse,cameraImpulse,beamStart} from './replay-flight.js';
 import {blastWaves} from './wave.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
@@ -22,13 +22,13 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   const span=Math.max(6,bounds.getSize(new T.Vector3()).length());
   const root=new T.Group();
   scene.add(root);
-  const paths=[],colors=[],labels=[];
+  const paths=[],colors=[],labels=[],framing=[],missiles=new Map();
   function segment(a,b,color){
     paths.push(a.x,a.y,a.z,b.x,b.y,b.z);
     colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
   }
-  const hasChanges=units.some(u=>u.form&&u.beforeLayout&&JSON.stringify(u.form.layout)!==JSON.stringify(u.beforeLayout));
-  const beforeUnits=hasChanges?units.map(u=>u.form&&u.beforeLayout?{...u,form:{...u.form,layout:u.beforeLayout}}:u):units;
+  const hasChanges=units.some(u=>u.form&&!u.projectileState&&u.beforeLayout&&JSON.stringify(u.form.layout)!==JSON.stringify(u.beforeLayout));
+  const beforeUnits=hasChanges?units.map(u=>u.form&&!u.projectileState&&u.beforeLayout?{...u,form:{...u.form,layout:u.beforeLayout}}:u):units;
   let post=0,relayout=true,clock=0,tailClock=Infinity;
   const markers=unitLayer(root,[]);
   const fx=effects(root,profile.puffs);
@@ -37,18 +37,19 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const p=positions.get(u.id);
     const known=!u.symbol?.shadow&&!['shadow','classified'].includes(u.observationLevel);
     const surface=u.surface??0;
-    if(known&&p.y!==surface) {
+    if(known&&!u.projectileState&&p.y!==surface) {
       const base=new T.Vector3(p.x,surface,p.z);
       segment(p,base,new T.Color(0x7eafbd));bounds.expandByPoint(base);
     }
     labels.push({p:p.clone(),origin:p,u,known,visible:false});
   });
-  // A single line buffer for all paths, including submerged paths below the sea plane.
+  // Frame the whole path without drawing a static ray between the combatants.
+  // Only altitude references and explicitly disclosed area centres are guides.
   const splashes=new Map();
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
     let b=shot.blast?centerOf(shot.blast.center):positions.get(shot.targetId);
-    if(shot.blast){
+    if(shot.blast&&!shot.reentry){
       const tint=new T.Color(0xffcb71),s=span*.018;
       for(const step of [new T.Vector3(s,0,0),new T.Vector3(0,s,0),new T.Vector3(0,0,s)])
         segment(b.clone().sub(step),b.clone().add(step),tint);
@@ -66,25 +67,18 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       }
       b=splashes.get(b);
     }
-    const kind={...shot,id:shot.kind};
-    const color=new T.Color(artColor(kind));
-    const start={x:a.x,y:a.z,z:a.y},end={x:b.x,y:b.z,z:b.y};
-    const curve={getPoint(f,v=new T.Vector3()){
-      const p=flightPoint(start,end,kind,f);
-      return v.set(p.x,p.z,p.y);
-    }};
-    const box=new T.Box3();
-    let previous=curve.getPoint(0),next=new T.Vector3();
-    box.expandByPoint(previous);
-    for(let j=1;j<=profile.segments;j++){
-      curve.getPoint(j/profile.segments,next);
-      box.expandByPoint(next);
-      if(!shot.underwater||j%2)segment(previous,next,color);
-      const temp=previous;previous=next;next=temp;
+    const curve=replayCurve(a,b,shot),box=new T.Box3(),sample=new T.Vector3();
+    for(let j=0;j<=profile.segments;j++){
+      curve.getPoint(j/profile.segments,sample);
+      box.expandByPoint(sample);framing.push(sample.x,sample.y,sample.z);
     }
     bounds.union(box);
-    return {curve,shot,a,b,i,box:box.expandByScalar(span*.10)};
+    const item={curve,shot,a,b,i,box:box.expandByScalar(span*.10)};
+    if(shot.large&&(shot.pendingImpact||shot.reentry))
+      missiles.set(shot.reentry?shot.actorId:shot.targetId,item);
+    return item;
   });
+  for(const e of labels)if(e.known&&e.u.projectileState)e.leg=missiles.get(e.u.id);
   const wave=blastWaves(root,curves,span,profile.waves);
   function geometry(points,colors){
     const geom=new T.BufferGeometry();
@@ -97,6 +91,27 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   const gain=Math.min(1,Math.max(0,strength))/.7;
   const bursts=attackEffects(root,profile,curves.length,gain);
   const center=bounds.getCenter(new T.Vector3()),radius=bounds.getBoundingSphere(new T.Sphere()).radius;
+  // A high, isolated ballistic leg can leave the whole fleet smaller than
+  // one caption. Follow that leg only until the viewer takes over the orbit.
+  const solo=curves.length===1&&missiles.size===1?labels.find(e=>e.leg):null;
+  const chase=new T.Vector3(),aim=new T.Vector3();
+  let tracking=false;
+  function release(){tracking=false}
+  controls.addEventListener?.('start',release);
+  function follow(){
+    if(!solo||!tracking||motionPreference?.matches)return;
+    const {curve,shot}=solo.leg;
+    const f=flightProgress(clock,shot);
+    curve.getPoint(f,aim);
+    const high=shot.reentry?1-f*f:f*(2-f);
+    const zoom=high*high*(3-2*high);
+    // Leave headroom for the ascent and space for the descending front.
+    aim.y+=span*(shot.reentry?-.082*Math.sin(Math.PI*f):.105*(1-high));
+    const distance=span*((shot.reentry?1.26:.91)*(1-zoom)+.51*zoom);
+    controls.target.copy(aim);
+    camera.position.copy(aim).addScaledVector(chase,distance/Math.min(1,camera.aspect));
+    camera.lookAt(aim);
+  }
   function home(){
     inspected=null;lines.material.opacity=.34;
     // Frame the actual projected flight paths. A bounding sphere alone wastes
@@ -122,12 +137,23 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
        (Math.abs(v.dot(up))+margin)/(.85*half)));
     }
     for(let i=0;i<paths.length;i+=3)include(paths[i],paths[i+1],paths[i+2]);
+    for(let i=0;i<framing.length;i+=3)include(framing[i],framing[i+1],framing[i+2]);
     for(const {origin:p} of labels)include(p.x,p.y,p.z);
     if(shots.some(c=>c.blast))d=Math.max(d,1.12*radius/Math.sin(Math.atan(half*Math.min(1,camera.aspect))));
     controls.target.copy(center);
     camera.position.copy(center).addScaledVector(facing,d);
     controls.minDistance=.8;controls.maxDistance=Math.max(d*5,200);
-    camera.far=Math.max(10000,d*12);camera.updateProjectionMatrix();controls.update();schedule();
+    camera.far=Math.max(10000,d*12);camera.updateProjectionMatrix();
+    if(solo){
+      tracking=true;
+      const {a,b}=solo.leg;
+      chase.set(a.z-b.z,0,b.x-a.x);
+      if(chase.z<0)chase.negate();
+      if(!chase.lengthSq())chase.z=1;
+      chase.normalize();chase.y=.88;chase.normalize();
+      follow();
+    }
+    controls.update();schedule();
   }
   // Side-list inspection operates only on an already identified, drawn model.
   // Keep the same clock and world-space origin when orbiting a close-up.
@@ -136,18 +162,20 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const subject=labels.find(e=>e.u.id===id);
     if(!subject?.known||!subject.u.form?.layout?.plan)return;
     const {p,u}=subject;
-    inspected=id;lines.material.opacity=.06;
+    release();inspected=id;lines.material.opacity=.06;
     const size=scale*Math.max(1,u.form.length);
     const azimuth=2.1-(u.heading||0)*Math.PI/180;
     const offset=new T.Vector3(Math.sin(azimuth),.68,Math.cos(azimuth)).normalize();
-    const radius=Math.max(1.2,size*(u.branch==='army'?4.9:3.65)/Math.min(1,camera.aspect*.73));
+    const distance=subject.leg?(subject.leg.shot.reentry?66:23):u.branch==='army'?4.9:3.65;
+    const radius=Math.max(1.2,size*distance/Math.min(1,camera.aspect*.73));
     controls.target.copy(p);
     if(u.branch!=='air')controls.target.y+=scale*.34;
     camera.position.copy(controls.target).addScaledVector(offset,radius);
     controls.update();schedule();
   }
   home();
-  const point=new T.Vector3();
+  const point=new T.Vector3(),tangent=new T.Vector3();
+  let kick=0;
   const frustumMatrix=new T.Matrix4(),vp=new T.Matrix4(),sphere=new T.Sphere(),frustum=new T.Frustum();
   const projected=new T.Vector3(),active=[];
   let hud;
@@ -163,7 +191,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       // retain their observed complement until the impact frame.
       if(post===1&&u.branch==='air')u=units[i];
       const v={...u,lod:'far'};
-      const origin=labels[i].origin;
+      const origin=labels[i].p;
       const size=scale*Math.max(1,u.form?.length??1);
       if(!u.form||u.symbol?.shadow||!visible(origin,size*3))return v;
       projected.copy(origin).applyMatrix4(camera.matrixWorldInverse);
@@ -186,13 +214,29 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   }
   function paint(t,notify=true,tail=Infinity){
     clock=t;tailClock=tail;
+    // At most one body per observed projectile. Keep the inspection camera
+    // at a fixed offset even while scrubbing backwards through a launch.
+    for(const e of labels)if(e.leg){
+      const {curve,shot}=e.leg;
+      const f=flightProgress(t,shot);
+      e.hidden=shot.reentry?t>=.7:f<=0;
+      curve.getPoint(f,point);
+      if(inspected===e.u.id){
+        tangent.subVectors(point,e.p);
+        camera.position.add(tangent);controls.target.add(tangent);
+      }
+      e.p.copy(point);
+      curve.getPoint(Math.min(1,f+.002),tangent).sub(curve.getPoint(Math.max(0,f-.002),point));
+      e.pitch=Math.atan2(tangent.y,Math.hypot(tangent.x,tangent.z));
+    }
+    follow();
     camera.updateMatrixWorld();
     const old=frustumMatrix;
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     if(!old.equals(vp)){relayout=true;old.copy(vp)}
     frustum.setFromProjectionMatrix(vp);
     const reduced=!!motionPreference?.matches;
-    const flight=flightProgress(t),impact=Math.max(0,(t-.7)/.3);
+    const impact=Math.max(0,(t-.7)/.3);
     wave(reduced||!gain?0:impact,frustum);
     const sink=Math.min(1,impact/.91),motion=sink*sink*(3-2*sink);
     const stage=t>=.7?2:t>=.32?1:0;
@@ -202,12 +246,18 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     let wrecks=0;
     for(const [index,entry] of labels.entries()){
       const {p,origin,u,known}=entry;
-      p.copy(origin);
+      if(entry.hidden){entry.visible=false;continue}
+      if(!entry.leg)p.copy(origin);
       const status=known?(t<.7?u.beforeStatus:u.status):undefined;
       const fire=known&&(t<.7?u.beforeFire:u.fire);
       let size=scale,pitch=0,wreck=false;
       const crashed=status==='sunk'&&u.navalKind==='air';
-      if(status==='destroyed'&&u.branch!=='air'||status==='rebuilding'){
+      if(entry.leg){
+        pitch=entry.pitch;
+        size*=1.46;
+      }else if(status==='destroyed'&&u.projectileState){
+        entry.visible=false;continue;
+      }else if(status==='destroyed'&&u.branch!=='air'||status==='rebuilding'){
         // A destroyed ground unit fades to the same X as the focus replay.
         size*=1-motion;wreck=sink>=1;
         if(wreck)size=scale;
@@ -244,6 +294,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       if(!entry.visible)continue;
       if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck);
       const loss=crashed||u.branch==='air'?'墜落':status==='sunk'&&u.navalKind!=='land'?'沈没':'損壊';
+      entry.caption=!entry.leg||t>=.7||t<.085||inspected===u.id;
       entry.text=known?u.name+'  ·  '+(wreck?loss:p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1)):u.name;
     }
     markers.finish();markers.animate(t*6);
@@ -252,20 +303,23 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     active.length=0;
     for(const c of curves){
       if(!frustum.intersectsBox(c.box))continue;
-      if(t>=.7&&(c.shot.pendingImpact||!visible(c.b,span*.18)))continue;
-      if(t<.7&&c.shot.kind!=='ray'&&!visible(c.curve.getPoint(flight,point),span*.23)
+      if(t>=.7&&(c.shot.pendingImpact||!visible(c.b,span*(c.shot.large?.68:.18))))continue;
+      if(t<.7&&c.shot.kind!=='ray'&&!visible(c.curve.getPoint(flightProgress(t,c.shot),point),span*.23)
         &&(t>=.47||!visible(c.a,span*.13)))continue;
       active.push(c);
     }
     bursts.paint(active,t,scale,visible,reduced,tail);
+    kick=cameraImpulse(t,active,gain,reduced,visible);
     // Only already visible launches and confirmed hits can light the water.
     if(reflections){
       let n=0;
-      const release=t<.7,energy=release?Math.max(0,1-Math.max(0,t-.10)/.14):Math.max(0,1-(t-.70)/.13);
-      if(!reduced&&gain&&energy>0&&t>=.04)for(const {a,b,shot} of active){
+      const release=t<.7;
+      if(!reduced&&gain&&t>=.04)for(const {a,b,shot} of active){
+        const energy=release?(shot.kind==='ray'?Math.max(0,1-Math.abs(t-beamStart)*12):Math.max(0,1-Math.max(0,t-.08)/.14)):Math.max(0,1-(t-.70)/.13);
+        if(!energy||release&&shot.reentry)continue;
         const source=release?a:b;
         if(shot.underwater||Math.abs(source.y)>.02||!visible(source,scale*10)||
-          (release?shot.skipFlash:(!shot.hits||shot.pendingImpact)))continue;
+          (release?shot.skipFlash:(!shot.hits&&!shot.blast||shot.pendingImpact)))continue;
         if(reflections.slice(0,n).some(l=>l.x===source.x&&l.y===source.z))continue;
         reflections[n++].set(source.x,source.z,scale*(release?9:13),energy*gain);
         if(n>=reflections.length)break;
@@ -279,8 +333,8 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const w=view.clientWidth,h=view.clientHeight;
     hud??=receiverHud(view,true);
     hud.start(w,h,weather,{x:controls.target.x,y:controls.target.z},profile.labels);
-    for(const {text,p,u,visible,known} of labels){
-      if(!visible)continue;
+    for(const {text,p,u,visible,known,caption} of labels){
+      if(!visible||!caption)continue;
       point.copy(p).project(camera);
       if(Math.abs(point.x)>1||Math.abs(point.y)>1||Math.abs(point.z)>1)continue;
       const px=(1+point.x)*w/2,py=(1-point.y)*h/2;
@@ -290,7 +344,9 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     hud.finish();
   }
   function refresh(){paint(clock,false,tailClock)}
-  return {paint,names,home,inspect,refresh,lighting:markers.lighting,dispose(){
+  function draw(render){renderImpulse(camera,clock,kick,render)}
+  return {paint,names,home,inspect,refresh,draw,lighting:markers.lighting,dispose(){
+    controls.removeEventListener?.('start',release);
     fx.dispose();markers.dispose();controls.dispose();
     hud?.dispose();
     root.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();if(obj.isInstancedMesh)obj.dispose()});

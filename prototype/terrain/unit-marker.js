@@ -262,7 +262,7 @@ export function unitLayer(root,initialUnits) {
       }
       if(form?.kind.startsWith('star')&&group.lod==='near')stars.push({mesh,index,base:matrix.clone(),y:pos.y});
       if(shades&&form&&group.lod!=='far'&&pos.y>=0&&
-        !['skyship','wing','rotor'].includes(form.kind)&&!form.kind.startsWith('star')&&
+        !['skyship','wing','rotor','ballistic'].includes(form.kind)&&!form.kind.startsWith('star')&&
         (shadows===1||pos.y===0)){
         setUnitMatrix(matrix,pos,heading,scale);
         matrix.scale(uniform.set(form.ship?.92:form.length,1,form.length*1.5));

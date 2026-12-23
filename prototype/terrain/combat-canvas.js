@@ -38,13 +38,18 @@ export function paintCombat(ctx,geometry,camera,width,height){
   const size=Math.min(Math.max(width,height),r*scale);
   if(size<.25)continue;
   const {x,y}=a;
-  if(type!==0&&type!==5&&(x<-size||x>width+size||y<-size||y>height+size))continue;
+  if(type!==0&&type!==5&&type!==6&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
   const tint='#'+color.fromBufferAttribute(hue,i).getHexString();
   ctx.globalCompositeOperation=type===4?'source-over':'lighter';
-  if(type===0||type===5){
+  if(type===0||type===5||type===6){
    b.fromBufferAttribute(delta,i).add(c);
    if(!project(b))continue;
+   if(type===6){
+    stroke(x,y,b.x,b.y,Math.max(1,size*1.45),tint,power*.21);
+    stroke(x,y,b.x,b.y,Math.max(.65,size*.42),tint,power*.54);
+    continue;
+   }
    if(type===5&&ctx.fill){
     paintShaft(ctx,x,y,b.x,b.y,size,tint,power);continue;
    }

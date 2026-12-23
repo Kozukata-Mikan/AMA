@@ -28,7 +28,20 @@ export function formGeometry(kind,far=false){
   const a=i*2*Math.PI/count,d=star&&i%2?r*.46:r;
   return [Math.sin(a)*d,-Math.cos(a)*d];
  });
- if(kind==='skyship'){
+ if(kind==='ballistic'){
+  // Keep the pointed nose and swept fins when individual markings fall
+  // below a pixel. Both tiers use the same fore/aft anchors as the model.
+  const rim=ring(far?3:8,far?.33:.23);
+  for(let i=0;i<rim.length;i++){
+   const a=rim[i],b=rim[(i+1)%rim.length],k=i%2?.58:.88;
+   tri([0,0,-1.8],[...a,-1.1],[...b,-1.1],1);
+   tri([...a,-1.1],[...b,-1.1],[...b,1.8],k);
+   tri([...a,-1.1],[...b,1.8],[...a,1.8],k);
+   if(i>=2)tri([...rim[0],1.8],[...rim[i-1],1.8],[...a,1.8],.16);
+  }
+  for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])
+   tri([0,0,.53],[x*.60,y*.60,1.60],[0,0,1.44],.89);
+ }else if(kind==='skyship'){
   tier([[0,-1.4],[.53,-1.08],[.78,-.4],[.65,.82],[0,1.4],[-.65,.82],[-.78,-.4],[-.53,-1.08]],.45,.33,1,.91);
   tri([0,.8,.65],[0,1.65,1.36],[0,.8,1.29],.84);
   tri([-1,.8,1.29],[1,.8,1.29],[0,.8,.76],.72);

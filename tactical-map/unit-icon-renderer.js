@@ -330,12 +330,16 @@ export function spatialSymbol(unit) {
 // Observations without full identification must never request a real mesh.
 import {layoutOf} from './gaze-layout.js?v=594';
 export function gazeForm(u,deck=0){
+ // Only a positive identification is needed. Both the receiver and the
+ // replay's redacted {visible:true} marker use this single generic body.
+ if(u.projectileState)return u.observationLevel==='identified'
+  ?{kind:'ballistic',length:1,layout:{plan:{branch:'ballistic'}}}:null;
  const f=baseForm(u);
  if(f)f.layout=u.gazeLayout??layoutOf(u,deck);
  return f;
 }
 function baseForm(u){
- if(u.projectileState||['shadow','classified'].includes(u.observationLevel))return null;
+ if(['shadow','classified'].includes(u.observationLevel))return null;
  const s=u.snapshot??{},level=Math.max(1,Math.min(5,Number(u.sizeLevel)||1));
  const length=1+(level-1)*.5;
  if(u.branch==='special'||s.special)return {kind:'star'+(['5','6','7'].includes(String(s.special?.star))?s.special.star:5),length};
