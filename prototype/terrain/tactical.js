@@ -1,4 +1,4 @@
-import {receiverHud} from './receiver-hud.js';
+import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {createRenderer,softwareProfile} from './software-3d.js';
 import {profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
 import {horizon} from './horizon.js';

@@ -1,0 +1,50 @@
+/* The lens is attached to the interactive elements themselves. Never put
+   transforms on a details/container that owns a fixed-position dropdown. */
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) [data-rim-key] {
+ transform:var(--rim-pose,none);
+ transform-origin:50% 50%;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) :is(.cd-rail,.cd-steps)[data-rim-fit] {
+ overflow:visible;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .cd-rail[data-rim-fit] {
+ pointer-events:none;
+}
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .cd-rail[data-rim-fit] button:nth-child(n) {
+ pointer-events:auto;
+ margin-left:0;
+}
+/* The line, phase label and active chevron now share a single tangent. */
+body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .cd-footer .cd-steps[data-rim-fit] button:nth-child(n) {
+ --d:0px;
+ --a:0deg;
+}
+/* In a cramped dock, keep the left scale from running through the labels.
+   The compass, right scale, selection orbit and map are independent. */
+@media(max-width:1699px) {
+ body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean,.cd-fold) .glass-horizon {
+  clip-path:inset(0 0 0 8%);
+ }
+}
+@media(max-width:959px),(max-height:589px) {
+ body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .glass-horizon {
+  clip-path:inset(0 0 0 8%);
+ }
+}
+
+/* Keep both right corners inside the scale on short screens. */
+@media(max-height:729px) {
+ body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) :is(#environmentBadge,.cd-focus)[data-rim-key] {
+  right:max(var(--deck-pad),5vw);
+ }
+}
+
+/* The compass grows with viewport height. Leave room under the toolbar
+   in tall windows, keeping both vertical scales centered. */
+@media(min-height:1060px) {
+ body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean) .glass-horizon {
+  --rim-inset:calc(2.8vh - 29px);
+  top:var(--rim-inset);
+  height:calc(100% - 2 * var(--rim-inset));
+ }
+}

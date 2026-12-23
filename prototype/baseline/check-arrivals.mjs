@@ -68,6 +68,8 @@ try {
   const input = await editor.waitForSelector('input[aria-label="作戦データのファイル"]');
   // Real import and launch. An empty editor cannot start a simulation.
   const scene = {...source(), terrainId: "demo-islands-v1"};
+  scene.name = "白令海峡・夜間演習";
+  Object.assign(scene.environment, {day: 3, time: "19:45"});
   for (const unit of scene.instances) unit.faction = "";
   await input.evaluate((element, json) => {
     const payload = new DataTransfer();
@@ -102,6 +104,11 @@ try {
   ]);
   assert.equal(await page.$eval("#orbitTransit", node => node.dataset.phase), "hold");
   assert.equal(await page.evaluate(() => entryTrace.phases.includes("approach")), false);
+  // Both labels must be readable before simulation loads, even on a slow device.
+  const captions = await page.$$eval("#orbitTransit [role=img]", nodes => nodes.map(node =>
+    [node.getAttribute("aria-label"), getComputedStyle(node).opacity, node.querySelectorAll("canvas").length]));
+  assert.deepEqual(captions, [["DAY 03 19:45", "1", 2], [scene.name, "1", 1]]);
+  assert.equal(await page.$eval(".orb-signal", node => Number(getComputedStyle(node).opacity) > 0), true);
   await blocked.continue();
   await page.waitForFunction(() => entryTrace.phases.includes("approach"));
   await page.waitForFunction(() => !document.getElementById("orbitTransit"));
@@ -122,10 +129,40 @@ try {
     assert.deepEqual(trace.phases.filter(p => p === "hold" || p === "approach"), ["hold", "approach"]);
   }
   await verifyBattle();
+  // Exercise the same command after changing curvature and crossing the
+  // threshold. CSS transforms must not offset the live click target.
+  const units = ".cd-rail button:nth-child(4)";
+  const sidebar = ".tool-sidebar";
+  await simulation.waitForSelector(units + "[data-rim-key]");
+  await simulation.click(units);
+  await simulation.waitForSelector(sidebar + '[data-lens-panel="left"]');
+  const resize = width => simulation.$eval(sidebar, (panel, value) => {
+    panel.style.width = value;
+  }, width);
+  const waitForLens = on => simulation.waitForFunction(active => {
+    const panel = document.querySelector(".tool-sidebar");
+    const area = panel.offsetWidth * panel.offsetHeight;
+    return area > 0 && panel.hasAttribute("data-lens-panel") === active &&
+      (getComputedStyle(panel).transform !== "none") === active;
+  }, {}, on);
+  await resize("80vw");
+  await waitForLens(false);
+  await resize("");
+  await waitForLens(true);
+  for (const strength of [0, 100]) {
+    await simulation.$eval("#glassCurve", (slider, value) => {
+      slider.value = value;
+      slider.dispatchEvent(new Event("input", {bubbles: true}));
+    }, strength);
+    await waitForLens(strength > 0);
+    assert.equal(await simulation.$eval(units, button => button.hasAttribute("data-rim-key")), strength > 0);
+  }
+  await simulation.click(".tool-sidebar .cd-close");
+  await simulation.waitForSelector("body.cd-fold");
   await Promise.all([simulation.waitForNavigation(), simulation.evaluate(() => location.reload())]);
   await verifyBattle();
   assert.deepEqual(errors, []);
-  console.log("PASS home to editor, Esc, 4.5 s delayed simulation, orbital hold and approach, reload without replay");
+  console.log("PASS home to editor, Esc, 4.5 s delayed simulation, orbital captions, panel curvature, half-screen cutoff, reload without replay");
 } finally {
   await browser.close();
 }

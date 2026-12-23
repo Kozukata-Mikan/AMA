@@ -1,4 +1,4 @@
-import {receiverHud} from './receiver-hud.js';
+import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
 import {profiles} from './quality.js';
 import {artColor,flightPoint} from '../../tactical-map/guidance-art.js';

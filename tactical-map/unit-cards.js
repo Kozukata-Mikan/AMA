@@ -207,7 +207,9 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  listen(document,'ama-template',e=>show(null,e.detail));
  function clamp(c){
   anchor();
-  const box=c.root.getBoundingClientRect();
+  // The lens projects the card within its layout bounds. Never feed the
+  // projected size back into the pointer coordinates during drag or resize.
+  const box=sim?{width:c.root.offsetWidth,height:c.root.offsetHeight,left:c.root.offsetLeft,top:c.root.offsetTop}:c.root.getBoundingClientRect();
   c.root.style.left=Math.max(0,Math.min(innerWidth-box.width,box.left))+'px';
   c.root.style.top=Math.max(0,Math.min(innerHeight-box.height,box.top))+'px';
  }

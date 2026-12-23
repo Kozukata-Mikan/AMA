@@ -1,5 +1,5 @@
 import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5913';
-import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5913';
+import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5916';
 import {cancelTuning,receive,tune} from './menu-signal.js?v=598';
 import {startReception} from './polar-title.js?v=5913';
 import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5914';
@@ -151,13 +151,13 @@ function launch(id,load){
   });
 }
 launch('continue',async()=>{
-  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5913');
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5916');
   return async active=>{
     if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
   };
 });
 launch('resume',async()=>{
-  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5913');
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5916');
   const host=document.createElement('div');prev.append(host);
   mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
 });
@@ -169,9 +169,9 @@ document.querySelector('.foot-links').addEventListener('click',()=>{cancelTuning
 startReception(document.querySelector('.ama-home'));
 // Only the current application frame may drive the outer loading screen.
 // The outer frame survives navigation, so the orbital camera never restarts.
-window.amaMapOrbit=(source,action)=>{
+window.amaMapOrbit=(source,action,caption)=>{
  if(source!==get('map-frame').contentWindow)return false;
- hostOrbit(action);return true;
+ hostOrbit(action,0,caption);return true;
 };
 function enterFromHome(){showArrival(entryMotion(),'作戦編集')}
 // Share one editor instance and its in-memory edits across menu visits.

@@ -1,4 +1,4 @@
-import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5913';
+import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5916';
 import {TURN_PHASES} from './rules-engine.js';
 import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=596';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';
@@ -35,7 +35,7 @@ export function mountSimulationSaveUI({store=null,parent,entry=store?'':'arrival
   if(!window.amaStart&&(entry!=='orbit'||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey))return;
   event.preventDefault();dialog.close();
   try{
-   if(entry==='orbit')await beginDeployment();
+   if(entry==='orbit')await beginDeployment(e);
    enterSimulation(e.id,entry);
   }catch(error){abortDeployment();status.textContent=error.message;dialog.showModal()}
  });row.append(name,date,resume);list.append(row);}shown+=30;if(shown<entries.length)list.append(more);}more.addEventListener('click',append);append();}catch(e){status.textContent=e.message;}finally{if(alive)controls();}}

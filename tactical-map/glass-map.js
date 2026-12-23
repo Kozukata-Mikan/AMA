@@ -60,7 +60,7 @@ function indexKite(radius,deg,length,alpha){
  g.restore();
 }
 function edges(dx,dy,lean){
- // Only the peripheral glass is bowed. The map and all button hit targets stay fixed.
+ // The HUD and its controls follow the lens independently of map coordinates.
 
  for(let s of [-1,1]){
   g.save();g.translate(800+dx,450+dy);g.scale(s,1);g.globalAlpha=.56*Math.min(1,bend*1.55);

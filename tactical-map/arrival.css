@@ -54,11 +54,39 @@ html.dissolving #map #terrainCameraDetail{display:inline}
  animation:orbit-cut-in .24s both;
 }
 #orbitTransit::backdrop{background:transparent}
-#orbitTransit canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#orbitTransit>canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+#orbitTransit .orb-clock,#orbitTransit .orb-title{
+ position:absolute;top:clamp(15px,6vh,68px);display:flex;flex-direction:column;align-items:start;gap:11px;
+ pointer-events:none;opacity:0;transition:opacity .13s;--entry-offset:-24px;
+}
+#orbitTransit .orb-clock{left:clamp(16px,4vw,70px)}
+#orbitTransit .orb-title{right:clamp(16px,4vw,70px);align-items:end;gap:2px;--entry-offset:24px}
+#orbitTransit :is(.orb-clock,.orb-title) canvas{
+ display:block;margin:-10px;max-width:calc(42vw + 20px);height:auto;image-rendering:pixelated
+}
+#orbitTransit:is([data-phase="pull"],[data-phase="hold"]) :is(.orb-clock,.orb-title):not(:empty){
+ opacity:1;animation:orbit-receive .28s steps(9,end) both
+}
+#orbitTransit[data-phase="pull"]:not(.short) .orb-clock:not(:empty){animation-delay:.45s}
+#orbitTransit[data-phase="pull"]:not(.short) .orb-title:not(:empty){animation-delay:.59s}
+#orbitTransit.short :is(.orb-clock,.orb-title):not(:empty){animation-duration:.1s}
+@keyframes orbit-receive{
+ 0%{opacity:0;transform:translateX(var(--entry-offset)) scaleY(.2)}
+ 45%{opacity:.88;transform:translateX(0) scaleY(1)}
+ 60%{opacity:.53}
+ 100%{opacity:1}
+}
 #orbitTransit .orb-signal,#orbitTransit:after{
- content:"";position:absolute;inset:0;pointer-events:none;
- background:repeating-linear-gradient(0deg,#2a1d410e 0 1px,transparent 1px 3px),radial-gradient(ellipse,transparent 54%,#290e4a42);
- opacity:var(--signal)
+ content:"";position:absolute;inset:0;pointer-events:none
+}
+#orbitTransit .orb-signal{
+ opacity:var(--orb-crt);
+ background:
+  repeating-linear-gradient(0deg,#0b06153d 0 1px,#eedbff0b 1px 2px,transparent 2px 4px),
+  radial-gradient(ellipse,transparent 43%,#45235836 78%,#180828bf 108%),
+  linear-gradient(90deg,#66348e65,transparent 15% 85%,#63348f65),
+  linear-gradient(0deg,#55268c78,transparent 17% 83%,#602d8066);
+ box-shadow:inset 0 0 5vmin #13072180,inset 0 0 1.3vmin #07040db8
 }
 #orbitTransit:after {
  background:linear-gradient(0deg,transparent 27%,#a89bfc20 42%,#eff8ffea 49.6%,#c7ebff98 50.6%,#8672b42d 52%,transparent 66%),repeating-linear-gradient(0deg,#cccaff45 0 1px,#91c2e837 1px 4px),#93afd476;

@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.15-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.16-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -24,16 +24,20 @@ const worker=(await build({...common,format:'iife',define:{'import.meta.url':'"a
 const orbitWorker=(await build({...common,format:'iife',entryPoints:['tactical-map/orbit-worker.js']})).outputFiles[0].text;
 // Only the standalone reviewer opens directly into an existing command.
 // The sample prepares the deck via actual in-game actions. It never fires weapons.
-function reviewCommands(key,view,project,updateView){
- const title={attack:'攻撃',air:'航空',support:'支援'}[key];
+function reviewCommands(key,view,project,updateView,selectUnit,unitCards){
+ const title={units:'部隊',attack:'攻撃',air:'航空',support:'支援'}[key];
  const control=[...document.querySelectorAll('.cd-rail button')].find(b=>b.textContent===title);
  if(!control)return;
- const center=project(0,15);
- view.scale=key==='attack'?(innerWidth>1050?3.85:3.1):2.8;
+ const center=key==='units'?project(-15,23):project(0,15);
+ view.scale=key==='attack'?(innerWidth>1050?3.85:3.1):key==='units'?1.87:2.8;
  view.x=(key==='attack' && innerWidth>=980?610:500)-center.x*view.scale;
  view.y=325-center.y*view.scale;
  updateView();
  control.click();
+ if(key==='units'&&innerWidth>=1160){
+  selectUnit('汐風');
+  unitCards.show('汐風');
+ }
  if(key!=='attack')return;
  const target=document.querySelector('select[aria-label="編隊攻撃の目標"]');
  if(!target)return;
@@ -106,7 +110,7 @@ const local={name:'preview-url',setup(b){
     await stage('飛燕隊','stage',{zone:'runway',runwayId:reviewLanes(host)[0].id});
     await stage('雷撃隊','stage',{zone:'preparation'});
    }
-   $&`).replace('if (arrival &&',`if (window.amaReviewPane) (${reviewCommands})(window.amaReviewPane,view,project,updateView);
+   $&`).replace('if (arrival &&',`if (window.amaReviewPane) (${reviewCommands})(window.amaReviewPane,view,project,updateView,selectUnit,unitCards);
    else if (arrival &&`);
    if(result && path.endsWith('/simulation-main.js'))
      code=code.replace('const introduction=showCampaignIntro(', 'const introduction=store.getSimulationStatus().ended?Promise.resolve():showCampaignIntro(');
@@ -214,7 +218,7 @@ function previewHost(editorHTML,battle,worker,land,orbitWorker) {
    if(frame===editor)editorPort=port;
    port.onmessage=async({data})=>{
      if(data.orbit){
-       window.amaMapOrbit(editor.contentWindow,data.orbit);
+       window.amaMapOrbit(editor.contentWindow,data.orbit,data.caption);
      }else if(data.sample&&frame===editor){
        window.amaMapOrbit(editor.contentWindow,'begin');
        await window.amaOrbitExercise();
@@ -288,7 +292,7 @@ function previewFrame(key){
          const seq=++next;pending.set(seq,done);port.postMessage({...request,seq});
        });
        window.amaArrivalKind=data.arrivalKind;
-       window.amaOrbitEvent=orbit=>port.postMessage({orbit});
+       window.amaOrbitEvent=(orbit,caption)=>port.postMessage({orbit,caption});
        window.amaReviewPane=data.reviewPane;window.amaHorizon=data.horizon;window.amaEntryMotion=data.entryMotion;window.trialId=data.trialId;window.exerciseId=data.exerciseId;
        window.amaConfirm=message=>{
          if(!data.embedded)return window.confirm(message);
@@ -361,7 +365,7 @@ const review=`
  @media(max-width:1050px){#reviewLinks{left:4vw;transform:none;top:2%}}
  @media(max-width:900px){#reviewLinks small,.ama-home .latitude{display:none}#reviewLinks{left:0;right:0;justify-content:space-evenly;top:0;gap:4px;flex-wrap:wrap;padding:4px 0;font-size:clamp(12px,3.5vw,15px)}}
  </style>
- <nav id="reviewLinks" aria-label="表示演習"><small>画面プレビュー</small><button data-review="type">書体比較</button><button data-review="orbit">地球演出</button><button data-review="editor">作戦編集</button><button data-review="attack">攻撃計画</button><button data-review="air">航空管制盤</button><button data-review="support">支援管制盤</button></nav>`;
+ <nav id="reviewLinks" aria-label="表示演習"><small>画面プレビュー</small><button data-review="type">書体比較</button><button data-review="orbit">地球演出</button><button data-review="editor">作戦編集</button><button data-review="units">球面表示</button><button data-review="attack">攻撃計画</button><button data-review="air">航空管制盤</button><button data-review="support">支援管制盤</button></nav>`;
 const bridge=`
  <iframe id="trial" title="推演モード" hidden style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999"></iframe>
  ${result?'<script id="resultFixture" type="application/json">'+result.replaceAll('<','\\u003c')+'</script>':''}
@@ -372,7 +376,7 @@ const bridge=`
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.15-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.16-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
  .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

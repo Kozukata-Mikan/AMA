@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {orbitFrame} from '../tactical-map/orbit-clock.js';
+import {orbitCaption} from '../tactical-map/orbit-captions.js';
 import {consumeArrival} from '../tactical-map/arrival.js';
 import {enterSimulation} from '../tactical-map/simulation-save-ui.js';
 
@@ -33,4 +34,12 @@ test('the route is independent of the simulation ID and never replays the polar 
   window.amaArrivalKind=route;
   assert.equal(consumeArrival(),null);
  }
+});
+
+test('orbital titles contain only the operation name and scene clock, including resumed days',()=>{
+ const scene={name:'  白令海峡  作戦  ',instances:[{name:'undisclosed'}],environment:{day:102,time:'00:03',weather:'clear'}};
+ assert.deepEqual(orbitCaption(scene),{name:'白令海峡 作戦',day:102,time:'00:03'});
+ assert.deepEqual(orbitCaption({name:'旧記録',updatedAt:1234}),{name:'旧記録',day:1,time:''});
+ assert.equal(orbitCaption({environment:{time:'24:00'}}).time,'');
+ assert.equal(orbitCaption({environment:{time:'09:30'}}).day,1);
 });

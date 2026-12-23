@@ -1,22 +1,25 @@
 import {entryMotion} from './arrival.js?v=5913';
-import {qualityTier,intensity} from './visual-settings.js';
+import {mountOrbitCaptions,orbitCaption} from './orbit-captions.js';
+import {qualityTier,intensity,receiverStrength} from './visual-settings.js';
 
 let current,localRequest=false;
-function animate(mode,elapsed){
+function animate(mode,elapsed,caption){
  const root=document.createElement('dialog');
  root.id='orbitTransit';root.setAttribute('aria-label','作戦空域へ移行中');
- root.innerHTML='<canvas aria-hidden="true"></canvas><div class="orb-signal" aria-hidden="true"></div><button type="button">スキップ　›</button>';
+ root.innerHTML='<canvas aria-hidden="true"></canvas><div class="orb-clock" role="img"></div><div class="orb-title" role="img"></div><div class="orb-signal" aria-hidden="true"></div><button type="button">スキップ　›</button>';
  root.dataset.phase='flash';
  let signal=intensity();
  try{if(localStorage.getItem('ama.signal')==='off')signal=0}catch{}
  root.style.setProperty('--signal',signal);
+ root.style.setProperty('--orb-crt',receiverStrength());
+ if(mode==='short')root.classList.add('short');
  root.style.setProperty('--before-return',mode==='short'?'.2s':'.9s');
  if(!signal)root.classList.add('no-signal');
  const stop=new AbortController(),opts={capture:true,signal:stop.signal};
- let worker,local,released=false,closed=false,fallback=false,watchdog;
+ let worker,local,released=false,closed=false,fallback=false,watchdog,releaseTimer;
  function close(){
   if(closed)return;
-  closed=true;stop.abort();clearTimeout(watchdog);
+  closed=true;stop.abort();clearTimeout(watchdog);clearTimeout(releaseTimer);
   worker?.terminate();local?.stop();
   root.close();root.remove();current=null;
  }
@@ -31,7 +34,6 @@ function animate(mode,elapsed){
   else if(event.key!=='Tab'){event.preventDefault();event.stopImmediatePropagation()}
  },opts);
  window.addEventListener('pagehide',close,opts);
- window.addEventListener('resize',()=>fit(),opts);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)close()},opts);
  const viewport={width:innerWidth,height:innerHeight,dpr:devicePixelRatio||1};
  function fit(){
@@ -43,6 +45,8 @@ function animate(mode,elapsed){
  let canvas=root.querySelector('canvas');
  fit();
  try{root.showModal()}catch{root.remove();stop.abort();return null}
+ const captions=mountOrbitCaptions(root,caption);
+ window.addEventListener('resize',()=>{fit();captions.resize()},opts);
  const settings={tier:qualityTier(),viewport,short:mode==='short',signal,elapsed};
  function report(phase){
   if(closed)return;
@@ -64,11 +68,16 @@ function animate(mode,elapsed){
    if(released)local.ready();
   }catch{close()}
  }
- const controller={close,started:Date.now()-elapsed,ready(){
-  if(released||closed)return;
+ function release(){
   released=true;
   worker?.postMessage({ready:true});local?.ready();
   watchdog=setTimeout(close,8500);
+ }
+ const controller={close,caption:captions.update,started:Date.now()-elapsed,ready(){
+  if(released||closed||releaseTimer)return;
+  const wait=captions.wait();
+  if(wait>0)releaseTimer=setTimeout(release,wait);
+  else release();
  }};
  try{
   if(!canvas.transferControlToOffscreen)throw Error();
@@ -83,23 +92,25 @@ function animate(mode,elapsed){
 
 // In the normal application the outer menu document remains alive across
 // iframe navigation. The single-file reviewer uses its existing private port.
-export function hostOrbit(action,elapsed=0){
+export function hostOrbit(action,elapsed=0,caption){
  if(action==='begin'){
   if(current)return;
   const mode=entryMotion();
-  if(mode)current=animate(mode,elapsed);
- }else if(action==='ready')current?.ready();
+  if(mode)current=animate(mode,elapsed,caption);
+ }else if(action==='caption')current?.caption(caption);
+ else if(action==='ready')current?.ready();
  else if(action==='cancel')current?.close();
 }
-function route(action,elapsed=0){
- if(window.amaOrbitEvent){window.amaOrbitEvent(action);return true}
+function route(action,caption){
+ if(window.amaOrbitEvent){window.amaOrbitEvent(action,caption);return true}
  try{
-  if(parent!==window&&parent.amaMapOrbit?.(window,action))return true;
+  if(parent!==window&&parent.amaMapOrbit?.(window,action,caption))return true;
  }catch{/* An unrelated cross-origin host has no role in this transition. */}
- hostOrbit(action,elapsed);return false;
+ hostOrbit(action,0,caption);return false;
 }
-export function beginDeployment(){
- localRequest=!route('begin');
+export function describeDeployment(scene){route('caption',orbitCaption(scene))}
+export function beginDeployment(scene){
+ localRequest=!route('begin',orbitCaption(scene));
  if(document.hidden)return Promise.resolve();
  return new Promise(resolve=>{
   // Hidden frames can stop producing animation frames mid-navigation.
