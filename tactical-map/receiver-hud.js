@@ -1,6 +1,6 @@
 // Draw the receiver on a separate, low-resolution phosphor raster. The scene
 // is never read back from the GPU. One sprite per visible, disclosed caption.
-import {getTimePeriod,getWeatherInfo,weatherAlong} from './environment-data.js';
+import {getTimePeriod,getWeatherInfo,weatherAlong} from './environment-data.js?v=5918';
 
 const ink={ally:'#92ddff',enemy:'#ffad73',neutral:'#ffe680',unknown:'#d2c7e8'};
 const font='"MS Gothic","Noto Sans CJK JP","Yu Gothic",monospace';

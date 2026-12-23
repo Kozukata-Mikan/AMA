@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {moonLane} from './night-sky.js';
 import {softwareWeather} from './software-weather.js';
 import {paintCombat} from './combat-canvas.js';
 
@@ -165,6 +166,10 @@ function softwareRenderer(canvas){
      if(water){
       const shallow=pos.getY(a)>0||pos.getY(b)>0||pos.getY(c)>0;
       lit.multiplyScalar(sea.tint.value*(shallow?1.65:1)*(1-.32*cover));
+      if(zone?.weather==='aurora'){
+       const band=.5+.38*Math.sin((p.x+q.x+r.x)/w*2.7+time*.12);
+       lit.g+=band*.044;lit.b+=band*.032;
+      }
       if(flash)lit.lerp(sea.haze.value,.34*flash);
       const distance=Math.min(1,Math.max(0,1-(p.y+q.y+r.y)/(3*h)));
       lit.lerp(sea.haze.value,(.17+.17*cover)*distance**3);
@@ -208,8 +213,9 @@ function softwareRenderer(canvas){
   for(const o of terrain)if(o.userData.surface==='water')draw(o);
   if(sea?.windField&&sea.alpha.value>0){
    const bearing=v.copy(sea.solar.value).transformDirection(camera.matrixWorldInverse);
-   const lane=w*(.5+Math.max(-.47,Math.min(.47,.285*bearing.x/Math.max(.46,-bearing.z))));
-   const power=186*(1-.58*(light?.night??0))*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
+   const lunar=light?.weather==='full-moon';
+   const lane=w*(lunar?moonLane(light.solar,camera):.5+Math.max(-.47,Math.min(.47,.285*bearing.x/Math.max(.46,-bearing.z))));
+   const power=lunar?225:186*(1-.58*(light?.night??0))*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
    const noise=sea.windField.value.image.data;
    atmosphere?.waves(image.data,depth,w,h,vp,noise);
    seaFlecks(image.data,depth,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);

@@ -1,4 +1,4 @@
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {validateSections,hullId,damageSections,advanceDisasters,sectionCondition,sectionHazards} from './ship-sections.js';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {rangeLabel} from './recon-range.js';
@@ -18,7 +18,7 @@ import {
   normalizeEnvironment,
   getTimePeriod,
   getWeatherInfo
-} from "./environment-data.js?v=day-catalog-pas-1";
+} from "./environment-data.js?v=5918";
 
 import {
   createShipEffectsState,
@@ -335,7 +335,7 @@ export function ensureShipRuntime(unit) {
 export function getReconConditions(environment) {
   const normalized = normalizeEnvironment(environment);
   const period = getTimePeriod(normalized.time);
-  const weather = getWeatherInfo(normalized.weather);
+  const weather = getWeatherInfo(normalized.weather,normalized.time);
 
   let timePenalty;
 

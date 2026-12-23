@@ -1,8 +1,8 @@
-import {normalizeEnvironment,maxFronts,weatherFronts} from './environment-data.js?v=day-catalog-pas-1';
-import {weatherLayer,drawWeather} from './weather-map.js';
+import {normalizeEnvironment,maxFronts,weatherFronts} from './environment-data.js?v=5918';
+import {weatherLayer,drawWeather} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint} from './relief-display.js';
 
-export function editWeather(section,svg,store,base,canApply){
+export function editWeather(section,svg,store,base,clock,canApply){
  const box=document.createElement('details');box.className='wx-edit';
  box.innerHTML='<summary>局地天候・移動</summary><p>北 0°・東 90°。1R＝30分、5格＝1km。開始待ち 0 は第1Rから発生。半径が0になると消滅します。</p><div class="wx-presets"><button type="button">＋ 気象圏</button><button type="button">雨雲の通過</button><button type="button">台風の接近</button></div><article></article><label><input type="checkbox">水上艦の減速（橙 −25％／赤 −50％）</label><label>地図プレビュー <output>現在</output><input type="range" min="0" max="24" value="0"></label><small></small>';
  section.append(box);
@@ -15,7 +15,7 @@ export function editWeather(section,svg,store,base,canApply){
  }
  function preview(){
   try{
-   const env=normalizeEnvironment({time:'12:00',weather:base.value,...value()});
+   const env=normalizeEnvironment({time:clock.value,weather:base.value,...value()});
    const n=Number(time.value);
    box.querySelector('output').textContent='+'+n+'R';
    drawWeather(layer,store.getSceneSnapshot().terrain,env,n);
@@ -53,6 +53,7 @@ export function editWeather(section,svg,store,base,canApply){
   preview();
  };
  box.oninput=preview;box.ontoggle=()=>{cancel();preview()};base.addEventListener('change',preview);
+ clock.addEventListener('input',preview);
  return {value,load(env){cancel();list.replaceChildren();slow.checked=!!env.climate?.slowShips;time.value=0;for(const f of env.climate?.fronts??[])add(f);preview()},
- destroy(){base.removeEventListener('change',preview);svg.removeEventListener('pointerdown',place,true);layer.remove()}};
+ destroy(){base.removeEventListener('change',preview);clock.removeEventListener('input',preview);svg.removeEventListener('pointerdown',place,true);layer.remove()}};
 }

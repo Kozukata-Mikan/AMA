@@ -300,7 +300,7 @@ export function atmosphere(scene){
   if(stamp===key)return;
   key=stamp;
   field.configure(data,budget);
-  enabled=field.fields.length>0;
+  enabled=field.fields.some(z=>banks[z.weather]);
   if(enabled){
    if(!lines)allocate();
    mist.configure(data,field.fields,budget);

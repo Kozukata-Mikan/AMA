@@ -16,7 +16,7 @@ import {dispatchAviation} from './aviation-dispatch.js?v=visual-support-bridge-1
 import {initializeFieldSupport,operateFieldSupport,fieldSupportOptions} from './field-support-runtime.js?v=visual-support-bridge-1';
 import {buildFleetStatus} from './fleet-status.js?v=visual-support-bridge-1';
 import {manualPasEnabled,validateManualPasSides} from './pas-control.js?v=day-catalog-pas-1';
-import {advanceEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {advanceEnvironment} from './environment-data.js?v=5918';
 import {assignFlightMission} from './flight-missions.js?v=visual-support-bridge-1';
 import {aircraftMayFly} from './aviation-time.js?v=visual-support-bridge-1';
 import {airborneUnit,checkAirAttackMode} from './air-ground-rules.js?v=car-return-1';
@@ -37,8 +37,8 @@ import { runBackgroundTask } from "./background-client.js?v=visual-support-bridg
 import { freezeSnapshot, ownedTemplate, ownShipTemplates, ownAircraftTemplates } from "./read-only-snapshot.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { RULESET, TURN_PHASES, evaluateAction } from "./rules-engine.js";
-import { normalizeEnvironment } from "./environment-data.js?v=day-catalog-pas-1";
-import { ensureShipRuntime } from "./ship-runtime.js?v=visual-support-bridge-1";
+import { normalizeEnvironment } from "./environment-data.js?v=5918";
+import { ensureShipRuntime } from "./ship-runtime.js?v=5918";
 import {updateReconMemory,initializeSimulationFeatures,getObservedScene,getObservationSide,assertManualControl,assertIdentifiedTargets,createSimulationFeatures} from "./simulation-features.js?v=army-230";
 
 import {initializeRescueState,createRescueFeatures,reconcileActiveRescues} from "./simulation-rescue.js?v=visual-support-bridge-1";

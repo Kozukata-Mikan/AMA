@@ -27,7 +27,7 @@ import {
 import {
   createDefaultEnvironment,
   normalizeEnvironment
-} from "../tactical-map/environment-data.js?v=day-catalog-pas-1";
+} from "../tactical-map/environment-data.js?v=5918";
 
 import { normalizeFaction } from "./faction-data.js";
 

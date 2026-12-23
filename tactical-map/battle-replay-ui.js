@@ -1,7 +1,7 @@
 import {residueTail} from './combat-residue.js';
 import {advanceReplay} from './replay-clock.js?v=594';
 import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js';
-import {weatherScene} from './weather-map.js';
+import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=594';
@@ -9,7 +9,7 @@ import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=225';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
-import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1';
+import {getPhaseLabel} from './simulation-rulebook.js?v=5918';
 import {sampleTerrain} from './terrain-data.js';
 import {navalHeight,navalKind} from './naval-kind.js?v=catalog-layout-2';
 
@@ -167,7 +167,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5917');
+        const {play}=await import('./tactical-gl.js?v=5918');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();

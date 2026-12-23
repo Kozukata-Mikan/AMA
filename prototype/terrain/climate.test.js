@@ -64,3 +64,16 @@ test('wind, local lightning and weather switches are independent of solar time',
  const winds=['icing','clear','light-rain','heavy-rain','torrential-rain','typhoon'].map(id=>weatherProfile(id).wind);
  assert.ok(winds.every((n,i)=>!i||n>winds[i-1]));
 });
+
+test('celestial effects follow campaign minutes, not viewer time or stale period labels',()=>{
+ for(const id of ['full-moon','aurora','meteor-shower']){
+  for(const t of ['03:59','04:00','05:29','05:30','19:00','19:01','20:30','20:31','00:00']){
+   const scene={base:id,time:t,period:'day'},period=getTimePeriod(t).id;
+   const expected=period==='night'||(id!=='full-moon'&&period!=='day')?id:'clear';
+   assert.equal(lighting(scene,point).weather,expected);
+   assert.equal(lighting({...scene,showEffects:false},point).weather,'clear');
+   assert.equal(weatherZones({...scene,base:'clear',fronts:[disk(id)]}).length,expected==='clear'?0:1);
+  }
+ }
+ assert.ok(lighting({base:'full-moon',time:'22:30'}).palette[4]>lighting({base:'clear',time:'22:30'}).palette[4]);
+});

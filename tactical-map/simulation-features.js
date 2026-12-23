@@ -1,6 +1,6 @@
 import {activeCurtains,insideCurtain,listening} from './signal-support.js';
 import {spatialCandidates} from './phase-spatial.js';
-import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment,weatherAlong,weatherFronts,seaSpeedFactor} from './environment-data.js?v=5918';
 import {gap,usableGuns,arcValue,selectContact} from './autonomous-decisions.js';
 import {urgency,supportLimit} from './simulation-support.js?v=visual-support-bridge-1';
 import {clipLandRoute as clipAutonomousRoute} from './simulation-movement-route.js?v=catalog-layout-2';
@@ -35,7 +35,7 @@ import {
   readShipProfile,
   getReconConditions,
   applyShipCollisionDamage
-} from "./ship-runtime.js?v=visual-support-bridge-1";
+} from "./ship-runtime.js?v=5918";
 
 import { sampleTerrain } from "./terrain-data.js";
 

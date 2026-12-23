@@ -1,6 +1,6 @@
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {hasAirTrait} from './air-training-runtime.js?v=electronic-ballistic-1';
-import {getTimePeriod,normalizeEnvironment,getWeatherInfo} from './environment-data.js?v=day-catalog-pas-1';
+import {getTimePeriod,normalizeEnvironment,getWeatherInfo} from './environment-data.js?v=5918';
 import {supportCapacity} from './support-equipment.js?v=visual-support-bridge-1';
 export const nightObservation=u=>supportCapacity(u,'night-observation')>0;
 export const aviationPeriod=scene=>getTimePeriod(normalizeEnvironment(scene.environment).time).id;

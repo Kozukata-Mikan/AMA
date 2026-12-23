@@ -10,7 +10,7 @@ import {
   normalizeEnvironment,
   getTimePeriod,
   getWeatherInfo
-} from "./environment-data.js?v=day-catalog-pas-1";
+} from "./environment-data.js?v=5918";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -224,6 +224,14 @@ function skySymbol(parent, weather, phase) {
     } else {
       path('M2 17h20M6 21h12M5 17a7 7 0 0 1 14 0M12 3v4M2 8l2.5 2m17-2-2.5 2');
     }
+  } else if(weather==='aurora'){
+    path('M2 16C9 3 14 20 22 5M3 19C11 7 16 22 22 10M6 11V6m4 5V4m4 8V7m4 3V5');
+  } else if(weather==='meteor-shower'){
+    path('M20 3 8 15M12 3 4 11M21 10l-7 7M6 15v6m-3-3h6');
+    svgNode('circle',{cx:12,cy:19,r:1,fill:'currentColor',stroke:'none'},icon);
+  } else if(weather==='full-moon'){
+    svgNode('circle',{cx:12,cy:12,r:9,fill:'currentColor','fill-opacity':.8},icon);
+    path('M6 12a6 6 0 0 0 6 6');
   } else if(weather==='fog'||weather==='dense-fog'){
     path('M5 6h15M2 10h13m3 0h4M6 14h15M3 18h12');
   } else if(weather==='sea-tide'){
@@ -245,7 +253,7 @@ function skySymbol(parent, weather, phase) {
 export function renderEnvironmentBadge(element, value) {
   const environment = normalizeEnvironment(value);
   const period = getTimePeriod(environment.time);
-  const weather = getWeatherInfo(environment.weather);
+  const weather = getWeatherInfo(environment.weather,environment.time);
   const span=(cls,text='')=>{
     const el=document.createElement('span');
     el.className=cls;el.textContent=text;return el;

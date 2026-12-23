@@ -1,10 +1,10 @@
-import {editWeather} from './weather-editor.js';
+import {editWeather} from './weather-editor.js?v=5918';
 import {
   WEATHER_GROUPS, environmentTimeLabel,
   normalizeEnvironment,
   getTimePeriod,
   getWeatherInfo
-} from "./environment-data.js?v=day-catalog-pas-1";
+} from "./environment-data.js?v=5918";
 
 function node(tag, text = "", className = "") {
   const result = document.createElement(tag);
@@ -68,11 +68,12 @@ export function mountEnvironmentEditor({
   section.append(node(
     "p",
     "基本天候に局地天候を重ねられます。" +
-    "自定義では開始日時を設定します。推演では1ラウンド30分進み、0時を越えるとDAYが増えます。時刻と天候は偵察などの規則にも適用されます。",
+    "オーロラ・流星群は夕焼・黒夜・黎明、満月は黒夜に現れます。対象時間外は晴れです。" +
+    "推演では1ラウンド30分進み、0時を越えるとDAYが増えます。時刻と天候は偵察などの規則にも適用されます。",
     "editor-note"
   ));
 
-  const fronts=svg.querySelector?.('#terrainLayer')?editWeather(section,svg,store,weatherSelect,canApply):null;
+  const fronts=svg.querySelector?.('#terrainLayer')?editWeather(section,svg,store,weatherSelect,timeInput,canApply):null;
   const actions = node("div", "", "editor-actions");
 
   const apply = node("button", "時間と天候を適用");
@@ -175,8 +176,8 @@ export function mountEnvironmentEditor({
 
     try {
       const period = getTimePeriod(timeInput.value);
-      periodNote.textContent =
-        `時間帯：${period.label} · 適用ボタンで保存`;
+      const current = getWeatherInfo(weatherSelect.value,timeInput.value);
+      periodNote.textContent = `開始時  ${period.label} · ${current.label}　適用で保存`;
     } catch {
       periodNote.textContent = "有効な時刻を指定してください。";
     }
@@ -184,7 +185,7 @@ export function mountEnvironmentEditor({
 
   function drawBadge(environment) {
     const period = getTimePeriod(environment.time);
-    const weather = getWeatherInfo(environment.weather);
+    const weather = getWeatherInfo(environment.weather,environment.time);
 
     timeLine.textContent =
       `${environmentTimeLabel(environment)} · ${period.label}`;
@@ -226,6 +227,7 @@ export function mountEnvironmentEditor({
   }
 
   timeInput.addEventListener("input", updateTimePreview);
+  weatherSelect.addEventListener("change", updateTimePreview);
 
   apply.addEventListener("click", async () => {
     try {

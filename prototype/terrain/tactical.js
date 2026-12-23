@@ -2,6 +2,8 @@ import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {createRenderer,softwareProfile} from './software-3d.js';
 import {profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
 import {horizon} from './horizon.js';
+import {nightSky} from './night-sky.js';
+import {skyConditions} from './climate.js';
 import {surfaceGLSL} from './sea-weather.js';
 import {seaLightGLSL} from './sea-light.js';
 import {chartGrid} from './chart-grid.js';
@@ -105,7 +107,16 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
     float veins=1.-smoothstep(.0,.038,abs(ice-.61));
     c=mix(c,vec3(.24,.39,.49)*(.24+ice*.61+veins*.72)*(1.-.84*night),.77*weight);
    }
-   if(glare>.5&&kind>=4.)foam+=weight*.22*wind*smoothstep(.78,.94,windAt(q*3.2+vec2(drift,0.)));
+   if(glare>.5&&(kind==4.||kind==5.))foam+=weight*.22*wind*smoothstep(.78,.94,windAt(q*3.2+vec2(drift,0.)));
+   if(kind==6.){
+    float arc=sin(gl_FragCoord.x/resolution.x*8.+clock*.13+wave*.72);
+    c+=vec3(.012,.085,.069)*weight*(.52+.44*arc)*(.53+.36*swell+.43*wave);
+   }
+   if(kind==7.){
+    float moon=.5+.27*(solar.x*viewMatrix[0][0]+solar.z*viewMatrix[2][0]);
+    float shaft=exp(-abs(gl_FragCoord.x/resolution.x-moon+wave*.054)*18.);
+    c+=vec3(.49,.69,1.)*weight*shaft*(.085+.74*smoothstep(.48,1.5,a+swell*.31));
+   }
    if(kind==4.)c+=vec3(.19,.26,.41)*weight*flash*(.22+max(0.,a)*.38);
    c+=vec3(.22,.31,.35)*foam*(1.-.83*night);
    for(int i=0;i<4;i++){
@@ -127,7 +138,7 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
  ocean.renderOrder=-2;water.depthWrite=false;
  ground.userData.surface='land';ocean.userData.surface='water';
  scene.add(ground,ocean);
- const world=horizon(scene,water,sun,ambient,view);
+ const world=horizon(scene,water,sun,ambient,view),stars=nightSky(view);
  material.onBeforeCompile=shader=>{
   for(const name of ['focus','range','haze','cover','zoneArea','zoneSea','zoneCount'])shader.uniforms[name]=water.uniforms[name];
   shader.vertexShader='varying vec3 groundPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n groundPoint=(modelMatrix*vec4(position,1.)).xyz;');
@@ -202,21 +213,23 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   if(sun.castShadow)sun.position.copy(sunDirection);
  }
  function dispose(){
-  cache.clear();target.dispose();world.dispose();sun.shadow.dispose();
+  cache.clear();target.dispose();stars.dispose();world.dispose();sun.shadow.dispose();
   for(const m of [ground,ocean])m.material.dispose();
   renderer.dispose();renderer.forceContextLoss();canvas.remove();
  }
- return {render,target,world,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,dispose};
+ return {render,target,world,stars,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,dispose};
 }
 
 // Both cameras use the same scene snapshot. Disabling the weather effect
 // leaves sunlight and the receiver's actual forecast untouched.
 function visualWeather(weather){
- return weather?.showEffects===false?{...weather,base:'clear',fronts:[]}:weather;
+ return weather?.showEffects===false?{...weather,base:'clear',fronts:[]}:skyConditions(weather);
 }
 function atmosphereFrame(base,sky,weather,center,span,camera,light,seconds){
  const time=light.motion?seconds:0;
  base.world.tick(light,time);
+ camera.updateMatrixWorld();
+ base.stars.paint(light,camera,time,base.canvas.width,base.canvas.height,base.canvas.dataset.quality);
  base.renderer.setClimate?.(weather,center,span,time,light);
  sky.paint(time,center,span,camera,light);
 }

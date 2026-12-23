@@ -20,13 +20,13 @@ import {
 
 import {
   normalizeEnvironment, advanceEnvironment
-} from "./environment-data.js?v=day-catalog-pas-1";
+} from "./environment-data.js?v=5918";
 
 import {
   ensureShipRuntime,
   readShipProfile,
   previewShipControl
-} from "./ship-runtime.js?v=visual-support-bridge-1";
+} from "./ship-runtime.js?v=5918";
 
 import {
   ensureUnitCombatRuntime

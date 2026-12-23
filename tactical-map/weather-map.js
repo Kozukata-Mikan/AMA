@@ -1,4 +1,4 @@
-import {getTimePeriod,weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
+import {activeWeather,getTimePeriod,weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=5918';
 import {projectDisplayPoint as project,unprojectDisplayPoint} from './relief-display.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -25,8 +25,9 @@ export function drawWeather(layer,terrain,env,ahead=0,visible=true){
  const clip=shape(layer,'clipPath',{id:'wx-bounds'});
  shape(clip,'polygon',{points:boundary});
  const g=shape(layer,'g',{'clip-path':'url(#wx-bounds)'});
- if(env.weather!=='clear'){
-  const info=getWeatherInfo(env.weather);
+ const base=activeWeather(env.weather,env.time,ahead);
+ if(base!=='clear'){
+  const info=getWeatherInfo(base);
   shape(g,'polygon',{points:boundary,fill:info.color,opacity:.065});
  }
  for(const f of weatherFronts(env,ahead)){
@@ -52,12 +53,12 @@ export function mountForecast(svg,scene,refresh){
  document.body.append(panel);
  const [zones,fx]=panel.querySelectorAll('input'),ahead=panel.querySelector('select'),list=panel.querySelector('article');
  const layer=weatherLayer(svg);
- let cursor=null,trigger=null;
+ let cursor=null,trigger=null,forecast,fronts;
  function read(){
   const env=scene().environment;
-  const forecast=advanceEnvironment(env,Number(ahead.value)*30);
-  const fronts=weatherFronts(forecast);
-  panel.querySelector('output').textContent=environmentTimeLabel(forecast)+' · 基本 '+getWeatherInfo(env.weather).label;
+  forecast=advanceEnvironment(env,Number(ahead.value)*30);
+  fronts=weatherFronts(forecast);
+  panel.querySelector('output').textContent=environmentTimeLabel(forecast)+' · 基本 '+getWeatherInfo(forecast.weather,forecast.time).label;
   list.replaceChildren();
   for(const f of fronts){
    const row=document.createElement('p');
@@ -82,13 +83,12 @@ export function mountForecast(svg,scene,refresh){
  function pointer(e){
   if(panel.hidden||!cursor)return;
   const p=unprojectDisplayPoint(new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.querySelector('#viewport').getScreenCTM().inverse()));
-  const env=scene().environment;
-  cursor.textContent='海面基準 X '+Math.round(p.x)+'  Y '+Math.round(p.y)+' · '+getWeatherInfo(weatherAlong(env,p,p,weatherFronts(env,Number(ahead.value)))).label;
+  cursor.textContent='海面基準 X '+Math.round(p.x)+'  Y '+Math.round(p.y)+' · '+getWeatherInfo(weatherAlong(forecast,p,p,fronts)).label;
  }
  svg.addEventListener('pointermove',pointer);
  return {render,enabled:()=>fx.checked,badge(b,env){
   const btn=document.createElement('button');btn.type='button';btn.className='wx-open';
-  const info=getWeatherInfo(env.weather),fronts=weatherFronts(env).length;
+  const info=getWeatherInfo(env.weather,env.time),fronts=weatherFronts(env).length;
   const hint='気象予報 · '+info.levelLabel+' · 局地天候 '+fronts+' 件';
   btn.title=hint;
   btn.setAttribute('aria-label',b.dataset.readout+' · '+hint);
@@ -102,5 +102,5 @@ export function mountForecast(svg,scene,refresh){
 export function weatherScene(env,terrain,enabled=true){
  const period=getTimePeriod(env?.time??'12:00').id;
  if(!enabled||!env)return {width:terrain.width,height:terrain.height,period,base:'clear',fronts:[]};
- return {width:terrain.width,height:terrain.height,period,base:env.weather,fronts:weatherFronts(env)};
+ return {width:terrain.width,height:terrain.height,period,base:activeWeather(env.weather,env.time),fronts:weatherFronts(env)};
 }
