@@ -1,6 +1,6 @@
 import {armyPath} from '../js/army.js';
 import {starPath} from '../js/special.js';
-import { appendFleetOptions } from "./fleet-affiliation.js?v=fleet-cohesion-6";
+import { appendFleetOptions } from "./fleet-affiliation.js?v=5919";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {

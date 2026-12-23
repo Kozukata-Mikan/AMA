@@ -204,7 +204,7 @@ export function mountEnvironmentEditor({
 
   function sync(force = false) {
     const environment = normalizeEnvironment(
-      store.getScene().environment
+      store.getSceneSnapshot().environment
     );
 
     const serialized = JSON.stringify(environment);

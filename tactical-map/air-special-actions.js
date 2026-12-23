@@ -1,5 +1,5 @@
 import {hasAirTrait,airRetreating,resolveAceLosses} from './air-training-runtime.js?v=electronic-ballistic-1';
-import {getVisibility} from './simulation-features.js?v=visual-support-bridge-1';
+import {getVisibility} from './simulation-features.js?v=5919';
 import {readAircraftProfile} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aviationHostAlive,aviationRunways,aviationLanes} from './aviation-operations.js?v=visual-support-bridge-1';
 import {aircraftFacilityCompatible} from '../js/aircraft-template.js?v=self-sealing-1';

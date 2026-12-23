@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.18-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.19-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -53,7 +53,7 @@ const local={name:'preview-url',setup(b){
      .replaceAll('ama-local-saves','ama-590-trial-saves').replaceAll('ama-scene-library','ama-590-trial-library')
      .replace(/new URL\(\s*["'](.+?\.css)(?:\?.*?)?["'],\s*import.meta.url\s*\)/g,(_,file)=>'new URL('+literal('data:text/css;charset=utf-8,'+encodeURIComponent(style(resolve(dirname(path),file))))+')')
      .replace("new URL('./orbit-worker.js?v=5913',import.meta.url),{type:'module'}","window.amaOrbitWorker")
-     .replace("new URL('./background-worker.js?v=460',import.meta.url),{type:'module'}","window.amaWorker")
+     .replace("new URL('./background-worker.js?v=5919',import.meta.url),{type:'module'}","window.amaWorker")
      .replace("new URL('../data/terrain-land.b64',import.meta.url)","window.amaLand");
    // Only replace confirmations inside the async phase handlers. Other controls
    // keep their existing behaviour and a declined prompt never advances a phase.
@@ -115,7 +115,7 @@ const local={name:'preview-url',setup(b){
    if(result && path.endsWith('/simulation-main.js'))
      code=code.replace('const introduction=showCampaignIntro(', 'const introduction=store.getSimulationStatus().ended?Promise.resolve():showCampaignIntro(');
    if(result && path.endsWith('/trial-59.js'))code+=`
-     import {importSimulationSave} from '../../tactical-map/simulation-store.js?v=595';
+     import {importSimulationSave} from '../../tactical-map/simulation-store.js?v=5919';
      const embedded=document.getElementById('resultFixture');
      try{window.amaStart(await importSimulationSave(embedded.textContent))}
      catch(error){window.amaExit();document.getElementById('menuIssue').textContent=error.message}
@@ -376,7 +376,7 @@ const bridge=`
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.18-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.19-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
  .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

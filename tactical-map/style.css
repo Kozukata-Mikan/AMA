@@ -159,6 +159,12 @@ button:focus-visible {
   filter: url(#glow);
 }
 
+/* Avoid thousands of offscreen SVG blurs while panning the editor.
+   Outlines, selection and hit targets remain unchanged. */
+#map.dragging #unitLayer.dense-fleet .unit:not(.selected) .unit-symbol {
+  filter: none;
+}
+
 .unit-stem {
   stroke: currentColor;
   stroke-width: 1;

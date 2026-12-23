@@ -14,7 +14,7 @@ import {
 import {
   assertManualControl,
   assertIdentifiedTargets
-} from "./simulation-features.js?v=visual-support-bridge-1";
+} from "./simulation-features.js?v=5919";
 
 // ===== 分旗舰攻击追随 =====
 // 只在store的候选事务内调用。

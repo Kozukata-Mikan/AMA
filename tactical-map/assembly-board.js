@@ -74,7 +74,7 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
     }).catch(report);
   }
   const add=button('選択を追加',()=>batch([...chosen]));
-  const reset=()=>{chosen.clear();last=null;limit=120;render()};
+  const reset=()=>{chosen.clear();last=null;limit=120;renderChoices()};
   right.querySelector('small').replaceWith(row(display,filter,add,button('解除',reset)),node('small','クリックで追加 · Ctrl 複数 / Shift 範囲 · 右クリックで比較'));
   display.onchange=filter.onchange=reset;
   const menu=node('dialog');menu.className='wb-dialog';document.body.append(menu);
@@ -143,11 +143,16 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
     const b=node("button");b.type="button";b.className="assembly-counter";b.title=name;
     b.append(counterIcon({branch:item.branch,snapshot:item}),node("span",name));return b;
   }
+  // Roster counts only change on a scene or side change. Filtering candidates
+  // must not recreate the entire roster or run spatial checks for every unit.
+  let counts = new Map(), catalogIndex;
+  const choiceButtons = new Map();
   function render(){
     if(left.hidden&&right.hidden)return;
     const scene=store.getSceneSnapshot(),groups=new Map(scene.groups.map(g=>[g.id,g]));
     const totals=new Map(),errors=new Set();
-    const visible=new Set(),claimed=new Set(),children=new Map(),members=new Map(),counts=new Map();
+    const visible=new Set(),claimed=new Set(),children=new Map(),members=new Map();
+    counts = new Map();
     function mark(id,collection){
       while(id&&!collection.has(id)){collection.add(id);id=groups.get(id)?.parentId;}
     }
@@ -226,32 +231,54 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
       }
       tree.replaceChildren(...(children.get(null)??[]).map(g=>section(g.id,g.name,children.get(g.id)??[])),section(null,"編隊なし",[]));
     }
+    renderChoices();
+  }
+  function updateSelection() {
+    add.textContent='追加 '+chosen.size;
+    add.disabled=!chosen.size;
+    for (const [k,b] of choiceButtons) {
+      const selected=String(chosen.has(k));
+      if (b.getAttribute('aria-pressed')!==selected) b.setAttribute('aria-pressed',selected);
+    }
+  }
+  function indexCatalog() {
+    const order = new Map(branches.map(([id],i)=>[id,i]));
+    return [...catalog].sort((a,b) => a.branch === b.branch
+      ? (a.branch==="navy" ? compareNavalCatalogEntries(a,b) : a.name.localeCompare(b.name,"ja"))
+      : (order.get(a.branch) ?? -1) - (order.get(b.branch) ?? -1)
+    ).map(u => ({
+      unit: u,
+      names: [...new Set(u.hullNames?.length ? u.hullNames : [u.name])].map(name => ({
+        name, k: key(u.id,name), label: foldText([u.name,u.naval?.type,name].join(" "))
+      }))
+    }));
+  }
+  function renderChoices(){
     if(right.hidden)return;
     const terms=foldText(search.value).trim().split(/\s+/);
-    const items=catalog.filter(u=>(branch.value==="*"||branch.value===u.branch)&&(faction.value==="*"||faction.value===u.faction)).sort((a,b)=>
-      a.branch===b.branch?(a.branch==="navy"?compareNavalCatalogEntries(a,b):a.name.localeCompare(b.name,"ja")):branches.findIndex(([k])=>k===a.branch)-branches.findIndex(([k])=>k===b.branch));
-    list.replaceChildren();let total=0;ordered=[];
-    if(filter.value==='recent')items.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
-    add.textContent='追加 '+chosen.size;add.disabled=!chosen.size;
+    catalogIndex ??= indexCatalog();
+    const items=catalogIndex.filter(({unit:u})=>(branch.value==="*"||branch.value===u.branch)&&(faction.value==="*"||faction.value===u.faction));
+    list.replaceChildren();choiceButtons.clear();let total=0;ordered=[];
+    if(filter.value==='recent')items.sort((a,b)=>recent.indexOf(a.unit.id)-recent.indexOf(b.unit.id));
+    updateSelection();
     list.classList.toggle('compact-list',display.value==='rows');
-    for(const u of items){
+    for(const {unit:u,names} of items){
       if(filter.value==='recent'&&!recent.includes(u.id)||filter.value==='star'&&!stars.has(u.id))continue;
       const keys=[],folded=display.value==='fold'&&!collapsed.has(u.id);
-      const names=[...new Set(u.hullNames?.length?u.hullNames:[u.name])];
-      const grid=node("div");grid.className="assembly-grid";
-      for(const name of names){
-        const label=foldText([u.name,u.naval?.type,name].join(" "));
+      let grid;
+      for(const {name,label,k} of names){
         if(!terms.every(t=>label.includes(t)))continue;
-        const k=key(u.id,name);
         if(filter.value==='unused'&&counts.has(k))continue;
         keys.push(k);total++;
         if(folded)continue;
         ordered.push(k);
         if(ordered.length>limit)continue;
-        const b=counter(u,name),count=counts.get(key(u.id,name))??0;
+        if(!grid){grid=node("div");grid.className="assembly-grid";}
+        const b=counter(u,name),count=counts.get(k)??0;
+        choiceButtons.set(k,b);
         if(count){b.classList.add("used");b.append(node("b",String(count)));}
         b.title=name+" · 選用 "+count;b.draggable=true;
-        b.ondragstart=e=>{e.dataTransfer.setData(dragType,key(u.id,name));e.dataTransfer.effectAllowed="copy";};
+        b.ondragstart=e=>{e.dataTransfer.setData(dragType,k);e.dataTransfer.effectAllowed="copy";};
         b.setAttribute('aria-pressed',String(chosen.has(k)));
         b.oncontextmenu=e=>{e.preventDefault();document.dispatchEvent(new CustomEvent('ama-template',{detail:{...u,name,snapshot:u,unitId:u.id}}))};
         b.onclick=e=>{
@@ -262,12 +289,13 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
           }else if(e.ctrlKey||e.metaKey||chosen.size){
             if(chosen.has(k))chosen.delete(k);else chosen.add(k);
           }else {assign(u.id,name,destination);return}
-          last=k;render();
+          last=k;updateSelection();
         };grid.append(b);
       }
-      if(!keys.length||(!folded&&!grid.childElementCount))continue;
+      if(!keys.length||(!folded&&!grid))continue;
+      if(!grid){grid=node("div");grid.className="assembly-grid";}
       const star=button(stars.has(u.id)?'★':'☆',()=>{if(!stars.delete(u.id))stars.add(u.id);writePref('stars',[...stars]);reset()});
-      const title=button((folded?'▸ ':'')+u.name+' · '+keys.length,()=>{if(folded)collapsed.add(u.id);else if(display.value==='fold')collapsed.delete(u.id);else search.value=u.name;render()});
+      const title=button((folded?'▸ ':'')+u.name+' · '+keys.length,()=>{if(folded)collapsed.add(u.id);else if(display.value==='fold')collapsed.delete(u.id);else search.value=u.name;renderChoices()});
       const many=btn('一括',()=>{
         const number=Number(prompt(u.hullNames?.length?'絞り込み結果の先頭から追加する数':'追加数',keys.length));
         if(!number)return;
@@ -277,7 +305,7 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
       list.append(row(star,title,many),grid);
     }
     if(!total)list.append(node("p","該当する候補はありません。"));
-    if(ordered.length>limit)list.append(button("さらに表示（残り "+(ordered.length-limit)+"）",()=>{limit+=120;render();}));
+    if(ordered.length>limit)list.append(button("さらに表示（残り "+(ordered.length-limit)+"）",()=>{limit+=120;renderChoices();}));
   }
   function fromCatalog(e){
     branch.value=branches.some(([id])=>id===e.detail.branch)?e.detail.branch:"*";
@@ -285,9 +313,9 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
     chosen.clear();last=null;filter.value="all";limit=120;open(true,true);
   }
   document.addEventListener("ama-open-counters",fromCatalog);
-  side.onchange=()=>{destination=null;pinned=false;notice.textContent="";reset();};
+  side.onchange=()=>{destination=null;pinned=false;notice.textContent="";chosen.clear();last=null;limit=120;render();};
   search.oninput=branch.onchange=faction.onchange=reset;
   rosterBranch.onchange=rosterFaction.onchange=placement.onchange=render;
-  const unsubscribe=store.subscribe(render),unsubscribeCatalog=getCatalogStore().subscribe(render);
+  const unsubscribe=store.subscribe(render),unsubscribeCatalog=getCatalogStore().subscribe(()=>{catalogIndex=null;render()});
   return {left,right,launcher,open,destroy(){menu.remove();unsubscribe();unsubscribeCatalog();document.removeEventListener("ama-open-counters",fromCatalog);workspace.classList.remove("assembly-active");left.remove();right.remove();dialog.remove();launcher.remove();}};
 }

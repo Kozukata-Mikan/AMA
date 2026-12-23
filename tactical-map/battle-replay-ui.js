@@ -6,7 +6,7 @@ import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.j
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=594';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
-import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=225';
+import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5919';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=5918';
@@ -167,7 +167,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5918');
+        const {play}=await import('./tactical-gl.js?v=5919');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();
@@ -190,15 +190,28 @@ export function mountBattleReplay(store){
       }
     }
 
-    function paint(){
-      const t=Math.min(1,elapsed/2300);
-      seek.value=String(Math.round(t*1000));state.textContent=elapsed>=end?'再生終了':t>=1?'100%':Math.round(t*100)+'%';
+    // The roster is a before/after snapshot. Thousands of text nodes need
+    // updating only when crossing the impact threshold (in either direction).
+    let applied;
+    function showDamage(after){
+      if(applied===after)return;
+      applied=after;
       for(const {u,hp} of cards){
         if(['shadow','classified'].includes(u.observationLevel)){hp.textContent='';continue}
-        const value=t>=.61?u.afterHp:u.beforeHp;
-        hp.textContent=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
-        if(t>=.61&&u.status)hp.textContent+=' · '+(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
+        const value=after?u.afterHp:u.beforeHp;
+        const health=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
+        const damage=after&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
+        const text=damage?health+' · '+damage:health;
+        if(hp.textContent!==text)hp.textContent=text;
       }
+    }
+    function paint(){
+      const t=Math.min(1,elapsed/2300);
+      const position=String(Math.round(t*1000));
+      const progress=elapsed>=end?'再生終了':t>=1?'100%':Math.round(t*100)+'%';
+      if(seek.value!==position)seek.value=position;
+      if(state.textContent!==progress)state.textContent=progress;
+      showDamage(t>=.61);
       const oldClock=t>=1?1:t<.54?t*.7/.54:.7+(t-.54)*.3/.46;
       journal(oldClock);
       const tail=elapsed>=end?Infinity:Math.max(0,elapsed-2300)/1000;

@@ -99,15 +99,20 @@ export function unitLayer(root,initialUnits) {
       const lod=u.lod??(u.far?'far':'near');
       const plan=form?.layout?.plan;
       const shape=plan?.wing&&lod!=='near'?'flying-wing':form?.kind;
-      const key=JSON.stringify([shape??symbol,fade,lod,lod==='near'?(plan??form?.layout):null]);
-      if(!groups.has(key))groups.set(key,{symbol,count:0,fade,form,lod,shape});
-      const group=groups.get(key);group.count++;
-      const tint=(slots[i]?.tint??new T.Color()).set(u.color??(u.side==='ally'?0x68bdff:u.side==='enemy'?0xff9b65:u.side==='neutral'?0xffe354:0xb7bdcf));
+      // Far and medium meshes only depend on the silhouette. The detailed
+      // equipment layout remains part of the key for nearby models.
+      const key=shape&&lod!=='near'?lod+':'+Number(fade)+':'+shape:
+        JSON.stringify([shape??symbol,fade,lod,lod==='near'?(plan??form?.layout):null]);
+      let group=groups.get(key);
+      if(!group){group={symbol,count:0,fade,form,lod,shape};groups.set(key,group)}
+      group.count++;
+      const slot=slots[i]??={tint:new T.Color()};
+      const tint=slot.tint.set(u.color??(u.side==='ally'?0x68bdff:u.side==='enemy'?0xff9b65:u.side==='neutral'?0xffe354:0xb7bdcf));
       if(hidden)tint.set(0xb7bdcf);
       else if(plan&&lod==='near')tint.set(recognition(u.side));
       else if(form&&lod==='near')tint.lerp(white,.72);
       else if(plan&&lod==='medium')tint.lerp(white,.54);
-      slots[i]={group,tint,heading:u.heading,form};
+      slot.group=group;slot.heading=u.heading;slot.form=form;
     }
     for(const [key,g] of groups){
       const {form,lod,fade}=g,detail=form&&lod==='near';

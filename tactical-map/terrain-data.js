@@ -1,4 +1,4 @@
-import {freezeSnapshot} from './read-only-snapshot.js';
+import {freezeSnapshot} from './read-only-snapshot.js?v=5919';
 // ===== 地形数据与查询 =====
 // v1保留旧密集网格；v2保存原地形和稀疏精细顶点，不为整张大地图预分配数组。
 // v3以32×32顶点分块保存编辑差分；三种格式共用精确三角面插值。

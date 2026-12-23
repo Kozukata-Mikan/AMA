@@ -137,7 +137,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    panel.showModal();
    for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
    transition(true);
-   const engine=await import('./tactical-gl.js?v=5918');
+   const engine=await import('./tactical-gl.js?v=5919');
    if(closed||serial!==id)return;
    start(engine);dirty=false;
    const begin=performance.now();

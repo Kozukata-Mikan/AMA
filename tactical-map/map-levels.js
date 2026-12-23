@@ -69,13 +69,17 @@ export function labelIndex(rects){
  }};
 }
 
-export function placeLabel(x,y,w,h,taken,priority,room=false){
+// A caption is anchored on the left, right, or middle of its box. Widening
+// it never frees a slot that was already blocked at the minimum width.
+// Probe without reserving space before creating SVG text for a crowded field.
+export function placeLabel(x,y,w,h,taken,priority,room=false,reserve=true){
  const offsets=room?[[34,-h-22],[-w-34,-h-22],[34,22],[-w-34,22],[24,-h-8],[-w-24,-h-8],[14,8],[-w-14,8]]:[[14,-h-8],[14,8],[-w-14,-h-8],[-w-14,8],[-w/2,-h-32],[-w/2,32],[38,-h-34],[-w-38,-h-34]];
  for(const [dx,dy] of offsets){
   const a=x+dx,b=y+dy;
   const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
   if(taken.overlap?taken.overlap(a,b,w,h,hit):taken.some(hit))continue;
-  taken.push({a,b,w,h});return [dx,dy];
+  if(reserve)taken.push({a,b,w,h});
+  return [dx,dy];
  }
  return priority?offsets[0]:null;
 }

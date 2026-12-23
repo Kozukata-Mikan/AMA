@@ -62,14 +62,14 @@ export function readEffectiveInitialAmmo(group) {
 
 
 function readTraits(value, label) {
-  if (value === undefined) return [];
+  if (value === undefined || (Array.isArray(value)&&!value.length)) return [];
 
   if (
     !Array.isArray(value) ||
     value.some(id =>
       typeof id !== "string" || !TRAIT_IDS.has(id)
     ) ||
-    new Set(value).size !== value.length
+    (value.length>1 && new Set(value).size !== value.length)
   ) {
     throw new Error(`${label}の保存状態が不正です。`);
   }
@@ -77,7 +77,7 @@ function readTraits(value, label) {
   return [...value];
 }
 
-import {ownedTemplate} from './read-only-snapshot.js';
+import {ownedTemplate} from './read-only-snapshot.js?v=5919';
 const layouts=new WeakMap();
 function readEquipmentLayout(unit) {
   if(!ownedTemplate(unit.snapshot))return buildLayout(unit);
@@ -183,28 +183,29 @@ export function ensureEquipmentRuntime(unit) {
     state.version !== 1 ||
     !Array.isArray(state.groups) ||
     state.groups.length !== layout.groups.length ||
-    JSON.stringify(state.unresolvedMountIndexes) !==
-      JSON.stringify(layout.unresolvedMountIndexes)
+    !Array.isArray(state.unresolvedMountIndexes) ||
+    state.unresolvedMountIndexes.length !== layout.unresolvedMountIndexes.length ||
+    layout.unresolvedMountIndexes.some((id,i)=>state.unresolvedMountIndexes[i]!==id)
   ) {
     throw new Error("装備の推演状態がスナップショットと一致しません。");
   }
 
-  const savedGroups = new Map();
-
-  for (const group of state.groups) {
-    if (
-      !isObject(group) ||
-      typeof group.id !== "string" ||
-      savedGroups.has(group.id)
-    ) {
-      throw new Error("装備組の保存状態が不正です。");
+  // New deployments use mount order. Only reordered old saves need
+  // a lookup table. The layout generates unique mount/group pairs.
+  let savedGroups;
+  for(let i=0;i<layout.groups.length;i++){
+    if(isObject(state.groups[i])&&state.groups[i].id===layout.groups[i].id)continue;
+    savedGroups=new Map();
+    for(const group of state.groups){
+      if(!isObject(group)||typeof group.id!=="string"||savedGroups.has(group.id))
+        throw new Error("装備組の保存状態が不正です。");
+      savedGroups.set(group.id,group);
     }
-
-    savedGroups.set(group.id, group);
+    break;
   }
-
-  for (const expected of layout.groups) {
-    const group = savedGroups.get(expected.id);
+  for(let i=0;i<layout.groups.length;i++){
+    const expected=layout.groups[i];
+    const group=savedGroups?savedGroups.get(expected.id):state.groups[i];
 
     if (
       !group ||
@@ -291,12 +292,21 @@ export function ensureTrainingRuntime(unit) {
   if (
     !Array.isArray(state.baseTraits) ||
     !Array.isArray(state.acquiredTraits) ||
-    JSON.stringify(savedBase) !== JSON.stringify(baseTraits)
+    savedBase.length!==baseTraits.length || savedBase.some((v,i)=>v!==baseTraits[i])
   ) {
     throw new Error("初期特殊能力がスナップショットと一致しません。");
   }
 }
 
+// A phase record must be complete before validation. Never migrate
+// its equipment groups in place, even on a failure partway through.
+export function validatePhaseEquipment(unit){
+  if(!unit.equipmentState||!unit.trainingState||!Array.isArray(unit.equipmentState.groups)||
+     unit.equipmentState.groups.some(g=>g?.destroyed===undefined))
+    throw new Error("次序開始スナップショットの実行状態が不足しています。");
+  ensureEquipmentRuntime(unit);
+  ensureTrainingRuntime(unit);
+}
 export function ensureUnitCombatRuntime(unit) {
   ensureEquipmentRuntime(unit);
   ensureTrainingRuntime(unit);

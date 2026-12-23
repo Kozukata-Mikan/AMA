@@ -1,20 +1,20 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5918';
-import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5918';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5919';
+import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5919';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
-import { appendFleetOptions, fleetSideSections } from "./fleet-affiliation.js?v=fleet-cohesion-6";
+import { appendFleetOptions } from "./fleet-affiliation.js?v=5919";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
 import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
-import { createSimulation } from "./simulation-store.js?v=5918";
+import { createSimulation } from "./simulation-store.js?v=5919";
 import { mountSceneLibrary } from "./scene-library.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
-import { mountCatalogEditor } from "./catalog-editor.js?v=5918";
+import { mountCatalogEditor } from "./catalog-editor.js?v=5919";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
-import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=visual-support-bridge-1";
+import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=5919";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
@@ -193,7 +193,7 @@ export function mountEditor({
       selectedId = "";
       selectedGroupId = "";
 
-      const scene = store.getScene();
+      const scene = store.getSceneSnapshot();
 
       // 即使两个场景保存的视角数值相同，也明确恢复视角。
       setView(scene.view);
@@ -214,7 +214,7 @@ export function mountEditor({
   const sceneName = field(
     sceneSection,
     "作戦名",
-    input(store.getScene().name)
+    input(store.getSceneSnapshot().name)
   );
 
   const sceneActions = node("div", "", "editor-actions");
@@ -406,15 +406,10 @@ introSection.append(
 
     onAdded(added) {
       selectedId = added.instanceId;
-
-      refresh();
+      refreshSelection();
       openSection(listSection);
 
-      const handle = [...unitList.querySelectorAll(
-        "[data-deploy-instance-id]"
-      )].find(element =>
-        element.dataset.deployInstanceId === added.instanceId
-      );
+      const handle = unitRows.get(added.instanceId)?.handle;
 
       handle?.scrollIntoView({
         block: "nearest"
@@ -428,7 +423,7 @@ introSection.append(
 
     onChanged() {
       updateCatalog();
-      renderClusters(store.getAll());
+      renderClusters(store.getSceneSnapshot().instances);
     }
   });
 
@@ -438,7 +433,7 @@ introSection.append(
     button("参戦ユニットを追加", safely(async () => {
       const added = await store.addUnit(catalogSelect.value);
       selectedId = added.instanceId;
-      refresh();
+      refreshSelection();
       openSection(unitSection);
       message("追加しました。座標を入力して配置してください。");
     }))
@@ -450,7 +445,17 @@ introSection.append(
   const clusterHost = node("div");
   clusterSection.append(clusterHost);
 
-  function renderClusters(instances) {
+  function indexBy(items, property) {
+    const result = new Map();
+    for (const item of items) {
+      const key = item[property];
+      if (!result.has(key)) result.set(key, []);
+      result.get(key).push(item);
+    }
+    return result;
+  }
+
+  function renderClusters(instances, byGroup = indexBy(instances, "groupId")) {
     clusterHost.replaceChildren();
 
     clusterHost.append(node(
@@ -520,7 +525,7 @@ introSection.append(
         );
 
         selectedId = created.members[0].instanceId;
-        refresh();
+        refreshSelection();
         openSection(listSection);
 
         message(
@@ -546,9 +551,7 @@ introSection.append(
     const memberList = node("div", "", "cluster-member-list");
     const checks = [];
 
-    for (const unit of instances.filter(
-      item => item.groupId === null
-    )) {
+    for (const unit of byGroup.get(null) ?? []) {
       const check = input(false, "checkbox");
 
       field(
@@ -585,10 +588,8 @@ introSection.append(
           .filter(item => item.control.checked)
           .map(item => item.instanceId);
 
-        const current = store.getAll();
-        const members = ids.map(id => current.find(
-          unit => unit.instanceId === id
-        ));
+        const current = new Map(store.getSceneSnapshot().instances.map(u => [u.instanceId, u]));
+        const members = ids.map(id => current.get(id));
 
         if (members.some(member => !member)) {
           throw new Error("ユニット一覧を更新して選択し直してください。");
@@ -596,7 +597,7 @@ introSection.append(
 
         const assessment = assessCluster(
           members,
-          store.getScene().terrain
+          store.getSceneSnapshot().terrain
         );
 
         if (!assessment.valid) {
@@ -624,18 +625,16 @@ introSection.append(
     const existing = node("section", "", "editor-section");
     existing.append(node("h3", "集群一覧"));
 
-    const groups = store.getGroups().filter(
+    const groups = store.getSceneSnapshot().groups.filter(
       group => group.kind === "cluster"
     );
 
     for (const group of groups) {
-      const members = instances.filter(
-        unit => unit.groupId === group.id
-      );
+      const members = byGroup.get(group.id) ?? [];
 
       const assessment = assessCluster(
         members,
-        store.getScene().terrain,
+        store.getSceneSnapshot().terrain,
         { allowUnplaced: true }
       );
 
@@ -712,7 +711,7 @@ introSection.append(
   function groupOptions() {
     return [
       ["", "所属なし"],
-      ...store.getGroups().map(group => [group.id, group.name])
+      ...store.getSceneSnapshot().groups.map(group => [group.id, group.name])
     ];
   }
 
@@ -732,7 +731,7 @@ introSection.append(
 
     const form = node("form");
     const base = unit.snapshot;
-    const clusterGroup = store.getGroups().find(
+    const clusterGroup = store.getSceneSnapshot().groups.find(
       group =>
         group.id === unit.groupId &&
         group.kind === "cluster"
@@ -994,8 +993,7 @@ introSection.append(
   const groupHost = node("div");
   groupSection.append(groupHost);
 
-  function isDescendant(candidateId, ancestorId, groups) {
-    const map = new Map(groups.map(group => [group.id, group]));
+  function isDescendant(candidateId, ancestorId, map) {
     let cursor = candidateId;
 
     while (cursor) {
@@ -1006,28 +1004,28 @@ introSection.append(
     return false;
   }
 
-  function renderGroups(instances) {
+  function renderGroups(instances, byGroup = indexBy(instances, "groupId")) {
     groupHost.replaceChildren();
 
-    const groups = store.getGroups();
-    const chosen = groups.find(group => group.id === selectedGroupId);
+    const scene = store.getSceneSnapshot();
+    const groups = scene.groups;
+    const byId = new Map(groups.map(group => [group.id, group]));
+    const byParent = indexBy(groups, "parentId");
+    const chosen = byId.get(selectedGroupId);
 
     if (!chosen) selectedGroupId = "";
 
     const groupSelect = field(
       groupHost,
       "編集する編隊",
-      select([
-        ["", "新しい編隊"],
-        ...groups.map(group => [group.id, group.name])
-      ], selectedGroupId)
+      select([])
     );
 
-    appendFleetOptions(groupSelect,store.getSceneSnapshot(),groups,[["","新しい編隊"]]);
+    const sections = appendFleetOptions(groupSelect,scene,groups,[["","新しい編隊"]]);
     groupSelect.value = selectedGroupId;
     groupSelect.addEventListener("change", () => {
       selectedGroupId = groupSelect.value;
-      renderGroups(store.getAll());
+      renderGroups(store.getSceneSnapshot().instances);
     });
 
     const form = node("form");
@@ -1035,7 +1033,7 @@ introSection.append(
 
     const parents = groups.filter(group =>
       !selectedGroupId ||
-      !isDescendant(group.id, selectedGroupId, groups)
+      !isDescendant(group.id, selectedGroupId, byId)
     );
 
     const parent = field(form, "上位編隊", select([
@@ -1078,7 +1076,7 @@ introSection.append(
           );
 
           selectedGroupId = created.id;
-          renderGroups(store.getAll());
+          renderGroups(store.getSceneSnapshot().instances);
         }
 
         message("編隊設定を保存しました。");
@@ -1090,13 +1088,13 @@ introSection.append(
     // 以迭代方式构造树，避免深层嵌套导致 JS 递归溢出。
     const root = node("ul", "", "group-tree");
     const tasks = [];
-    for (const section of fleetSideSections(store.getSceneSnapshot(),groups)) {
+    for (const section of sections) {
       const heading = node("li"), bucket = node("ul","","group-tree");
       heading.append(itemTitle(section.label), bucket);root.append(heading);
       const sideIds = new Set(section.groups.map(group=>group.id));
       for (const group of section.groups.filter(group=>!sideIds.has(group.parentId))) {
         const li=node("li"), children=node("ul","","group-tree");
-        for (const unit of instances.filter(unit=>unit.groupId===group.id)) children.append(node("li",getFlagshipDisplayName(unit)));
+        for (const unit of byGroup.get(group.id) ?? []) children.append(node("li",getFlagshipDisplayName(unit)));
         li.append(itemTitle(group.name), children);bucket.append(li);
         tasks.push({parentId:group.id,host:children,sideIds});
       }
@@ -1105,15 +1103,12 @@ introSection.append(
     while (tasks.length) {
       const { parentId, host, sideIds } = tasks.pop();
 
-      for (const group of groups.filter(
-        item => item.parentId === parentId && sideIds.has(item.id)
-      )) {
+      for (const group of byParent.get(parentId) ?? []) {
+        if (!sideIds.has(group.id)) continue;
         const li = node("li");
         const children = node("ul", "", "group-tree");
 
-        for (const unit of instances.filter(
-          item => item.groupId === group.id
-        )) {
+        for (const unit of byGroup.get(group.id) ?? []) {
           children.append(node("li", getFlagshipDisplayName(unit)));
         }
 
@@ -1177,11 +1172,35 @@ introSection.append(
 
   // ===== 状态与地图同步 =====
 
+  // Keep list rows stable during placement, selection and view changes.
+  // Capture only the ID so a reused row never retains an old unit snapshot.
+  let unitRows = new Map(), activeRow;
+  function createUnitRow(id) {
+    const item = button("", () => {
+      selectedId = id;
+      refreshSelection();
+      openSection(unitSection);
+      message("ユニットを選択しました。");
+    });
+    item.dataset.selectInstanceId = id;
+    const title = itemTitle("");
+    const handle = node("span", "↗ ドラッグ配置", "unit-deploy-handle");
+    handle.dataset.deployInstanceId = id;
+    handle.title = "地図へドラッグして配置します。ドラッグ中のホイールで方位を変更できます。";
+    const status = node("small");
+    item.append(title, handle, status);
+    return { item, title, handle, status };
+  }
+
+  function highlightSelection() {
+    activeRow?.classList.remove("active");
+    activeRow = unitRows.get(selectedId)?.item;
+    activeRow?.classList.add("active");
+  }
+
   function refreshSelection() {
     const scene = store.getSceneSnapshot();
-    for (const item of unitList.querySelectorAll("[data-select-instance-id]")) {
-      item.classList.toggle("active", item.dataset.selectInstanceId === selectedId);
-    }
+    highlightSelection();
     renderUnitForm(scene.instances);
     renderMap(scene.instances, selectedId);
   }
@@ -1204,45 +1223,29 @@ introSection.append(
 
     sceneName.value = scene.name;
     syncCampaignIntro();
-    unitList.replaceChildren();
-
+    const nextRows = new Map();
+    let cursor = unitList.firstElementChild;
     for (const unit of instances) {
+      const id = unit.instanceId;
+      const row = unitRows.get(id) ?? createUnitRow(id);
       const state = placement(unit);
-
-      const item = button("", () => {
-        selectedId = unit.instanceId;
-        refreshSelection();
-        openSection(unitSection);
-        message("ユニットを選択しました。");
-      });
-
-      item.dataset.selectInstanceId = unit.instanceId;
-      item.classList.toggle("active", unit.instanceId === selectedId);
-      const deployHandle = node(
-        "span",
-        "↗ ドラッグ配置",
-        "unit-deploy-handle"
-      );
-
-      deployHandle.dataset.deployInstanceId = unit.instanceId;
-      deployHandle.title =
-        "地図へドラッグして配置します。ドラッグ中のホイールで方位を変更できます。";
-
-      item.append(itemTitle(getFlagshipDisplayName(unit)), deployHandle);
-
-
-      item.append(node(
-        "small",
-        `${getBranchName(unit.branch)}` +
-        ` · ${getFactionName(unit.faction)}` +
-        ` · 体型 ${unit.sizeLevel}` +
-        ` · 耐性 ${unit.currentHp}` +
-        ` · ${state.valid ? "配置済み" : state.reason}`
-
-      ));
-
-      unitList.append(item);
+      const title = getFlagshipDisplayName(unit);
+      const status = `${getBranchName(unit.branch)} · ${getFactionName(unit.faction)}` +
+        ` · 体型 ${unit.sizeLevel} · 耐性 ${unit.currentHp}` +
+        ` · ${state.valid ? "配置済み" : state.reason}`;
+      if (row.title.textContent !== title) row.title.textContent = title;
+      if (row.status.textContent !== status) row.status.textContent = status;
+      if (cursor !== row.item) unitList.insertBefore(row.item, cursor);
+      cursor = row.item.nextElementSibling;
+      nextRows.set(id, row);
     }
+    while (cursor) {
+      const obsolete = cursor;
+      cursor = cursor.nextElementSibling;
+      obsolete.remove();
+    }
+    unitRows = nextRows;
+    highlightSelection();
 
     if (!instances.length) {
       unitList.append(node(
@@ -1253,8 +1256,9 @@ introSection.append(
     }
 
     renderUnitForm(instances);
-    renderGroups(instances);
-    renderClusters(instances);
+    const byGroup = indexBy(instances, "groupId");
+    renderGroups(instances, byGroup);
+    renderClusters(instances, byGroup);
     renderMap(instances, selectedId);
   }
 

@@ -38,24 +38,44 @@ export function copyWithTemplates(scene) {
   const units = scene.instances;
   if (!Array.isArray(units) || units.length < 128)
     return JSON.parse(JSON.stringify(scene));
-  // Keep per-unit mutable groups out of the large JSON round trip.
-  const reduced = units.map(u => {
-    if (!u) return u;
-    const row = {...u};
-    if (ownedTemplate(u.snapshot)) row.snapshot=null;
-    if (Array.isArray(u.equipmentState?.groups))
-      row.equipmentState={...u.equipmentState,groups:null};
-    return row;
-  });
-  const copy = JSON.parse(JSON.stringify({...scene,instances:reduced}));
-  for (let i=0;i<units.length;i++) {
-    const unit=units[i];
-    if (!unit) continue;
-    if (ownedTemplate(unit.snapshot)) copy.instances[i].snapshot=unit.snapshot;
-    if (Array.isArray(unit.equipmentState?.groups))
-      copy.instances[i].equipmentState.groups=unit.equipmentState.groups.map(copyGroup);
-  }
+  // Copy history and extension data with the legacy JSON semantics. Keep
+  // engine-owned catalog data out of the traversal entirely.
+  const copy=JSON.parse(JSON.stringify({...scene,instances:null}));
+  copy.instances=units.map(copyRuntimeUnit);
   return copy;
+}
+
+// Snapshot units are JSON records. Primitive fields and equipment groups
+// dominate their size. Duplicate every mutable child, including extension
+// arrays, without converting the whole unit to a string and back.
+function copyRuntimeUnit(unit){
+  if(!unit||!ownedTemplate(unit.snapshot))return JSON.parse(JSON.stringify(unit??null));
+  return copyRuntimeValue(unit,true);
+}
+function copyRuntimeValue(value,unit=false){
+  if(typeof value==='number')return Number.isFinite(value)?value||0:null;
+  if(typeof value==='string'||typeof value==='boolean'||value===null)return value;
+  if(typeof value!=='object'){
+    if(typeof value==='bigint')throw new TypeError("BigInt is not a JSON value");
+    return null;
+  }
+  if(Array.isArray(value)){
+    const out=new Array(value.length);
+    for(let i=0;i<value.length;i++)out[i]=copyRuntimeValue(value[i]);
+    return out;
+  }
+  if(Object.getPrototypeOf(value)!==Object.prototype || typeof value.toJSON==='function')
+    return JSON.parse(JSON.stringify(value));
+  const out={...value};
+  for(const key of Object.keys(out)){
+    if(unit&&key==='snapshot')continue;
+    const v=out[key];
+    if(v===undefined||typeof v==='function'||typeof v==='symbol')delete out[key];
+    else if(v!==null&&typeof v==='object')out[key]=copyRuntimeValue(v);
+    else if(typeof v==='number')out[key]=Number.isFinite(v)?v||0:null;
+    else if(typeof v==='bigint')throw new TypeError("BigInt is not a JSON value");
+  }
+  return out;
 }
 
 function copyGroup(group) {
@@ -72,12 +92,17 @@ function copyGroup(group) {
 
 // After migration, catalog data is immutable across commits. Do not freeze
 // editor input, in-flight projectiles or legacy templates needing migration.
+export function fixedCatalog(unit,snapshot=unit.snapshot){
+  if(!snapshot||snapshot.special||unit.projectileState)return false;
+  if(unit.branch==='army')return !!snapshot.army;
+  const n=snapshot.naval;
+  return unit.branch==='navy'&&!!n?.kind&&!Object.hasOwn(n,'surfaceSpeedKnots')
+    &&(n.kind!=='air'||n.ceiling!=null);
+}
 export function ownShipTemplates(units){
   if (!Array.isArray(units)||units.length<128) return;
   for(const u of units){
-    const n=u.snapshot?.naval;
-    if(u.branch!=='navy'||!n?.kind||u.snapshot.special||u.projectileState||
-       Object.hasOwn(n,'surfaceSpeedKnots')||templates.has(u.snapshot))continue;
+    if(!fixedCatalog(u)||templates.has(u.snapshot))continue;
     templates.add(freezeSnapshot(u.snapshot));
   }
 }

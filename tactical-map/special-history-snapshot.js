@@ -1,4 +1,4 @@
-import {freezeSnapshot,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js';
+import {freezeSnapshot,isSealedPhase,copyWithTemplates} from './read-only-snapshot.js?v=5919';
 const records=new WeakSet(),equipment=new WeakSet(),serializedEquipment=new WeakMap();
 const clone=value=>JSON.parse(JSON.stringify(value));
 const fields=['beforeEquipmentState','afterEquipmentState'];

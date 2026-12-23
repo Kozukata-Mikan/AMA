@@ -1,4 +1,4 @@
-import {ownedTemplate} from './read-only-snapshot.js';
+import {ownedTemplate} from './read-only-snapshot.js?v=5919';
 const normalized = new WeakMap();
 import {airDisruptionPenalty} from './air-disruption.js?v=car-return-1';
 import {airConfused,airRetreating,airTrainingRule,hasAirTrait} from './air-training-runtime.js?v=electronic-ballistic-1';

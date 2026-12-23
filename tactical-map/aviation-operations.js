@@ -8,7 +8,7 @@ import {readShipProfile} from './ship-runtime.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate,ensureAircraftRuntime,readAircraftProfile} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aircraftFacilityCompatible} from '../js/aircraft-template.js?v=self-sealing-1';
 import {supportCapacity,supportEffectOf} from './support-equipment.js?v=visual-support-bridge-1';
-import {ensureUnitCombatRuntime,readEffectiveInitialAmmo} from './equipment-runtime.js?v=visual-support-bridge-1';
+import {ensureUnitCombatRuntime,readEffectiveInitialAmmo} from './equipment-runtime.js?v=5919';
 import {navalKind} from './naval-kind.js';
 import {parseDamageRule} from './weapon-damage-rule.js?v=visual-support-bridge-1';
 import {sampleTerrain} from './terrain-data.js';

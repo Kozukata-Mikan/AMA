@@ -25,16 +25,18 @@ export function visibleChart(items,{basis,center,width,height,vertical,zoom},pro
   const extent=Math.max(1,u.form?.length??1)*u.size*scale;
   const pad=extent*3+3;
   if(Math.abs(px)>width/2+pad||Math.abs(py)>height/2+pad)continue;
-  const v={...u,px,py,worldY:z,lod:'far',extent,far:true};
+  // Evaluate the ranking once per projected item, not twice per sort comparison.
+  const rank=(u.selected?1e6:0)+extent/(1+Math.abs(px)/width+Math.abs(py)/height);
+  const v={...u,px,py,worldY:z,lod:'far',extent,far:true,rank};
   if(u.wreck){wrecks.push(v);continue}
   visible.push(v);
   if(u.form&&!u.symbol?.shadow&&(u.selected||extent*2.8>=profile.midPx))ranked.push(v);
  }
  // Selection first. Ties follow the stable order of the observation.
- const score=u=>(u.selected?1e6:0)+u.extent/(1+Math.abs(u.px)/width+Math.abs(u.py)/height);
- ranked.sort((a,b)=>score(b)-score(a));
+ ranked.sort((a,b)=>b.rank-a.rank);
  let detailed=0,medium=0;
  for(const v of ranked){
+  if(detailed>=profile.detail&&medium>=profile.medium)break;
   const city=v.form.kind==='city';
   if(detailed<profile.detail&&(v.selected||v.extent*2.8>=profile.nearPx)&&(!city||profile.shadow===2)){
    v.lod='near';detailed++;
@@ -48,7 +50,7 @@ export function visibleChart(items,{basis,center,width,height,vertical,zoom},pro
  let kept=0;
  if(wrecks.length){
   const cells=new Set();
-  wrecks.sort((a,b)=>score(b)-score(a));
+  wrecks.sort((a,b)=>b.rank-a.rank);
   for(const u of wrecks){
    const bin=Math.floor(u.px/10)+':'+Math.floor(u.py/10);
    if(!u.selected&&(kept>=profile.wrecks||cells.has(bin)))continue;
