@@ -1,6 +1,6 @@
 // Presentation only. The simulation owns its clock, weather fronts and rules.
 // The 24-hour curve is an art direction for AMA, not a second solar calendar.
-import {weatherAlong,weatherStrength} from '../../tactical-map/environment-data.js';
+import {weatherAlong,weatherStrength,activeWeather} from '../../tactical-map/environment-data.js';
 
 // Local minutes, zenith, horizon, directional light, water, intensity,
 // elevation, blue night fill, copper twilight reflection.
@@ -54,7 +54,16 @@ const profiles=new Map(Object.entries(conditions).map(([id,[cover,wind]])=>[id,O
 })]));
 export function weatherProfile(id){return profiles.get(id)??profiles.get('clear')}
 
+// Raw weather can also arrive from a standalone preview or a replay.
+export function skyConditions(data){
+ if(!data?.time)return data;
+ const base=activeWeather(data.base,data.time);
+ const visible=f=>activeWeather(f.weather,data.time)===f.weather;
+ if(base===data.base&&(!data.fronts||data.fronts.every(visible)))return data;
+ return {...data,base,fronts:(data.fronts??[]).filter(visible)};
+}
 export function weatherAt(data,point){
+ data=skyConditions(data);
  if(data?.showEffects===false)return 'clear';
  return weatherAlong({weather:data?.base??'clear'},point,point,data?.fronts??[]);
 }
@@ -63,7 +72,7 @@ export function weatherAt(data,point){
 // on a boundary, tie or a weak front moving through a stronger global storm.
 export function weatherZones(data){
  if(!data||data.showEffects===false)return [];
- const {base='clear',width=0,height=0,fronts=[]}=data;
+ const {base='clear',width=0,height=0,fronts=[]}=skyConditions(data);
  const rank=weatherStrength(base);
  const list=fronts.filter(f=>f.radius>0&&weatherStrength(f.weather)>=rank)
   .sort((a,b)=>weatherStrength(a.weather)-weatherStrength(b.weather))
@@ -82,6 +91,12 @@ export function lighting(data,point={x:0,y:0},time=0){
  const weather=weatherAt(data,point);
  const front=data?.fronts?.findLast(f=>f.weather===weather&&Math.hypot(point.x-f.x,point.y-f.y)<=f.radius);
  const bearing=weather==='typhoon'?Math.atan2(point.y-(front?.y??0),point.x-(front?.x??0))*180/Math.PI+180:front?.bearing??115;
- return {...daylight(data),...weatherProfile(weather),weather,bearing,
+ const light=daylight(data);
+ if(weather==='full-moon'){
+  light.palette[2]=0xcbe4ff;
+  light.palette[4]+=.36;
+  light.night*=.76;
+ }
+ return {...light,...weatherProfile(weather),weather,bearing,
   flash:weather==='thunderstorm'?lightning(time):0};
 }

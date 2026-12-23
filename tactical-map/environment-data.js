@@ -7,7 +7,10 @@ export const WEATHER_GROUPS = [
     label: "白色天候",
     color: "#f1f5f9",
     options: [
-      ["clear", "晴れ"]
+      ["clear", "晴れ"],
+      ["aurora", "オーロラ"],
+      ["meteor-shower", "流星群"],
+      ["full-moon", "満月"]
     ]
   },
   {
@@ -112,12 +115,9 @@ export function normalizeEnvironment(value) {
   return { day, time, weather, ...climateData(value.climate) };
 }
 
-export function getTimePeriod(time) {
-  // 调用同一校验逻辑，避免非法时刻被错误归类。
-  normalizeEnvironment({ time, weather: "clear" });
+const clockMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
-  const [hour, minute] = time.split(":").map(Number);
-  const minutes = hour * 60 + minute;
+function periodAt(minutes) {
 
   if (minutes >= 240 && minutes <= 329) {
     return { id: "dawn", label: "黎明" };
@@ -134,8 +134,24 @@ export function getTimePeriod(time) {
   return { id: "night", label: "黒夜" };
 }
 
-export function getWeatherInfo(weatherId) {
-  const result = WEATHER_BY_ID.get(weatherId);
+export function getTimePeriod(time) {
+  normalizeEnvironment({ time, weather: "clear" });
+  return periodAt(clockMinutes(time));
+}
+
+// Keep the authored value in saves. A front still moves and expires while
+// the sky is too bright to see it. Timeless callers use prefiltered IDs.
+export function activeWeather(weatherId, time, ahead = 0) {
+  if (!time || (weatherId !== "full-moon" && weatherId !== "aurora" && weatherId !== "meteor-shower")) {
+    return weatherId;
+  }
+  const phase = periodAt((clockMinutes(time) + ahead * 30) % 1440).id;
+  if (phase === "day" || (weatherId === "full-moon" && phase !== "night")) return "clear";
+  return weatherId;
+}
+
+export function getWeatherInfo(weatherId, time) {
+  const result = WEATHER_BY_ID.get(activeWeather(weatherId, time));
 
   if (!result) {
     throw new Error("対応していない天候です。");
@@ -147,7 +163,7 @@ export function getWeatherInfo(weatherId) {
 export function advanceEnvironment(environment,minutes){
   const value=normalizeEnvironment(environment);
   if(!Number.isSafeInteger(minutes)||minutes<0)throw Error('経過時間が不正です。');
-  const [h,m]=value.time.split(':').map(Number),total=h*60+m+minutes;
+  const total=clockMinutes(value.time)+minutes;
   const day=value.day+Math.floor(total/1440);
   if(!Number.isSafeInteger(total)||!Number.isSafeInteger(day))throw Error('日数の上限を超えています。');
   if(value.climate){
@@ -194,7 +210,7 @@ export function weatherFronts(env,ahead=0){
   const active=[];
   for(const [index,f] of climate.fronts.entries()){
     const t=Math.floor(climate.age/30)+ahead-f.delay;
-    if(t<0||t>=f.duration)continue;
+    if(t<0||t>=f.duration||activeWeather(f.weather,env.time,ahead)==='clear')continue;
     const radius=Math.min(30000,f.radius+f.growth*t);
     if(radius<=0)continue;
     const angle=f.bearing*Math.PI/180,dx=Math.sin(angle)*f.speed,dy=-Math.cos(angle)*f.speed;
@@ -209,7 +225,7 @@ function strength(id){
 // Renderers use the same ordering as weatherAlong. Equal ranks keep the later front.
 export {strength as weatherStrength};
 export function weatherAlong(env,a,b=a,fronts=weatherFronts(env)){
-  let result=env?.weather??'clear';
+  let result=activeWeather(env?.weather??'clear',env?.time);
   if(!fronts.length||![a?.x,a?.y,b?.x,b?.y].every(Number.isFinite))return result;
   const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
   for(const f of fronts){
@@ -220,7 +236,10 @@ export function weatherAlong(env,a,b=a,fronts=weatherFronts(env)){
   return result;
 }
 export function localEnvironment(env,a,b=a){
-  if(!env?.climate)return env;
+  if(!env?.climate){
+    const weather=activeWeather(env?.weather,env?.time);
+    return weather===env?.weather?env:{...env,weather};
+  }
   return {day:env.day,time:env.time,weather:weatherAlong(env,a,b)};
 }
 export function seaSpeedFactor(env,unit){

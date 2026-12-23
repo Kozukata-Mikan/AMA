@@ -10,6 +10,10 @@ import {checkReplay} from './replay-check.mjs';
 const home = new URL('tactical-map/', (process.env.AMA_URL ?? 'http://127.0.0.1:8908').replace(/\/?$/, '/'));
 const surface = '#tacticalSurface canvas[data-backend]';
 const scenes = {
+  lights: {time:'04:12',weather:'aurora'},
+  streaks: {time:'19:45',weather:'meteor-shower'},
+  moon: {time:'20:31',weather:'full-moon'},
+  hidden: {time:'20:30',weather:'full-moon'},
   noon: {time:'12:00',weather:'clear'},
   afternoon: {time:'13:30',weather:'clear'},
   night: {time:'22:00',weather:'clear'},
@@ -127,6 +131,19 @@ async function check(page,backend) {
   assert.ok(+results.rain.particles>0 && +results.snow.particles>0);
   assert.equal(+results.noon.particles,0);
 
+  for(const name of ['lights','streaks','moon','hidden']){
+    const result=await frame(name),expected=name==='hidden'?'clear':scenes[name].weather;
+    assert.equal(result.weather,expected);
+    assert.ok(result.hud.weather.includes(getWeatherInfo(expected).label));
+    const sky=await page.evaluate(()=>{
+      const el=document.querySelector('#tacticalSurface .receiver-sky:not([hidden])');
+      if(!el)return 'clear';
+      const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+      return data.some((v,i)=>i%4===1&&v>100)?el.dataset.sky:'blank';
+    });
+    assert.equal(sky,expected);
+    await leaveGaze(page,true);
+  }
   const local=await frame('overlap');
   assert.match(local.hud.weather,/台風/);
   assert.equal(local.weather,'typhoon');

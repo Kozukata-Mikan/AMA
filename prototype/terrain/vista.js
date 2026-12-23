@@ -138,6 +138,7 @@ function frame(now){
  const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
  const light=world.set(data,center,span,$('#crt').checked,run&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
  world.tick(light,time);
+ base.stars.paint(light,camera,time,canvas.width,canvas.height);
  markers.lighting(data.period,light.cover,light,data);
  renderer.setClimate?.(shot===2?null:data,center,span,time,light);
  sky.paint(time,center,span,camera,light);

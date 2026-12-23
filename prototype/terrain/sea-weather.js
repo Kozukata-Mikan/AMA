@@ -17,7 +17,8 @@ export function surfaceWeather(u){
   zones.forEach((z,i)=>{
    const {cover,wind}=weatherProfile(z.weather),angle=z.bearing*Math.PI/180;
    const kind=z.weather==='typhoon'?1:z.weather==='icing'?2:z.weather==='sea-tide'?3:
-    z.weather==='thunderstorm'?4:/rain/.test(z.weather)?5:0;
+    z.weather==='thunderstorm'?4:/rain/.test(z.weather)?5:
+    z.weather==='aurora'?6:z.weather==='full-moon'?7:0;
    areas.set([z.x,z.y,z.global?-1:z.radius*z.radius,kind],i*4);
    flows.set([cover,wind,Math.sin(angle),-Math.cos(angle)],i*4);
   });

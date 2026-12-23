@@ -1,6 +1,6 @@
 import {spatialCandidates} from './phase-spatial.js';
 import {equipmentWorkingCopy} from './read-only-snapshot.js';
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {blastRadius,blastUnitPoint} from './blast-area.js?v=visual-support-bridge-1';
 import {assess} from './autonomous-decisions.js';
 import {impactSections,numericSections} from './ship-sections.js';
@@ -50,7 +50,7 @@ import {
   getReconConditions,
   applyShipDamageAttack,
   applyShipEffectAcquisition
-} from "./ship-runtime.js?v=visual-support-bridge-1";
+} from "./ship-runtime.js?v=5918";
 
 import {
   ensureUnitCombatRuntime

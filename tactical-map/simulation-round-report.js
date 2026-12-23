@@ -1,5 +1,5 @@
 import {contactClass} from './contact-class.js';
-import {advanceEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {advanceEnvironment} from './environment-data.js?v=5918';
 import {getObservationSide, getVisibility} from './simulation-features.js?v=visual-support-bridge-1';
 
 const sides = ['ally', 'enemy', 'neutral'];

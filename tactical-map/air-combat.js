@@ -1,4 +1,4 @@
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {specialDuel} from '../js/special.js';
 import {flareBlocks} from './electronic-warfare.js?v=visual-support-bridge-1';
 import {spottingBonus} from './support-effects.js?v=visual-support-bridge-1';
@@ -25,7 +25,7 @@ export function maneuverDice(aircraft){const match=String(aircraft?.maneuverabil
 export function splitAirSquadrons(planes,coin=randomCoin){const shuffled=shuffle(planes,coin),count=Math.floor(shuffled.length/3),squads=[];for(let i=0;i<count;i++)squads.push(shuffled.slice(i*3,i*3+3));for(const plane of shuffled.slice(count*3))squads.push([plane]);return squads;}
 export function buildAirEngagements(left,right,coin=randomCoin){const a=splitAirSquadrons(left,coin),b=splitAirSquadrons(right,coin),edges=new Map();if(!a.length||!b.length)return{squads:[a,b],edges:[]};for(let i=0;i<a.length;i++){const j=indexOfRandom(b.length,coin);edges.set(`${i}:${j}`,{left:i,right:j});}for(let j=0;j<b.length;j++){const i=indexOfRandom(a.length,coin);edges.set(`${i}:${j}`,{left:i,right:j});}return{squads:[a,b],edges:shuffle([...edges.values()],coin)};}
 export function initializeAirCombat(scene){scene.airCombatRuntime??={version:1,commands:[],records:[]};const r=scene.airCombatRuntime;if(r.version!==1||!Array.isArray(r.commands)||!Array.isArray(r.records))fail('空戦の保存形式が不正です。');const ids=new Set();for(const c of r.commands){if(typeof c.id!=='string'||ids.has(c.id)||!Number.isSafeInteger(c.turnNumber)||c.turnNumber<1||!/^order-[1-5]$/.test(c.phaseId)||!Array.isArray(c.actorIds)||!Array.isArray(c.targetIds)||!c.actorIds.length||!c.targetIds.length||new Set(c.actorIds).size!==c.actorIds.length||new Set(c.targetIds).size!==c.targetIds.length)fail('空戦計画の保存状態が不正です。');ids.add(c.id);}return r;}
-import {applyShipDamageAttack} from './ship-runtime.js';
+import {applyShipDamageAttack} from './ship-runtime.js?v=5918';
 // A transient duel view shares weapon groups but never writes aircraft state
 // into a ship save. Status is live so a second encounter sees previous hits.
 function duelView(p){

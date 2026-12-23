@@ -1,12 +1,12 @@
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5917";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5918";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
 import {AIR_ATTACK_MODES,airborneUnit,airAttackModes} from './air-ground-rules.js?v=car-return-1';
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5911";
-import { getPhaseLabel } from "./simulation-rulebook.js?v=visual-support-bridge-1";
+import { getPhaseLabel } from "./simulation-rulebook.js?v=5918";
 import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 
 

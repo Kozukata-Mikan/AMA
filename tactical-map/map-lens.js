@@ -1,4 +1,4 @@
-import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
+import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
@@ -6,7 +6,7 @@ import {panWindow,mapLevel,subtype,formations,aggregate,category,inBand,labelInd
 import {formationCard} from './formation-card.js';
 import {counterIcon,counterState} from './formation-board.js';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
-import {getReconConditions} from './ship-runtime.js?v=recon-226';
+import {getReconConditions} from './ship-runtime.js?v=5918';
 import {reconRange} from './recon-range.js';
 import {attackFocus,drawAttackPlanLines} from './attack-plan-lines.js?v=5911';
 const ns='http://www.w3.org/2000/svg';

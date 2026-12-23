@@ -6,7 +6,7 @@ import {runBackgroundTask} from "./background-client.js?v=visual-support-bridge-
 
 import {
   mountEnvironmentEditor
-} from "./environment-editor.js?v=day-catalog-pas-1";
+} from "./environment-editor.js?v=5918";
 
 
 function node(tag, text = "", className = "") {
