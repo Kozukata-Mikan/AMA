@@ -1,4 +1,3 @@
-import {environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {projectDisplayPoint} from './relief-display.js';
 import { makeTerrainRenderGrid } from "./terrain-render-grid.js";
 import {
@@ -212,28 +211,56 @@ export function drawMapAxes(layer, terrain, visible) {
   label.textContent = "O (0, 0, 0)";
 }
 
+// This is a display legend only. Use the same phase boundaries as the map.
+function skySymbol(parent, weather, phase) {
+  const icon=svgNode('svg',{viewBox:'0 0 24 24',width:24,height:24,fill:'none',stroke:'currentColor','stroke-width':1.55,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'},parent);
+  const path=d=>svgNode('path',{d},icon);
+  const sun=()=>path('M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2');
+  if(weather==='clear'){
+    if(phase==='night'){
+      svgNode('path',{d:'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M14.5 3.45a5.95 5.95 0 1 0 0 11.9a5.95 5.95 0 1 0 0-11.9',fill:'currentColor','fill-rule':'evenodd',stroke:'none'},icon);
+    } else if(phase==='day'){
+      sun();svgNode('circle',{cx:12,cy:12,r:5.5,fill:'currentColor',stroke:'none'},icon);
+    } else {
+      path('M2 17h20M6 21h12M5 17a7 7 0 0 1 14 0M12 3v4M2 8l2.5 2m17-2-2.5 2');
+    }
+  } else if(weather==='fog'||weather==='dense-fog'){
+    path('M5 6h15M2 10h13m3 0h4M6 14h15M3 18h12');
+  } else if(weather==='sea-tide'){
+    path('M2 9q2.5-4 5 0t5 0t5 0t5 0M2 15q2.5-4 5 0t5 0t5 0t5 0');
+  } else if(weather==='typhoon'){
+    path('M19 3C5 1 2 19 12 19S19 2 10 6M5 21c14 2 17-16 7-16');
+    svgNode('circle',{cx:12,cy:12,r:2.1},icon);
+  } else if(weather==='high-temperature'){
+    sun();path('M7 11a5 5 0 1 1 10 0M8 16l2-3 2 3 2-3 2 3');
+  } else if(weather==='icing'||weather==='blizzard'){
+    for(const angle of [0,60,120])path('M12 1v22M9 4l3 3 3-3M9 20l3-3 3 3').setAttribute('transform','rotate('+angle+' 12 12)');
+  } else {
+    path('M6 14a4 4 0 0 1 0-8a6 6 0 0 1 11 1a3.5 3.5 0 1 1 1 7Z').setAttribute('transform',weather==='cloudy'?'translate(0 3)':'translate(0 0)');
+    if(weather==='thunderstorm')path('M13 14l-4 5h5l-3 4');
+    if(weather.endsWith('-rain'))path(weather==='light-rain'?'M9 17l-1 3m8-3-1 3':'M7 17l-2 5m8-5-2 5m8-5-2 5');
+    if(weather.endsWith('-snow'))path('M8 17v4m-2-2h4m6-2v4m-2-2h4');
+  }
+}
 export function renderEnvironmentBadge(element, value) {
   const environment = normalizeEnvironment(value);
   const period = getTimePeriod(environment.time);
   const weather = getWeatherInfo(environment.weather);
-
+  const span=(cls,text='')=>{
+    const el=document.createElement('span');
+    el.className=cls;el.textContent=text;return el;
+  };
   element.replaceChildren();
-  element.style.setProperty("--weather-color", weather.color);
-
-  const time = document.createElement("p");
-  time.className = "environment-time";
-  time.textContent = `${environmentTimeLabel(environment)} · ${period.label}`;
-
-  const weatherRow = document.createElement("div");
-  weatherRow.className = "environment-weather";
-
-  const dot = document.createElement("span");
-  dot.className = "environment-weather-dot";
-  dot.setAttribute("aria-hidden", "true");
-
-  const text = document.createElement("span");
-  text.textContent = `${weather.label} · ${weather.levelLabel}`;
-
-  weatherRow.append(dot, text);
-  element.append(time, weatherRow);
+  element.style.setProperty('--weather-color', weather.id==='clear'?'var(--deck-gold,#f1cea0)':weather.color);
+  const time=span('environment-time');
+  const day='DAY '+String(environment.day).padStart(2,'0');
+  const phase=period.id==='night'?'夜間':period.label;
+  element.dataset.readout=day+' '+environment.time+' · '+weather.label+' / '+phase;
+  time.append(span('wx-day',day),span('wx-clock',environment.time));
+  const row=span('environment-weather');
+  skySymbol(row,weather.id,period.id);
+  const slash=span('wx-slash','/');
+  slash.setAttribute('aria-hidden','true');
+  row.append(span('wx-condition',weather.label),slash,span('wx-period',phase));
+  element.append(time,row);
 }

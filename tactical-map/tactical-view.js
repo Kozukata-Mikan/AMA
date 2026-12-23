@@ -1,144 +1,206 @@
+import {qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js';
+import {deckCounts} from './gaze-layout.js?v=594';
 import {weatherScene} from './weather-map.js';
-import {tacticalCamera,setTacticalCamera,projectDisplayPoint,unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
-import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js';
-import {spatialSymbol} from './unit-icon-renderer.js?v=230';
+import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
+import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
+import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
+import {receiverCamera,frameReceiver} from './receiver-camera.js';
 
-export function mountTacticalView({svg,view,weatherEnabled,scene,draw,update,show,colored}){
- const host=document.querySelector('#tacticalSurface'),toggle=document.querySelector('#viewMode');
- const tools=document.querySelector('#cameraTools'),preset=tools.querySelector('select');
+// The receiver takes an observed snapshot. Its lens never calls the map's
+// selection, order, drag, projection or persistence handlers.
+export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,unitHeight,show}){
+ const by=id=>document.getElementById(id);
+ const host=by('tacticalSurface'),toggle=by('viewMode'),panel=by('gazeReceiver');
+ const exit=by('gazeExit'),lens=by('gazeLens'),scan=by('signalTransition');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const scan=document.querySelector('#signalTransition');
- const pref=document.querySelector('#signalEnabled');
- pref.checked=localStorage.getItem('ama.signal')!=='off'&&!reduced.matches;
- pref.onchange=()=>localStorage.setItem('ama.signal',pref.checked?'on':'off');
- let chart,frame,angle=45,pitch=45,previous,key,drag,suppress=false,closed=false,dirty=true;
- function anchor(){
-  const r=svg.getBoundingClientRect();
-  return new DOMPoint(r.left+r.width/2,r.top+r.height/2).matrixTransform(svg.getScreenCTM().inverse());
+ const abort=new AbortController(),opts={signal:abort.signal};
+ const blocked=new Set(),terrainCache=new Map(),pointers=new Map();
+ let chart,frame=0,optics,previous,key,closed=false,dirty=true,items=[],reveal=1,serial=0;
+ let snapshot,weather,animate=false,leaving=false,opening=false;
+ mountPreferences(queue);
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ function initial(){
+  const {terrain}=scene(),r=svg.getBoundingClientRect(),m=svg.getScreenCTM();
+  const fit=view.fullExtent;
+  if(fit&&fit.x===view.x&&fit.y===view.y&&fit.scale===view.scale)
+   return frameReceiver(items,innerWidth,innerHeight,terrain,getVerticalExaggeration());
+  const p=new DOMPoint(r.left+r.width/2,r.top+r.height/2).matrixTransform(m.inverse());
+  const center=unprojectDisplayPoint({x:(p.x-view.x)/view.scale,y:(p.y-view.y)/view.scale});
+  const scale=view.scale*m.a;
+  // Lower the camera into a full-map view. Preserve a close tactical framing.
+  const wide=r.width/Math.max(terrain.width,terrain.height);
+  return receiverCamera(center,Math.min(scale*3.2,Math.max(scale,wide*1.5)),terrain);
  }
- function change(active){
-  const a=anchor(),point=unprojectDisplayPoint({x:(a.x-view.x)/view.scale,y:(a.y-view.y)/view.scale});
-  setTacticalCamera(active?angle:null,pitch);
-  const p=projectDisplayPoint(point.x,point.y);
-  view.x=a.x-p.x*view.scale;view.y=a.y-p.y*view.scale;
-  tools.hidden=!active;host.hidden=!active;
-  svg.parentElement.classList.toggle('spatial-chart',active);
-  toggle.textContent=active?'2D 戦術図':'3D 戦術図';
-  toggle.setAttribute('aria-pressed',String(active));
-  tools.querySelector('output').textContent=Math.round((angle%360+360)%360)+'° / '+Math.round(pitch)+'°';
-  draw();update();svg.dispatchEvent(new Event('projectionchange'));
-  queue(true);
- }
- function stop(){
-  drag=null;suppress=false;
-  cancelAnimationFrame(frame);frame=0;chart?.dispose();chart=null;previous=null;key=null;
-  change(false);
- }
- function fail(error){
-  console.warn(error);stop();show('3D 表示を利用できません。2D 戦術図に戻りました。',true);
+ function collect(){
+  snapshot=scene();
+  const decks=deckCounts(observedScene().instances),models=by('gazeForms').checked;
+  const {terrain,environment}=snapshot;
+  weather={...weatherScene(environment,terrain,true),day:environment.day,time:environment.time,showEffects:weatherEnabled()};
+  items=[];
+  for(const u of snapshot.instances){
+   if(!Number.isFinite(u.x)||!Number.isFinite(u.y)||Math.abs(u.x)>terrain.width/2||Math.abs(u.y)>terrain.height/2)continue;
+   const known=u.observationLevel==='identified';
+   if(!known&&!['classified','shadow'].includes(u.observationLevel))continue;
+   const z=known?unitHeight(u,terrain):0;
+   if(!Number.isFinite(z))continue;
+   const fx=known&&(u.shipState?.effects??u.observedEffects);
+   items.push({id:u.instanceId,x:u.x,y:u.y,z,heading:known?u.heading:0,
+    name:u.observationLevel==='shadow'?'未識別':u.name,
+    observationLevel:u.observationLevel,side:known?u.side:'unknown',
+    form:known&&models?gazeForm(u,decks.get(u.instanceId)):null,
+    symbol:known?spatialSymbol(u):{shadow:true},
+    air:known&&u.branch==='air',
+    heavy:known&&(u.shipState?.status==='heavy'||u.aircraftState?.status==='heavy')&&!u.underwater,
+    fire:!!fx?.fire,flood:!!fx?.flooding,wreck:known&&u.shipState?.status==='sunk'});
+  }
  }
  function render(){
-  frame=0;if(!chart||closed)return;
+  frame=0;if(!chart||closed||!panel.open)return;
   try{
-   const m=svg.getScreenCTM(),a=anchor(),terrain=scene().terrain;
-   const center=unprojectDisplayPoint({x:(a.x-view.x)/view.scale,y:(a.y-view.y)/view.scale});
-   const width=host.clientWidth,height=host.clientHeight,zoom=view.scale*m.a;
+   if(dirty||snapshot!==scene()){collect();dirty=false}
+   const {terrain}=snapshot,{camera}=optics;
+   const {zoom,pitch}=camera,width=host.clientWidth,height=host.clientHeight;
    if(!width||!height||!zoom)return;
-   const box={width:width/m.a,height:height/m.a};
-   box.x=a.x-box.width/2;box.y=a.y-box.height/2;
-   const win=terrainRenderWindow(terrain,view,box,190,16),next=win.key+':'+colored();
-   const grid=previous!==terrain||key!==next?makeTerrainRenderGrid(terrain,win):null;
-   previous=terrain;key=next;
-   let items;
-   if(dirty){
-    dirty=false;items=[];
-    for(const node of svg.querySelectorAll('#unitLayer .unit')){
-     const u=node.chartUnit;
-     const visible=u&&node.style.display!=='none'&&!node.style.opacity&&!node.classList.contains('ml-off');
-     const model=visible&&u.observationLevel==='identified'&&!u.clusterMembers&&u.branch!=='building';
-     node.toggleAttribute('data-model',!!model);
-     if(!model)continue;
-     const fx=u.shipState?.effects??u.observedEffects;
-     const size=Math.max(1.2,Math.min(6,4/zoom));
-     items.push({x:u.x,y:u.y,z:node.chartHeight,heading:u.heading,side:u.side,symbol:spatialSymbol(u),size,
-      heavy:u.shipState?.status==='heavy'&&!u.underwater,fire:!!fx?.fire,flood:!!fx?.flooding,wreck:u.shipState?.status==='sunk'});
-    }
+   const vertical=getVerticalExaggeration(),basis=optics.basis(pitch+(Math.max(65,pitch)-pitch)*(1-reveal));
+   const center={x:camera.x,y:camera.y},quality=qualityTier();
+   const win=terrainRenderWindow(terrain,{x:0,y:0,scale:1},{x:-width/2,y:-height/2,width,height},tiers[quality].cells,16,
+      (p,z)=>optics.ground(p.x,p.y,z*vertical,basis));
+   const next=quality+':'+win.key;
+   let grid=null;
+   if(previous!==terrain)terrainCache.clear();
+   if(previous!==terrain||key!==next){
+    grid=terrainCache.get(next)??makeTerrainRenderGrid(terrain,win);
+    terrainCache.delete(next);terrainCache.set(next,grid);
+    if(terrainCache.size>3)terrainCache.delete(terrainCache.keys().next().value);
    }
-   chart.update({weather:weatherEnabled()?weatherScene(scene().environment,terrain):null,items,grid,center,width,height,zoom,basis:tacticalCamera(),vertical:getVerticalExaggeration(),
-    colored:colored(),opacity:Number(document.querySelector('#terrainLayer').style.opacity||1),
-    submerged:preset.value==='deep',motion:!reduced.matches&&!document.hidden&&!document.querySelector('.battle-replay[open]')});
+   previous=terrain;key=next;
+   const size=Math.max(1.24,Math.min(6,4/zoom));
+   for(const u of items)u.size=size;
+   chart.update({reveal,quality,terrainSource:terrain,terrainKey:next,weather,crt:receiverStrength()*reveal,
+    items,grid,center,width,height,zoom,basis,vertical,colored:true,opacity:1,
+    submerged:items.some(u=>u.z<0&&u.observationLevel==='identified'&&
+     Math.hypot(u.x-center.x,u.y-center.y)*zoom<Math.min(width,height)*.21),
+    motion:!reduced.matches&&!document.hidden});
+   Object.assign(by('gazeHud').dataset,{center:[camera.x,camera.y].join(','),pitch,yaw:camera.yaw,zoom});
   }catch(error){fail(error)}
  }
  function queue(rebuild=false){
-  if(!chart||closed)return;
-  dirty||=rebuild;
-  if(!frame)frame=requestAnimationFrame(render);
+  dirty||=!!rebuild;
+  if(!chart||frame||closed)return;
+  frame=requestAnimationFrame(render);
+ }
+ function finish(){
+  ++serial;pointers.clear();cancelAnimationFrame(frame);frame=0;
+  const old=chart;chart=null;
+  scan.classList.remove('signal-on');panel.classList.remove('switching','into-gaze','into-focus');
+  document.body.classList.remove('gaze-only');
+  for(const el of blocked)el.inert=false;
+  blocked.clear();
+  toggle.disabled=false;toggle.setAttribute('aria-pressed','false');
+  opening=leaving=false;exit.disabled=false;
+  if(panel.open)panel.close();
+  old?.dispose();host.replaceChildren();
+  terrainCache.clear();previous=key=snapshot=weather=null;items=[];dirty=true;
+ }
+ function fail(error){console.warn(error);finish();show('遥望を開けませんでした。集中に戻りました。',true)}
+ function transition(enter){
+  panel.classList.remove('switching','into-gaze','into-focus');scan.classList.remove('signal-on');
+  animate=by('signalEnabled').checked&&!reduced.matches&&intensity()>0&&!document.hidden;
+  if(!animate)return;
+  panel.style.setProperty('--signal-power',intensity());
+  panel.classList.add('switching',enter?'into-gaze':'into-focus');
+  scan.classList.add('signal-on');
+ }
+ async function leave(){
+  if(!panel.open||leaving)return;
+  const id=++serial;leaving=true;
+  transition(false);
+  if(animate)await wait(220);
+  if(id===serial)finish();
+ }
+ function start(engine,cpu=false){
+  chart=engine.chart(host,cpu);
+  if(cpu)return;
+  const canvas=host.querySelector('canvas[data-backend]');
+  canvas.addEventListener('webglcontextlost',()=>{
+   if(!chart||!host.contains(canvas)||!panel.open||leaving)return;
+   try{const old=chart;chart=null;old.dispose();start(engine,true);previous=null;dirty=true;queue()}
+   catch(error){fail(error)}
+  },{once:true});
  }
  toggle.onclick=async()=>{
-  if(toggle.disabled)return;
-  toggle.disabled=true;
+  if(toggle.disabled||panel.open||closed||document.querySelector('dialog[open]'))return;
+  const id=++serial;
   try{
-   const entering=!chart;
-   if(entering){
-    const module=await import('./tactical-gl.js?v=420');
-    if(closed)return;
-    chart=module.chart(host);
-    host.querySelector('canvas').addEventListener('webglcontextlost',event=>{if(chart&&!closed&&host.contains(event.target))fail(Error('WebGL context lost'))},{once:true});
+   opening=true;collect();optics=initial();toggle.disabled=true;toggle.setAttribute('aria-pressed','true');
+   document.body.classList.add('gaze-only');
+   panel.showModal();
+   for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
+   transition(true);
+   const engine=await import('./tactical-gl.js?v=597');
+   if(closed||serial!==id)return;
+   start(engine);dirty=false;
+   const begin=performance.now();
+   while(animate&&id===serial&&!document.hidden){
+    const t=Math.min(1,(performance.now()-begin)/490);
+    reveal=t*t*(3-2*t);queue();
+    if(t>=1)break;
+    await wait(16);
    }
-   const animate=pref.checked&&!reduced.matches;
-   if(animate){
-    scan.classList.add('signal-on');
-    await new Promise(r=>setTimeout(r,255));
-   }
-   if(closed)return;
-   if(entering)change(true);else stop();
-   if(animate)await new Promise(r=>setTimeout(r,345));
-  }catch(error){fail(error)}
-  finally{scan.classList.remove('signal-on');toggle.disabled=false}
+   if(serial!==id)return;
+   reveal=1;opening=false;queue();
+   scan.classList.remove('signal-on');panel.classList.remove('switching','into-gaze');
+  }catch(error){if(serial===id)fail(error)}
  };
- function reset(){angle=45;pitch=45;preset.value='45';change(true)}
- tools.querySelector('button').onclick=reset;
- preset.onchange=()=>{pitch=preset.value==='deep'?32:Number(preset.value);change(true)};
- function down(e){
-  if(!chart||e.button!==2)return;
-  suppress=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle,pitch};
-  if(!e.target.closest('[role=button]'))svg.setPointerCapture(e.pointerId);
+ exit.onclick=leave;
+ panel.addEventListener('cancel',e=>{e.preventDefault();leave()},opts);
+ panel.addEventListener('close',()=>{if(!panel.open&&chart)finish()},opts);
+ function keyDown(e){
+  if(!panel.open)return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  e.stopImmediatePropagation();
+  if(e.key==='Tab'){e.preventDefault();exit.focus();return}
+  if(e.key==='Escape'){e.preventDefault();leave();return}
+  if(e.key==='Enter'&&e.target===exit)return;
+  e.preventDefault();
+  if(opening||leaving)return;
+  if(e.code==='Space')optics.reset();
+  if(e.key==='ArrowUp'||e.key==='ArrowDown')optics.orbit(0,e.key==='ArrowUp'?-12:12);
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')optics.orbit(e.key==='ArrowLeft'?-15:15,0);
+  queue();
  }
- function move(e){
-  if(!drag||drag.id!==e.pointerId||!(e.buttons&2))return;
-  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-  if(!suppress&&Math.hypot(dx,dy)<5)return;
-  suppress=true;svg.setPointerCapture(e.pointerId);
-  angle=drag.angle+dx*.38;pitch=Math.min(89,Math.max(10,drag.pitch-dy*.32));
-  if(preset.value!=='deep')preset.value='';
-  change(true);
- }
- // Chromium on Linux may emit contextmenu on press, Windows on release.
- function up(e){
-  if(!drag||drag.id!==e.pointerId)return;
-  const pending=drag.pending;
-  drag=null;
-  if(pending&&!suppress&&e.type==='pointerup'){
-   pending.target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,
-    clientX:pending.clientX,clientY:pending.clientY,button:2}));
-  }
- }
- function context(e){
-  if(!chart||(!drag&&!suppress))return;
-  e.preventDefault();e.stopImmediatePropagation();
-  if(drag)drag.pending=e;else suppress=false;
- }
- function keyboard(e){
-  if(chart&&e.code==='Space'&&!e.repeat&&(e.target===toggle||!e.target.closest('input,textarea,select,button,[contenteditable]'))&&!document.querySelector('dialog[open]')){
-   e.preventDefault();reset();
-  }
- }
- const abort=new AbortController(),opts={capture:true,signal:abort.signal};
- for(const [name,fn] of Object.entries({pointerdown:down,pointermove:move,pointerup:up,pointercancel:up,contextmenu:context}))svg.addEventListener(name,fn,opts);
- document.addEventListener('keydown',keyboard,opts);
+ window.addEventListener('keydown',keyDown,{...opts,capture:true});
+ lens.addEventListener('pointerdown',e=>{
+  if(leaving||e.button===1)return;
+  lens.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,rotate:e.button===2});
+ },opts);
+ lens.addEventListener('pointermove',e=>{
+  const p=pointers.get(e.pointerId);
+  if(!p||!panel.open||leaving)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(pointers.size===2){
+   const q=Array.from(pointers.values()).find(v=>v!==p);
+   const span=Math.hypot(p.x-q.x,p.y-q.y);
+   if(span>10)optics.magnify((p.x+q.x-lens.clientWidth)/2,(p.y+q.y-lens.clientHeight)/2,
+     Math.hypot(e.clientX-q.x,e.clientY-q.y)/span);
+   optics.orbit(dx/2,dy/2);
+  }else if(p.rotate)optics.orbit(dx,dy);
+  else optics.pan(dx,dy);
+  p.x=e.clientX;p.y=e.clientY;queue();
+ },opts);
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])
+  lens.addEventListener(type,e=>pointers.delete(e.pointerId),opts);
+ lens.addEventListener('wheel',e=>{
+  e.preventDefault();
+  optics.magnify(e.clientX-lens.clientWidth/2,e.clientY-lens.clientHeight/2,Math.exp(-Math.min(160,Math.max(-160,e.deltaY*(e.deltaMode?16:1)))*.0017));
+  queue();
+ },{...opts,passive:false});
+ lens.addEventListener('dblclick',()=>{optics.reset();queue()},opts);
+ panel.addEventListener('contextmenu',e=>e.preventDefault(),opts);
+ for(const event of ['pointerdown','click','wheel','contextmenu','dblclick','pointermove','pointerup'])
+  panel.addEventListener(event,e=>e.stopPropagation(),opts);
  document.addEventListener('visibilitychange',()=>queue(),opts);
- svg.addEventListener('layerspainted',()=>queue(true),opts);
- const resize=new ResizeObserver(()=>queue(true));resize.observe(svg);
- const dialogs=new MutationObserver(()=>queue());dialogs.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
- return {queue,dispose(){closed=true;abort.abort();resize.disconnect();dialogs.disconnect();cancelAnimationFrame(frame);chart?.dispose();setTacticalCamera(null)}};
+ const resize=new ResizeObserver(()=>queue());resize.observe(host);
+ return {queue,dispose(){closed=true;abort.abort();resize.disconnect();finish();toggle.onclick=exit.onclick=null}};
 }

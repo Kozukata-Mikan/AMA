@@ -27,6 +27,7 @@ export function mountLayers(sim,refresh){
  const esc=e=>{if(e.key==='Escape')close()};
  document.addEventListener('keydown',esc);
  const legacy=el('div','','ml-legacy');legacy.append(...old.children);
+ const graphicsSettings=legacy.querySelector('#renderSettings');
  function save(){refresh();writePref(key,p)}
  function build(){
   const h=el('header');h.append(el('strong','地図レイヤー'),btn('標準に戻す',()=>apply('標準')),btn('×',close));
@@ -58,6 +59,7 @@ export function mountLayers(sim,refresh){
    n.oninput=()=>{p[k]=+n.value;val.textContent=n.value+'%';save()};
    row.append(n,val);parent.append(row);return row;
   }
+  if(graphicsSettings)folder('画質・演出').append(graphicsSettings);
   const units=folder('部隊　·　濃度と選択');
   units.append(el('small','0% で非表示　／　右端の固定で選択を禁止'));
   for(const [k,name] of Object.entries(kinds)){
@@ -94,5 +96,5 @@ export function mountLayers(sim,refresh){
   for(let i=1;i<=4;i++)slots.append(btn('保存 '+i,()=>{const name='マイセット '+i;saved[name]={...p};writePref(key+'slots',saved);apply(name)}));
  }
  build();
- return {p,tag,destroy(){document.removeEventListener('keydown',esc);summary.removeEventListener('click',toggle);old.append(...legacy.children);panel.remove()}};
+ return {p,tag,destroy(){document.removeEventListener('keydown',esc);summary.removeEventListener('click',toggle);if(graphicsSettings)legacy.prepend(graphicsSettings);old.append(...legacy.children);panel.remove()}};
 }

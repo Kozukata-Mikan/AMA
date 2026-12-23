@@ -4,7 +4,7 @@ import {ARMY_TYPES,RELATIONS,SECTIONS,normalizeArmy,armySections} from '../js/ar
 import {CITY_TYPES} from './building-runtime.js';
 const extraChoices={star:STARS,'city-type':CITY_TYPES,'army-type':ARMY_TYPES,relation:RELATIONS};
 import { compareNavalCatalogEntries } from "../js/naval-catalog-order.js";
-import {drawCatalogSymbol} from './catalog-symbols.js?v=visual-support-bridge-1';
+import {drawCatalogSymbol} from './catalog-symbols.js?v=590';
 import {AIR_TRAITS} from '../js/aircraft-training.js?v=self-sealing-1';
 import {AIR_ATTACK_MODES,ARMOR_OPTIONS} from './air-ground-rules.js?v=car-return-1';
 import {fillEquipmentOptions} from '../js/equipment-options.js?v=aviation-operations-1';
@@ -235,7 +235,7 @@ function catalogVisual(item) {
   const box=node('span','','catalog-visual');box.setAttribute('aria-hidden','true');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','-40 -40 80 80');
   if(item.branch==='building')drawBuildingIcon({snapshot:{building:normalizeBuilding(item.building)}},svg,path=>transformBuildingPath(path,(x,y)=>({x,y})));
-  else if(!drawCatalogSymbol(svg,item)){const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',item.branch==='navy'?navalSymbolPath(item.naval?.iconType??'combat'):item.kind==='support'?'M-12 -27 L12 -27 L12 -12 L27 -12 L27 12 L12 12 L12 27 L-12 27 L-12 12 L-27 12 L-27 -12 L-12 -12 Z':'M0 -28 L25 0 L0 28 L-25 0 Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','currentColor');svg.append(path);}
+  else if(!drawCatalogSymbol(svg,item)){const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',item.branch==='navy'?navalSymbolPath(item.naval?.iconType??'combat'):item.kind==='support'?'M-12 -27 L12 -27 L12 -12 L27 -12 L27 12 L12 12 L12 27 L-12 27 L-12 12 L-27 12 L-27 -12 L-12 -12 Z':'M0 -28 L25 0 L0 28 L-25 0 Z');path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');if(item.branch==='navy')path.setAttribute('transform','translate(0 8) scale(1.95)');svg.append(path);}
   box.append(svg);return box;
 }
 function catalogOverview(item,category) {
@@ -257,7 +257,7 @@ function ensureStyles() {
   const link = node("link");
   link.id = "catalog-styles";
   link.rel = "stylesheet";
-  link.href = new URL("./catalog.css?v=self-sealing-1", import.meta.url).href;
+  link.href = new URL("./catalog.css?v=590", import.meta.url).href;
 
   document.head.append(link);
 }
@@ -287,6 +287,7 @@ export function mountCatalogEditor({
     search.focus();
   });
 
+  openButton.classList.add("catalog-launch");
   container.append(node(
     "p",
     "艦船・装備の資料を閲覧、追加、編集します。" +
@@ -579,12 +580,13 @@ export function mountCatalogEditor({
 
     selectedId = "";
     editing = false;
+    list.scrollTop=0;
 
     renderList();
     renderDetail();
   });
 
-  const refilter=()=>{listLimit=80;renderList();if(!editing)renderDetail();};
+  const refilter=()=>{listLimit=80;list.scrollTop=0;renderList();if(!editing)renderDetail();};
   factionFilter.addEventListener("change",refilter);
   search.addEventListener("input",refilter);
 
@@ -641,6 +643,7 @@ export function mountCatalogEditor({
       entry.setAttribute('aria-label',text);
       entry.classList.add('catalog-entry');
       const caption=node('span','','catalog-entry-caption');caption.append(node('strong',item.name),node('small',category==='units'?`${item.branch==='air'?(AIRCRAFT_TYPES.find(([id])=>id===(item.aircraft?.type??'carrier'))?.[1]??'航空機'):branchName(item.branch)} · 耐性 ${item.maxHp} · ${getFactionName(item.faction)}`:item.kind==='support'?(SUPPORT_EFFECTS.find(([id])=>id===item.supportEffect)?.[1]??'支援装備'):`${getGuidanceLabel(item.guidance)||'引導方式未設定'} · 射距 ${displayValue(item.range)} · 次序 ${displayValue(item.maxOrder)}`));
+      if(item.kind==='support' && caption.lastChild.textContent===item.name)caption.lastChild.remove();
       if(defaultNavalOrder&&item.naval?.laidDown)caption.append(node('small','起工日 '+item.naval.laidDown));
       entry.replaceChildren(catalogVisual(item),caption);
       entry.classList.toggle(
@@ -683,7 +686,74 @@ export function mountCatalogEditor({
     return definitions;
   }
 
+  // Render the same arrangement as 遥望 only for the visible unit. Reuse
+  // the WebGL context between list entries, release it when leaving the dialog.
+  let preview;
+  const disposePreview=()=>{preview?.dispose();preview=null};
+  dialog.addEventListener('close',()=>{if(!dialog.open)disposePreview()});
+  function addPreview(hero,item,data){
+    const figure=node('figure','','catalog-preview');
+    const host=node('div','立体図を準備中…','catalog-model');
+    host.setAttribute('aria-label',item.name+' の立体図');
+    const caption=node('figcaption');
+    const reset=button('視点を戻す',()=>preview?.reset());
+    const lighting=button('曇天',()=>{
+      preview?.setLight(preview.light===2?0:2);
+      updateLight();
+    });
+    lighting.hidden=true;
+    lighting.setAttribute('aria-label','立体図の照明　夕暮れ');
+    function updateLight(){
+      const dusk=preview?.light===2;
+      lighting.textContent=dusk?'夕暮れ':'曇天';
+      lighting.title=dusk?'曇天の照明に戻す':'夕暮れの照明に切り替える';
+      lighting.setAttribute('aria-pressed',String(dusk));
+    }
+    const loads=item.aircraft?.loadouts??[];
+    const choice=select(loads.map(l=>[l.id,l.name]),loads[0]?.id);
+    choice.setAttribute('aria-label','立体図の搭載構成');
+    caption.append(node('span','ドラッグで回転・ホイールで拡大'));
+    if(loads.length)caption.append(choice);
+    caption.style.flexWrap='wrap';
+    caption.append(lighting,reset);figure.append(host,caption);
+    hero.classList.add('with-model');hero.append(figure);
+    requestAnimationFrame(async()=>{
+      if(!dialog.open||!host.isConnected)return;
+      try{
+        const [{createCatalogPreview},{gazeForm}]=await Promise.all([
+          import('./catalog-preview.js?v=594'),import('./unit-icon-renderer.js?v=594')
+        ]);
+        if(!dialog.open||!host.isConnected)return;
+        preview??=createCatalogPreview();
+        const snapshot={...item,equipmentSnapshots:data.equipment};
+        // Early catalogues include branch-only entries. Let the layout planner
+        // choose the basic silhouette without writing defaults to the record.
+        if(item.branch==='air')snapshot.aircraft??={};
+        if(item.branch==='army')snapshot.army??={};
+        if(item.branch==='navy')snapshot.naval??={};
+        const deck=(item.aviationComplement??[]).reduce((total,e)=>total+(Number(e.count)||0),0);
+        function refresh(){
+          const form=gazeForm({branch:item.branch,sizeLevel:item.sizeLevel,snapshot,
+            currentHp:item.maxHp,aircraftState:{activeLoadoutId:choice.value}},deck);
+          if(form){
+            const study=preview.show(host,form,item.defaultSide);
+            lighting.hidden=!study;
+            if(study)updateLight();
+            const fallback=!study&&host.querySelector('canvas[data-backend=cpu]');
+            caption.firstChild.textContent=(fallback?'互換 3D · ':'')+'ドラッグで回転・ホイールで拡大';
+          }
+          else figure.remove();
+        }
+        refresh();choice.onchange=refresh;
+      }catch(error){
+        if(!host.isConnected)return;
+        host.replaceChildren(catalogVisual(item));
+        caption.replaceChildren(node('span','3D表示を利用できないため、地図記号を表示しています。'));
+      }
+    });
+  }
   function renderDetail() {
+    preview?.clear();
     detail.replaceChildren();
 
     const data = store.getData();
@@ -705,14 +775,10 @@ export function mountCatalogEditor({
       ? item.name
       : getEquipmentLabel(item);
 
-    detail.append(
-      catalogOverview(item,category),
-      node(
-        "p",
-        "① 分類と資料を選択 → ② 性能・装備を確認／編集 → ③ 地図へ追加。図鑑の変更は新しく配置する個体に適用します。",
-        "catalog-notice"
-      )
-    );
+    const hero=catalogOverview(item,category);
+    if(category==="units")addPreview(hero,item,data);
+    detail.append(hero);
+    detail.scrollTop=0;
 
     const actions = node("div", "", "catalog-actions");
 
@@ -766,7 +832,7 @@ export function mountCatalogEditor({
     detail.append(actions);
 
         if (category === "units" && battleStore) {
-      const deploy = node("div", "", "catalog-notice");
+      const deploy = node("div", "", "catalog-notice catalog-deployment");
       deploy.append(node("h4", "地図へ追加"));
 
       const nameOptions = [
@@ -994,7 +1060,7 @@ export function mountCatalogEditor({
     }
 
     editing = true;
-
+    preview?.clear();
     detail.replaceChildren();
 
     const draft = copy(source);
@@ -1586,12 +1652,13 @@ export function mountCatalogEditor({
     message(store.getRecoveryError(), true);
   } else {
     message(
-      "耐性は生命値です。投射率の第 2 数は砲身数から生成します。"
+      "編集した内容は新しく配置するユニットに適用されます。"
     );
   }
 
   return {
     destroy() {
+      disposePreview();
       unsubscribe();
       dialog.remove();
       openButton.remove();

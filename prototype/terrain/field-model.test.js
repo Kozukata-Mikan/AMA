@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {defaults,specimen,layoutMesh} from './study-model.js';
+import {fieldGeometry} from './field-model.js';
+import {unitLayer} from './unit-marker.js';
+import {gazeForm} from '../../tactical-map/unit-icon-renderer.js';
+import {paintColors} from './field-finish.js';
+import {roles} from './concept-kit.js';
+
+for(const branch of ['navy','air','army']){
+ test(branch+' field assembly matches the exhibit, including its material roles',()=>{
+   const u=specimen(branch,defaults[branch]);
+   const {plan,model}=layoutMesh(u);
+   const form=gazeForm(u,u.deck);
+   assert.deepEqual(form.layout.plan,{branch,...plan});
+   const g=fieldGeometry(form.layout.plan);
+   const {paintRole,position}=g.attributes;
+   assert.equal(position.count,model.materials.length*3);
+   assert.equal(paintRole.count,position.count);
+   assert.ok(g.boundingSphere.radius>0&&Number.isFinite(g.boundingSphere.radius));
+   for(let i=0;i<model.materials.length;i++)assert.equal(roles[paintRole.getX(i*3)],model.materials[i]);
+   g.dispose();
+   const paint=paintColors(branch,'ally');
+   for(const side of ['enemy','neutral']){
+    const peer=paintColors(branch,side);
+    assert.deepEqual(peer.filter((_,i)=>i!==7),paint.filter((_,i)=>i!==7));
+    assert.notDeepEqual(peer[7],paint[7]);
+   }
+ });
+}
+test('two factions share a draw call, sunset changes the lighting only, concealed units do not get detailed meshes',()=>{
+ const root=new T.Group(),u=specimen('navy',defaults.navy);
+ const form=gazeForm(u);
+ const units=['ally','enemy'].map(side=>({form,side,heading:0,lod:'near'}));
+ const layer=unitLayer(root,units);
+ const draw=()=>{
+  layer.begin();
+  units.forEach((_,i)=>layer.set(i,new T.Vector3(i*20,0,0),1));
+  layer.finish();
+ };
+ draw();
+ assert.equal(layer.models,2);
+ const visible=root.children.filter(m=>m.visible&&m.geometry.userData.fieldModel);
+ assert.equal(visible.length,1);
+ const [mesh]=visible;
+ assert.equal(mesh.count,2);
+ assert.notDeepEqual(mesh.instanceColor.array.slice(0,3),mesh.instanceColor.array.slice(3,6));
+ layer.lighting('dusk',.3);
+ assert.deepEqual(mesh.material.userData.appearance.value.toArray(),[1,0,.3]);
+ layer.lighting('day');
+ assert.deepEqual(mesh.material.userData.appearance.value.toArray(),[0,0,0]);
+ for(const observationLevel of ['classified','shadow']){
+  layer.configure(units.map(x=>({...x,observationLevel})));draw();
+  assert.equal(layer.models,0);assert.equal(mesh.visible,false);
+ }
+ layer.configure(units.map(x=>({...x,lod:'far'})));draw();
+ assert.equal(layer.models,0);
+ layer.dispose();assert.equal(root.children.length,0);
+});

@@ -309,7 +309,7 @@ function drawUnitIcon(unit, parent) {
   return getUnitScale(unit);
 }
 
-export { drawUnitIcon };
+export { drawUnitIcon, getUnitScale };
 
 // Send the actual local map paths to the 3D viewer, before projection.
 export function spatialSymbol(unit) {
@@ -325,4 +325,31 @@ export function spatialSymbol(unit) {
   const mapScale=unit.branch==="navy"&&!unit.snapshot?.special&&!unit.projectileState ? 2.8/24 :
     (unit.snapshot?.special||["army","special","air"].includes(unit.branch)) ? getUnitScale(unit)/6 : undefined;
   return {parts,mapScale};
+}
+
+// Observations without full identification must never request a real mesh.
+import {layoutOf} from './gaze-layout.js?v=594';
+export function gazeForm(u,deck=0){
+ const f=baseForm(u);
+ if(f)f.layout=u.gazeLayout??layoutOf(u,deck);
+ return f;
+}
+function baseForm(u){
+ if(u.projectileState||['shadow','classified'].includes(u.observationLevel))return null;
+ const s=u.snapshot??{},level=Math.max(1,Math.min(5,Number(u.sizeLevel)||1));
+ const length=1+(level-1)*.5;
+ if(u.branch==='special'||s.special)return {kind:'star'+(['5','6','7'].includes(String(s.special?.star))?s.special.star:5),length};
+ if(u.branch==='navy'){
+  const type=navalSymbolFor(u),domain=s.naval?.kind??(u.underwater?'submarine':'surface');
+  const hull=s.naval?.iconType?type:/^(BB|BC|BBV)$/i.test(s.naval?.type)?'armored':/^CV/i.test(s.naval?.type)?'carrier':type;
+  const kind=domain==='air'?'skyship':domain==='land'?'crawler':domain==='submarine'?(hull==='carrier'?'subdeck':'sub'):hull;
+  return {kind,length,ship:true};
+ }
+ if(u.branch==='air')return {kind:s.aircraft?.type==='rotorcraft'?'rotor':'wing',length};
+ if(u.branch==='army'){
+  const type=s.army?.type;
+  return {kind:['tank','heavy','cruiser','motor','transport'].includes(type)?'armor':['spg','artillery','sam','ssm','at'].includes(type)?'battery':'column',length};
+ }
+ if(u.branch==='building')return {kind:s.building?.kind??'airport',length:1.5};
+ return null;
 }

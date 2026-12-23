@@ -137,7 +137,7 @@ export function formationSide(members) {
   const sides = new Set(members.map(unit=>unit.side));
   return sides.size === 1 ? [...sides][0] : sides.size ? "mixed" : "empty";
 }
-export const FORMATION_SIDE_COLORS = {ally:"#83dcff",enemy:"#ff9b65",neutral:"#b7bdcf",mixed:"#c9b6ed",empty:"#b7bdcf"};
+export const FORMATION_SIDE_COLORS = {ally:"#83dcff",enemy:"#ff9b65",neutral:"#ffe354",mixed:"#c9b6ed",empty:"#b7bdcf"};
 
 export function formationViews(scene) {
   const views = [];

@@ -1,0 +1,58 @@
+body.cd .simulation-map-panel #map {background:radial-gradient(ellipse at 52% 43%,#0c192b,#030713 96%)}
+body.cd #map .unit:focus{outline:none}
+body.cd .uc-title,.chart-legend,.cd-rail,#map,.cd-footer{user-select:none}
+body.cd.cd-clean .uc-mini,body.cd.cd-clean .uc-wire{display:none!important}
+body.cd .cd-selected:empty{display:none!important}
+body.cd #map .unit-icon:not(.is-army) .unit-center-dot{transform-origin:center;transform-box:fill-box;transform:scale(.65)}
+body.cd .glass-sweep{mask-image:linear-gradient(to bottom,transparent 0%,#000 5%,#000 95%,transparent)}
+
+body.cd #map .unit:focus-visible:not(.selected) .unit-symbol{stroke:#fff!important;stroke-width:2.6px}
+body.cd #map .unit.selected>.focus-ring {display:none}
+body.cd #map .unit.selected .unit-symbol {stroke:currentColor;stroke-width:2.15px}
+body.cd #map .unit.selected .unit-icon {filter:drop-shadow(0 0 1px currentColor)}
+body.cd #map .unit .unit-symbol {stroke-width:1.85px}
+body.cd #map .unit .unit-icon {transform:scale(.64);transform-origin:0 0}
+body.cd #map .unit.roster-selected:not(.selected) .unit-icon {filter:none}
+body.cd #map .unit.roster-selected {filter:none}
+body.cd #map .unit-support-circle {opacity:.36}
+body.cd #map .weapon-coverage-overlay {opacity:.48}
+body.cd #map .ml-overlay .ml-name {font:500 clamp(13px,1.04vw,18px) var(--face);paint-order:stroke;stroke:#061321c9;stroke-width:3px;letter-spacing:.035em}
+body.cd #map .ml-overlay .ml-sub {font-size:12px}
+body.cd #map .ml-overlay rect[fill="#081a29"] {fill-opacity:0}
+body.cd #map .ml-overlay g:hover>rect[fill="#081a29"] {fill-opacity:.68}
+body.cd #map .ml-overlay g>path[stroke-opacity="0.45"] {vector-effect:non-scaling-stroke;stroke-width:1px}
+body.cd #map .ml-overlay g:hover>.ml-name {fill:white}
+body.cd #map .unit.selected .unit-center-dot {fill:white}
+body.cd #map .unit.ally {color:#8edbff}
+body.cd #map .unit.enemy {color:#ff9e61}
+body.cd #map .unit.neutral {color:#ffdd71}
+.glass-optics,.glass-horizon,.glass-sweep {position:fixed;top:0;left:0;pointer-events:none;overflow:hidden;user-select:none}
+.glass-optics {width:100%;height:100%;z-index:3;background:
+ linear-gradient(90deg,#040b1991,transparent 15%,transparent 89%,#040a1855),
+ radial-gradient(ellipse at 50% 46%,transparent 46%,#02061355 98%)}
+.glass-horizon {width:100%;height:100%;z-index:4}
+.glass-sweep{z-index:4}
+:is(.cd-clean,.gaze-only) :is(.glass-optics,.glass-horizon,.glass-sweep) {display:none!important}
+body.cd .ml-panel #glassSettings{padding-top:6px;margin-top:8px;border-top:1px solid #c5d3ec29}
+body.cd .ml-panel #glassSettings label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+body.cd .ml-panel #glassSettings small {color:#a4bbcf}
+.glass-deck.cd .cd-selected {pointer-events:none}
+@media(max-width:780px){.glass-horizon {opacity:.4}}
+.glass-orbit {position:fixed;top:0;left:0;pointer-events:none;z-index:4;user-select:none}
+.glass-orbit .glass-rotor{width:100%;height:100%;display:block;transform-origin:center}
+:is(.cd-clean,.gaze-only) .glass-orbit,.glass-orbit[hidden]{display:none!important}
+body.cd #map .ml-overlay .orbit-name {font-size:clamp(15px,1.12vw,19px);font-weight:500;letter-spacing:.075em}
+body.cd #map .ml-overlay .orbit-name .ml-sub {font:400 12.5px Consolas,"Liberation Mono","Yu Gothic UI",monospace;fill:#d3dee7;letter-spacing:.055em}
+body.cd #map .ml-identified {cursor:pointer}
+body.cd #map .uc-expand{outline:none;cursor:pointer;pointer-events:all}
+body.cd #map .uc-expand path {fill:currentColor;transition:transform 120ms ease}
+body.cd #map .uc-expand:is(:hover,:focus-visible) path {fill:#fff6dc;transform:translateX(1.6px)}
+body.cd #map .uc-expand:focus-visible rect{stroke:#f2d9af;stroke-width:1}
+body.cd.cd-clean #map .uc-expand{display:none}
+body.gaze-only #map .uc-expand,body.cd.cd-clean #map .ml-identified .ml-sub{display:none!important}
+body.cd #map .ml-identified:hover>.ml-name {fill:currentColor}
+body.cd #map .ml-identified .uc-expand:is(:hover,:focus-visible) path{fill:#fff3dc}
+/* Keep the clock and weather legible at the vignette's edge. */
+body.cd .glass-optics{
+ mask-image:radial-gradient(ellipse 244px 112px at calc(100% - var(--deck-pad) - 96px) calc(var(--bar) + 36px),transparent 46%,#000 99%)
+}

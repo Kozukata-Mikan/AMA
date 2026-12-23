@@ -1,9 +1,10 @@
 import {normalizeGoals,startGoals,evaluateGoals,goalSummary,validateGoals} from './campaign-goals.js';
+import {resultLosses} from './result-losses.js';
 import {initializeSpecialShip} from '../js/special.js';
 import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet} from './fleet-codec.js';
-import {buildPhaseReplay} from "./battle-replay-data.js?v=225";
+import {buildPhaseReplay} from "./battle-replay-data.js?v=594";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
@@ -718,6 +719,30 @@ export async function createSimulation(scene, spatialState) {
 export const SIMULATION_SAVE_FORMAT = 'ama-simulation-save';
 function assertSaveText(text){if(typeof text!=='string'||new TextEncoder().encode(text).byteLength>MAX_SCENE_FILE_BYTES)throw Error('推演セーブは128MB以内のJSONファイルを指定してください。');}
 export async function listSimulationSaves(){return(await listSaveMetadata(PREFIX)).map(entry=>({id:entry.key.slice(PREFIX.length),name:entry.name,updatedAt:entry.updatedAt})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));}
+
+// Resume only an in-progress operation. Do not open the editor, import a
+// duplicate slot, recalculate a turn or write the validated snapshot back.
+export async function latestResumableSimulationId() {
+  let unreadable = false;
+  for (const {id} of await listSimulationSaves()) {
+    try {
+      const packed = JSON.parse(await readSave(PREFIX + id));
+      // Never unpack a completed campaign's full replay and historical rounds.
+      if (packed?.simulationEndRuntime?.endedAt != null) continue;
+      const scene = await readSaved(id, packed);
+      validateTerrain(scene.terrain);
+      return id;
+    } catch (error) {
+      // A bad individual slot must not block access to earlier saves. Let
+      // database failures surface instead of mistaking them for empty slots.
+      if (error instanceof DOMException) throw error;
+      unreadable = true;
+    }
+  }
+  if (unreadable) throw Error('再開できる作戦が見つかりません。「記録を開く」で保存データを確認してください。');
+  return null;
+}
+
 export async function importSimulationSave(text){
  assertSaveText(text);let file;try{file=JSON.parse(text);}catch(error){throw Error('推演セーブのJSONを読み取れません。ファイルを確認してください。',{cause:error});}
  if(!file||typeof file!=='object'||Array.isArray(file))throw Error('推演セーブの書式が不正です。');
@@ -1195,6 +1220,9 @@ export async function openSimulation(id) {
   }); },
 
   getCampaignGoals(){return goalSummary(state,getObservationSide(state))},
+  getResultLosses(side = getObservationSide(state)) {
+    return resultLosses(state, side);
+  },
   getSimulationStatus() {
   const runtime = state.simulationEndRuntime;
 

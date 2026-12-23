@@ -1,8 +1,16 @@
 import {TURN_PHASES} from './rules-engine.js';
-import {listSimulationSaves,importSimulationSave} from './simulation-store.js?v=visual-support-bridge-1';
+import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=596';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
-const simulationURL=id=>{const url=new URL('./simulation.html',import.meta.url);url.searchParams.set('id',id);return url.href;};
+const simulationURL=id=>{const url=new URL('./simulation.html',import.meta.url);url.searchParams.set('id',id);url.hash='arrival';return url.href;};
+const enterSimulation=id=>location.assign(simulationURL(id));
+export async function resumeLatestSimulation(canNavigate = () => true) {
+ const id = await latestResumableSimulationId();
+ if (!id || !canNavigate()) return false;
+ enterSimulation(id);
+ return true;
+}
+
 export function mountSimulationSaveUI({store=null,parent}){
  const css=el('link');css.rel='stylesheet';css.href=new URL('./simulation-save.css?v=resume-save-1',import.meta.url).href;document.head.append(css);
  const open=el('button',store?'セーブ・再開':'保存した推演を再開／セーブ読込');open.type='button';parent.append(open);
@@ -16,6 +24,6 @@ export function mountSimulationSaveUI({store=null,parent}){
  async function loadList(){const ticket=++generation;refresh.disabled=true;try{const entries=await listSimulationSaves();if(!alive||ticket!==generation)return;list.replaceChildren();if(!entries.length)list.append(el('p','本機に保存された推演はありません。'));let shown=0;const more=el('button','さらに30件を表示');more.type='button';function append(){more.remove();for(const e of entries.slice(shown,shown+30)){const row=el('article'),name=el('strong',e.name),date=el('span',new Date(e.updatedAt).toLocaleString('ja-JP')),resume=el('a','この推演を続ける');resume.href=simulationURL(e.id);resume.addEventListener('click',event=>{if(store?.isSaving()){event.preventDefault();status.textContent='保存・計算中です。処理完了後に再開先を選択してください。';}});row.append(name,date,resume);list.append(row);}shown+=30;if(shown<entries.length)list.append(more);}more.addEventListener('click',append);append();}catch(e){status.textContent=e.message;}finally{if(alive)controls();}}
  open.addEventListener('click',()=>{dialog.showModal();controls();loadList();});close.addEventListener('click',()=>dialog.close());refresh.addEventListener('click',loadList);
  exportButton.addEventListener('click',async()=>{if(busy||!store)return;busy=true;controls();try{const current=store.getSceneSnapshot(),s={day:current.environment.day,time:current.environment.time,turnNumber:current.turn.number},text=await store.exportSaveJSON(),blob=new Blob([text],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=`AMA-推演セーブ-DAY${s.day??1}-${s.time.replace(':','')}-R${s.turnNumber}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent=`DAY${s.day??1} ${s.time} / R${s.turnNumber} の完全セーブを書き出しました。`;}catch(e){status.textContent=e.message;}finally{busy=false;controls();}});
- upload.addEventListener('change',async()=>{const file=upload.files?.[0];if(!file||busy)return;busy=true;controls();status.textContent='完全セーブを検証・復元しています…';try{if(file.size>MAX_SCENE_FILE_BYTES)throw Error('推演セーブは128MB以内にしてください。');const id=await importSimulationSave(await file.text());status.textContent='推演を副本として復元しました。保存時点から続行します。';location.assign(simulationURL(id));}catch(e){status.textContent=e.message;}finally{busy=false;upload.value='';controls();}});
+ upload.addEventListener('change',async()=>{const file=upload.files?.[0];if(!file||busy)return;busy=true;controls();status.textContent='完全セーブを検証・復元しています…';try{if(file.size>MAX_SCENE_FILE_BYTES)throw Error('推演セーブは128MB以内にしてください。');const id=await importSimulationSave(await file.text());status.textContent='推演を副本として復元しました。保存時点から続行します。';enterSimulation(id);}catch(e){status.textContent=e.message;}finally{busy=false;upload.value='';controls();}});
  const unsub=store?.subscribeSaving(()=>{if(dialog.open)controls();});controls();return()=>{alive=false;generation++;unsub?.();open.remove();dialog.remove();css.remove();};
 }

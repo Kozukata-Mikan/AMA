@@ -939,7 +939,7 @@ export function mountBattleReportUI(store) {
       }
 
       if (!window.confirm(
-        "推演を終了し、全陣営の戦闘記録を表示します。\n" +
+        "推演を終了し、戦役結果を表示します。\n" +
         "未実行の攻撃計画は実行されません。\n" +
         "終了後は行動や設定を変更できません。"
       )) {
@@ -952,11 +952,11 @@ export function mountBattleReportUI(store) {
 
       if (message) {
         message.textContent =
-          store.getCampaignGoals?.().length?"推演を終了しました。戦役結果を表示します。":"推演を終了しました。保存済みの戦闘記録を表示します。";
+          "推演を終了しました。戦役結果を表示します。";
         message.classList.remove("error");
       }
 
-      if(!store.getCampaignGoals?.().length)openReport();
+
     } catch (error) {
       // 报告渲染失败不冒充结束保存失败。
       showError(error);
@@ -984,15 +984,6 @@ export function mountBattleReportUI(store) {
   const unsubscribe = store.subscribe(sync);
 
   sync();
-
-  // 刷新已结束的推演时，自动重新展示报告。
-  if (store.getSimulationStatus().ended&&!store.getCampaignGoals?.().length) {
-    try {
-      openReport();
-    } catch (error) {
-      showError(error);
-    }
-  }
 
   return () => {
     disposed = true;

@@ -1,3 +1,4 @@
+import {enterGaze,leaveGaze,checkCamera} from "../baseline/gaze-check.mjs";
 import {checkReplay} from "../baseline/replay-check.mjs";
 import {checkLoad} from "../baseline/integration-load.mjs";
 // Supply the executable path. For an unpackaged Electron runtime also supply the app directory.
@@ -33,16 +34,37 @@ async function start() {
     timeout: 45000,
   });
   const target = await browser.waitForTarget(
-    (t) => t.url() === "ama://game/tactical-map/",
+    (t) => t.url() === "ama://game/",
   );
   const page = await target.page();
   page.on("pageerror", (e) => rendererErrors.push(e.message));
-  await page.waitForSelector("#editor button");
+  await page.waitForFunction(()=>document.readyState==='complete' && typeof document.querySelector('#manual')?.onclick==='function');
   return { browser, page };
 }
 let browser, page, id;
 try {
   ({ browser, page } = await start());
+  // Home shares the editor instance with the catalog. Exercise both launchers
+  // under the real app protocol before testing the direct editor menu URL.
+  assert.ok(await page.evaluate(()=>typeof window.amaDesktop?.quit==='function'));
+  assert.ok(await page.$eval('#story',b=>b.disabled));
+  await page.click('#openQuit');
+  await page.waitForSelector('#quit[open]');
+  await page.click('#quit .dismiss');
+  await page.click('#enterEdit');
+  await page.waitForSelector('#editMenu:not([hidden]):not(.signal-in)');
+  await page.click('#manual');
+  await page.waitForSelector('.sim-rulebook[open] .sim-rule-diagram');
+  await page.click('.sim-rulebook-header button');
+  await page.click('button[data-view="catalog"]');
+  const editor=await (await page.$('#map-frame')).contentFrame();
+  await editor.waitForSelector('.catalog-dialog[open] .catalog-model canvas',{visible:true});
+  await editor.click('.catalog-header button:last-child');
+  await editor.click('.topbar small a');
+  await page.click('button[data-view="tactical-map"]');
+  await editor.waitForSelector('.wb-tools',{visible:true});
+  await page.goto('ama://game/tactical-map/');
+  await page.waitForSelector('#editor button');
   await page.waitForSelector('.wb-tools',{visible:true});
   await page.click('.map-view-settings summary');
   await page.waitForSelector('.ml-panel',{visible:true});
@@ -88,14 +110,21 @@ try {
   }, scenario);
   await browser.close();
   ({ browser, page } = await start());
-  await page.goto(
-    "ama://game/tactical-map/simulation.html?id=" + encodeURIComponent(id),
-  );
+  await page.click('#enterEdit');
+  await page.waitForSelector('#editMenu:not([hidden]):not(.signal-in)');
+  await page.click('#resume');
+  await page.waitForSelector('.simulation-save-dialog[open] .simulation-save-list a',{visible:true});
+  const href=await page.$eval('.simulation-save-list a',a=>a.href);
+  assert.equal(new URL(href).searchParams.get('id'),id);
+  await Promise.all([page.waitForNavigation(),page.click('.simulation-save-list a')]);
   await page.waitForFunction(() =>
     document
       .querySelector("#title")
       ?.textContent.includes("Performance regression"),
   );
+  const skip = await page.$('#arrival[open] #skipArrival');
+  if (skip) await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('#arrival'));
   const state = await page.evaluate(async (id) => {
     const { openSimulation } =
       await import("./simulation-store.js?v=visual-support-bridge-1");
@@ -141,17 +170,14 @@ try {
     document.querySelector("#viewport").getAttribute("transform") !== before, {}, cameraBefore);
   await page.click("#fit");
   const urlBefore=page.url();
-  await page.click("#viewMode");
-  await page.waitForFunction(()=>document.querySelector('#tacticalSurface canvas')?.dataset.smoke==='1' &&
-    !document.querySelector('#viewMode').disabled);
+  await enterGaze(page);
+  await page.waitForFunction(()=>document.querySelector('#tacticalSurface canvas[data-backend]')?.dataset.smoke==='1');
   assert.equal(page.url(),urlBefore);
   assert.equal(await page.$('#terrainFrame'),null);
-  await page.select('#cameraTools select','89');
-  await page.waitForFunction(()=>document.querySelector('#cameraTools output').textContent.includes('89°'));
+  await checkCamera(page);
+  await leaveGaze(page);
   await page.evaluate(()=>{document.querySelector('#axesToggle').click();document.querySelector('#gridToggle').click()});
   await page.waitForFunction(()=>document.querySelector('#gridReadout').textContent.includes('km'));
-  await page.click('#viewMode');
-  await page.waitForFunction(()=>!document.querySelector('#tacticalSurface canvas')&&!document.querySelector('#viewMode').disabled);
   assert.equal(page.url(),urlBefore);
   await page.evaluate(() => {
     window.confirm = () => true;
@@ -166,7 +192,7 @@ try {
   await checkReplay(page);
   assert.deepEqual(rendererErrors,[]);
   console.log(
-    "PASS desktop editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",
+    "PASS desktop menu, catalog, guide, editor, simulation movement, exit, cold restart, persisted position/phase and 3D view",
   );
 } finally {
   if (browser?.connected) await browser.close();

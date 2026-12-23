@@ -1,0 +1,54 @@
+.simulation-map-panel #map,.replay-map{background:radial-gradient(ellipse at 52% 38%,#202338,#080b15 90%)}
+.chart-contour{stroke:#b8a9c7;stroke-opacity:.17}
+.chart-contour-major{stroke:#cdc9cb;stroke-opacity:.39}
+.chart-coast{stroke:#a8c0bc;stroke-opacity:.68;stroke-width:1px}
+.chart-coast-halo{stroke:#447585;stroke-opacity:.31;stroke-width:4px}
+.chart-river{stroke:#799ebe;stroke-width:1.45px}
+.chart-road{stroke:#cead87;stroke-width:1.7px}
+#distanceGridLayer{opacity:.58}
+#unitLayer .attack-plan-line,#unitLayer .attack-plan-arrow{stroke:#ffda93;stroke-width:1.45px}
+#unitLayer .support-plan-line{stroke:#73e5bf;stroke-width:1.55px}
+#unitLayer .motion-wake{opacity:.6;stroke-width:1;pointer-events:none}
+#unitLayer .motion-wake line{vector-effect:non-scaling-stroke}
+#unitLayer .trail-depth{stroke:#abaef9;stroke-dasharray:2 3}
+#unitLayer .trail-land{stroke:#e5bf91;stroke-dasharray:1 3}
+.focus-ring{fill:none;stroke:#91f4e8;stroke-width:1.25;stroke-dasharray:11 4;vector-effect:non-scaling-stroke;pointer-events:none;display:none}
+.selected>.focus-ring,.roster-selected>.focus-ring{display:block}
+@media(prefers-reduced-motion:no-preference){
+ #unitLayer .attack-plan-line,#unitLayer .support-plan-line{animation:focus-flow 2.4s linear infinite}
+ @keyframes focus-flow{to{stroke-dashoffset:-132}}
+}
+.focus-replay .unit-symbol{fill:currentColor;stroke:currentColor;stroke-width:.7px;vector-effect:non-scaling-stroke}
+.focus-replay .is-hollow .unit-symbol,.focus-replay .is-army .unit-symbol{fill:none;stroke-width:1.6px}
+.focus-replay .unit-center-dot{fill:currentColor}
+.focus-replay .is-underwater .unit-symbol{stroke-dasharray:3 2}
+.focus-replaced{visibility:hidden}
+.spatial-chart .focus-fire{display:none}
+#unitLayer .last-contacts{opacity:.68}
+@media(prefers-reduced-motion:no-preference){
+ .focus-fire{animation:focus-embers .68s ease-in-out alternate infinite}
+ @keyframes focus-embers{to{opacity:.68;transform:translateY(-1px)}}
+}
+.focus-light{mix-blend-mode:screen;pointer-events:none}
+.focus-replay .is-hollow .unit-symbol{fill:none;stroke-width:1.55px;stroke-linejoin:miter}
+.focus-replay .unit-center-dot{fill:currentColor;opacity:.8}
+.focus-replay .is-building{opacity:.62}
+.signal-change,.signal-boat{opacity:0}
+.focus-quiet .signal-change,.focus-quiet .signal-boat{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .signal-change{animation:contact-collapse .88s ease-out both}
+ .signal-change.shadow,.signal-change.warning{animation:contact-expand .5s ease-out 2 both}
+ .signal-boat{animation:boat-in .8s ease-out both}
+ .signal-scan{animation:listen-arc 9s linear infinite}
+ .signal-jam,.signal-bubbles{animation:focus-flow 12s linear infinite}
+ .signal-lost{animation:lost-in .6s ease-out}
+ .goal-failure #map{filter:saturate(.45)}
+ .goal-star{animation:goal-in 1.8s ease-out forwards}
+ @keyframes contact-collapse{from{transform:scale(2.1);opacity:.2}50%{opacity:1}to{transform:scale(.5);opacity:0}}
+ @keyframes contact-expand{from{transform:scale(.3);opacity:1}to{transform:scale(1.65);opacity:0}}
+ @keyframes boat-in{0%{transform:var(--from);opacity:1}85%{opacity:1}100%{transform:translate(0,0);opacity:0}}
+ @keyframes listen-arc{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+ @keyframes lost-in{from{opacity:1}to{opacity:.6}}
+ @keyframes goal-in{0%{transform:scale(.5);opacity:0}20%{transform:scale(1.15);opacity:1}75%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:0}}
+}
+.goal-star{position:fixed;top:12%;left:46%;color:#ffda77;font:18px system-ui;z-index:240;pointer-events:none}

@@ -63,16 +63,16 @@ function basic(u,s,sim){
 export function mountCards(store,{svg,select,locate,height,deck}){
  const sim=!!deck,scene=store.getSceneSnapshot,cards=new Set(),abort=new AbortController();
  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
- const mini=btn('',()=>show(current)),find=el('dialog','','wb-dialog'),query=el('input'),filter=el('select'),results=el('div');
+ const mini=sim?null:btn('',()=>show(current)),find=el('dialog','','wb-dialog'),query=el('input'),filter=el('select'),results=el('div');
  let current='',hover='',top=35,side=getObservationSide(scene()),timer;
  const unit=id=>scene().instances.find(u=>u.instanceId===id);
  const valid=u=>u&&(!sim||u.observationLevel==='identified');
  const z=u=>u.x==null?null:height(u);
  const entry=btn('検索',()=>search());entry.title='部隊・編隊を検索 (Ctrl+F)';
  document.querySelector(sim?'body>header .toolbar':'.controls').prepend(entry);
- mini.className='uc-mini';mini.hidden=true;query.type='search';query.placeholder='部隊名・艦級・番号・編隊・中隊';
+ if(mini){mini.className='uc-mini';mini.hidden=true}query.type='search';query.placeholder='部隊名・艦級・番号・編隊・中隊';
  for(const f of ['全状態',...sim?['大破・沈没寸前','火災','浸水','設備故障','残弾なし','航続注意','士気崩壊','救助待ち']:['未配置']])filter.add(new Option(f,f==='全状態'?'':f));
- find.append(btn('閉じる',()=>find.close()),el('h3','部隊検索'),query,filter,results);document.body.append(find,mini);
+ find.append(btn('閉じる',()=>find.close()),el('h3','部隊検索'),query,filter,results);document.body.append(find);if(!sim)document.body.append(mini);
  const normal=v=>v.normalize('NFKC').toLowerCase();
  function search(text=''){query.value=text;filter.value='';find.showModal();list();query.focus()}
  function list(limit=100){
@@ -89,54 +89,121 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  listen(document,'keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!document.querySelector('dialog[open]')){e.preventDefault();search()}});
  const link=document.createElementNS('http://www.w3.org/2000/svg','svg');
  link.classList.add('uc-wire');
- const leader=document.createElementNS(link.namespaceURI,'path'),ring=document.createElementNS(link.namespaceURI,'circle');
- ring.setAttribute('r',21);link.append(leader,ring);document.body.append(link);
- let frame=0;
+ const wirePath=className=>{
+  const path=document.createElementNS(link.namespaceURI,'path');
+  path.setAttribute('pathLength','100');path.classList.add(className);link.append(path);return path;
+ };
+ const leader=wirePath('uc-trace');
+ document.body.append(link);
+ const inks={ally:'#8edbff',enemy:'#ff9e61',neutral:'#ffdd71'};
+ const ink=u=>(valid(u)&&inks[u.side])||'#c1d0de';
+ const visible=id=>svg.querySelector('.unit[data-instance-id="'+CSS.escape(id)+'"]');
+ let frame=0,explicit='',observed='',previous='';
+ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches||(sim&&document.querySelector('#effectStrength')?.value==='0');
+ function announce(id){
+  if(!sim)return;
+  const u=id&&unit(id);
+  const detail=u&&!u.aviationStored?{id:u.instanceId,side:valid(u)?u.side:'',level:u.observationLevel,color:ink(u)}:{id:''};
+  observed=detail.level||'';previous=detail.id;
+  document.dispatchEvent(new CustomEvent('ama-lock',{detail}));
+ }
+ function shimmer(root){
+  if(!sim||!root?.isConnected||reduced())return;
+  root.getAnimations().filter(a=>a.id==='unit-enter').forEach(a=>a.cancel());
+  root.animate([{opacity:.18},{opacity:1}],{id:'unit-enter',duration:175,easing:'ease-out'});
+ }
  function anchor(){
   if(!frame)frame=requestAnimationFrame(place);
  }
+ function connect(points){
+  const [a,b,c,d]=points;
+  const line=d?'M'+a+' C'+b+' '+c+' '+d:'M'+a+' L'+b;
+  leader.setAttribute('d',line);link.style.display='block';
+ }
  function place(){
-  frame=0;leader.removeAttribute('d');link.style.display='none';mini.style.visibility='hidden';
-  if(mini.hidden)return;
-  const icon=svg.querySelector('.unit[data-instance-id="'+CSS.escape(mini.dataset.id)+'"]');
-  const matrix=icon?.getScreenCTM();
-  if(!matrix||!icon.getClientRects().length)return;
+  frame=0;link.style.display='none';
+  if(mini)mini.style.visibility='hidden';
+  const selected=sim?current:mini.dataset.id;
+  if(!selected||mini?.hidden||(sim&&!cards.size))return;
+  const icon=visible(selected),matrix=icon?.getScreenCTM();
+  if(!matrix||!icon.getClientRects().length||icon.style.opacity==='0'||icon.classList.contains('ml-locked'))return;
   const {e:x,f:y}=matrix;
-  if(x<0||x>innerWidth||y<56||y>innerHeight-(sim?65:0))return;
+  const top=sim?document.querySelector('body>header')?.getBoundingClientRect().bottom||56:56;
+  const bottom=sim?document.querySelector('.cd-footer')?.getBoundingClientRect().top||innerHeight-65:innerHeight-6;
+  if(x<0||x>innerWidth||y<top||y>bottom)return;
   const boxes=[...cards].map(c=>({id:c.id,b:c.root.getBoundingClientRect()}));
   if(boxes.some(({b})=>x>b.left&&x<b.right&&y>b.top&&y<b.bottom))return;
-  link.style.display='block';ring.setAttribute('cx',x);ring.setAttribute('cy',y);
-  const box=boxes.find(v=>v.id===mini.dataset.id)?.b;
-  if(box&&(x<box.left-24||x>box.right+24)){
-   const dir=x<box.left?1:-1,end=dir===1?box.left:box.right;
-   const cy=Math.max(box.top+42,Math.min(box.bottom-42,y-64));
-   const bend=(x+end)/2;
-   leader.setAttribute('d','M'+(x+dir*22)+' '+y+' H'+bend+' L'+(bend+dir*40)+' '+cy+' H'+end);
+  const matching=boxes.find(v=>v.id===selected)?.b;
+  const within=(v,a,b)=>Math.min(b,Math.max(a,v));
+  const bb=icon.querySelector('.unit-icon')?.getBoundingClientRect();
+  const r=sim?Math.round(within(bb?Math.max(bb.width*.615,bb.height*.64)+6:34,33,108)):22;
+  function route(b){
+   const horizontal=x<b.left-r||x>b.right+r;
+   if(horizontal){
+    const dir=x<b.left?1:-1,end=dir===1?b.left:b.right;
+    const cy=within(y-60,b.top+32,b.bottom-32),start=x+dir*r;
+    const gap=Math.abs(end-start),mid=(start+end)/2,offset=dir*Math.min(gap*.3,Math.abs(cy-y)*.5);
+    connect([[start,y],[mid-offset,y],[mid+offset,cy],[end,cy]]);
+   }else if(y<b.top-r||y>b.bottom+r){
+    const dir=y<b.top?1:-1,end=dir===1?b.top:b.bottom;
+    const cx=within(x,b.left+19,b.right-19),start=y+dir*r;
+    connect([[x,start],[cx,end]]);
+   }
   }
+  if(matching){route(matching);return}
+  if(sim)return;
   const w=mini.offsetWidth,h=mini.offsetHeight;
-  const left=Math.max(6,Math.min(innerWidth-w-6,x-w/2));
-  const candidates=[[left,y+39],[left,y-h-42],[x-w-36,y-h/2],[x+36,y-h/2]];
+  const left=within(x-w/2,6,innerWidth-w-6);
+  const candidates=[[left,y+r+29],[left,y-h-r-27],[x-w-r-36,y-h/2],[x+r+36,y-h/2]];
   for(const [l,t] of candidates){
-   if(t<58||l<0||l+w>innerWidth||t+h>innerHeight-(sim?70:8)||boxes.some(({b})=>l<b.right&&l+w>b.left&&t<b.bottom&&t+h>b.top))continue;
-   mini.style.left=l+'px';mini.style.top=t+'px';mini.style.visibility='visible';break;
+   if(t<top+4||l<0||l+w>innerWidth||t+h>bottom-4||boxes.some(({b})=>l<b.right&&l+w>b.left&&t<b.bottom&&t+h>b.top))continue;
+   mini.style.left=l+'px';mini.style.top=t+'px';mini.style.visibility='visible';
+   route({left:l,top:t,right:l+w,bottom:t+h});return;
   }
  }
  function brief(){
-  const u=unit(hover||current);mini.hidden=!u||!!u.aviationStored;anchor();
-  if(mini.hidden)return;
+  const u=unit(hover||current);
+  anchor();
+  if(sim){link.style.setProperty('--tone',ink(u));return}
+  mini.hidden=!u||!!u.aviationStored;
+  if(mini.hidden){mini.removeAttribute('data-id');mini.replaceChildren();mini.title='';return}
   mini.dataset.id=u.instanceId;mini.disabled=!valid(u);
-  mini.replaceChildren(el('strong',valid(u)||u.observationLevel==='classified'?u.name:'未識別'));
+  const c=ink(u);
+  link.style.setProperty('--tone',c);mini.style.setProperty('--tone',c);
+  mini.replaceChildren(el('strong',valid(u)||u.observationLevel==='classified'?u.name:'未識別','uc-mini-name'));
   if(valid(u)){
    mini.style.setProperty('--state',accent(u));
-   mini.append(el('span',hp(u)),el('em',fx(u).map(f=>f+' '+(hazardCount(u,f==='火災'?'fire':'flooding')||1)).join('　')||conditionLabel(u)),el('b','詳細 ›'));
-   mini.title=pos(u,z(u));mini.onclick=()=>show(u.instanceId);
-  }else mini.title='';
+   const label=fx(u).map(f=>f+' '+(hazardCount(u,f==='火災'?'fire':'flooding')||1)).join('　')||conditionLabel(u);
+   mini.append(el('span',hp(u)),el('em',label),el('b','詳細 ›'));
+   mini.title=pos(u,z(u));mini.onclick=()=>{if(current!==u.instanceId)select(u.instanceId);show(u.instanceId)};
+  }else {mini.title='';mini.onclick=null;mini.style.removeProperty('--state')}
+ }
+ function focus(id,force=false){
+  clearTimeout(timer);hover='';current=id;
+  const next=id&&unit(id);
+  const change=force||id!==previous||observed!==(next?.observationLevel||'');
+  brief();
+  for(const c of cards)c.root.classList.toggle('uc-current',!!id&&id===c.id);
+  if(!change)return;
+  announce(id);
+  const open=[...cards].find(c=>c.id===id);
+  if(open&&sim)open.root.style.zIndex=++top;
+  if(open)shimmer(open.root);
  }
  const observer=new MutationObserver(anchor);observer.observe(svg.querySelector('#viewport'),{attributes:true,attributeFilter:['transform']});
+ if(sim){
+  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  observer.observe(svg,{attributes:true,attributeFilter:['style']});
+  listen(svg,'layerspainted',anchor);
+ }
  const iconId=e=>e.target.closest?.('[data-instance-id]')?.dataset.instanceId;
- listen(svg,'pointerover',e=>{const id=iconId(e);clearTimeout(timer);if(id&&!current)timer=setTimeout(()=>{hover=id;brief()},250)});
+ for(const ev of ['click','keydown'])svg.addEventListener(ev,e=>{
+  explicit=iconId(e)||'';
+  setTimeout(()=>{explicit=''},0);
+ },{capture:true,signal:abort.signal});
+ listen(svg,'pointerover',e=>{const id=iconId(e);clearTimeout(timer);if(!sim&&id&&!current)timer=setTimeout(()=>{hover=id;brief()},250)});
  listen(svg,'pointerout',()=>{clearTimeout(timer);if(hover){hover='';brief()}});
- listen(svg,'dblclick',e=>{const id=iconId(e);if(id&&valid(unit(id))){e.preventDefault();hover="";current=id;brief();show(id)}});
+ listen(svg,'dblclick',e=>{const id=iconId(e);if(id&&valid(unit(id))){e.preventDefault();if(current!==id)select(id);show(id)}});
  listen(document,'ama-template',e=>show(null,e.detail));
  function clamp(c){
   anchor();
@@ -149,7 +216,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  function show(id,template){
   if(template&&sim||!template&&!valid(unit(id)))return;
   const match=[...cards].find(c=>id&&c.id===id);
-  if(match){match.root.style.zIndex=++top;return}
+  if(match){match.root.style.zIndex=++top;shimmer(match.root);anchor();return}
   const root=el('aside','','uc-card'),handle=el('div','','uc-handle'),body=el('div','','uc-body'),head=el('div','','uc-head'),tabs=el('nav');
   const foot=el('div','','uc-foot');
   const c={id,template,root,head,body,tabs,foot,tab:'概要',locked:false,resize:new ResizeObserver(()=>clamp(c))};
@@ -164,8 +231,20 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   root.append(handle,head,tabs,body,foot);document.body.append(root);
   root.style.left=Math.max(4,innerWidth-(root.offsetWidth+12)*(cards.size%Math.max(1,Math.floor(innerWidth/(root.offsetWidth+12)))+1)-cards.size*4)+'px';
   root.style.top=72+cards.size%4*8+'px';root.style.zIndex=++top;
+  if(sim&&id){
+   const ceiling=document.querySelector('.map-environment-badge')?.getBoundingClientRect().bottom||70;
+   const room=(document.querySelector('.cd-footer')?.getBoundingClientRect().top||innerHeight-65)-root.offsetHeight-9;
+   root.style.top=Math.max(2,Math.min(room,Math.max(72,ceiling+9)+cards.size%4*8))+'px';
+   const projected=visible(id)?.getScreenCTM(),x=projected?.e,y=projected?.f;
+   const rect=root.getBoundingClientRect();
+   if(x>rect.left-65&&x<rect.right+65&&y>rect.top-55&&y<rect.bottom+55&&x>root.offsetWidth+160)root.style.left=Math.min(124,x-root.offsetWidth-55)+'px';
+  }
   cards.add(c);c.resize.observe(root);
-  root.onpointerdown=()=>root.style.zIndex=++top;
+  shimmer(root);
+  root.onpointerdown=e=>{
+   root.style.zIndex=++top;
+   if(sim&&c.id&&c.id!==current&&!e.target.closest('button')&&!unit(c.id)?.aviationStored)select(c.id);
+  };
   handle.onpointerdown=e=>{
    if(c.locked||e.button||e.target.closest('button')&&e.target!==grip)return;
    const x=e.clientX-root.offsetLeft,y=e.clientY-root.offsetTop;
@@ -183,7 +262,13 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   if(!valid(u)){remove(c);return}
   const {head,body,tabs}=c,old=body.scrollTop,own=!sim||u.observationOwn;
   const path=ancestry(s,u);
+  c.root.style.setProperty('--tone',ink(u));
+  c.root.classList.toggle('uc-current',!!current&&current===c.id);
   header(c,u,sim,path,c.template?'':pos(u,z(u)),()=>search(u.groupId?path.split(' / ').at(-1):u.name));
+  if(sim&&u.branch==='navy'){
+   const symbol=head.querySelector('.uc-title svg');
+   if(symbol)symbol.classList.add('uc-hull');
+  }
   const labels=['概要'];
   if(own){
    labels.push('装備',sim?'損害':'区画');
@@ -226,11 +311,11 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   if(c.tab==='概要'){
 
-   if(!own)add('識別済み · 公開情報のみ');
+   if(!own)tabs.append(el('span','識別済み · 公開情報のみ','uc-public'));
    const stats=el('div','','uc-stats');body.append(stats);
    for(const line of basic(u,s,sim)){
     const match=/^([^：　]{1,12})[：　](.+)$/.exec(line);
-    if(match&&match[2].length<18){
+    if(match&&match[2].length<18&&(!sim||match[1].length<=8)){
      const cell=el('div');cell.append(el('small',match[1]),el('strong',match[2]));stats.append(cell);
     }else add(line);
    }
@@ -278,9 +363,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  }
  const unsubscribe=store.subscribe(()=>{
   if(side!==getObservationSide(scene())){side=getObservationSide(scene());for(const c of cards)remove(c);current='';find.close()}
-  hover='';clearTimeout(timer);brief();
+  if(current&&!unit(current))current='';
+  focus(current);
   for(const c of cards)render(c);
   if(find.open)list();
  });
- return {select(id){current=id;hover='';brief()},show,destroy(){unsubscribe();abort.abort();observer.disconnect();clearTimeout(timer);link.remove();cancelAnimationFrame(frame);for(const c of cards)remove(c);find.remove();mini.remove();entry.remove()}};
+ return {select(id){focus(id,!!id&&explicit===id)},show,destroy(){unsubscribe();abort.abort();observer.disconnect();clearTimeout(timer);link.remove();cancelAnimationFrame(frame);for(const c of cards)remove(c);find.remove();mini?.remove();entry.remove()}};
 }

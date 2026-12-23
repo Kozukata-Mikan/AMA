@@ -2104,6 +2104,14 @@ export function filterUnreachableAttackCommands(
 
   // Discard player orders before generating any automatic confusion actions.
   const disrupted = new Set(scene.instances.filter(u => u.armyState?.disorder).map(u => u.instanceId));
+  // This scan is synchronous and never edits positions, ammunition or visibility.
+  // Keep the full preview (including smoke) local to this scan. Initialise it only
+  // after the disorder check, preserving validation order for cancelled commands.
+  let preview;
+  function previewForScan(currentScene, command) {
+    preview ??= createAttackCommandPreviewer(currentScene, { includeVisualSupport: true });
+    return preview(command);
+  }
   for (const command of ordered) {
     if (disrupted.has(command.unitId)) {
       skip(command, '混乱・撤退中のため、登録済みの命令を解除しました。');
@@ -2114,7 +2122,8 @@ export function filterUnreachableAttackCommands(
       validateDeferredAttackPlans(
         scene,
         [command],
-        { includeCurrent: true, onChecked:value=>{checked=value;} }
+        { includeCurrent: true, onChecked:value=>{checked=value;} },
+        previewForScan
       );
     } catch (error) {
             // 只用于正式执行当前阶段已有计划。

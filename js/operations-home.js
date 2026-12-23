@@ -1,0 +1,200 @@
+import {cancelTuning,receive,tune} from './menu-signal.js?v=598';
+import {startReception} from './polar-title.js?v=597';
+import {notices,terrainCredits,licenseText} from './operations-notices.js';
+
+const get=id=>document.getElementById(id);
+const primary=get('primary'), edit=get('editMenu'), issue=get('menuIssue'), prev=get('homeModules');
+const language=get('language');
+const strings={
+  ja:{
+    arrival:'推演開始時の演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
+    main:'メインメニュー',editor:'編集モード',story:'ストーリーモード',later:'準備中',settings:'設定',credits:'著作権表記',exit:'ゲームを終了',
+    play:'作戦を再開',files:'記録を開く',edit:'作戦を編集',manual:'ルールブック',back:'戻る',catalog:'図鑑',window:'別窓で編集　↗',
+    language:'メニュー言語',scope:'タイトル画面と編集メニューの言語を変更します。作戦エディター、推演、図鑑、ルールブックは日本語です。',
+    license:'著作権・資料の出典',elevation:'標高データのクレジット',quit:'ゲームを終了しますか？',cancel:'キャンセル',yes:'終了',
+    desktop:'すべての AMA ウィンドウを閉じます。保存していない変更は失われます。',
+    browser:'このタブを閉じます。保存していない変更は失われます。',
+    closeTab:'ブラウザーからこのページを閉じてください。',none:'再開できる作戦がありません。「記録を開く」で読み込むか、「作戦を編集」から開始してください。',
+    error:'画面を開けませんでした。',trial:'海峡演習を開始',temporary:'体験版　／　一時保存のみ。閉じると消去されます。',preview:'体験版　／　セーブは正式版と別管理'
+  },
+  zh:{
+    arrival:'推演入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
+    main:'主菜单',editor:'编辑模式',story:'故事模式',later:'暂未开放',settings:'设置',credits:'版权声明',exit:'退出游戏',
+    play:'作战再开',files:'打开记录',edit:'编辑作战',manual:'规则书',back:'返回',catalog:'图鉴',window:'新窗口编辑　↗',
+    language:'菜单语言',scope:'切换主页面和编辑菜单的语言。作战编辑器、推演、图鉴和规则书仍使用日语。',
+    license:'版权声明与资料来源',elevation:'高程数据署名',quit:'退出游戏？',cancel:'取消',yes:'退出',
+    desktop:'将关闭所有 AMA 窗口，未保存的更改会丢失。',browser:'将关闭当前页面，未保存的更改会丢失。',
+    closeTab:'请使用浏览器关闭当前页面。',none:'没有可继续的作战。可通过“打开记录”导入存档，或从“编辑作战”开始。',
+    error:'暂时无法打开。',trial:'开始海峡演习',temporary:'体验版　／　仅临时保存，关闭后清除。',preview:'体验版　／　与正式版存档分开保存'
+  }
+};
+let words;
+function textNode(tag,text) {
+  const el=document.createElement(tag);el.textContent=text;return el;
+}
+function translate(lang) {
+  language.value=lang==='zh'?'zh':'ja';
+  words=strings[language.value];
+  document.documentElement.lang=language.value==='zh'?'zh-CN':'ja';
+  document.querySelectorAll('[data-word]').forEach(el=>el.textContent=words[el.dataset.word]);
+  primary.ariaLabel=words.main;edit.ariaLabel=words.editor;
+  const body=get('sources');body.replaceChildren();
+  for(const [title,note] of notices[language.value])body.append(textNode('h3',title),textNode('p',note));
+  for(const [title,note] of [[words.elevation,terrainCredits],['Three.js · MIT License',licenseText]]){
+    const details=document.createElement('details');
+    details.append(textNode('summary',title),textNode('pre',note));
+    body.append(details);
+  }
+}
+// Embedded previews may allow scripts but prohibit native form submissions.
+for(const button of document.querySelectorAll('.home-dialog .dismiss')){
+  button.type='button';
+  button.onclick=()=>button.closest('dialog').close();
+}
+let initial='ja';
+try{initial=localStorage.getItem('ama.menu.language')}catch{}
+translate(initial);
+const motion=get('entryMotion');
+try{
+  const value=localStorage.getItem('ama.arrival');
+  if(['short','off'].includes(value))motion.value=value;
+}catch{}
+motion.onchange=()=>{try{localStorage.setItem('ama.arrival',motion.value)}catch{}};
+language.onchange=()=>{
+  translate(language.value);
+  try{localStorage.setItem('ama.menu.language',language.value)}catch{}
+};
+function showSetting(id){
+  const dialog=get(id);
+  dialog.showModal();
+  receive(dialog.querySelector('h2'));
+}
+for(const dialog of document.querySelectorAll('.home-dialog')){
+  dialog.addEventListener('close',()=>receive(primary.querySelector('[data-point]')));
+}
+function choice(button,action){
+  button.onclick=()=>tune(button,action);
+}
+choice(get('openSettings'),()=>showSetting('settings'));
+choice(get('openCredits'),()=>{
+  showSetting('credits');
+  get('sources').scrollTop=0;
+});
+choice(get('openQuit'),()=>{
+  get('exitNote').textContent=window.amaDesktop?words.desktop:words.browser;
+  get('confirmQuit').hidden=false;
+  showSetting('quit');
+});
+get('confirmQuit').onclick=()=>{
+  if (window.amaDesktop) return window.amaDesktop.quit();
+  // A normal browser may refuse to close a tab opened by the user.
+  if (window===window.top) window.close();
+  get('exitNote').textContent=words.closeTab;
+  get('confirmQuit').hidden=true;
+  get('quit').querySelector('.dismiss').focus();
+};
+let epoch=0;
+function point(button) {
+  button.parentElement.querySelector('[data-point]')?.removeAttribute('data-point');
+  button.setAttribute('data-point','');
+}
+function switchMenu(inEditor) {
+  epoch++;issue.textContent='';
+  const outgoing=inEditor?primary:edit, incoming=inEditor?edit:primary;
+  tune(inEditor?get('enterEdit'):get('backHome'),()=>{
+    outgoing.hidden=true;incoming.hidden=false;
+    const extra=get('newEditor')??get('trialLaunch');
+    extra.hidden=!inEditor;
+    const first=inEditor?get('continue'):get('enterEdit');
+    first.focus({preventScroll:true});point(first);
+    receive(incoming);
+    if(inEditor)receive(extra);
+  },true);
+}
+get('enterEdit').onclick=()=>switchMenu(true);
+get('backHome').onclick=()=>switchMenu(false);
+point(get('enterEdit'));
+for (const button of document.querySelectorAll('.choices button:not(:disabled)')) {
+  for (const event of ['pointerenter','focus'])button.addEventListener(event,()=>point(button));
+}
+document.addEventListener('keydown',e=>{
+  if (document.querySelector('.ama-home').hidden || document.querySelector('dialog[open],#trial:not([hidden])') || e.ctrlKey || e.altKey || e.metaKey)return;
+  if(e.repeat&&['Enter','Escape',' '].includes(e.key)){e.preventDefault();return}
+  if(e.key==='Escape'&&cancelTuning()){e.preventDefault();return}
+  if(e.key==='Escape'&&!edit.hidden) {switchMenu(false);return}
+  if(!['ArrowUp','ArrowDown','Enter'].includes(e.key))return;
+  const list=Array.from((edit.hidden?primary:edit).querySelectorAll('button:enabled'));
+  const current=list.indexOf(document.activeElement);
+  if(e.key==='Enter'){
+    if(document.activeElement===document.body&&!e.repeat)list.find(b=>b.hasAttribute('data-point'))?.click();
+    return;
+  }
+  e.preventDefault();
+  const index=current<0?(e.key==='ArrowDown'?0:list.length-1):(current+(e.key==='ArrowDown'?1:-1)+list.length)%list.length;
+  list[index]?.focus();
+});
+
+// Load the simulation only on demand. A delayed import cannot open a dialog
+// over a different section after a player has returned to the menu.
+function launch(id,load){
+  const button=get(id);let open;
+  choice(button,async()=>{
+    const ticket=++epoch;
+    button.disabled=true;issue.textContent='';
+    try{
+      open??=await load();
+      if(ticket===epoch)await open(()=>ticket===epoch);
+    }catch(e){if(ticket===epoch)issue.textContent=words.error+' '+e.message}
+    finally{button.disabled=false}
+  });
+}
+launch('continue',async()=>{
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=597');
+  return async active=>{
+    if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
+  };
+});
+launch('resume',async()=>{
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=597');
+  const host=document.createElement('div');prev.append(host);
+  mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
+});
+launch('manual',async()=>{
+  const {mountSimulationRulebook}=await import('../tactical-map/simulation-rulebook.js');
+  return mountSimulationRulebook(null,{standalone:true}).open;
+});
+document.querySelector('.foot-links').addEventListener('click',()=>{cancelTuning();epoch++;issue.textContent=''});
+startReception(document.querySelector('.ama-home'));
+// Share one editor instance and its in-memory edits across menu visits.
+const home=document.querySelector('.ama-home'),editor=document.querySelector('#map-frame');
+let pendingCatalog=false,watcher;
+function tryCatalog(){
+  const doc=editor.contentDocument;
+  if(!doc||!pendingCatalog)return;
+  const launcher=doc.querySelector('.catalog-launch');
+  if(launcher){watcher?.disconnect();pendingCatalog=false;launcher.click();return}
+  watcher?.disconnect();
+  watcher=new MutationObserver(tryCatalog);
+  watcher.observe(doc.body,{childList:true,subtree:true});
+}
+function enterEditor(showCatalog){
+  pendingCatalog=showCatalog;
+  home.hidden=true;editor.hidden=false;
+  if(!editor.src) editor.src='./tactical-map/';
+  else tryCatalog();
+}
+choice(document.querySelector('[data-view="tactical-map"]'),()=>enterEditor(false));
+document.querySelector('[data-view="catalog"]').onclick=()=>enterEditor(true);
+editor.addEventListener('load',()=>{
+  const doc=editor.contentDocument;
+  if(!doc?.querySelector('#editor'))return;
+  const logo=doc.querySelector('.topbar small');
+  if(logo){
+    const link=doc.createElement('a');
+    link.href='../';link.textContent='‹ '+logo.textContent+' メニュー';link.title='メインメニューへ戻る';
+    link.style.cssText='color:inherit;text-decoration:none;cursor:pointer;display:inline-block;padding:3px 0';
+    link.onclick=e=>{e.preventDefault();watcher?.disconnect();pendingCatalog=false;home.hidden=false;editor.hidden=true};
+    logo.replaceChildren(link);
+  }
+  tryCatalog();
+});

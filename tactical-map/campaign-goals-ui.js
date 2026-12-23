@@ -102,17 +102,19 @@ export function editGoals(store){
  }
  side.onchange=render;d.append(row(label('陣営',side),save),body,msg);render();d.showModal();
 }
-export function mountGoals(store){
+export function mountGoals(store,openResult){
  const menu=document.querySelector('.cd-more > div');
- let shown=false;
+ let shown=false,result;
  const open=()=>{
    const {ended}=store.getSimulationStatus(),rows=store.getCampaignGoals();
-   const d=dialog(ended?'戦役結果':'戦役目標');
    if(ended){
-     const failed=rows.filter(r=>r.status==='failed'&&r.loss);
-     d.append(el('p',failed.length?'敗北条件が成立しました。 R'+Math.min(...failed.map(r=>r.round))+'　'+[...new Set(failed.map(r=>sides[r.side]))].join('・'):'推演を手動で終了しました。',failed.length?'goals-error':''));
-     d.append(button('戦闘記録を開く',()=>{d.close();document.getElementById('showBattleReport').click()}));
+     if(!result?.open){
+       result=openResult(rows);
+       result.addEventListener('close',e=>{if(e.target===result)result=null},{once:true});
+     }
+     return;
    }
+   const d=dialog('戦役目標');
    for(const [side,name] of Object.entries(sides)){
      const group=rows.filter(r=>r.side===side);
      if(!group.length)continue;
@@ -120,7 +122,7 @@ export function mountGoals(store){
      const failed=group.some(r=>r.status==='failed');
      d.append(row(el('h3',name+(failed?'　敗北':''),failed?'goals-error':''),el('strong',wins.length?'★'.repeat(stars)+'☆'.repeat(wins.length-stars)+'　'+stars+' / '+wins.length:'勝利目標なし','goals-gold')));
      for(const r of group){
-       const state={won:'★ 達成',failed:'敗北',expired:'期限切れ',safe:'回避',pending:ended?'未成立':'進行中'}[r.status];
+       const state={won:'★ 達成',failed:'敗北',expired:'期限切れ',safe:'回避',pending:'進行中'}[r.status];
        d.append(row(el('span',(r.loss?'敗北条件　':'勝利目標　')+r.text),
          el('small',r.count+' / '+r.total),el('b',state+(r.round?' · R'+r.round:''),r.status==='failed'?'goals-error':r.status==='won'?'goals-gold':'')));
      }
@@ -129,12 +131,22 @@ export function mountGoals(store){
    d.showModal();
  };
  const entry=button('戦役目標',open);menu.append(entry);
+ let stars,side;
  function sync(){
    const ended=store.getSimulationStatus().ended;
+   const observer=store.getSceneSnapshot().controls.observationSide;
+   const visible=store.getCampaignGoals().filter(r=>r.side===observer);
+   const won=visible.filter(r=>r.status==='won'&&!r.loss).length;
+   if(side===observer&&won>stars&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     const toast=el('div','★  戦役目標達成　'+won,'goal-star');
+     document.body.append(toast);setTimeout(()=>toast.remove(),1900);
+   }
+   stars=won;side=observer;
+   document.body.classList.toggle('goal-failure',ended&&visible.some(r=>r.loss&&r.status==='failed'));
    entry.textContent=ended?'戦役結果':'戦役目標';
-   if(ended&&!shown&&store.getCampaignGoals().length){
+   if(ended&&!shown){
      shown=true;queueMicrotask(open);
    }
  }
- const stop=store.subscribe(sync);sync();return ()=>{stop();entry.remove()};
+ const stop=store.subscribe(sync);sync();return ()=>{stop();result?.close();entry.remove()};
 }

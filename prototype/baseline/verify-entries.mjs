@@ -11,7 +11,55 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(base);
+  await page.waitForSelector('.polar.visible');
+  assert.ok(await page.$eval('#story',b=>b.disabled));
+  await page.click('#openSettings');
+  await page.waitForSelector('#settings[open]');
+  await page.select('#language','zh');
+  await page.select('#entryMotion','short');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('ama.arrival')),'short');
+  await page.click('#settings .dismiss');
+  assert.ok(await page.$eval('#settings',d=>!d.open));
+  assert.equal(await page.$eval('#enterEdit',b=>b.textContent),'编辑模式');
+  await page.click('#openCredits');
+  await page.waitForSelector('#credits[open]');
+  assert.match(await page.$eval('#sources',n=>n.textContent),/Open-Meteo/);
+  await page.keyboard.press('Escape');
+  await page.click('#openSettings');
+  await page.waitForSelector('#settings[open]');
+  await page.select('#language','ja');
+  await page.keyboard.press('Escape');
+  // Watch the real CSS events so an accidental immediate swap fails the test.
+  await page.evaluate(()=>{
+    window.channelEvents=[];
+    document.addEventListener('animationstart',e=>{
+      if(e.animationName==='signal-in'||e.animationName==='signal-out')
+        window.channelEvents.push(e.target.id);
+    });
+  });
+  await page.click('#enterEdit');
+  await page.waitForSelector('#editMenu:not([hidden]):not(.signal-in)');
+  assert.ok(await page.evaluate(()=>channelEvents.includes('primary')&&channelEvents.includes('editMenu')));
+  assert.equal(await page.$('#arrival'),null);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#primary:not([hidden]):not(.signal-in)');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'enterEdit');
+  // An interrupted choice cannot open a stale dialog after a new selection.
+  await page.evaluate(()=>{
+    document.getElementById('openSettings').click();
+    document.getElementById('openCredits').click();
+  });
+  await page.waitForSelector('#credits[open]');
+  assert.equal(await page.$('#settings[open]'),null);
+  await page.keyboard.press('Escape');
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+  await page.click('#enterEdit');
+  assert.ok(await page.$eval('#editMenu',e=>!e.hidden&&!e.classList.contains('signal-in')));
+  await page.emulateMediaFeatures([]);
+  await page.click('#continue');
+  await page.waitForFunction(()=>document.querySelector('#menuIssue').textContent.includes('記録を開く'));
   await page.click('button[data-view="tactical-map"]');
+  await page.waitForSelector('#map-frame:not([hidden])');
   const frame = await (await page.$("#map-frame")).contentFrame();
   await frame.waitForSelector("#editor button");
   const sample = await frame.evaluate(async () => {

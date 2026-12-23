@@ -1,0 +1,46 @@
+/* Keep map layout measurable, but defer painting it behind the opaque ocean.
+   A campaign introduction or a load error takes precedence over the flight. */
+html.preparing-map,html.in-flight{background:#0a1221}
+html.preparing-map body:not(:has(.campaign-intro)),html.in-flight body>:not(#arrival){visibility:hidden}
+html.preparing-map #arrival{visibility:visible}
+/* The destination map stays at its real zoom behind the last scan. */
+#arrival {
+  position:fixed;inset:0;margin:0;border:0;padding:0;overflow:hidden;
+  width:100%;height:100%;max-width:none;max-height:none;
+  background:none;color:#fff;cursor:pointer;isolation:isolate;touch-action:manipulation;
+}
+#arrival::backdrop {background:transparent}
+#arrival .passage {
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;
+  background:radial-gradient(ellipse at 64% 39%,#f5e9eb80,transparent 32%),
+             linear-gradient(#171c32,#58607c 43%,#aaaaba 48%,#394463 49%,#0d1627);
+}
+#arrival canvas,#arrival .scan,#arrival .sweep,#arrival .tuning {position:absolute;inset:0;width:100%;height:100%}
+#arrival .scan {
+  background:radial-gradient(ellipse at 56% 48%,transparent 42%,#230f396b 98%),
+    linear-gradient(0deg,#070c1a9a,transparent 32%),repeating-linear-gradient(0deg,transparent 0 3px,#18093615 3px 4px);
+}
+#arrival .sweep {
+  transform-origin:50% 50%;
+  background:repeating-linear-gradient(26.565deg,#b9edf078 0 1px,transparent 1px 58px),
+             repeating-linear-gradient(-26.565deg,#b9edf078 0 1px,transparent 1px 58px);
+}
+#arrival .tuning{background:linear-gradient(transparent 47%,#af9dd82b 48%,#ebe8ffbc 49.5%,#988ad942 50.5%,transparent 52%,transparent 56%,#d9ccfa62 56.2%,transparent 56.7%,transparent 57%,#ececf945 57.16%,transparent 57.26%);opacity:0}
+#arrival .beacon {
+ position:absolute;width:10%;aspect-ratio:1;transform:translate(-50%,-50%);
+ background:radial-gradient(circle,#fff 0 .7%,#ede8ffbe 1%,#dac1ff42 12%,transparent 54%);
+}
+#arrival .beacon::before {
+ content:"";position:absolute;inset:49% -55%;background:linear-gradient(90deg,transparent,#fffde9,transparent)
+}
+#arrival #skipArrival {
+ position:absolute;right:max(4%,20px);bottom:6%;padding:10px 15px;border:0;background:#09112261;
+ color:#f2efff;font:500 15px/1.4 "Yu Gothic UI","Noto Sans CJK JP",sans-serif;
+ text-shadow:0 1px 5px #0c1323;letter-spacing:.05em;
+}
+#skipArrival:focus-visible{outline:1px solid #fff6;outline-offset:2px}
+#arrival #skipArrival:hover{background:#111a2dcc}
+/* Reuse the normal camera's terrain-only snapshot during the dissolve.
+   Map symbols, labels and plans still come from the observed SVG layers. */
+html.dissolving #map:has(#terrainCameraDetail image) #terrainLayer{display:none}
+html.dissolving #map #terrainCameraDetail{display:inline}

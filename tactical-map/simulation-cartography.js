@@ -2,7 +2,9 @@ import {drawRoads} from './roads.js';
 import { projectMap } from './map-display.js?v=day-catalog-pas-1';
 
 const NS = 'http://www.w3.org/2000/svg';
-const LAND = ['#52705e', '#607a60', '#718366', '#8b8f72', '#a4a187', '#c1bba3'];
+const LAND = ['#243538','#304043','#3c454d','#4a4b59','#5b5665','#71697b'];
+const LIGHT=['#2b3c3f','#37494d','#474f58','#545464','#655e72','#80758b'];
+const DARK=['#1e3034','#263639','#313b45','#403f50','#504959','#62596c'];
 const LEVELS = [10, 30, 60, 120, 240];
 const pathPoint = p => `${p.x.toFixed(3)},${p.y.toFixed(3)}`;
 
@@ -76,8 +78,19 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
     for (const triangle of [[a,b,e], [a,e,d]]) {
       const water = clipAtHeight(triangle, 0, false);
       const land = clipAtHeight(triangle, 0, true);
-      const shallow = triangle.some(v => v.kind === 'shallow');
-      face(water, !colored ? '#102735' : shallow ? '#2a6470' : '#153b4c');
+      if(!colored)face(water,'#102735');
+      else if(water.length){
+        const shallow=triangle.some(v=>v.kind==='shallow');
+        const min=Math.min(...water.map(v=>v.z)),max=Math.max(...water.map(v=>v.z));
+        // Interpolate the two bathymetric boundaries, not whole triangle colours.
+        if(min<=-35)face(max<=-35?water:clipAtHeight(water,-35,false),'#060d19');
+        if(max>-35&&min<=-8){
+          const mid=min<=-35?clipAtHeight(water,-35,true):water;
+          face(max>-8?clipAtHeight(mid,-8,false):mid,'#0a1726');
+        }
+        if(max>-8)face(min<=-8?clipAtHeight(water,-8,true):water,shallow?'#163445':'#0e2332');
+        else if(shallow&&max===min)face(water,'#163445');
+      }
       if (!colored) face(land, '#233e42');
       else if (land.length) {
         const low = Math.min(...land.map(v => v.z)), high = Math.max(...land.map(v => v.z));
@@ -86,7 +99,8 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
           if (high <= floor || low > ceiling) continue;
           let part = low <= floor ? clipAtHeight(land, floor, true) : land;
           if (high > ceiling) part = clipAtHeight(part, ceiling, false);
-          face(part, LAND[band]);
+          const shade=triangle[0].z-triangle[2].z;
+          face(part, shade>1?LIGHT[band]:shade< -1?DARK[band]:LAND[band]);
         }
       }
       const shoreline = contourSegment(triangle, 0);

@@ -1,28 +1,24 @@
+import {residueTail} from './combat-residue.js';
+import {advanceReplay} from './replay-clock.js?v=594';
+import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js';
 import {weatherScene} from './weather-map.js';
-import {makeTerrainRenderGrid} from './terrain-render-grid.js';
+import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=225';
-import {spatialSymbol} from './unit-icon-renderer.js?v=225';
+import {replayShots} from './battle-replay-data.js?v=594';
+import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=594';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=225';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1';
-import {projectMap} from './map-display.js?v=day-catalog-pas-1';
 import {sampleTerrain} from './terrain-data.js';
 import {navalHeight,navalKind} from './naval-kind.js?v=catalog-layout-2';
 
-const ns='http://www.w3.org/2000/svg';
 const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
 function button(text,action){const b=node('button',text);b.type='button';b.onclick=action;return b;}
-function svgNode(tag,attrs={}){
-  const n=document.createElementNS(ns,tag);
-  for(const [key,value] of Object.entries(attrs))n.setAttribute(key,String(value));
-  return n;
-}
-const colors={ally:'#75cfff',enemy:'#ff926c',neutral:'#ddd5a2'};
+const colors={ally:'#48dfff',enemy:'#ff9b65',neutral:'#ffe354'};
 
 export function mountBattleReplay(store){
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=222',import.meta.url);document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=595',import.meta.url);document.head.append(style);
   const dialog=node('dialog');dialog.className='battle-replay';dialog.setAttribute('aria-label','戦闘リプレイ');
   const title=node('h2'),content=node('div'),header=node('header');
   const close=button('×',()=>dialog.close());close.setAttribute('aria-label','この段階の再生を終了');
@@ -32,16 +28,12 @@ export function mountBattleReplay(store){
   let saved=null,frame=null,generation=0;
   let release=null;
   function stop(){generation++;release?.();release=null;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
-  dialog.addEventListener('close',stop);
-  function captureMap(){
-    const group=svgNode('g');
-    for(const id of ['gridLayer','terrainLayer']){
-      const original=document.getElementById(id);
-      if(original)group.append(original.cloneNode(true));
-    }
-    for(const el of group.querySelectorAll('[id]'))el.removeAttribute('id');
-    return group;
-  }
+  let prior=null;
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    stop();content.replaceChildren();
+    if(saved?.preview){saved=prior;prior=null}
+  });
   function showList(){
     stop();content.className='replay-list';content.replaceChildren();
     title.textContent='戦闘一覧 · R'+saved.data.turnNumber+' · '+getPhaseLabel(saved.data.phaseId);
@@ -52,21 +44,27 @@ export function mountBattleReplay(store){
       const participants=battle.unitIds.map(id=>saved.units.get(id));
       const entry=button('',()=>play(battle,index));
       entry.className='replay-entry';
-      entry.append(node('strong',participants.map(u=>u.name).join(' ・ ')),node('span',replayShots(battle.events).length+' 攻撃　'+participants.length+' ユニット　▶ 再生'));
+      const names=participants.map(u=>u?.name??'未識別').join(' ・ ');
+      entry.title=names;
+      const group=node('span','');
+      group.append(node('strong',names),node('small',participants.length+' 部隊　／　'+replayShots(battle.events).length+' 攻撃'));
+      entry.append(node('b',String(index+1).padStart(2,'0')),group,node('em','▶　再生'));
       content.append(entry);
     });
   }
   function play(battle,index){
     stop();const token=generation;
-    title.textContent=getPhaseLabel(saved.data.phaseId)+' · 交戦 '+(index+1);
+    title.textContent=saved.preview?saved.trialName+'試射　／　演出のみ・戦況には反映されません':getPhaseLabel(saved.data.phaseId)+' · 交戦 '+(index+1);
     content.className='replay-player';content.replaceChildren();
     const units=battle.unitIds.map(id=>saved.units.get(id));
     const layout=node('div');layout.className='replay-layout';
     const left=node('aside'),right=node('aside'),center=node('div');center.className='replay-map';
-    const map=svgNode('svg',{'aria-label':'交戦地点','role':'img'});
-    map.append(saved.map.cloneNode(true));center.append(map);
     layout.append(left,center,right);content.append(layout);
-    const points=new Map(),cards=[],spatial=[];
+    const cards=[],spatial=[];
+    const screen=node('div');screen.className='replay-screen';
+    screen.setAttribute('role','img');screen.setAttribute('aria-label','遥望の戦闘映像');
+    const status=node('div');status.className='replay-loading';status.setAttribute('role','status');
+    center.append(screen,status);
     function column(aside,title){
       const list=node('div'),feed=node('div');
       list.className='replay-roster';feed.className='replay-feed';
@@ -74,145 +72,167 @@ export function mountBattleReplay(store){
       return {list,feed};
     }
     const own=column(left,'観察側'),other=column(right,'相手側');
-    const journal=mountJournal(own.feed,other.feed,journalEntries(battle.events,saved.units,saved.side));
+    const observedEvents=battle.events.map(event=>{
+      // Never reveal an unconfirmed hit via a water column or impact flash.
+      const target=saved.units.get(event.targetId);
+      return !event.blast&&['classified','shadow'].includes(target?.observationLevel)
+        ?{...event,pendingImpact:true}:event;
+    });
+    const journal=mountJournal(own.feed,other.feed,journalEntries(observedEvents,saved.units,saved.side));
     for(const u of units){
       const sample=sampleTerrain(saved.terrain,u.x,u.y);
-      const height=u.branch==='navy'?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
-      points.set(u.instanceId,projectMap(u.x,u.y,height));
-      const level=height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
-      spatial.push({branch:u.branch,navalKind:u.projectileState||u.branch!=="navy"?undefined:navalKind(u),symbol:spatialSymbol(u),surface:sample.surface,
+      const unknown=['shadow','classified'].includes(u.observationLevel);
+      const height=unknown?sample.surface:(u.branch==='navy'||u.snapshot?.special)?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
+
+      const sideColor=unknown?'#b7bdcf':colors[u.side]??'#b7bdcf';
+      const level=unknown?'高度未確認':height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
+      spatial.push({...u,branch:u.branch,navalKind:u.projectileState||u.branch!=="navy"?undefined:navalKind(u),form:unknown||document.querySelector('#gazeForms')?.checked===false?null:gazeForm(u),symbol:spatialSymbol(u),surface:sample.surface,
         beforeStatus:u.beforeStatus,status:u.status,beforeFire:u.beforeFire,fire:u.fire,
-        id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:colors[u.side]});
-      const card=node('div');card.className='replay-unit';card.style.borderColor=colors[u.side];
+        id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:sideColor});
+      const card=node('div');card.className='replay-unit';card.style.setProperty('--unit-tint',sideColor);
       const hp=node('span'),identity=node('div');
-      identity.append(node('small',u.formation),node('strong',u.name),node("small",level),hp);
-      card.append(counterIcon(u),identity);
-      (u.side===saved.side?own:other).list.append(card);cards.push({u,hp});
+      const closeUp=spatial.at(-1).form?.layout?.plan?button(u.name,()=>viewer?.inspect(u.instanceId)):null;
+      if(closeUp){
+        closeUp.className='replay-inspect';closeUp.title='この部隊を拡大';
+        closeUp.setAttribute('aria-label',u.name+'を拡大');
+      }
+      identity.append(node('small',unknown?'':u.formation),closeUp??node('strong',u.name),node('small',level),hp);
+      card.append(unknown?node('span','？'):counterIcon(u),identity);
+      (u.side===saved.side?own:other).list.append(card);cards.push({u,hp,closeUp});
     }
     if(!own.list.childElementCount)own.list.append(node('p','観察側の参加なし'));
     if(!other.list.childElementCount)other.list.append(node('p','相手側の参加なし'));
-    const visual=replayShots(battle.events);
-    const positions=[...points.values()];
-    const epicenter=({x,y,z})=>projectMap(x,y,z);
-    for(const {blast} of visual)if(blast)positions.push(epicenter(blast.center));
-    const x0=Math.min(...positions.map(p=>p.x)),x1=Math.max(...positions.map(p=>p.x));
-    const y0=Math.min(...positions.map(p=>p.y)),y1=Math.max(...positions.map(p=>p.y));
-    const span=Math.max(x1-x0,y1-y0,120),padding=span*.3;
-    const bounds={x:x0-padding,y:y0-padding,width:x1-x0+padding*2,height:y1-y0+padding*2};
-    map.setAttribute('viewBox',[bounds.x,bounds.y,bounds.width,bounds.height].join(' '));
-    const scale=span/400;
-    for(const u of units){
-      const p=points.get(u.instanceId),marker=svgNode('g',{transform:'translate('+p.x+' '+p.y+')'});
-      const symbol=['shadow','classified'].includes(u.observationLevel)?svgNode('svg',{viewBox:'-20 -20 40 40'}):counterIcon(u);
-      if(['shadow','classified'].includes(u.observationLevel)){const label=svgNode('text',{x:0,y:7,'text-anchor':'middle',fill:'#ddd','font-size':24});label.textContent='?';symbol.append(label);}
-      symbol.setAttribute('x',-12*scale);symbol.setAttribute('y',-14*scale);
-      symbol.setAttribute('width',24*scale);symbol.setAttribute('height',28*scale);
-      symbol.style.color=colors[u.side];
-      marker.append(symbol);
-      const name=svgNode('text',{y:20*scale,'text-anchor':'middle','font-size':11*scale,fill:'#fff'});
-      name.textContent=u.name;marker.append(name);map.append(marker);
-    }
-    const effects=svgNode('g',{'pointer-events':'none'});map.append(effects);
+    const visual=replayShots(observedEvents);
     const shots=visual.map(event=>{
-      const a=points.get(event.actorId),b=event.blast?epicenter(event.blast.center):points.get(event.targetId),kind=getGuidanceKind(event.guidance)??{id:'direct'};
-      const line=svgNode('path',{fill:'none',stroke:kind.underwater?'#73e7fa':kind.id==='ray'?'#dca5ff':'#ffd98c','stroke-width':2*scale,opacity:.8});
-      const dot=svgNode('g');
-      if(['radar','computer'].includes(kind.id))dot.append(svgNode('path',{d:'M 7 0 L -5 -3 L -2 0 L -5 3 Z',fill:'#fff6c6'}));
-      else if(kind.id==='inertial')dot.append(svgNode('ellipse',{rx:3,ry:6,fill:'#ffe5a1',stroke:'#fff'}));
-      else dot.append(svgNode('path',{d:'M -7 0 L 3 0',stroke:kind.underwater?'#d6ffff':'#fff6c6','stroke-width':2}));
-      const burst=svgNode('circle',{cx:b.x,cy:b.y,r:0,fill:'none',stroke:event.blast?'#ffd58c':event.hits?'#ffad55':'#9db8c9','stroke-width':2*scale});
-      if(event.blast) {
-        const mark=svgNode('path',{d:'M -7 0 H 7 M 0 -7 V 7',stroke:'#ffcc74','stroke-width':1.5,transform:'translate('+b.x+' '+b.y+') scale('+scale+')'});
-        effects.append(mark);
-      }
-      effects.append(line,dot,burst);
-      return {event,a,b,kind,line,dot,burst};
+      const kind=getGuidanceKind(event.guidance)??{id:'direct'};
+      return {...event,kind:kind.id,large:kind.large,underwater:kind.underwater,
+        skipFlash:event.ram||['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)};
     });
     const controls=node('div');controls.className='replay-controls';
     const state=node('span'),speed=node('select');speed.setAttribute('aria-label','再生速度');
-    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value='2';
+    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value=saved.preview?'1':'2';
     const seek=node('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','再生位置');
-    let elapsed=0,last=null,paused=false;
-    const pause=button('一時停止',()=>{paused=!paused;pause.textContent=paused?'再生':'一時停止';last=null;if(!paused)schedule();});
-    const restart=button('最初から',()=>{elapsed=0;paused=false;pause.textContent='一時停止';last=null;schedule();});
-    seek.oninput=()=>{elapsed=Number(seek.value)*6;last=null;paint();if(!paused)schedule();};
-    controls.append(pause,restart,speed,seek,state,button('戦闘一覧に戻る',showList));content.append(controls);
-    let viewer=null,ready=false;
-    const screen=node('div'),hint=node('small','3D 戦術図を読み込み中…');
-    screen.style.cssText='position:absolute;inset:0';
-    const home=button('視点リセット',()=>viewer?.home()),grid=button('グリッド',()=>viewer?.grid());
-    home.hidden=grid.hidden=true;
-    controls.prepend(home,grid);
-    content.insertBefore(hint,controls);
-    function start(){
-      if(token!==generation||ready||!dialog.open)return;
-      ready=true;
-      if(viewer){
-        map.remove();home.hidden=grid.hidden=false;
-        hint.textContent='3D 戦術図 · ドラッグで回転 / 右ドラッグで移動 / ホイールで拡大・縮小 · 高度・深度は Z 値';
-      }else{
-        screen.remove();
-        hint.textContent='3D 表示を利用できないため、平面図で再生しています。';
-      }
-      last=null;paint();if(!paused)schedule();
-    }
-    const timeout=setTimeout(start,12000);
-    release=()=>{clearTimeout(timeout);viewer?.dispose();screen.remove();};
-    center.append(screen);
-    import('./tactical-gl.js?v=420').then(({play})=>{
-      if(token!==generation||ready)return;
-      try {
-        viewer=play(screen,makeTerrainRenderGrid(saved.terrain),spatial,shots.map(({event,kind})=>({
-          ...event,kind:kind.id,
-          skipFlash:['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)||event.weapon==='体当たり',
-          underwater:kind.underwater||/[（(]水下[）)]/.test(event.guidance),large:kind.large
-        })),document.querySelector('#wxEffects')?.checked?weatherScene(saved.environment,saved.terrain):null);
-      } catch(error){console.warn('3D replay',error);}
-      clearTimeout(timeout);start();
-    }).catch(start);
-    function paint(){
-      const t=Math.min(1,elapsed/6000),flight=Math.min(1,t/.7),impact=Math.max(0,(t-.7)/.3);
-      seek.value=String(Math.round(t*1000));state.textContent=t>=1?'再生終了':Math.round(t*100)+'%';
-      for(const {u,hp} of cards){
-        const value=t>=.75?u.afterHp:u.beforeHp;
-        hp.textContent=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
-        if(t>=.75&&u.status)hp.textContent+=' · '+(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
-      }
-      journal(t);
-      if(viewer){viewer.paint(t);return;}
-      for(const s of shots){
-        const {a,b,kind,line,dot,burst}=s;
-        const bend=kind.underwater?0:['lobbed','inertial'].includes(kind.id)?-span*.22:['radar','computer'].includes(kind.id)?span*.08:0;
-        const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2+bend;
-        const x=(1-flight)**2*a.x+2*(1-flight)*flight*cx+flight**2*b.x;
-        const y=(1-flight)**2*a.y+2*(1-flight)*flight*cy+flight**2*b.y;
-        line.setAttribute('d','M '+a.x+' '+a.y+' Q '+cx+' '+cy+' '+b.x+' '+b.y);
-        line.setAttribute('stroke-dasharray',kind.underwater?8*scale+' '+5*scale:kind.id==='direct'?3*scale+' '+12*scale:'none');
-        line.setAttribute('stroke-dashoffset',String(-elapsed*.05*scale));
-        line.setAttribute('opacity',String(kind.id==='ray'?(t<.7?.65+.25*Math.sin(elapsed*.02):0):t<.7?.3:0));
-        const angle=Math.atan2(2*(1-flight)*(cy-a.y)+2*flight*(b.y-cy),2*(1-flight)*(cx-a.x)+2*flight*(b.x-cx))*180/Math.PI;
-        dot.setAttribute('transform','translate('+x+' '+y+') rotate('+angle+') scale('+scale+')');dot.setAttribute('opacity',String(t<.7&&kind.id!=='ray'?1:0));
-        burst.setAttribute('r',String(s.event.blast?s.event.blast.radius*Math.sqrt(impact):(s.event.hits?24:12)*scale*impact));
-        burst.setAttribute('opacity',String(impact>0&&!s.event.pendingImpact?1-impact:0));
-      }
+    // The report and scrubber still finish at 2300 ms. Only the observed
+    // impact plumes get an optional, disposable tail on automatic playback.
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const end=2300+(reduced.matches||!intensity()?0:residueTail(shots,new Map(spatial.map(u=>[u.id,u.z]))));
+    let elapsed=0,last=null,paused=false,viewer=null;
+    const home=button('視点リセット',()=>viewer?.home());
+    const pause=button('一時停止',()=>{
+      if(elapsed>=end){restart.click();return;}
+      paused=!paused;pause.textContent=paused?'再生':'一時停止';last=null;
+      if(!paused)schedule();
+    });
+    const restart=button('最初から',()=>{elapsed=0;paused=false;pause.textContent='一時停止';last=null;paint();schedule();});
+    seek.oninput=()=>{
+      elapsed=Number(seek.value)===1000?end:Number(seek.value)*2.3;
+      pause.textContent=elapsed>=end?'もう一度':paused?'再生':'一時停止';
+      last=null;paint();schedule();
+    };
+    const back=saved.preview?button('演習に戻る',()=>dialog.close()):button('戦闘一覧に戻る',showList);
+    controls.append(pause,restart,speed,seek,state,home,back);
+    const hint=node('small');
+    content.append(hint,controls);
 
+    // Wait for a real 3D frame before starting the clock. A context loss
+    // resumes from the same observed records and time, even while paused.
+    const current=()=>token===generation&&dialog.open;
+    function ready(value){
+      for(const control of [home,pause,restart,speed,seek])control.disabled=!value;
+      for(const {closeUp} of cards)if(closeUp)closeUp.disabled=!value;
+      status.hidden=value;
+      last=null;
     }
-    function schedule(){if(ready&&frame===null&&dialog.open)frame=requestAnimationFrame(tick);}
+    function discard(){
+      const old=viewer;viewer=null;
+      old?.dispose();screen.replaceChildren();
+    }
+    function visibility(){
+      last=null;
+      if(!document.hidden)schedule();
+    }
+    document.addEventListener('visibilitychange',visibility);
+    release=()=>{document.removeEventListener('visibilitychange',visibility);discard()};
+    function failed(error){
+      if(!current())return;
+      console.warn('3D replay',error);
+      discard();ready(false);hint.textContent='';
+      status.replaceChildren(node('span','遥望の映像を読み込めませんでした。'),button('再試行',()=>load(true)));
+    }
+    async function load(forceCPU=false){
+      if(!current())return;
+      ready(false);discard();
+      status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
+      hint.textContent='';
+      try{
+        const {play}=await import('./tactical-gl.js?v=597');
+        if(!current())return;
+        const {terrain,environment}=saved;
+        const quality=qualityTier();
+        const grid=makeTerrainRenderGrid(terrain,terrainRenderWindow(terrain,null,null,tiers[quality].cells));
+        const weather={...weatherScene(environment,terrain,true),
+          showEffects:!!document.querySelector('#wxEffects')?.checked,day:environment?.day,time:environment?.time};
+        viewer=play(screen,grid,spatial,shots,weather,receiverStrength(),quality,forceCPU,intensity());
+        const canvas=screen.querySelector('canvas[data-backend]');
+        const software=canvas?.dataset.backend==='cpu';
+        if(!software)canvas?.addEventListener('webglcontextlost',()=>{
+          if(current()&&screen.contains(canvas))load(true);
+        },{once:true});
+        hint.textContent=(software?'互換 3D　·　':'')+
+          (cards.some(c=>c.closeUp)?'部隊名で拡大　/　':'')+'ドラッグで回転　/　右ドラッグで移動　/　ホイールで拡大・縮小';
+        ready(true);paint();schedule();
+      }catch(error){
+        if(!current())return;
+        if(!forceCPU){load(true);return}
+        failed(error);
+      }
+    }
+
+    function paint(){
+      const t=Math.min(1,elapsed/2300);
+      seek.value=String(Math.round(t*1000));state.textContent=elapsed>=end?'再生終了':t>=1?'100%':Math.round(t*100)+'%';
+      for(const {u,hp} of cards){
+        if(['shadow','classified'].includes(u.observationLevel)){hp.textContent='';continue}
+        const value=t>=.61?u.afterHp:u.beforeHp;
+        hp.textContent=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
+        if(t>=.61&&u.status)hp.textContent+=' · '+(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status);
+      }
+      const oldClock=t>=1?1:t<.54?t*.7/.54:.7+(t-.54)*.3/.46;
+      journal(oldClock);
+      const tail=elapsed>=end?Infinity:Math.max(0,elapsed-2300)/1000;
+      viewer?.paint(oldClock,tail);
+    }
+    function schedule(){
+      if(frame===null&&current()&&viewer&&!paused&&elapsed<end&&!document.hidden)frame=requestAnimationFrame(tick);
+    }
     function tick(now){
       frame=null;
-      if(token!==generation||!dialog.open)return;
-      if(last!==null&&!paused)elapsed=Math.min(6000,elapsed+(now-last)*Number(speed.value));
-      last=now;paint();if(!paused&&elapsed<6000)schedule();
+      if(!current()||!viewer||paused||document.hidden)return;
+      if(last!==null){
+        if(elapsed>=2300&&now-last<40&&elapsed<end){schedule();return}
+        const delta=(now-last)*Number(speed.value);
+        elapsed=elapsed<2300?advanceReplay(elapsed,delta,true,reduced.matches):
+          reduced.matches?end:Math.min(end,elapsed+delta);
+      }
+      last=now;paint();
+      if(elapsed>=end)pause.textContent='もう一度';
+      schedule();
     }
-    paint();
+    load();
   }
   const unsubscribe=store.subscribe(()=>{
-    if(saved&&store.getSceneSnapshot().controls.observationSide!==saved.side){stop();dialog.close();saved=null;reopen.disabled=true;}
+    if(saved&&store.getSceneSnapshot().controls.observationSide!==saved.side){stop();dialog.close();saved=prior=null;reopen.disabled=true;}
   });
   return {
-    captureMap,
-    open(data,map,terrain){
-      saved={data,map,terrain,environment:store.getSceneSnapshot().environment,side:store.getSceneSnapshot().controls.observationSide,units:new Map(data.units.map(u=>[u.instanceId,u]))};
+    preview(data,terrain,trialName='主砲'){
+      if(dialog.open||!data.battles.length)return;
+      prior=saved;
+      const scene=store.getSceneSnapshot();
+      saved={preview:true,trialName,data,terrain,environment:scene.environment,side:scene.controls.observationSide,units:new Map(data.units.map(u=>[u.instanceId,u]))};
+      dialog.showModal();play(data.battles[0],0);
+    },
+    open(data,terrain){
+      saved={data,terrain,environment:store.getSceneSnapshot().environment,side:store.getSceneSnapshot().controls.observationSide,units:new Map(data.units.map(u=>[u.instanceId,u]))};
       reopen.disabled=false;showList();if(!dialog.open)dialog.showModal();
     },
     destroy(){stop();unsubscribe();dialog.remove();reopen.remove();style.remove();}

@@ -4,7 +4,8 @@ import {resetDatabase} from './save-test-environment.mjs';
 import {source} from './fixtures.mjs';
 import {createSimulation,openSimulation} from '../tactical-map/simulation-store.js?v=visual-support-bridge-1';
 import {readSave} from '../js/save-database.js';
-import {createAutonomousAttackValidator,prepareAttackBatchResources,prepareBatchHitChecks} from '../tactical-map/simulation-attack-batch.js?v=visual-support-bridge-1';
+import {filterUnreachableAttackCommands} from '../tactical-map/simulation-settlement.js?v=visual-support-bridge-1';
+import {createAttackCommandPreviewer,prepareAttackCommandPreview,createAutonomousAttackValidator,prepareAttackBatchResources,prepareBatchHitChecks} from '../tactical-map/simulation-attack-batch.js?v=visual-support-bridge-1';
 
 async function fixture(position='中部①',range=125){
  await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
@@ -72,4 +73,42 @@ test('manual plan full preflight runs in a real worker before the atomic save',a
   await assert.rejects(()=>store.saveAttackCommands({unitId:'a',assignments:[{groupId:scene.instances[0].equipmentState.groups[1].id,targetId:'b'}]},saved.revision),/ワーカー/);
   assert.equal(store.getSceneSnapshot(),saved);
  }finally{shutdownBackground();delete globalThis.Worker}
+});
+
+test('a shared preview matches independent checks across phases and stays isolated',async()=>{
+ const {scene}=await fixture();
+ // The same target is within automatic detection of the ally, outside neutral range.
+ scene.instances.push({...structuredClone(scene.instances[0]),instanceId:'c',side:'neutral',x:-60});
+ const plans=[0,1,2,3].map(i=>({...command(scene,i),phaseId:i<2?'order-5':'order-4'}));
+ const initial=JSON.stringify(scene);
+ const preview=createAttackCommandPreviewer(scene,{includeVisualSupport:true});
+ const batch=plans.map(preview);
+ assert.equal(batch[0].current,batch[1].current);
+ assert.notEqual(batch[0].current,batch[2].current);
+ assert.notEqual(batch[0].current.instances,scene.instances);
+ for(const [index,plan] of plans.entries()){
+   assert.deepEqual(batch[index],prepareAttackCommandPreview(scene,plan));
+ }
+ const blind={...plans[0],id:'neutral-command',unitId:'c'};
+ assert.throws(()=>prepareAttackCommandPreview(scene,blind),/未識別/);
+ assert.throws(()=>preview(blind),/未識別/);
+ assert.throws(()=>filterUnreachableAttackCommands(scene,[...plans,blind]),/未識別/);
+ const result=filterUnreachableAttackCommands(scene,plans);
+ assert.equal(result.accepted.length,4);
+ assert.equal(result.skipped.length,0);
+ assert.equal(JSON.stringify(scene),initial);
+});
+
+test('attack filtering recomputes visibility and broadside quotas after smoke changes',async()=>{
+ const {scene}=await fixture('两舷');
+ const plans=[0,1,2,3].map(i=>command(scene,i));
+ const clear=filterUnreachableAttackCommands(scene,plans);
+ assert.equal(clear.accepted.length,2);
+ assert.equal(clear.skipped.length,2);
+ scene.visualSupportRuntime.smokes.push({
+   id:'screen',unitId:'a',side:'ally',createdTurn:1,route:[{x:30,y:-10},{x:30,y:10}]
+ });
+ assert.throws(()=>filterUnreachableAttackCommands(scene,plans),/未識別/);
+ scene.visualSupportRuntime.smokes=[];
+ assert.deepEqual(filterUnreachableAttackCommands(scene,plans),clear);
 });

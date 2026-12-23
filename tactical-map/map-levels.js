@@ -69,8 +69,8 @@ export function labelIndex(rects){
  }};
 }
 
-export function placeLabel(x,y,w,h,taken,priority){
- const offsets=[[14,-h-8],[14,8],[-w-14,-h-8],[-w-14,8],[-w/2,-h-32],[-w/2,32],[38,-h-34],[-w-38,-h-34]];
+export function placeLabel(x,y,w,h,taken,priority,room=false){
+ const offsets=room?[[34,-h-22],[-w-34,-h-22],[34,22],[-w-34,22],[24,-h-8],[-w-24,-h-8],[14,8],[-w-14,8]]:[[14,-h-8],[14,8],[-w-14,-h-8],[-w-14,8],[-w/2,-h-32],[-w/2,32],[38,-h-34],[-w-38,-h-34]];
  for(const [dx,dy] of offsets){
   const a=x+dx,b=y+dy;
   const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
@@ -99,4 +99,23 @@ export function subtype(u){
  if(u.branch==='navy')return 'ship-'+(u.snapshot.naval?.kind??(u.underwater?'submarine':'surface'));
  if(u.branch==='building')return 'site-'+u.snapshot.building?.kind;
  return null;
+}
+
+// On a translation the contents of an unchanged clip set can stay composited.
+// Cache the padded bounds, not unit objects or unrevealed coordinates.
+export function panWindow(left,top,right,bottom){
+ const rows=[];
+ function inside(x,y,pad){
+  return x>=left-pad&&x<=right+pad&&y>=top-pad&&y<=bottom+pad;
+ }
+ return {
+  add(x,y,pad){
+   const visible=inside(x,y,pad);
+   rows.push({x,y,pad,visible});return visible;
+  },
+  changed(dx,dy){
+   for(const r of rows)if(r.visible!==inside(r.x+dx,r.y+dy,r.pad))return true;
+   return false;
+  }
+ };
 }

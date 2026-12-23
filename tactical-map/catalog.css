@@ -369,3 +369,84 @@
 .catalog-air-traits .catalog-field > span { grid-column: 2; grid-row: 1; }
 .catalog-air-traits .catalog-field > input { grid-column: 1; grid-row: 1; width: auto; }
 .catalog-air-traits .catalog-field > small { grid-column: 2; }
+
+/* 5.7 — a quiet reading surface, shared by the editor and home menu. */
+.catalog-dialog { border:1px solid #314b59; border-radius:8px; background:#091724; color:#e5eef3; font-variant-numeric:tabular-nums }
+.catalog-dialog .catalog-header { padding:13px 20px; border:0; background:#0d2130; gap:10px }
+.catalog-dialog .catalog-header h2 { font-size:18px;letter-spacing:.06em;margin-right:auto }
+.catalog-dialog .catalog-header button { background:none; border:0; color:#bfd7e0 }
+.catalog-dialog .catalog-categories { gap:0; background:#0d2130; padding:0 16px; border-bottom:1px solid #264151 }
+.catalog-dialog .catalog-categories button { padding:10px 17px; border:0; border-bottom:2px solid transparent; border-radius:0; background:none; font-size:14px }
+.catalog-dialog .catalog-categories button[aria-pressed=true] { color:#83ddce; border-color:currentColor; background:#83ddce0b }
+.catalog-dialog .catalog-categories button:hover,.catalog-dialog .catalog-header button:hover { color:white; background:#83ddce12 }
+.catalog-dialog .catalog-body { border-color:#203747 }
+.catalog-dialog .catalog-status { padding-bottom:9px; color:#97aebf }
+.catalog-dialog .catalog-status.error { color:#ffbc98 }
+.catalog-dialog .catalog-list { padding:0; gap:0;background:#081420;border-color:#233a49 }
+.catalog-dialog .catalog-list-count { top:0; padding:10px 15px; background:#081420; color:#9cbacc }
+.catalog-dialog .catalog-entry { flex:none; box-shadow:none; background:transparent; border:0; border-bottom:1px solid #193042; border-radius:0; padding:12px 14px }
+.catalog-dialog .catalog-entry:hover { background:#102635 }
+.catalog-dialog .catalog-entry.active { background:#143440; box-shadow:inset 3px 0 #83ddce }
+.catalog-dialog .catalog-visual { color:#9bcde0; background:none }
+.catalog-dialog :is(.catalog-identity,.active) .catalog-visual { color:#83ddce }
+.catalog-dialog .catalog-entry-caption { gap:2px }
+.catalog-dialog .catalog-overview { background:none; border:0; padding:0; margin-bottom:0 }
+.catalog-dialog .catalog-identity { gap:8px; min-width:0; overflow-wrap:anywhere }
+.catalog-dialog .catalog-identity .catalog-visual { width:52px; height:58px }
+.catalog-dialog .catalog-identity h3 { margin:0; font-size:21px }
+.catalog-dialog .catalog-stat-cards { gap:12px }
+.catalog-dialog .catalog-stat-cards>div { background:none;border-radius:0;border-top:1px solid #294355;padding:7px 4px }
+.catalog-dialog .catalog-stat-cards dt { color:#92afbe; font-size:12px }
+.catalog-dialog .catalog-stat-cards dd { margin-top:1px;color:#f0f6fa;font-size:17px }
+.catalog-dialog .catalog-section-nav { flex-wrap:nowrap; overflow:auto; padding-bottom:6px; gap:14px; scrollbar-width:thin }
+.catalog-dialog .catalog-section-nav button { flex:none; background:none; color:#acc8d5; border:0; border-radius:0; padding:5px 0; font-size:12px }
+.catalog-dialog .catalog-section-nav button:hover { color:#83ddce }
+.catalog-dialog .catalog-deployment { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:12px;border:0;background:#102635;padding:16px }
+.catalog-dialog .catalog-deployment h4 { grid-column:1/-1; margin:0;font-size:14px;letter-spacing:.05em }
+.catalog-dialog .catalog-deployment .catalog-field { margin:0; min-width:0 }
+.catalog-dialog .catalog-deployment p { grid-column:1/3; margin:0 }
+.catalog-dialog .catalog-deployment button { background:#16413f;color:#a2f1e0;border-color:#3e807a }
+.catalog-dialog .catalog-actions { margin:12px 0; gap:12px }
+.catalog-dialog .catalog-actions button { font-size:13px }
+.catalog-dialog .catalog-detail>.catalog-actions button:last-child { margin-left:auto;color:#eab19e; background:none;border:0 }
+.catalog-preview { margin:0;min-width:0;background:radial-gradient(ellipse at 50% 40%,#24435a,transparent),#0c1e2e;border-radius:5px;overflow:hidden }
+.catalog-model { height:188px;display:grid;place-items:center; color:#92afbe; font-size:12px; background-image:linear-gradient(#bbeaff09 1px,transparent 1px),linear-gradient(90deg,#bbeaff09 1px,transparent 1px);background-size:24px 24px }
+.catalog-model canvas { width:100%;height:100%;cursor:grab }
+.catalog-model canvas:active { cursor:grabbing }
+.catalog-preview figcaption { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:7px 12px; color:#a7bbc9; font-size:11px; background:#06111c70 }
+.catalog-preview figcaption :is(button,select) { flex-shrink:0; width:auto; max-width:40%; padding:3px 6px; background:#132331; color:#ade0d9; border:1px solid #305665; font:inherit }
+.catalog-preview figcaption select { margin-left:auto }
+@media(min-width:1000px){
+ .catalog-overview.with-model { display:grid;grid-template-columns:minmax(0,.93fr) minmax(0,1.15fr);column-gap:20px; align-items:center }
+ .catalog-overview.with-model .catalog-preview { grid-column:2;grid-row:1/3 }
+ .catalog-overview.with-model .catalog-identity { margin-bottom:12px }
+}
+@media(max-width:800px){
+ .catalog-dialog .catalog-deployment {grid-template-columns:minmax(0,1fr)}
+ .catalog-dialog .catalog-deployment p {grid-column:1/-1}
+ .catalog-dialog .catalog-header {padding:9px; flex-wrap:wrap}
+ .catalog-dialog .catalog-header h2 {font-size:15px}
+ .catalog-dialog .catalog-header button {font-size:12px}
+ .catalog-dialog .catalog-toolbar {gap:5px;padding:8px}
+ .catalog-dialog .catalog-toolbar :is(input,select) {font-size:12px;max-width:100%}
+ .catalog-dialog .catalog-status {font-size:11px;padding-inline:10px}
+ .catalog-dialog .catalog-categories button {font-size:13px;padding:7px 11px}
+ .catalog-dialog .catalog-body {min-height:300px}
+ .catalog-dialog .catalog-shell {overflow:auto}
+ .catalog-dialog .catalog-list {max-height:none}
+}
+@media(max-width:720px){
+ .catalog-dialog .catalog-toolbar input:not([hidden]) { flex:1 1 100px }
+ .catalog-dialog .catalog-toolbar :is(input,select,button,summary) { padding:6px }
+ .catalog-dialog .catalog-body {grid-template-rows:120px minmax(0,1fr)}
+ .catalog-dialog .catalog-entry { padding:8px 12px }
+ .catalog-dialog .catalog-list-count {padding:5px 12px}
+ .catalog-dialog .catalog-stat-cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .catalog-dialog .catalog-stat-cards>div {padding:3px}
+ .catalog-dialog .catalog-stat-cards dd {font-size:15px}
+ .catalog-dialog .catalog-identity {margin-bottom:8px}
+ .catalog-dialog .catalog-identity h3 {font-size:17px}
+ .catalog-dialog .catalog-section-nav {margin-bottom:4px}
+ .catalog-dialog .catalog-model {height:150px}
+ .catalog-preview figcaption {padding:5px 8px;flex-wrap:wrap}
+}

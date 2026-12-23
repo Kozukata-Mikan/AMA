@@ -11,6 +11,6 @@ export function drawRoads(parent,grid){
   }));
   if(!data.length)return;
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-  for(const [k,v] of Object.entries({d:data.join(''),fill:'none',stroke:'#f4c478','stroke-width':3,'stroke-linecap':'round','vector-effect':'non-scaling-stroke','pointer-events':'none'}))path.setAttribute(k,v);
+  for(const [k,v] of Object.entries({d:data.join(''),fill:'none',class:'chart-road',stroke:'#f4c478','stroke-width':3,'stroke-linecap':'round','vector-effect':'non-scaling-stroke','pointer-events':'none'}))path.setAttribute(k,v);
   parent.append(path);
 }

@@ -1,4 +1,4 @@
-// ===== 地图库 =====
+// ===== 地図ライブラリ =====
 // 保存完整场景。切换前先备份当前场景，失败时不切换。
 // 界面文案使用日文，注释使用中文。
 
@@ -11,7 +11,7 @@ const SLOT_COUNT = 20;
 function openDatabase() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) {
-      reject(new Error("このブラウザーでは地图库を利用できません。"));
+      reject(new Error("このブラウザーでは地図ライブラリを利用できません。"));
       return;
     }
 
@@ -31,12 +31,12 @@ function openDatabase() {
     request.onsuccess = () => resolve(request.result);
 
     request.onerror = () => {
-      reject(request.error ?? new Error("地图库を開けませんでした。"));
+      reject(request.error ?? new Error("地図ライブラリを開けませんでした。"));
     };
 
     request.onblocked = () => {
       reject(new Error(
-        "地图库の更新が停止しています。他のタブを閉じて再試行してください。"
+        "地図ライブラリの更新が停止しています。他のタブを閉じて再試行してください。"
       ));
     };
   });
@@ -67,7 +67,7 @@ async function databaseOperation(mode, operation) {
         reject(
           transaction.error ??
           request.error ??
-          new Error("地图库の操作を完了できませんでした。")
+          new Error("地図ライブラリの操作を完了できませんでした。")
         );
       };
 
@@ -207,7 +207,7 @@ export function mountSceneLibrary({
   async function captureCurrent(id) {
     if (store.isRecoveryBlocked()) {
       throw new Error(
-        "保存データを復元してから地图库を操作してください。"
+        "保存データを復元してから地図ライブラリを操作してください。"
       );
     }
 

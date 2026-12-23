@@ -1,233 +1,78 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <title>AMAシミュレーション計算ツール</title>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: #f4f6f8;
-      color: #263238;
-      font-family: sans-serif;
-      line-height: 1.7;
-    }
-
-    .site-header,
-    main {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 20px;
-    }
-
-    h1 {
-      margin: 0 0 10px;
-      font-size: clamp(22px, 4vw, 32px);
-    }
-
-    .navigation {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-
-    .navigation button {
-      padding: 10px 16px;
-      border: 1px solid #cbd5df;
-      border-radius: 8px;
-      background: white;
-      color: #263238;
-      font: inherit;
-      cursor: pointer;
-    }
-
-    .navigation button:hover {
-      background: #edf3f9;
-    }
-
-    .navigation button.active {
-      background: #245ea8;
-      border-color: #245ea8;
-      color: white;
-    }
-
-    .navigation button:focus-visible {
-      outline: 3px solid #77a9e7;
-      outline-offset: 3px;
-    }
-
-    .panel {
-      padding: 20px;
-      border-radius: 12px;
-      background: white;
-      border: 1px solid #e0e5ea;
-    }
-
-    .panel h2 {
-      margin-top: 0;
-    }
-
-    .muted {
-      color: #647180;
-    }
-
-    [hidden] {
-      display: none !important;
-    }
-
-    .map-frame {
-      display: block;
-      width: 100%;
-      height: 850px;
-      border: 1px solid #20364b;
-      border-radius: 8px;
-      background: #050a12;
-    }
-
-    a {
-      color: #245ea8;
-    }
-
-    @media (max-width: 600px) {
-      .site-header,
-      main {
-        padding: 12px;
-      }
-
-      .panel {
-        padding: 12px;
-      }
-
-      .map-frame {
-        height: 780px;
-      }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c1421">
+  <title>AMA</title>
+  <link rel="stylesheet" href="./css/operations-home.css?v=598">
+  <script type="module" src="./js/operations-home.js?v=598"></script>
 </head>
-
 <body>
-  <header class="site-header">
-    <h1>AMAシミュレーション計算ツール</h1>
-    <p>
-      海戦・空戦・陸戦の計算、ユニット図鑑、
-      戦術マップをまとめたシミュレーションツールです。
-    </p>
-  </header>
-
+<div class="ama-home">
+  <div class="polar" aria-hidden="true">
+    <canvas id="horizon" width="1600" height="900"></canvas>
+    <canvas id="snow" width="1600" height="900"></canvas>
+  </div>
+  <div class="latitude" aria-hidden="true">80° 00′ S
+    <svg width="16" height="66" viewBox="0 0 16 66" fill="none" stroke="currentColor"><path d="M15 0V66M9 5H15M9 19H15M0 33H15M9 47H15M9 61H15"/></svg>
+  </div>
   <main>
-    <nav class="navigation" aria-label="機能選択">
-      <button type="button" data-view="navy-calculator">
-        海戦計算
-      </button>
-
-      <button type="button" data-view="air-calculator">
-        空戦計算
-      </button>
-
-      <button type="button" data-view="army-calculator">
-        陸戦計算
-      </button>
-
-      <button type="button" data-view="navy-catalog">
-        海軍図鑑
-      </button>
-
-      <button type="button" data-view="air-catalog">
-        空軍図鑑
-      </button>
-
-      <button type="button" data-view="army-catalog">
-        陸軍図鑑
-      </button>
-
-      <button type="button" data-view="tactical-map">
-        戦術マップ
-      </button>
+    <h1><svg viewBox="-17 -1 392 107" role="img" aria-label="AMA" fill="currentColor">
+      <path d="M0 104 50 0H54L105 104H90L47 15 5 104ZM127 104V0H130L183 85 232 0H235V104H222V25L177 104H175L132 32V104ZM253 104 303 0H307L358 104H343L300 15 258 104Z"/>
+      <path d="M-17 69H375M19 73H76M271 73H329" stroke="currentColor" stroke-width="1.5"/>
+    </svg></h1>
+    <nav class="choices" id="primary" aria-label="メインメニュー">
+      <button id="enterEdit" data-word="editor">編集モード</button>
+      <button disabled id="story"><span data-word="story">ストーリーモード</span><small data-word="later">準備中</small></button>
+      <button id="openSettings" data-word="settings">設定</button>
+      <button id="openCredits" data-word="credits">著作権表記</button>
+      <button id="openQuit" data-word="exit">ゲームを終了</button>
     </nav>
-
-    <section class="panel">
-      <h2 id="module-title">海戦計算</h2>
-
-      <div id="placeholder">
-        <p>このモジュールは準備中です。</p>
-        <p class="muted">
-          今後、ユニットデータと計算ルールを追加します。
-        </p>
-      </div>
-
-      <div id="map-module" hidden>
-        <p class="muted">
-          現在は表示と操作のための試作版です。
-          図鑑・戦闘計算との連携はまだ実装されていません。
-        </p>
-
-        <p>
-          <a
-            href="./tactical-map/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            戦術マップを別タブで開く
-          </a>
-        </p>
-
-        <iframe
-          id="map-frame"
-          class="map-frame"
-          title="戦術マップ"
-          src="./tactical-map/"
-          loading="lazy"
-        ></iframe>
-      </div>
-    </section>
+    <nav class="choices" id="editMenu" aria-label="編集モード" hidden>
+      <button id="continue" data-word="play">作戦を再開</button>
+      <button id="resume" data-word="files">記録を開く</button>
+      <button data-view="tactical-map" data-word="edit">作戦を編集</button>
+      <button id="manual" data-word="manual">ルールブック</button>
+      <button id="backHome" class="minor"><span aria-hidden="true">‹</span> <span data-word="back">戻る</span></button>
+    </nav>
+    <p role="status" id="menuIssue"></p>
   </main>
-
-  <script>
-    const moduleNames = {
-      "navy-calculator": "海戦計算",
-      "air-calculator": "空戦計算",
-      "army-calculator": "陸戦計算",
-      "navy-catalog": "海軍図鑑",
-      "air-catalog": "空軍図鑑",
-      "army-catalog": "陸軍図鑑",
-      "tactical-map": "戦術マップ"
-    };
-
-    const buttons = document.querySelectorAll("[data-view]");
-    const title = document.getElementById("module-title");
-    const placeholder = document.getElementById("placeholder");
-    const mapModule = document.getElementById("map-module");
-
-    function showModule(view) {
-      title.textContent = moduleNames[view];
-
-      const isMap = view === "tactical-map";
-
-      placeholder.hidden = isMap;
-      mapModule.hidden = !isMap;
-
-      for (const button of buttons) {
-        const active = button.dataset.view === view;
-
-        button.classList.toggle("active", active);
-        button.setAttribute("aria-pressed", String(active));
-      }
-    }
-
-    for (const button of buttons) {
-      button.addEventListener("click", () => {
-        showModule(button.dataset.view);
-      });
-    }
-
-    showModule("navy-calculator");
-  </script>
-</body>
-</html>
+  <footer>
+    <div class="signal" lang="ja"><canvas id="voice" width="136" height="56" aria-hidden="true"></canvas>聞こえますか</div>
+    <div class="foot-links">
+      <a id="newEditor" data-word="window" href="./tactical-map/" target="_blank" rel="noopener" hidden>別窓で編集　↗</a>
+      <button data-view="catalog"><svg viewBox="0 0 28 24" width="25" height="23" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M14 5 Q8 1 2 3V19Q8 17 14 21 Q20 17 26 19V3Q20 1 14 5V21"/></svg><span data-word="catalog">図鑑</span></button>
+      <span class="edition">v5.9.10</span>
+    </div>
+  </footer>
+</div>
+<dialog class="home-dialog" id="settings" aria-labelledby="settingsTitle">
+  <form method="dialog">
+    <h2 id="settingsTitle" data-word="settings">設定</h2>
+    <div class="preference">
+      <label data-word="language" for="language">メニュー言語</label>
+      <select id="language"><option value="ja" lang="ja">日本語</option><option value="zh" lang="zh-CN">简体中文</option></select>
+    </div>
+    <p data-word="scope"></p>
+    <div class="preference motion-setting">
+      <label data-word="arrival" for="entryMotion">推演開始時の演出</label>
+      <select id="entryMotion"><option value="full" data-word="full">標準</option><option value="short" data-word="short">短縮</option><option value="off" data-word="off">オフ</option></select>
+    </div>
+    <p data-word="skipNote"></p>
+    <button class="dismiss" data-word="back">戻る</button>
+  </form>
+</dialog>
+<dialog class="home-dialog" id="credits" aria-labelledby="creditsTitle">
+  <h2 id="creditsTitle" data-word="license">著作権・資料の出典</h2>
+  <article tabindex="0" id="sources"></article>
+  <form method="dialog"><button class="dismiss" data-word="back">戻る</button></form>
+</dialog>
+<dialog class="home-dialog" id="quit" aria-labelledby="quitTitle">
+  <h2 id="quitTitle" data-word="quit"></h2>
+  <p id="exitNote" role="status"></p>
+  <form method="dialog"><button class="dismiss" data-word="cancel" autofocus>キャンセル</button><button type="button" id="confirmQuit" data-word="yes">終了</button></form>
+</dialog>
+<iframe id="map-frame" hidden title="戦術マップ" allow="fullscreen"></iframe>
+<div hidden id="homeModules"></div>
+</body></html>

@@ -20,7 +20,7 @@ with ZipFile(args.runtime) as runtime, ZipFile(args.output,"x",ZIP_DEFLATED,comp
         dest="AMA.exe" if member.filename=="electron.exe" else member.filename
         out.writestr("AMA/"+dest,runtime.read(member))
     app="AMA/resources/app/"
-    for name in ["main.cjs","package.json"]:
+    for name in ["main.cjs","preload.cjs","package.json"]:
         out.write(Path(__file__).parent/name,app+name)
     for base in ["index.html","css","js","data","tactical-map","docs"]:
         entry=root/base

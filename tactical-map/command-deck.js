@@ -155,6 +155,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
    const n=c.target;
    if(n===by('status')&&n.classList.contains('error'))continue;
    if(n===deck.movementStatus&&/移動段階でのみ|最大移動距離/.test(n.textContent))continue;
+   if(!n.textContent&&n===deck.saveFeedback&&toast.textContent.startsWith('未保存'))toast.hidden=true;
    notify(n.textContent);
   }
  });

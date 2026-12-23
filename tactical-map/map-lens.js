@@ -2,7 +2,7 @@ import {localEnvironment} from './environment-data.js?v=day-catalog-pas-1';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
-import {mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=420';
+import {panWindow,mapLevel,subtype,formations,aggregate,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5910';
 import {formationCard} from './formation-card.js';
 import {counterIcon,counterState} from './formation-board.js';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
@@ -37,12 +37,19 @@ function drawFlags(parent,members,p,y){
   if(marks.replace('♚','').trim())add(t,'tspan',{fill:'currentColor'},marks.replace('♚',''));
  }
 }
-const colors={ally:'#88d9ff',enemy:'#ff9879',neutral:'#c2cad7'};
+const colors={ally:'#88d9ff',enemy:'#ff9b65',neutral:'#ffe354'};
 const round=n=>Math.round(n*10)/10;
 export function mountLens({store,svg,viewport,view,cards,height,project,updateView,roster,selectUnit}){
  const units=svg.querySelector('#unitLayer'),sim=!!roster;
  let lastClick,drag,pending,selection,previous,side,lastScale,rows=[],picked=new Set(),lastPicked;
  const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
+ let opticalId='';
+ function changeLock({detail}){
+  const id=detail?.id||'';
+  if(opticalId===id)return;
+  opticalId=id;schedule();
+ }
+ if(sim)document.addEventListener('ama-lock',changeLock);
  let filterChanged=false,panOrigin=null;
  const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
  const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
@@ -140,7 +147,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  function pileMark(pile,scale){
   const {rep,group,x,y}=pile,u=rep.u,members=pile.rows.flatMap(r=>r.members);
-  const g=add(overlay,'g',{class:'ml-pile',transform:'translate('+x+' '+y+') scale('+1/scale+')',color:colors[u.side],opacity:rep.opacity,role:'button',tabindex:rep.locked?-1:0,'aria-label':group.name,'data-group':group.id});
+  const g=add(overlay,'g',{class:'ml-pile',transform:'translate('+x+' '+y+') scale('+1/scale+')',color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side],opacity:rep.opacity,role:'button',tabindex:rep.locked?-1:0,'aria-label':group.name,'data-group':group.id});
   const active=pile.rows.some(matching);
   if(active||members.some(m=>picked.has(m.instanceId)))add(g,'circle',{r:24,class:'ml-ring'});
   if(members.length>1)add(g,'rect',{x:-12,y:-20,width:32,height:32,rx:6,fill:'#112e40',stroke:'currentColor'});
@@ -169,8 +176,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const {node,u,x,y,members,alarm,z}=r;
   node.onpointerenter=node.onpointerleave=null;
   const focus=matching(r)||members.some(m=>picked.has(m.instanceId));
-  const g=add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:colors[u.side]});
-  if(focus)add(g,'circle',{r:20,class:'ml-ring'});
+  const g=add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
+  if(focus&&!node.classList.contains('selected'))add(g,'circle',{r:20,class:'ml-ring'});
   const state=counterState(u);
   const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
   if(p.status&&stroke)add(g,'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
@@ -193,7 +200,43 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const name=members.length>1?(r.path[0]?.name??u.name)+(p.count?' ×'+members.length:''):u.name;
   const sub=level>=2&&p.groupNames&&members.length===1?r.path[0]?.name:'';
   const label=[p.names?name:'',sub].filter(Boolean).join(' · ');
+  // Only known contacts may supply a short code, bearing, or card action.
+  if(sim&&opticalId===u.instanceId&&!r.locked&&u.observationLevel==='identified'){
+   const type=u.snapshot?.naval?.type||({army:'陸軍',building:'施設',air:'航空機',special:'特殊'})[u.branch]||'';
+   const course=Number.isFinite(u.heading)?String(((Math.round(u.heading)%360)+360)%360).padStart(3,'0')+'°':'';
+   const subtitle=[type,course].filter(Boolean).join('　');
+   return {g,node,x,y,priority:10,label:p.names?name:sub,extra:p.names?subtitle:'',inspect:u.instanceId};
+  }
   return {g,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra:extra.filter(Boolean).join('　')};
+ }
+ function selectedPosition(row,w,h,index,scale){
+  const {x,y,node}=row;
+  const box=node.querySelector('.unit-icon')?.getBoundingClientRect();
+  const rad=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
+  const d=Math.ceil(rad+18),hi=-Math.round(.64*rad)-28;
+  const right=d,left=-w-d;
+  const mat=viewport.getScreenCTM(),px=x*scale,py=y*scale;
+  const candidates=[[right,hi],[left,hi],[right,12],[left,12],[right,-h/2],[left,-h/2]];
+  const score=([dx,dy])=>{
+   const a=px+dx,b=py+dy,X=a+mat.e,Y=b+mat.f;
+   const clip=Math.max(0,6-X)+Math.max(0,X+w-innerWidth+8)+Math.max(0,63-Y)+Math.max(0,Y+h-innerHeight+72);
+   const hit=r=>a<r.a+r.w+3&&a+w+3>r.a&&b<r.b+r.h+2&&b+h+2>r.b;
+   return clip*10+((index.overlap?index.overlap(a,b,w,h,hit):index.some(hit))?160:0)+(X<160&&Y>156&&Y<innerHeight-123?105:0);
+  };
+  const [dx,dy]=candidates.sort((a,b)=>score(a)-score(b))[0];
+  index.push({a:px+dx,b:py+dy,w,h});return [dx,dy];
+ }
+ function expansion(box,w,id){
+  const tri=add(box,'g',{class:'uc-expand',role:'button',tabindex:0,'aria-label':'部隊情報を開く','data-id':id,transform:'translate('+(w-13)+' 11)'});
+  add(tri,'rect',{x:-13,y:-13,width:27,height:30,fill:'transparent'});
+  add(tri,'path',{d:'M-3 -5.5 L5 0 L-3 5.5 Z',fill:'currentColor'});
+  for(const type of ['pointerdown','pointerup','dblclick','contextmenu'])tri.addEventListener(type,e=>{e.stopPropagation();e.preventDefault()});
+  const open=e=>{
+   e.stopPropagation();e.preventDefault();
+   if(opticalId===id)cards.show(id);
+  };
+  tri.addEventListener('click',open);
+  tri.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)open(e)});
  }
  function captions(items,scale){
   const taken=items.map(({x,y})=>({a:x*scale-10,b:y*scale-10,w:20,h:20}));
@@ -204,17 +247,18 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const index=labelIndex(taken),labels=[];
   for(const item of items.sort((a,b)=>b.priority-a.priority)){
    const {x,y,g,label,extra,priority,pile}=item;
-   if(!label&&!extra)continue;
+   if(!label&&!extra&&!item.inspect)continue;
    const text=add(g,'text',{class:'ml-name'},label||extra);
-   if(extra&&label)add(text,'tspan',{x:0,dy:16,class:'ml-sub'},extra);
+   if(item.inspect)text.classList.add('orbit-name');
+   if(extra&&label)add(text,'tspan',{x:0,dy:item.inspect?22:16,class:'ml-sub'},extra);
    labels.push({item,text});
   }
   // Measure all text in a single layout pass before writing any boxes.
-  for(const row of labels)row.w=row.text.getBBox().width+12;
+  for(const row of labels)row.w=Math.ceil(row.text.getBBox().width)+(row.item.inspect?31:12);
   for(const {item,text,w} of labels){
    const {x,y,g,label,extra,priority,pile}=item;
-   const h=extra&&label?36:21;
-   const pos=placeLabel(x*scale,y*scale,w,h,index,priority>=4);
+   const h=extra&&label?(item.inspect?43:36):21;
+   const pos=item.inspect?selectedPosition(item,w,h,index,scale):placeLabel(x*scale,y*scale,w,h,index,priority>=4,sim&&item.node&&scale>=2.1);
    if(!pos&&!pile){
     text.remove();
     if(item.node){
@@ -233,6 +277,19 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
      e.stopPropagation();e.preventDefault();
      item.node.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:e.clientX,clientY:e.clientY}));
     });
+   }
+   if(item.inspect){
+    box.classList.add('ml-identified');
+    add(box,'rect',{width:w,height:h,fill:'transparent'});
+    const left=dx>0,edge=left?dx+2:dx+w-3,Y=dy+22;
+    if(label){
+     const dist=Math.max(1,Math.hypot(edge,Y)),trim=Math.min(.82,1-15/dist);
+     const d='M'+(edge*trim)+' '+(Y*trim)+'L'+edge+' '+Y+'h'+(left?w-5:5-w);
+     g.prepend(add(g,'path',{d,fill:'none',stroke:'currentColor','stroke-width':.95,'stroke-opacity':.61,'pointer-events':'none'}));
+     text.setAttribute('transform','translate(4 16)');box.append(text);
+    }else text.remove();
+    expansion(box,w,item.inspect);
+    continue;
    }
    add(box,'rect',{width:w,height:h,rx:4,fill:'#081a29','fill-opacity':.91});
    text.setAttribute('transform','translate(6 15)');box.append(text);
@@ -311,12 +368,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const bounds=svg.getBoundingClientRect();
   // Aggregate and select the entire formation first. Clip only display work.
   panOrigin=matrix&&rows.length>=128&&bounds.width&&bounds.height?
-    {x:view.x,y:view.y,factor:scale/view.scale}:null;
+    {x:view.x,y:view.y,factor:scale/view.scale,
+     clip:panWindow(bounds.left,bounds.top,bounds.right,bounds.bottom)}:null;
   function visible({x,y,u}){
    if(!panOrigin)return true;
    const pad=180+(u?.branch==='building'?50*scale:0);
    const sx=x*scale+matrix.e,sy=y*scale+matrix.f;
-   return sx>=bounds.left-pad&&sx<=bounds.right+pad&&sy>=bounds.top-pad&&sy<=bounds.bottom+pad;
+   return panOrigin.clip.add(sx,sy,pad);
   }
   svg.classList.toggle('ml-hide-names',!p.names);
   const {singles,piles}=aggregate(rows,level);
@@ -347,7 +405,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  const obs=new MutationObserver(entries=>{
   if(entries.some(e=>e.target!==viewport||lastScale!==view.scale)||
-     panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>88)schedule();
+     panOrigin&&Math.max(Math.abs(view.x-panOrigin.x),Math.abs(view.y-panOrigin.y))*panOrigin.factor>88&&
+      (!card.panel.hidden||panOrigin.clip.changed((view.x-panOrigin.x)*panOrigin.factor,(view.y-panOrigin.y)*panOrigin.factor)))schedule();
  });
  obs.observe(units,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  obs.observe(viewport,{attributes:true,attributeFilter:['transform']});
@@ -357,5 +416,5 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  svg.addEventListener('pointerdown',clear,true);
  document.addEventListener('roster-selection-change',schedule);
  svg.classList.add('ml-enabled');schedule();
- return ()=>{menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
+ return ()=>{document.removeEventListener('ama-lock',changeLock);menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
 }

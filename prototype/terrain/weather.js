@@ -13,8 +13,11 @@ export function atmosphere(scene){
  const mist=new T.Group();scene.add(mist);
  const disc=new T.PlaneGeometry(2,2);disc.rotateX(-Math.PI/2);
  const color=new T.Color();
- let zones=[],key='',area;
- function configure(data){
+ let zones=[],key='',area,limit=max;
+ const sphere=new T.Sphere();
+ const frustum=new T.Frustum(),vp=new T.Matrix4();
+ function configure(data,budget=max){
+  limit=Math.min(max,budget);
   const stamp=JSON.stringify(data);
   if(key===stamp)return;
   key=stamp;area=data;
@@ -48,16 +51,23 @@ export function atmosphere(scene){
    }
   }
  }
- function paint(time,center,span){
+ function paint(time,center,span,camera){
+  if(camera){
+   camera.updateMatrixWorld();
+   frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  }
   let n=0;
-  for(const cloud of mist.children)cloud.material.uniforms.clock.value=time*.35;
+  for(const cloud of mist.children){
+   cloud.visible=!camera||frustum.intersectsObject(cloud);
+   if(cloud.visible)cloud.material.uniforms.clock.value=time*.35;
+  }
   const fract=x=>x-Math.floor(x);
   for(const z of zones){
-   if(Math.hypot(center.x-z.x,center.y-z.y)>span+z.radius)continue;
+   if(n>=limit||Math.hypot(center.x-z.x,center.y-z.y)>span+z.radius)continue;
    const r=Math.min(z.radius,span);
    const cx=T.MathUtils.clamp(center.x,z.x-z.radius+r,z.x+z.radius-r);
    const cy=T.MathUtils.clamp(center.y,z.y-z.radius+r,z.y+z.radius-r);
-   if(z.weather==='thunderstorm' && time%6>.2 && time%6<.52 && n<max-15 &&
+   if(z.weather==='thunderstorm' && time%6>.2 && time%6<.52 && n<limit-15 &&
       Math.abs(cx)<area.width/2 && Math.abs(cy)<area.height/2){
     const high=Math.min(120,span*.36);
     for(let j=0;j<12;j++){
@@ -66,7 +76,10 @@ export function atmosphere(scene){
      colors.fill(1,n*6,n*6+6);n++;
     }
    }
-   const count=Math.min(max-n,Math.floor(max/zones.length),z.weather.startsWith('light')?280:z.storm?1800:960);
+   const density=limit/2400;
+   const count=Math.min(limit-n,Math.floor(limit/zones.length),Math.ceil((z.weather.startsWith('light')?280:z.storm?1800:960)*density));
+   const length=Math.max(.12,Math.min(span,500)*(z.snow?.003:.018));
+   sphere.radius=length*2;
    color.set(z.snow?0xffffff:z.storm?0x9ed9ec:0x89cfe8);
    for(let i=0;i<count;i++){
     const angle=i*2.399963+time*(z.storm?.55:0);
@@ -74,7 +87,8 @@ export function atmosphere(scene){
     const x=cx+Math.cos(angle)*d,y=cy+Math.sin(angle)*d;
     if(Math.abs(x)>area.width/2||Math.abs(y)>area.height/2||(x-z.x)**2+(y-z.y)**2>z.radius**2)continue;
     const h=(1-fract(i*.6317+time*(z.snow?.17:.84)))*Math.min(160,span*.38);
-    const length=Math.max(.12,Math.min(span,500)*(z.snow?.003:.018));
+    sphere.center.set(x,h,y);
+    if(camera&&!frustum.intersectsSphere(sphere))continue;
     const dx=z.storm?-Math.sin(angle):Math.sin((z.bearing??115)*Math.PI/180);
     const dy=z.storm?Math.cos(angle):-Math.cos((z.bearing??115)*Math.PI/180);
     const wind=z.storm?1.5:.45;
@@ -82,10 +96,10 @@ export function atmosphere(scene){
     color.toArray(colors,n*6);color.toArray(colors,n*6+3);n++;
    }
   }
-  geo.setDrawRange(0,n);
+  lines.visible=n>0;geo.setDrawRange(0,n*2);
   if(n)for(const attr of [geo.attributes.position,geo.attributes.color]){
    attr.clearUpdateRanges();attr.addUpdateRange(0,n*6);attr.needsUpdate=true;
   }
  }
- return {configure,paint,active:()=>zones.length>0||mist.children.length>0,dispose(){configure(null);scene.remove(lines,mist);geo.dispose();disc.dispose();material.dispose()}};
+ return {configure,paint,get count(){return geo.drawRange.count/2},active:()=>zones.length>0||mist.children.length>0,dispose(){configure(null);scene.remove(lines,mist);geo.dispose();disc.dispose();material.dispose()}};
 }

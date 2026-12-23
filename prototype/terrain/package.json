@@ -6,6 +6,6 @@
   "name": "ama-terrain-preview",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs && node build-catalog.mjs"
   }
 }

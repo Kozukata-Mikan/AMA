@@ -1,4 +1,4 @@
-import {weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
+import {getTimePeriod,weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {projectDisplayPoint as project,unprojectDisplayPoint} from './relief-display.js';
 
 const ns='http://www.w3.org/2000/svg';
@@ -48,10 +48,11 @@ export function mountForecast(svg,scene,refresh){
  const panel=document.createElement('section');
  panel.id='wxForecast';panel.hidden=true;
  panel.innerHTML='<div><strong>気象予報</strong><button type="button" aria-label="予報を閉じる">×</button></div><label>予測時刻<select><option value="0">現在</option><option value="1">30分後</option><option value="2">1時間後</option><option value="6">3時間後</option><option value="12">6時間後</option></select></label><output></output><article></article><label><input type="checkbox" checked>気象図</label><label><input id="wxEffects" type="checkbox" checked>3D 気象演出</label><small>予測は表示のみ。判定は現在の天候を使用します。</small>';
- svg.parentElement.append(panel);
+ // Keep interactive forecast controls above the decorative projection layers.
+ document.body.append(panel);
  const [zones,fx]=panel.querySelectorAll('input'),ahead=panel.querySelector('select'),list=panel.querySelector('article');
  const layer=weatherLayer(svg);
- let cursor=null;
+ let cursor=null,trigger=null;
  function read(){
   const env=scene().environment;
   const forecast=advanceEnvironment(env,Number(ahead.value)*30);
@@ -74,7 +75,7 @@ export function mountForecast(svg,scene,refresh){
   drawWeather(layer,s.terrain,s.environment,Number(ahead.value),zones.checked);
   if(!panel.hidden)read();
  }
- function close(){panel.hidden=true;ahead.value='0';render()}
+ function close(){panel.hidden=true;trigger?.setAttribute('aria-expanded','false');ahead.value='0';render()}
  panel.querySelector('button').onclick=close;
  ahead.onchange=()=>{zones.checked=true;render()};zones.onchange=render;
  fx.onchange=()=>{refresh()};
@@ -87,11 +88,19 @@ export function mountForecast(svg,scene,refresh){
  svg.addEventListener('pointermove',pointer);
  return {render,enabled:()=>fx.checked,badge(b,env){
   const btn=document.createElement('button');btn.type='button';btn.className='wx-open';
-  btn.textContent='気象予報　'+weatherFronts(env).length+' ›';
-  btn.onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;read()};b.append(btn);
+  const info=getWeatherInfo(env.weather),fronts=weatherFronts(env).length;
+  const hint='気象予報 · '+info.levelLabel+' · 局地天候 '+fronts+' 件';
+  btn.title=hint;
+  btn.setAttribute('aria-label',b.dataset.readout+' · '+hint);
+  btn.setAttribute('aria-controls',panel.id);
+  btn.setAttribute('aria-expanded',String(!panel.hidden));
+  btn.append(...b.children);b.append(btn);trigger=btn;
+  btn.onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;btn.setAttribute('aria-expanded','true');read()};
  },destroy(){svg.removeEventListener('pointermove',pointer);panel.remove();layer.remove()}};
 }
 
-export function weatherScene(env,terrain){
- return {width:terrain.width,height:terrain.height,base:env.weather,fronts:weatherFronts(env)};
+export function weatherScene(env,terrain,enabled=true){
+ const period=getTimePeriod(env?.time??'12:00').id;
+ if(!enabled||!env)return {width:terrain.width,height:terrain.height,period,base:'clear',fronts:[]};
+ return {width:terrain.width,height:terrain.height,period,base:env.weather,fronts:weatherFronts(env)};
 }

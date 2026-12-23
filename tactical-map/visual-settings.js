@@ -1,0 +1,44 @@
+// Display preferences are device-local. Never write them to the scenario or saves.
+export const tiers = Object.freeze({
+ low:{cells:96,traces:100,signals:40,beams:18,pixels:1600000},
+ standard:{cells:190,traces:320,signals:100,beams:60,pixels:3100000},
+ high:{cells:288,traces:640,signals:180,beams:100,pixels:5000000}
+});
+function read(key, fallback){
+ try{return localStorage.getItem('ama.'+key)??fallback}catch{return fallback}
+}
+export function qualityTier(){
+ const id=read('quality','standard');
+ return Object.hasOwn(tiers,id)?id:'standard';
+}
+export function intensity(){
+ const n=Number(read('intensity','70'));
+ return Number.isFinite(n)?Math.min(100,Math.max(0,n))/100:.7;
+}
+export const receiverStrength=()=>read('crt','on')==='off'?0:intensity();
+export const thoughtsEnabled=()=>read('thought','on')!=='off'&&intensity()>0;
+export function mountPreferences(refresh){
+ const field=document.getElementById('renderSettings');
+ const range=field.querySelector('#effectStrength'),out=field.querySelector('output');
+ const quality=field.querySelector('#qualityTier');
+ range.value=Math.round(intensity()*100);
+ out.value=range.value+'%';
+ quality.value=qualityTier();
+ for(const [id,key] of [['gazeForms','forms'],['gazeCRT','crt'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
+   const input=field.querySelector('#'+id);
+   input.checked=read(key,'on')!=='off';
+   input.onchange=()=>save(key,input.checked?'on':'off');
+ }
+ quality.onchange=()=>save('quality',quality.value);
+ range.oninput=()=>{out.value=range.value+'%';save('intensity',range.value)};
+ function save(key,value){
+   try{localStorage.setItem('ama.'+key,value)}catch{}
+   refresh(key==='quality'||key==='forms');
+ }
+}
+export function limitSignals(map,count){
+ if(map.size<=count)return map;
+ const result=new Map();
+ for(const [key,val] of map){result.set(key,val);if(result.size>=count)break}
+ return result;
+}

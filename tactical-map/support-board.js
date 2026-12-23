@@ -103,11 +103,15 @@ export function mountSupportBoard(store,sections){
   if(!unit)return;
   const legacy=(scene.rescueTasks??[]).map(task=>({...task,providerId:task.rescuerId}));
   const tasks=[...(scene.supportRuntime?.tasks??[]),...legacy].filter(t=>t.status==='active'&&[t.providerId,t.targetId].includes(selected));
-  activeTasks.append(el('h4','進行中の支援'));
+  activeTasks.append(el('h4','進行中の支援　'+tasks.length));
   if(!tasks.length)activeTasks.append(el('small','任務なし'));
   for(const t of tasks){
    const peer=scene.instances.find(u=>u.instanceId===(selected===t.targetId?t.providerId:t.targetId));
-   activeTasks.append(el('p',`${SUPPORT_NAMES[t.kind]??'設備修復'} · ${selected===t.targetId?'受援元':'支援先'} ${peer?.name??'—'} · R${t.startedTurn} 開始`));
+   const task=el('div','','support-route');
+   const start=selected===t.targetId?peer:unit,end=selected===t.targetId?unit:peer;
+   task.append(el('small',(SUPPORT_NAMES[t.kind]??'設備修復')+'　·　R'+t.startedTurn+' 開始'),
+     el('strong',start?.name??'—'),el('span','→'),el('strong',end?.name??'—'));
+   activeTasks.append(task);
   }
  }
  let indexedScene=null,index;

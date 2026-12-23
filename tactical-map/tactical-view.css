@@ -1,21 +1,21 @@
-#tacticalSurface,#signalTransition{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#tacticalSurface{background:linear-gradient(#102938,#071823)}
-.spatial-chart #map{position:relative;background:transparent!important}
-.spatial-chart #viewport>:is(#terrainOverviewLayer,#terrainCameraBase,#terrainCameraDetail,#terrainLayer,#sceneAtmosphereLayer){display:none!important}
-.spatial-chart [data-model] :is(.unit-icon,.damage-smoke){opacity:0}
-#cameraTools{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--foot,60px) + 12px);z-index:3;display:flex;align-items:center;gap:8px;background:#071926ed;border:1px solid #385968;border-radius:9px;padding:5px 9px;font-size:12px;color:#bde7ea;white-space:nowrap}
-#cameraTools[hidden]{display:none}
-#cameraTools :is(select,button){font-size:12px;padding:5px}
-#cameraTools output{min-width:70px;text-align:center;font-variant-numeric:tabular-nums}
-#viewMode[aria-pressed=true]{background:#86ecdc;color:#08232c}
+body.gaze-only{overflow:hidden}
+body.cd dialog#gazeReceiver{padding:0;border:0;outline:0;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;background:#0e0a19;color:#f6e9ff;margin:0;border-radius:0;overflow:hidden;overscroll-behavior:none;isolation:isolate}
+#gazeReceiver:not([open]){display:none!important}
+#gazeReceiver::backdrop{background:#100c19}
+#tacticalSurface,#gazeLens,#signalTransition{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#gazeLens{pointer-events:auto;touch-action:none;user-select:none;cursor:grab}
+#gazeLens:active{cursor:grabbing}
+body #gazeExit{position:absolute;right:clamp(14px,3.3vw,64px);top:clamp(14px,4.5vh,54px);padding:7px 8px;min-height:36px;max-width:42vw;border:none;outline:none;box-shadow:none;background:none;color:#fff2ff;border-radius:0;cursor:pointer}
+body #gazeExit canvas{display:block;max-width:100%;image-rendering:pixelated}
+body #gazeExit:hover,body #gazeExit:focus-visible{background:#21173355;outline:1px dashed #dfc1ff80;outline-offset:2px}
+#gazeReceiver.switching #gazeExit{opacity:.3}
 #signalTransition{z-index:4;display:none;background:repeating-linear-gradient(0deg,#74c2bb30 0 1px,transparent 1px 4px),#06111bf5}
 #signalTransition.signal-on{display:block;animation:signal .6s both}
 #signalTransition:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(176deg,#def8ff 0px,#6aabab 1px,#103241 2px,#d0eafa 3px);animation:sweep .6s both}
 @keyframes signal{0%,100%{opacity:0}29%,60%{opacity:1}}
 @keyframes sweep{0%{transform:scaleY(1);opacity:.2}26%{transform:scaleY(.94);opacity:.56}42%,48%{transform:scaleY(.006);opacity:1;box-shadow:0 0 45px white}85%,100%{transform:scaleY(1);opacity:0}}
-@media(max-width:850px){#cameraTools span{display:none}}
 .motion-wake{pointer-events:none;stroke:#c5efff;stroke-width:1.5;stroke-linecap:round;animation:wake-fade 3.6s ease-out forwards}
 @keyframes wake-fade{from{opacity:.8}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){.motion-wake{display:none}}
-.spatial-chart[data-period=night] #tacticalSurface{filter:brightness(.68) saturate(.84)}
-.spatial-chart:is([data-period=dawn],[data-period=dusk]) #tacticalSurface{filter:sepia(.18) brightness(.9)}
+#gazeReceiver #gazeLens{z-index:2}
+#gazeReceiver #gazeExit{z-index:3}
