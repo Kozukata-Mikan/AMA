@@ -63,7 +63,7 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon } from "./unit-icon-renderer.js?v=230";
+import { drawUnitIcon } from "./unit-icon-renderer.js?v=5922";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5918";

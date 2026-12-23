@@ -143,3 +143,30 @@ test('multiple outcomes share one blast, and unrevealed contacts never expose a 
   m.observationLevel='shadow';
   assert.deepEqual(eventsOf(play()),[]);
 });
+
+test('the focus map projects both quadratic nose curves of an identified missile after a launch',async t=>{
+  const {drawUnitIcon,spatialSymbol}=await import('../tactical-map/unit-icon-renderer.js');
+  const {projectMap}=await import('../tactical-map/map-display.js');
+  const paths=[];
+  const element=()=>({appendChild(){},setAttribute(key,value){if(key==='d')paths.push(value)}});
+  const previous=globalThis.document;
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document});
+  globalThis.document={createElementNS:element};
+  for(const heading of [0,90,241]){
+    const missile={branch:'navy',observationLevel:'identified',heading,projectileState:{visible:true}};
+    const scale=drawUnitIcon(missile,element());
+    const theta=heading*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta);
+    const origin=projectMap(0,0);
+    const xy=(x,y)=>{
+      const p=projectMap((x*c-y*s)*scale,(x*s+y*c)*scale);
+      return [(p.x-origin.x).toFixed(3),(p.y-origin.y).toFixed(3)].join(' ');
+    };
+    const path=paths[0];
+    assert.equal(path.split('Q').length,3);
+    assert.ok(path.includes('Q '+xy(6,-16)+' '+xy(6,-8)));
+    assert.ok(path.includes('Q '+xy(-6,-16)+' '+xy(0,-22)+' Z'));
+    assert.ok(!/NaN|undefined/.test(path));
+    assert.deepEqual(spatialSymbol({...missile,observationLevel:'shadow'}),{shadow:true});
+    paths.length=0;
+  }
+});
