@@ -4,15 +4,15 @@ import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5916';
 import {mountLensPanels} from './lens-panels.js?v=5916';
 import {mountGlass} from './glass-map.js?v=5911';
-import {consumeArrival,showArrival} from './arrival.js?v=5913';
-import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5916';
+import {consumeArrival,showArrival} from './arrival.js?v=5917';
+import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5917';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5910';
-import {mountTacticalView} from './tactical-view.js?v=597';
+import {mountTacticalView} from './tactical-view.js?v=5917';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5911";
 import {mountCards} from './unit-cards.js?v=5916';
@@ -28,7 +28,7 @@ import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5911';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
-import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5916';
+import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5917';
 import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
 import {environmentTimeLabel} from './environment-data.js?v=day-catalog-pas-1';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
@@ -78,7 +78,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5915";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5917";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";

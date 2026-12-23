@@ -2,23 +2,13 @@ let receiverId=0;
 import * as T from 'three';
 import {windLattice} from './sea-light.js';
 
-// Zenith, horizon, reflection, sea, land key intensity and solar elevation.
-const palettes={
- dawn:[0x324867,0xe9b5a7,0xffd4aa,0x244559,1.03,.1],
- day:[0x284d72,0xb7d1d2,0xffedd0,0x165166,1.7,.39],
- dusk:[0x373045,0xc98870,0xffb576,0x211e33,1.88,.115],
- night:[0x05091c,0x39486a,0xc4dfff,0x09162c,.29,.19]
-};
-export function lighting(data,center){
- const period=data?.period??'day';
- let weather=data?.base??'clear';
- for(const f of data?.fronts??[])if(Math.hypot(center.x-f.x,center.y-f.y)<=f.radius)weather=f.weather;
- const fog=/fog|blizzard/.test(weather),storm=/typhoon|thunder|heavy/.test(weather);
- const cover=weather==='clear'?0:fog?.95:storm?.84:.5;
- return {palette:palettes[period]??palettes.day,cover,fog,storm,snow:/snow|blizzard/.test(weather),weather};
-}
+import {lighting,lightning} from './climate.js';
+import {surfaceWeather} from './sea-weather.js';
+export {lighting};
+
 export function horizon(scene,water,sun,ambient,view){
- const u=water.uniforms;
+ const u=water.uniforms,configureSurface=surfaceWeather(u);
+ u.flash={value:0};u.stormLight={value:0};u.skyFlow={value:new T.Vector2()};u.night={value:0};
  const wind=new T.DataTexture(windLattice(),128,128,T.RedFormat);
  wind.wrapS=wind.wrapT=T.RepeatWrapping;
  wind.minFilter=T.LinearMipmapLinearFilter;wind.magFilter=T.LinearFilter;
@@ -43,21 +33,22 @@ export function horizon(scene,water,sun,ambient,view){
   }`,
   fragmentShader:`varying vec3 ray;
   uniform vec3 high,haze,lightTint,solar;
-  uniform float clock,cover,glare;
+  uniform float clock,cover,glare,flash,night,stormLight;uniform vec2 skyFlow;
   uniform sampler2D windField;
   float cloudAt(vec2 p){return texture2D(windField,p/128.).r;}
   void main(){
    vec3 r=normalize(ray);
+   vec3 key=lightTint*(1.-.85*night);
    float h=max(0.,r.y),d=length(r-solar);
    if(glare<.5 || r.y<-.04){
     // No textured cloud pass for the performance preset or below the skyline.
     vec3 low=mix(haze,high,1.-exp(-h*6.4));
-    low+=lightTint*(1.-cover)*(.49*exp(-3.85*d)+1.9*(1.-smoothstep(.023,.026,d)));
-    gl_FragColor=vec4(low,1.);
+    low+=key*(1.-cover)*(.49*exp(-3.85*d)+1.9*(1.-smoothstep(.023,.026,d)));
+    gl_FragColor=vec4(low+vec3(.21,.29,.43)*stormLight,1.);
     #include <colorspace_fragment>
     return;
    }
-   vec2 q=r.xz/(h+.115)*1.47+vec2(clock*.012,0.);
+   vec2 q=r.xz/(h+.115)*1.47-skyFlow*clock;
    float bank=cloudAt(q);
    float grain=cloudAt(q*2.69+bank);
    float density=.62*bank+.38*grain;
@@ -72,10 +63,10 @@ export function horizon(scene,water,sun,ambient,view){
    float skyline=smoothstep(-.04,.0,r.y);
    float sunBand=skyline*exp(-abs(r.y-solar.y)*33.-d*3.);
    float rim=cloud*(1.-cloud)*2.;
-   c+=lightTint*(1.-cover)*(
+   c+=key*(1.-cover)*(
      (.49+rim-cloud*.36)*exp(-3.85*d)+.13*sunBand+
      (1.-cloud)*(.56*skyline*exp(-21.*d)+1.9*(1.-smoothstep(.023,.026,d))));
-   gl_FragColor=vec4(c,1.);
+   gl_FragColor=vec4(c+vec3(.28,.37,.56)*stormLight*(.43+cloud),1.);
    #include <colorspace_fragment>
   }`
  }));
@@ -155,21 +146,37 @@ export function horizon(scene,water,sun,ambient,view){
    if(active&&mode!=='low'){if(!timer)timer=setTimeout(interrupt,2600)}
    else if(timer){clearTimeout(timer);timer=0;if(surface)surface.style.filter=''}
  }
+ const warm=new T.Color(0xb9add7),soil=new T.Color(0x68546b);
  function set(data,center,span,crt=true,motion=true,quality='standard'){
   adjust(crt,motion,quality);
-  const {palette,cover,fog,storm,snow}=lighting(data,center);
+  configureSurface(data);
+  const light=lighting(data,center);
+  const {palette,cover,fog,storm,snow,night,dusk,wind,bearing}=light;
+  const angle=bearing*Math.PI/180;
   ['high','haze','lightTint','sea'].forEach((name,i)=>u[name].value.set(palette[i]));
-  u.haze.value.lerp(grey,cover*.78);u.high.value.lerp(grey,cover*.34);
-  u.solar.value.set(-.085,palette[5],-1).normalize();u.cover.value=cover;
+  grey.set(0x82909d).multiplyScalar(1-.89*night-.26*dusk);
+  u.haze.value.lerp(grey,cover*.86);u.high.value.lerp(grey,cover*.55);
+  u.solar.value.fromArray(light.solar);u.cover.value=cover;u.night.value=night;
+  u.skyFlow.value.set(Math.sin(angle),-Math.cos(angle)).multiplyScalar(.008+wind*.087);
   u.focus.value.set(center.x,0,center.y);u.range.value=Math.max(span,1);
   scene.fog.color.copy(u.haze.value);scene.fog.density=(fog?1.32:.25+cover*.45)/u.range.value;
-  sun.color.copy(u.lightTint.value);sun.position.copy(u.solar.value);sun.position.y+=.27;
-  sun.intensity=palette[4]*(1-cover*.69);
-  ambient.intensity=palette[4]*(snow?1.56:storm?.65:1.01);
-  const dusk=data?.period==='dusk';
-  ambient.color.set(dusk?0xb9b5de:0xd6edff);
-  ambient.groundColor.set(dusk?0x635674:0x627583);
-  return cover;
+  sun.color.copy(u.lightTint.value);sun.position.copy(u.solar.value);
+  sun.position.y=Math.max(.12,sun.position.y);
+  ambient.color.set(0xd6edff).lerp(warm,dusk);
+  ambient.groundColor.set(0x627583).lerp(soil,dusk);
+  light.key=sun.intensity=palette[4]*(1-cover*.78);
+  light.fill=ambient.intensity=palette[4]*(snow?1.29:storm?.67:1.01);
+  light.motion=motion;
+  return light;
  }
- return {set,dispose(){clearTimeout(timer);defs.remove();if(surface)surface.style.filter='';grainAnim.cancel();flutter.cancel();roll.cancel();glass.remove();wind.dispose();sky.geometry.dispose();sky.material.dispose();scene.remove(sky)}};
+ function tick(light,time){
+  // The global light rig follows the observer. Reflections and individual
+  // weather banks sample the same discharge only inside a thunderstorm.
+  u.flash.value=light.motion?lightning(time):0;
+  u.stormLight.value=light.flash=light.weather==='thunderstorm'?u.flash.value:0;
+  sun.intensity=light.key+.81*light.flash;
+  ambient.intensity=light.fill+1.02*light.flash;
+  u.clock.value=time*.8;
+ }
+ return {set,tick,dispose(){clearTimeout(timer);defs.remove();if(surface)surface.style.filter='';grainAnim.cancel();flutter.cancel();roll.cancel();glass.remove();wind.dispose();sky.geometry.dispose();sky.material.dispose();scene.remove(sky)}};
 }

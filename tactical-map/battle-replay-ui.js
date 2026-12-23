@@ -167,13 +167,13 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=597');
+        const {play}=await import('./tactical-gl.js?v=5917');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();
         const grid=makeTerrainRenderGrid(terrain,terrainRenderWindow(terrain,null,null,tiers[quality].cells));
         const weather={...weatherScene(environment,terrain,true),
-          showEffects:!!document.querySelector('#wxEffects')?.checked,day:environment?.day,time:environment?.time};
+          showEffects:!!document.querySelector('#wxEffects')?.checked,day:environment?.day,time:environment?.time??'12:00'};
         viewer=play(screen,grid,spatial,shots,weather,receiverStrength(),quality,forceCPU,intensity());
         const canvas=screen.querySelector('canvas[data-backend]');
         const software=canvas?.dataset.backend==='cpu';

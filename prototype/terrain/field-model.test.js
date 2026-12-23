@@ -48,6 +48,11 @@ test('two factions share a draw call, sunset changes the lighting only, conceale
  assert.notDeepEqual(mesh.instanceColor.array.slice(0,3),mesh.instanceColor.array.slice(3,6));
  layer.lighting('dusk',.3);
  assert.deepEqual(mesh.material.userData.appearance.value.toArray(),[1,0,.3]);
+ // Same mesh, only the first hull is inside the local storm.
+ layer.lighting('day',0,null,{base:'clear',fronts:[{x:0,y:0,radius:9,weather:'typhoon'}]});
+ draw();
+ assert.ok(mesh.geometry.attributes.amaCover.getX(0)>.9);
+ assert.equal(mesh.geometry.attributes.amaCover.getX(1),0);
  layer.lighting('day');
  assert.deepEqual(mesh.material.userData.appearance.value.toArray(),[0,0,0]);
  for(const observationLevel of ['classified','shadow']){

@@ -721,7 +721,7 @@ export function mountCatalogEditor({
       if(!dialog.open||!host.isConnected)return;
       try{
         const [{createCatalogPreview},{gazeForm}]=await Promise.all([
-          import('./catalog-preview.js?v=594'),import('./unit-icon-renderer.js?v=594')
+          import('./catalog-preview.js?v=5917'),import('./unit-icon-renderer.js?v=594')
         ]);
         if(!dialog.open||!host.isConnected)return;
         preview??=createCatalogPreview();

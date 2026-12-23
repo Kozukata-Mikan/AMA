@@ -38,8 +38,8 @@ export function fieldMaterial(environment,fade=false){
  m.customProgramCacheKey=()=> 'ama-maritime-594';
  m.onBeforeCompile=shader=>{
   shader.uniforms.amaLight=environment;
-  shader.vertexShader='attribute float paintRole;varying float role;varying vec3 paintPoint;\n'+shader.vertexShader.replace('#include <color_vertex>',`
-    role=paintRole;
+  shader.vertexShader='attribute float paintRole,amaCover;varying float role,cloud;varying vec3 paintPoint;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+    role=paintRole;cloud=amaCover;
     paintPoint=position;
     vColor.xyz=color.xyz;
     #ifdef USE_INSTANCING_COLOR
@@ -47,7 +47,7 @@ export function fieldMaterial(environment,fade=false){
     #endif
   `);
   shader.fragmentShader=`
-  varying float role;
+  varying float role,cloud;
   varying vec3 paintPoint;
   uniform vec3 amaLight; // dusk, night and cloud cover
   float grainAt(vec3 p){
@@ -61,7 +61,7 @@ export function fieldMaterial(environment,fade=false){
     float sky=clamp(wn.y*.55+.46,0.,1.);
     float rim=pow(1.-clamp(dot(normal,eyeDir),0.,1.),3.);
     float night=amaLight.y;
-    float dusk=amaLight.x*(1.-amaLight.z*.63);
+    float dusk=amaLight.x*(1.-cloud*.63);
     vec3 skyHue=mix(vec3(.70,.88,1.),vec3(.67,.59,.81),dusk);
     vec3 sunHue=mix(vec3(.74,.83,.89),vec3(1.,.52,.27),dusk);
     float iron=1.-step(.3,abs(role-4.));
@@ -81,9 +81,10 @@ export function fieldMaterial(environment,fade=false){
       +(grainAt(floor(p*vec3(2.5,.26,2.5)))-.5)*.13
       -deck*.13*step(.86,fract(p.x*1.6));
     vec3 fill=skyHue*(.22+.32*sky)*(.80-.52*night);
-    outgoingLight=outgoingLight*1.45+diffuseColor.rgb*fill;
+    float localSun=clamp((1.-.55*cloud)/(1.-.55*amaLight.z),.44,2.);
+    outgoingLight=outgoingLight*1.45*localSun+diffuseColor.rgb*fill;
     outgoingLight*=1.+closeUp*weathering;
-    outgoingLight+=sunHue*(.18+.25*iron+.44*windowPane)*glare*(1.-night*.75);
+    outgoingLight+=sunHue*(.18+.25*iron+.44*windowPane)*glare*(1.-night*.75)*(1.-cloud*.82);
     outgoingLight+=skyHue*(.073+.056*iron+.18*windowPane)*rim*(1.-night*.62);
     outgoingLight+=windowPane*(vec3(.084,.048,.023)+skyHue*.055*sky);
     outgoingLight=mix(outgoingLight,diffuseColor.rgb*(1.02-night*.37),.81*mark);

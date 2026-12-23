@@ -1,6 +1,6 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5916';
-import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5916';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5917';
+import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5917';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
@@ -11,7 +11,7 @@ import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=visual-support-bridge-1";
 import { mountSceneLibrary } from "./scene-library.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
-import { mountCatalogEditor } from "./catalog-editor.js?v=594";
+import { mountCatalogEditor } from "./catalog-editor.js?v=5917";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
 import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=visual-support-bridge-1";
