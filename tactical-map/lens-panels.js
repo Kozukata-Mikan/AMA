@@ -1,5 +1,6 @@
 // Project live controls, not a bitmap. The browser handles focus, hit testing,
 // selection and scrolling in the same coordinate system as the painted panel.
+import {panelTint} from './panel-tint.js?v=5928';
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 
 export function panelProjection({left,top,width:w,height:h},vw,vh,curve){
@@ -95,7 +96,10 @@ export function mountLensPanels(){
    // Projection preserves the bounding box. Classify using the untransformed
    // area even while a user resizes the panel across the half-screen mark.
    const width=el.offsetWidth,height=el.offsetHeight;
-   if(!width||!height||!k||width*height*2>=innerWidth*innerHeight){
+   // Preserve the last pose while display:none. The observer will
+   // recheck the size and position before the next visible frame.
+   if((!width||!height)&&k)continue;
+   if(!k||width*height*2>=innerWidth*innerHeight){
     if(poses.has(el))plans.push([el,null]);
     continue;
    }
@@ -115,7 +119,12 @@ export function mountLensPanels(){
  }
  // Apply curvature before the first paint of the opened panel. Transforms
  // and corner radii don't resize its observed layout box.
- const sizes=new ResizeObserver(entries=>project(entries.map(entry=>entry.target).filter(el=>tracked.has(el))));
+ const tint=panelTint();
+ const sizes=new ResizeObserver(entries=>{
+  const visible=entries.filter(entry=>tracked.has(entry.target));
+  project(visible.map(entry=>entry.target));
+  for(const entry of visible)tint(entry);
+ });
  // Follow the position of draggable cards and context menus only. Do not
  // observe map mutations or rerun layout on the simulation's animation clock.
  const moves=new MutationObserver(records=>{
@@ -146,6 +155,7 @@ export function mountLensPanels(){
  return ()=>{
   abort.abort();cancelAnimationFrame(ticket);sizes.disconnect();moves.disconnect();additions.disconnect();
   window.removeEventListener('resize',schedule);curve.removeEventListener('input',schedule);
-  tracked.forEach(clear);
+  tint.dispose?.();
+  tracked.forEach(el=>{clear(el);el.style.removeProperty('--tint-size')});
  };
 }

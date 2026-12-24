@@ -1,6 +1,6 @@
 import {controlRoom} from './control-room.js?v=5927';
 import {armyDetails} from './army-runtime.js';
-import {indexSupportRoster,filterSupportRoster} from './support-roster.js';
+import {indexSupportRoster,filterSupportRoster} from './support-roster.js?v=5928';
 import {conditionLabel,effectLabel,equipmentStatus,supportCompartments} from './support-condition.js';
 import {SUPPORT_NAMES} from './support-equipment.js?v=visual-support-bridge-1';
 
@@ -91,16 +91,23 @@ export function mountSupportBoard(store,sections){
  const tabButtons=['救助・損管・補給・防雷網','気泡幕・傍受・機雷・気球','電子戦・フレア','発煙・照明','輸送庫・上陸・浮橋・空挺降下'].map((label,i)=>{
   const b=button(label,()=>{tab=i;refresh();});tabs.append(b);return b;
  });
+ let previousTab,taskScene,taskUnit;
  function renderActions(unit,scene){
-  tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
+  if(previousTab!==tab){
+   tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
+   previousTab=tab;
+  }
   const key=JSON.stringify([selected,tab]);
   if(key!==mountedKey){
    unmount?.();unmount=null;mountedKey=key;actionBody.replaceChildren();
    if(unit){
-    unmount=sections[tab](store,actionBody,()=>selected);
+    // Only reuse the friendly roster for the exact observed snapshot.
+    unmount=sections[tab](store,actionBody,()=>selected,snapshot=>snapshot===indexedScene?index:null);
     const panel=actionBody.querySelector('details');panel.open=true;panel.querySelector('summary').hidden=true;
    }
   }
+  if(taskScene===scene&&taskUnit===unit)return;
+  taskScene=scene;taskUnit=unit;
   activeTasks.replaceChildren();
   if(!unit)return;
   const legacy=(scene.rescueTasks??[]).map(task=>({...task,providerId:task.rescuerId}));
@@ -117,6 +124,45 @@ export function mountSupportBoard(store,sections){
   }
  }
  let indexedScene=null,index,rendered=null;
+ // Prepare the first large roster only when there is enough idle time.
+ // A later turn or a different observer must never see these candidates.
+ // No background work on each turn, no speculative controls or map events.
+ const prepared=new WeakMap();
+ const idle=globalThis.requestIdleCallback?.(deadline=>{
+  if(indexedScene||!dialog.isConnected||document.hidden)return;
+  const snapshot=store.getSceneSnapshot();
+  const count=snapshot.instances.length;
+  if(count>=500&&deadline.timeRemaining()>6+count*.004)
+   prepared.set(snapshot,indexSupportRoster(snapshot));
+ });
+ // Append new rows in small layout groups. Existing rows keep their DOM,
+ // measured heights and keyboard focus when the next 80 become visible.
+ function appendRows(shown,buttons){
+  const end=Math.min(visibleCount,shown.length);
+  for(let i=buttons.size;i<end;){
+   const block=i?el('div'):document.createDocumentFragment(),last=Math.min(i+16,end);
+   if(i){
+    block.style.contentVisibility='auto';
+    block.style.containIntrinsicBlockSize='auto '+(last-i)*62+'px';
+   }
+   for(;i<last;i++){
+    const u=shown[i];
+    const b=button('',()=>{selected=u.instanceId;refresh();});b.setAttribute('aria-pressed',String(selected===u.instanceId));
+    if(index.damaged.has(u.instanceId))b.classList.add('needs-attention');
+    b.append(el('strong',u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp} / ${u.snapshot.maxHp}`));
+    b.append(el('small',index.members.get(u.instanceId).group.label||'編隊なし'));block.append(b);buttons.set(u.instanceId,b);
+   }
+   roster.append(block);
+  }
+  if(shown.length>end){
+   const more=button('さらに表示（残り '+(shown.length-end)+'）',event=>{
+    more.remove();visibleCount+=80;
+    appendRows(shown,buttons);
+    if(!event.detail)buttons.get(shown[end].instanceId)?.focus();
+   });
+   roster.append(more);
+  }
+ }
  function showBoard(){
   refresh(true);
   room.show();
@@ -124,28 +170,29 @@ export function mountSupportBoard(store,sections){
  function refresh(opening=false){
   if(!dialog.open&&opening!==true)return;
   const scene=store.getSceneSnapshot();
-  if(scene!==indexedScene){
-   index=indexSupportRoster(scene);indexedScene=scene;
+  const fresh=scene!==indexedScene;
+  if(fresh){
+   index=prepared.get(scene)??indexSupportRoster(scene);indexedScene=scene;
+   prepared.delete(scene);
    const previous=formation.value;
    formation.replaceChildren(new Option('すべての編隊',''),...index.options.map(g=>
     new Option(`${g.label}（${g.total}・要対応 ${g.attention}）`,g.id)));
    if(index.options.some(g=>g.id===previous))formation.value=previous;
   }
-  const key=JSON.stringify([formation.value,search.value,check.checked,visibleCount]);
+  const key=JSON.stringify([formation.value,search.value,check.checked]);
   if(rendered?.scene===scene && rendered.key===key && rendered.selected===selected){
    renderActions(rendered.unit,scene);
    return;
   }
-  const fresh=rendered?.scene!==scene;
   const {own,damaged}=index;
-  const reuse=!fresh && rendered.key===key;
+  const reuse=rendered?.scene===scene && rendered.key===key;
   const shown=reuse?rendered.shown:filterSupportRoster(index,formation.value,search.value,check.checked);
-  const unit=shown.find(u=>u.instanceId===selected)??shown[0];
+  const unit=(reuse?index.members.get(selected)?.unit:shown.find(u=>u.instanceId===selected))??shown[0];
   selected=unit?.instanceId??'';
   if(fresh){
    round.textContent=`R${scene.turn.number} · ${phases[scene.turn.phaseId]??scene.turn.phaseId.replace('order-','次序 ')}`;
-   const fire=own.filter(u=>u.shipState?.effects?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire)).length;
-   stats.replaceChildren(metric('自陣営',own.length),metric('要対応',damaged.size),metric('火災',fire),metric('浸水',own.filter(u=>u.shipState?.effects?.flooding).length),metric('沈没寸前',own.filter(u=>u.shipState?.status==='sinking').length));
+   const {fire,flooding,sinking}=index;
+   stats.replaceChildren(metric('自陣営',own.length),metric('要対応',damaged.size),metric('火災',fire),metric('浸水',flooding),metric('沈没寸前',sinking.length));
   }
   let buttons;
   if(reuse){
@@ -156,13 +203,7 @@ export function mountSupportBoard(store,sections){
    resultCount.textContent=`該当 ${shown.length} ユニット`;
    roster.replaceChildren();
    buttons=new Map();
-   for(const u of shown.slice(0,visibleCount)){
-    const b=button('',()=>{selected=u.instanceId;refresh();});b.setAttribute('aria-pressed',String(selected===u.instanceId));
-    if(damaged.has(u.instanceId))b.classList.add('needs-attention');
-    b.append(el('strong',u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp} / ${u.snapshot.maxHp}`));
-    b.append(el('small',index.members.get(u.instanceId).group.label||'編隊なし'));roster.append(b);buttons.set(u.instanceId,b);
-   }
-   if(shown.length>visibleCount)roster.append(button('さらに表示（残り '+(shown.length-visibleCount)+'）',()=>{visibleCount+=80;refresh();}));
+   appendRows(shown,buttons);
    if(!shown.length)roster.append(el('p','該当ユニットなし'));
   }
   condition.replaceChildren();parts.replaceChildren();unitTitle.textContent=unit?.name??'ユニット未選択';
@@ -179,11 +220,14 @@ export function mountSupportBoard(store,sections){
   rendered={scene,key,selected,unit,buttons,shown};
   renderActions(unit,scene);
  }
- function updateFilter(){visibleCount=80;roster.scrollTop=0;refresh();}
+ function updateFilter(){visibleCount=80;roster.scrollTop=0;rendered=null;refresh();}
  search.addEventListener('input',updateFilter);check.addEventListener('change',updateFilter);
  formation.addEventListener('change',updateFilter);
  open.addEventListener('deck-open',e=>{search.value='';formation.value='';check.checked=false;selected=e.detail;tab=0;showBoard();});
  const unsubscribe=store.subscribe(refresh);
  dialog.addEventListener('close',()=>{if(dialog.open)return;unmount?.();unmount=null;mountedKey=null;});
- return ()=>{unsubscribe();unmount?.();dialog.remove();entry.remove();room.dispose();};
+ return ()=>{
+  if(idle!=null)globalThis.cancelIdleCallback(idle);
+  unsubscribe();unmount?.();dialog.remove();entry.remove();room.dispose();
+ };
 }

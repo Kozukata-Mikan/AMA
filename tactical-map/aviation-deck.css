@@ -1,13 +1,13 @@
 /* The flight deck and support center share the same instrument surface. */
 body.cd dialog.aviation-board{
  width:min(1510px,96vw);max-width:96vw;max-height:94vh;margin:auto;overflow:auto;
- padding:clamp(12px,1.5vw,24px);background:linear-gradient(90deg,var(--station-gold),#f1cea02e 30%,transparent 75%) top left/100% 1px no-repeat,var(--station-surface);
+ padding:clamp(12px,1.5vw,24px);background:linear-gradient(90deg,var(--station-gold),#f1cea02e 30%,transparent 75%) top left/100% 1px no-repeat,var(--panel-tint,var(--station-surface));
  backdrop-filter:var(--station-blur);box-shadow:var(--station-shadow);border:1px solid var(--station-line);border-radius:3px;
  font:14px/1.55 var(--station-sans);letter-spacing:normal;color:var(--station-ink);font-variant-numeric:tabular-nums;
  overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:#91bfd357 transparent
 }
 @media(prefers-reduced-motion:no-preference){
- .aviation-board[open]{animation:station-appear .15s ease-out}
+ .aviation-board[open]{animation:station-appear 90ms ease-out}
 }
 .aviation-board::backdrop{background:#02091645}
 body.cd .aviation-board :is(button,select,input,textarea){
@@ -110,7 +110,7 @@ body.cd .aviation-board.no-bases :is(.aviation-board-filter,.aviation-board-head
 
 /* The shield intercepts map gestures without touching the battlefield tree. */
 body.cd dialog.aviation-board[open] {
- position:fixed;inset:0;z-index:302;overscroll-behavior:contain
+ position:fixed;inset:0;z-index:302;overscroll-behavior:contain;contain:layout style
 }
 .control-room-shield {display:none}
 dialog.aviation-board[open]+.control-room-shield {

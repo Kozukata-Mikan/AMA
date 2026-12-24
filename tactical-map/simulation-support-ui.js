@@ -10,7 +10,7 @@ function el(tag,text=''){
 function button(text,action){
  const b=el('button',text);b.type='button';b.addEventListener('click',action);return b;
 }
-export function mountSupportUI(store,container,selectedUnit){
+export function mountSupportUI(store,container,selectedUnit,rosterFor){
  const panel=el('details');panel.open=true;
  const kinds=el('div'),targets=el('div'),tasks=el('div'),message=el('p'),slots=el('p');
  kinds.className='support-tabs';targets.className='support-roster';message.setAttribute('role','status');
@@ -24,7 +24,8 @@ export function mountSupportUI(store,container,selectedUnit){
  });
  panel.append(el('summary','救助・損管・補給'),kinds,slots,el('h4','支援対象'),targets,start,message,tasks);container.append(panel);
  function sync(){
-  const scene=store.getSceneSnapshot(),provider=scene.instances.find(u=>u.observationOwn&&u.instanceId===selectedUnit());
+  const scene=store.getSceneSnapshot(),roster=rosterFor?.(scene),id=selectedUnit();
+  const provider=roster?roster.members.get(id)?.unit:scene.instances.find(u=>u.observationOwn&&u.instanceId===id);
   if(!provider)return;
   choices.forEach((b,i)=>b.setAttribute('aria-pressed',String(Object.keys(SUPPORT_NAMES)[i]===kind)));
   const all=scene.supportRuntime?.tasks??[],active=all.filter(t=>t.status==='active');
@@ -33,9 +34,13 @@ export function mountSupportUI(store,container,selectedUnit){
   const eligible=(kind!=='harbor-net'||['navy','building'].includes(provider.branch))&&capacity>used&&!provider.aviationStored&&Number.isFinite(provider.x)&&Number.isFinite(provider.y)&&
    !['sinking','sunk'].includes(provider.shipState?.status)&&!['destroyed','rebuilding'].includes(provider.buildingState?.status)&&
    provider.snapshot.building?.airportType!=='anchorage'&&!provider.shipState?.rescueTaskId&&!active.some(t=>t.targetId===provider.instanceId);
-  const candidates=eligible?scene.instances.filter(u=>u.observationOwn&&(u.instanceId!==provider.instanceId||kind==='harbor-net')&&
+  // The default rescue view usually has no sinking ships. Reuse the index
+  // from the provider list without skipping the actual eligibility checks.
+  const pool=kind==='rescue'&&roster?roster.sinking:scene.instances;
+  const airshipBase=isAirshipBase(provider);
+  const candidates=eligible?pool.filter(u=>u.observationOwn&&(u.instanceId!==provider.instanceId||kind==='harbor-net')&&
    (kind!=='harbor-net'||u===provider||u.branch==='navy')&&
-   (!isAirshipBase(provider)||isAirship(u)||u===provider)&&inSupportRange(provider,u)&&needsSupport(u,kind)&&
+   (!airshipBase||isAirship(u)||u===provider)&&inSupportRange(provider,u)&&needsSupport(u,kind)&&
    !u.shipState?.rescueTaskId&&!active.some(t=>t.providerId===u.instanceId||t.targetId===u.instanceId)):[];
   start.textContent=kind==='harbor-net'?'防雷網を展開':'支援を開始';
   if(!candidates.some(u=>u.instanceId===targetId))targetId='';
@@ -44,8 +49,15 @@ export function mountSupportUI(store,container,selectedUnit){
   if(kind==='harbor-net')slots.textContent+=' · 展開元と対象は水中攻撃無効・移動停止';
   if(kind==='supply')slots.textContent+=' · 航続距離・各組の弾薬を補給';
   targets.replaceChildren();
+  let picked;
   for(const u of candidates){
-   const b=button('',()=>{targetId=u.instanceId;sync();});b.setAttribute('aria-pressed',String(targetId===u.instanceId));
+   const b=button('',()=>{
+    picked?.setAttribute('aria-pressed','false');
+    targetId=u.instanceId;picked=b;b.setAttribute('aria-pressed','true');
+    start.disabled=scene.turn.phaseId!=='special'||!targetId;
+   });
+   if(targetId===u.instanceId)picked=b;
+   b.setAttribute('aria-pressed',String(targetId===u.instanceId));
    const fx=u.shipState?.effects;
    b.append(el('strong',u===provider?u.name+'（自ユニット）':u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp}/${u.snapshot.maxHp}`+
     (fx?.fire?' · '+effectLabel('fire',fx.fire):'')+(fx?.flooding?' · '+effectLabel('flooding',fx.flooding)+'浸水':'')));
