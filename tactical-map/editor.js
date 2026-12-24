@@ -1,6 +1,6 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5924';
-import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5924';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5926c';
+import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5926c';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalKind, airshipCeiling } from "./naval-kind.js?v=catalog-layout-2";
@@ -8,7 +8,7 @@ import { appendFleetOptions } from "./fleet-affiliation.js?v=5919";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
 import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
-import { createSimulation } from "./simulation-store.js?v=5924";
+import { createSimulation } from "./simulation-store.js?v=5926";
 import { mountSceneLibrary } from "./scene-library.js";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
 import { mountCatalogEditor } from "./catalog-editor.js?v=5924";

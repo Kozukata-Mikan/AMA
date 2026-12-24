@@ -1,5 +1,5 @@
 import {wheelCamera} from './chart-gesture.js';
-import {consumeArrival,showArrival} from './arrival.js?v=5924';
+import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5921";
@@ -25,7 +25,7 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5924";
+import { mountEditor } from "./editor.js?v=5926c";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { drawTerrainFaces, projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";

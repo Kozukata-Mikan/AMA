@@ -1,6 +1,9 @@
+import {getTimePeriod} from './environment-data.js?v=5918';
 import {sides} from './campaign-goals.js';
-import {mountResultChart} from './result-chart.js';
-import {receive} from '../js/menu-signal.js?v=598';
+import {mountResultChart} from './result-chart.js?v=5926c';
+import {confirmResult} from './result-return.js?v=5926c';
+import {resultHorizon,projectHorizon} from './result-horizon.js?v=5926c';
+import {receive,signalStrength} from '../js/menu-signal.js?v=5925';
 
 const branchNames={navy:'艦船',air:'航空機',army:'陸軍',special:'特殊',building:'施設'};
 const damageGuide={
@@ -28,6 +31,22 @@ function button(label,click,html){
  b.innerHTML=html;b.onclick=click;return b;
 }
 const statusText={won:'達成',failed:'敗北',expired:'期限切れ',safe:'回避',pending:'未成立'};
+// A partial arc along the outside glass, using the same split pointer as
+// the focus display. It deliberately has no heading or targeting function.
+function rim(){
+ const arc=make('div','cr-rim');
+ arc.setAttribute('aria-hidden','true');
+ let lines='';
+ for(let i=-16;i<=16;i++){
+   if(i===0)continue;
+   const x=6+.075*i*i,y=250+14*i;
+   lines+='<path d="M'+x+' '+y+'h'+(i%4?4:11)+'" opacity="'+(i%4?.38:.88)+'"/>';
+ }
+ arc.innerHTML='<svg viewBox="0 0 40 500" fill="none" stroke="currentColor" preserveAspectRatio="none">'+
+   '<path d="M25.2 26Q-13.2 250 25.2 474" opacity=".48"/>'+lines+
+   '<path d="M2 250L11 247 21 250 11 253Z" stroke="var(--gold)"/><path d="M2 250L11 253 21 250Z" fill="var(--gold)" stroke="none"/></svg>';
+ return arc;
+}
 function objective(row){
  const item=make('li','cr-task '+row.status);
  const mark=make('span','cr-mark');mark.innerHTML=icon(row.status);
@@ -76,25 +95,25 @@ function losses(summary){
  block.append(title,cells);return block;
 }
 
-// The map holds only the current observer's disclosed snapshot. The tabs use
-// end-of-campaign totals and never change who is observing the battlefield.
+// All sides share one final map. The last observer only selects the
+// initial tab for objectives and losses.
 export function showResult(store,rows,height){
- const scene=store.getSceneSnapshot(),observer=scene.controls.observationSide;
+ const scene=store.getResultSceneSnapshot(),initialSide=scene.controls.observationSide;
  const env=scene.environment,failures=rows.filter(r=>r.loss&&r.status==='failed');
  const d=make('dialog');d.id='campaignResult';d.setAttribute('aria-labelledby','crName');
+ d.dataset.period=getTimePeriod(env.time).id;
  const chart=make('div','cr-chart'),canvas=make('canvas');
  canvas.tabIndex=0;canvas.setAttribute('aria-label','終局図　ドラッグか矢印キーで移動、ホイールか＋と－で拡大縮小、Homeで全体表示');
  const signature=make('div','cr-signature');signature.innerHTML=base+'<span>終局図</span>';
- const view=make('span','cr-observer',sides[observer]+'視点');
  const scale=make('div','cr-scale');
  const controls=make('div','cr-camera');
  const legend=make('div','cr-legend');
  for(const [side,label] of Object.entries(sides))legend.append(make('span',side,label));
  legend.append(make('span','cr-cross','× 喪失'));
- chart.append(canvas,signature,view,scale,legend,controls);
+ chart.append(canvas,rim(),signature,scale,legend,controls);
  const info=make('div','cr-info');
  const top=make('div','cr-top');
- const close=button('閉じる',()=>d.close(),icon('close'));
+ const close=button('終局図を閉じて戦場に戻る',()=>d.close(),icon('close'));
 
  const day='DAY '+String(env.day||1).padStart(2,'0')+'　'+env.time;
  top.append(make('span','cr-heading','戦役結果'),make('span','cr-time',day),close);
@@ -108,7 +127,7 @@ export function showResult(store,rows,height){
  const nav=make('nav','cr-sides');nav.setAttribute('aria-label','陣営別の戦果');
  const readout=make('div','cr-readout');readout.setAttribute('aria-live','polite');
  const report=button('戦闘記録を開く',()=>document.getElementById('showBattleReport').click(),
-  icon('book')+'<span>戦闘記録を開く</span>'+icon('arrow'));
+  icon('book')+'<span>戦闘記録を開く</span>');
  report.className='cr-report';
  const summaries=new Map();
  function select(side){
@@ -121,12 +140,37 @@ export function showResult(store,rows,height){
  for(const [key,title] of Object.entries(sides)){
    const b=button(title,()=>select(key),title);b.dataset.side=key;nav.append(b);
  }
- select(observer);
+ select(initialSide);
  const title=make('div','cr-title');title.append(name,verdict);
- info.append(top,title,nav,readout,report);d.append(chart,info);
+ const plate=make('div','cr-plate');
+ const actions=make('footer','cr-actions');
+ const confirm=button('確定してメインメニューへ戻る',()=>confirmResult(d,plate),
+   '<span>確定</span>'+icon('arrow'));
+ confirm.className='cr-confirm';
+ const sync=()=>{confirm.disabled=!!store.isSaving?.()};
+ sync();
+ const unsubscribe=store.subscribeSaving?.(sync);
+ actions.append(report,confirm);
+ const art=make('div','cr-horizon');art.setAttribute('aria-hidden','true');
+ info.append(art,top,title,nav,readout,actions);
+ plate.append(chart,info);d.append(plate);
  document.body.append(d);d.showModal();name.focus({preventScroll:true});
- let camera;
- d.onclose=()=>{camera?.destroy();d.remove()};
+ let camera,stopHorizon;
+ const exit=new AbortController();
+ const frame=requestAnimationFrame(async()=>{
+   if(!d.open)return;
+   try{
+     const sky=await resultHorizon(env.time,{signal:exit.signal});
+     if(!d.open)return;
+     stopHorizon=projectHorizon(art,sky,signalStrength()>0);
+   }catch(error){
+     if(!exit.signal.aborted)console.warn('終局図の風景を描画できません。',error);
+   }
+ });
+ d.onclose=()=>{
+   cancelAnimationFrame(frame);exit.abort();stopHorizon?.();
+   unsubscribe?.();camera?.destroy();d.remove();
+ };
  camera=mountResultChart(canvas,scene,height,scale);
  controls.append(button('縮小',()=>camera.zoom(1/1.4),icon('minus')),
     button('拡大',()=>camera.zoom(1.4),icon('plus')),

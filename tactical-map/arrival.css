@@ -88,7 +88,7 @@ html.dissolving #map #terrainCameraDetail{display:inline}
   linear-gradient(0deg,#55268c78,transparent 17% 83%,#602d8066);
  box-shadow:inset 0 0 5vmin #13072180,inset 0 0 1.3vmin #07040db8
 }
-#orbitTransit:after {
+#orbitTransit:after, #campaignResult.cr-leaving::before, .ama-home.reacquire::before {
  background:linear-gradient(0deg,transparent 27%,#a89bfc20 42%,#eff8ffea 49.6%,#c7ebff98 50.6%,#8672b42d 52%,transparent 66%),repeating-linear-gradient(0deg,#cccaff45 0 1px,#91c2e837 1px 4px),#93afd476;
  animation:orbit-static .39s both;
 }
@@ -110,3 +110,44 @@ html.dissolving #map #terrainCameraDetail{display:inline}
  51%{opacity:var(--signal);transform:scaleY(2)}66%{opacity:.22;transform:translateY(-12%)}
 }
 @keyframes orbit-cut-out{0%{opacity:1}100%{opacity:0}}
+
+/* The same scan that closes the orbital shot, followed by the short
+   phosphor trace of a CRT. A black matte hides the underlying tactical view. */
+#campaignResult.cr-leaving{background:#02030a;cursor:wait}
+#campaignResult.cr-leaving .cr-plate{animation:cr-off-air var(--cut) ease-in both}
+#campaignResult.cr-leaving::before,.ama-home.reacquire::before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:4
+}
+#campaignResult.cr-leaving::before{animation-duration:calc(var(--cut) * .54)}
+#campaignResult.cr-leaving::after{
+ content:"";position:absolute;top:50%;left:0;width:100%;height:2px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#a8c8ff 6%,#fff 44% 56%,#c8a5ff 94%,transparent);
+ box-shadow:0 0 6px #c8ddff,0 0 23px #a195ff,0 0 46px #c8a9ff;
+ animation:cr-phosphor var(--cut) ease-out both
+}
+.ama-home.reacquire{animation:title-reception .34s ease-out both}
+.ama-home.reacquire::before{animation-duration:.3s}
+@keyframes cr-off-air{
+ 0%,18%{transform:none}
+ 13%{transform:translateX(.36%)}
+ 25%{transform:translateX(-.21%) scaleY(1.008)}
+ 33%{transform:scaleY(.91)}
+ 52%{transform:scaleY(.006);opacity:.93}
+ 58%,100%{transform:scaleY(0);opacity:0}
+}
+@keyframes cr-phosphor{
+ 0%,36%{opacity:0}
+ 53%,60%{opacity:var(--signal);transform:scale(1,1.5)}
+ 81%{opacity:var(--signal);transform:scale(.013,1.65)}
+ 100%{opacity:0;transform:scale(.002,1)}
+}
+@keyframes title-reception{
+ 0%{opacity:0;transform:scaleY(.02)}
+ 23%{opacity:.84;transform:scaleY(.97)}
+ 32%{opacity:.64;transform:translateX(-.23%)}
+ 50%,100%{opacity:1;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ #campaignResult.cr-leaving :is(.cr-plate),#campaignResult.cr-leaving::before,#campaignResult.cr-leaving::after,
+ .ama-home.reacquire,.ama-home.reacquire::before{animation:none}
+}

@@ -1,6 +1,6 @@
-import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5924';
+import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5926c';
 import {TURN_PHASES} from './rules-engine.js';
-import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=5924';
+import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=5926';
 import {MAX_SCENE_FILE_BYTES} from '../js/save-limits.js';
 const el=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
 function simulationURL(id,entry){
