@@ -1,8 +1,22 @@
-/* Keep map layout measurable, but defer painting it behind the opaque ocean.
-   A campaign introduction or a load error takes precedence over the flight. */
-html.preparing-map,html.in-flight{background:#0a1221}
-html.preparing-map body:not(:has(.campaign-intro)),html.in-flight body>:not(#arrival){visibility:hidden}
-html.preparing-map :is(#arrival,#orbitTransit){visibility:visible}
+/* The inline rule in both map heads hides the original layout before any
+   stylesheet or module arrives. Keep its dimensions for camera fitting. */
+html.in-flight{background:#0a1221}
+html.in-flight body>:not(#arrival){visibility:hidden}
+html.preparing-map :is(.campaign-intro,#arrival,#orbitTransit){visibility:visible}
+#mapStart{display:none}
+html.preparing-map #mapStart{
+  padding:24px;text-align:center;overflow-wrap:anywhere;background:radial-gradient(ellipse at 52% 48%,#112033,#050b16);
+  font:500 16px/1.8 var(--station-serif,serif);
+}
+#mapStart::before{
+  content:"";width:min(180px,42vw);height:1px;margin:0 0 14px;
+  background:linear-gradient(90deg,transparent,#accce6 43%,#ffe6bc 50%,#accce6 57%,transparent);
+}
+#mapStart:not(.failed) :is(span,a),#mapStart:not(.failed)::before{animation:map-receive .18s .25s backwards}
+#mapStart a{text-underline-offset:.35em}
+#mapStart:not(.failed) a{animation-delay:10s}
+@keyframes map-receive{from{visibility:hidden;opacity:0}}
+html.preparing-map body:has(.campaign-intro) #mapStart{display:none}
 /* The destination map stays at its real zoom behind the last scan. */
 #arrival {
   position:fixed;inset:0;margin:0;border:0;padding:0;overflow:hidden;

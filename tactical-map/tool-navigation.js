@@ -108,25 +108,39 @@ export function mountToolNavigation(store, host, mode) {
   host.classList.add("tool-sidebar");
   document.body.classList.add(`ui-${mode}`);
   let active = definitions[0][0];
-
+  const sections = new Map([...regions].map(([key, region]) =>
+    [key, [...region.children].filter(node => categories.has(node))]));
+  function selectTab(id, selected) {
+    const region = regions.get(id), tab = tabs.get(id);
+    if (region.hidden === selected) region.hidden = !selected;
+    if (tab.getAttribute("aria-selected") !== String(selected))
+      tab.setAttribute("aria-selected", String(selected));
+    if (tab.tabIndex !== (selected ? 0 : -1)) tab.tabIndex = selected ? 0 : -1;
+  }
+  let initialized = false;
   function activate(key, openPanel = true) {
-    active = key;
-    if (paneTitle) paneTitle.textContent = tabs.get(key).textContent;
-    search.value = "";
-    clear.hidden = true;
-    result.hidden = true;
-    host.classList.remove("tool-searching");
-    for (const [id, region] of regions) {
-      region.hidden = id !== key;
-      for (const panel of region.querySelectorAll(":scope > .tool-section"))
-        panel.hidden = false;
-      const tab = tabs.get(id);
-      tab.setAttribute("aria-selected", String(id === key));
-      tab.tabIndex = id === key ? 0 : -1;
+    const searching = host.classList.contains("tool-searching");
+    if (search.value) search.value = "";
+    if (!initialized || searching || active !== key) {
+      if (paneTitle) paneTitle.textContent = tabs.get(key).textContent;
+      if (searching) {
+        clear.hidden = result.hidden = true;
+        host.classList.remove("tool-searching");
+        for (const panel of panels) if (panel.hidden) panel.hidden = false;
+      }
+      if (!initialized || searching) {
+        for (const id of regions.keys()) selectTab(id, id === key);
+        initialized = true;
+      } else {
+        selectTab(active, false);
+        selectTab(key, true);
+      }
+      active = key;
     }
     if (openPanel) {
-      const first = regions.get(key).querySelector("details");
-      if (first && !regions.get(key).querySelector("details[open]"))
+      const region = regions.get(key);
+      const first = region.querySelector("details");
+      if (first && !first.open && !region.querySelector("details[open]"))
         first.open = true;
     }
   }
@@ -166,7 +180,7 @@ export function mountToolNavigation(store, host, mode) {
     let matches = 0;
     for (const [key, region] of regions) {
       let visible = 0;
-      for (const panel of region.querySelectorAll(":scope > .tool-section")) {
+      for (const panel of sections.get(key)) {
         // Search on demand, never traverse the battlefield or recalculate rules.
         const text = panel.textContent.toLocaleLowerCase();
         const found = terms.every((word) => text.includes(word));
@@ -181,10 +195,15 @@ export function mountToolNavigation(store, host, mode) {
       ? `${matches}件の機能が見つかりました`
       : "該当する機能はありません";
   }
+  let scrolled = false;
+  const trackScroll = () => { scrolled = host.scrollTop !== 0; };
+  host.addEventListener("scroll", trackScroll, {passive: true});
   for (const [key, tab] of tabs) {
     tab.addEventListener("click", () => {
+      // Reset a scrolled pane before changing visibility. Writing scrollTop
+      // after revealing it would force a synchronous layout of the new list.
+      if (scrolled) host.scrollTop = 0;
       activate(key);
-      host.scrollTop = 0;
     });
     tab.addEventListener("keydown", (event) => {
       const keys = [...tabs.keys()];
@@ -250,6 +269,7 @@ export function mountToolNavigation(store, host, mode) {
   return () => {
     unsubscribe();
     host.removeEventListener("toggle", followOpenedPanel, true);
+    host.removeEventListener("scroll", trackScroll);
   };
 }
 

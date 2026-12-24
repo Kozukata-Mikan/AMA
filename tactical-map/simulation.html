@@ -1,16 +1,19 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="preparing-map">
 <head>
-  <script>
-    // Do not paint a blank tactical map before the scenario and camera are ready.
-    if (location.hash === '#arrival' || location.hash.startsWith('#orbit') || location.href === 'about:srcdoc') {
-      document.documentElement.classList.add('preparing-map');
-      setTimeout(() => document.documentElement.classList.remove('preparing-map'), 10000);
-    }
-  </script>
-  <link rel="stylesheet" href="./campaign-goals.css">
-  <link rel="stylesheet" href="./arrival.css?v=5925">
   <meta charset="UTF-8">
+  <style>
+    html.preparing-map { background:#080f1d }
+    html.preparing-map body { visibility:hidden }
+    html.preparing-map #mapStart {
+      position:fixed; inset:0; z-index:9000; visibility:visible; color:#dceaf5;
+      display:grid; place-content:center; justify-items:center; background:#080f1d
+    }
+    html.preparing-map #mapStart a { color:#f2d8b6; margin-top:12px }
+  </style>
+  <script defer src="./map-start.js?v=5927"></script>
+  <link rel="stylesheet" href="./campaign-goals.css">
+  <link rel="stylesheet" href="./arrival.css?v=5927">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>推演モード</title>
   <link rel="stylesheet" href="./phase-thoughts.css?v=2">
@@ -593,7 +596,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css">
 
-  <script type="module" src="./simulation-main.js?v=5926c"></script>
+  <script type="module" src="./simulation-main.js?v=5927"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -608,12 +611,18 @@
   <link rel="stylesheet" href="./campaign-result.css?v=5926c">
 <link rel="stylesheet" href="./glass-map.css"><link rel="stylesheet" href="./glass-deck.css"><link rel="stylesheet" href="./mincho-subset.css"><link rel="stylesheet" href="./glass-card.css">
   <link rel="stylesheet" href="./station.css?v=5915">
-  <link rel="stylesheet" href="./station-focus.css?v=5915">
+  <link rel="stylesheet" href="./station-focus.css?v=5927">
   <link rel="stylesheet" href="./lens-rim.css?v=5916">
   <link rel="stylesheet" href="./lens-panels.css?v=5916">
+  <link rel="stylesheet" href="./aviation-deck.css?v=5927">
+  <link rel="stylesheet" href="./support-board.css?v=5911">
 </head>
 
 <body>
+  <div id="mapStart" role="status">
+    <span>読み込み中…</span>
+    <a href="">再読み込み</a>
+  </div>
   <dialog id="gazeReceiver" aria-label="遥望　戦場の観察" aria-describedby="gazeInstructions">
     <div id="tacticalSurface" aria-hidden="true"></div>
     <div id="gazeLens" aria-hidden="true"></div>

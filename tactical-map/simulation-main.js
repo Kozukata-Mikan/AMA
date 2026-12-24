@@ -3,8 +3,8 @@ import {wheelCamera} from './chart-gesture.js';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
-import {mountLensRim} from './lens-rim.js?v=5916';
-import {mountLensPanels} from './lens-panels.js?v=5916';
+import {mountLensRim} from './lens-rim.js?v=5927';
+import {mountLensPanels} from './lens-panels.js?v=5927';
 import {mountGlass} from './glass-map.js?v=5920';
 import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
@@ -19,7 +19,7 @@ import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5921";
 import {mountCards} from './unit-cards.js?v=5920';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=5911';
+import {mountCommandDeck} from './command-deck.js?v=5927';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
@@ -27,7 +27,7 @@ import {rangeLabel} from './recon-range.js';
 import {createChartPreview} from "./chart-camera-preview.js?v=597";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
-import {mountSupportBoard} from './support-board.js?v=5911';
+import {mountSupportBoard} from './support-board.js?v=5927';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5926c';
@@ -37,12 +37,12 @@ import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=5911';
+import {mountAviationUI} from './aviation-ui.js?v=5927';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5915";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
@@ -75,7 +75,7 @@ import {
 import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5921";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
-import { drawSupportOverlay } from "./support-map-display.js?v=350";
+import { drawSupportOverlay } from "./support-map-display.js?v=5927";
 import {
   getTrainingTraitLabel,
   getEquipmentLabel
@@ -624,8 +624,12 @@ function selectCoverage(ref){
 }
 document.addEventListener('tactical-unit-selection',event=>selectCoverage(event.detail));
 document.addEventListener('formation-select',event=>selectCoverage({kind:'group',id:event.detail}));
-let supportHighlightId = "";
-document.addEventListener("support-provider-select",event=>{supportHighlightId=event.detail;drawMap();});
+let supportHighlightId = "", selectSupportProvider;
+document.addEventListener("support-provider-select",({detail})=>{
+  if(detail===supportHighlightId)return;
+  supportHighlightId=detail;
+  selectSupportProvider?.(detail);
+});
 function drawMap(refreshSelection=false) {
   zoomCamera.finish();
   if(drag?.cached)finishCachedPan();
@@ -656,7 +660,7 @@ function drawMap(refreshSelection=false) {
   const backdrop = document.createDocumentFragment();
   const pending = document.createDocumentFragment();
   drawLastContacts(backdrop,scene.lastContacts,project);
-  drawSupportOverlay(backdrop,scene,project,supportHighlightId);
+  selectSupportProvider=drawSupportOverlay(backdrop,scene,project,supportHighlightId);
   drawFlightMissions(backdrop,scene,project);
   drawBallisticOverlay(backdrop,scene,project);
   drawVisualSupport(backdrop,scene,project);
@@ -1124,6 +1128,21 @@ function renderGroups(scene) {
 
 let listRows,memberRows;
 const unitEntries=new Map();
+// Let the browser defer layout of off-screen rows. Keep the original inputs
+// and buttons live for search, selection, keyboard access and form submission.
+function appendRoster(parent,rows,render,lineHeight){
+  const blockSize=24;
+  for(let i=0;i<rows.length;i+=blockSize){
+    const block=rows.length<=blockSize?parent:node('div');
+    const end=Math.min(i+blockSize,rows.length);
+    if(block!==parent){
+      block.style.contentVisibility='auto';
+      block.style.containIntrinsicBlockSize='auto '+(end-i)*lineHeight+'px';
+      parent.append(block);
+    }
+    for(let j=i;j<end;j++)block.append(render(rows[j]));
+  }
+}
 function renderUnitList() {
   const scene=getRenderScene();
   const branchFilter=$('branchFilter').value,sideFilter=$('sideFilter').value;
@@ -1160,12 +1179,12 @@ function renderUnitList() {
       const group=node('details');
       group.open=true;
       group.append(node('summary',`${sideLabel}（${subset.length}）`));
-      for(const [id,,,title] of subset){
+      appendRoster(group,subset,([id,,,title])=>{
         const entry=button(title,()=>selectUnit(id));
         entry.className='unit-entry';
         unitEntries.set(id,entry);
-        group.append(entry);
-      }
+        return entry;
+      },53);
       section.append(group);
     }
     fragment.append(section);
@@ -1183,12 +1202,12 @@ function renderMembers(scene){
     return;
   }
   const fragment=document.createDocumentFragment();
-  for(const [id,name] of rows){
+  appendRoster(fragment,rows,([id,name])=>{
     const label=node('label'),check=node('input');
     label.className='member-entry';check.type='checkbox';check.value=id;
     label.append(check,node('span',name));
-    fragment.append(label);
-  }
+    return label;
+  },30);
   panel.replaceChildren(fragment);
   memberRows=rows;
 }
@@ -1521,6 +1540,7 @@ registerPageDisposer(mountReliefControls($('axesToggle').parentElement, {
 
 const finishDeployment=receiveDeployment();
 try {
+  if (window.amaMapStart?.error) throw new Error(window.amaMapStart.error);
   const id = new URL(location.href).searchParams.get("id");
 
   if (!id) {
@@ -1593,6 +1613,8 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
   registerPageDisposer(mountLensRim());
   registerPageDisposer(mountLensPanels());
+  if (window.amaMapStart) window.amaMapStart.ready();
+  else document.documentElement.classList.remove('preparing-map');
   finishDeployment?.(true);
   if (arrival && !store.getSimulationStatus().ended && !document.querySelector('dialog[open]')) {
     showArrival(arrival);
@@ -1619,6 +1641,5 @@ registerPageDisposer(store.subscribe(() => {
   finishDeployment?.(false);
   console.error(error);
   show(error.message, true);
-} finally {
-  document.documentElement.classList.remove('preparing-map');
+  window.amaMapStart?.fail(error.message);
 }

@@ -1,4 +1,4 @@
-import {createFlightMissionEditor} from './flight-mission-ui.js?v=blast-area-1';
+import {createFlightMissionEditor} from './flight-mission-ui.js?v=5927';
 import {isAirshipBase,isAirship} from './aviation-services.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aviationRunways,aviationLanes,aviationHostAlive} from './aviation-operations.js?v=visual-support-bridge-1';

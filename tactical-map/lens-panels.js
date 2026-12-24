@@ -44,7 +44,7 @@ const panels=[
 export function mountLensPanels(){
  const root=document.body,curve=document.getElementById('glassCurve');
  if(!curve)return;
- const tracked=new Set(),moving=new WeakMap();
+ const tracked=new Set(),moving=new WeakMap(),poses=new WeakMap();
  // A native resizer reprojects every mouse delta when the perspective
  // changes mid-drag. Track the grip in viewport pixels until pointerup,
  // including if the pane crosses the half-screen threshold.
@@ -80,19 +80,31 @@ export function mountLensPanels(){
  function schedule(){if(!ticket)ticket=requestAnimationFrame(layout)}
  function clear(el){
   if(!el.hasAttribute('data-lens-panel'))return;
+  poses.delete(el);
   el.removeAttribute('data-lens-panel');
   el.style.removeProperty('--panel-pose');el.style.removeProperty('--panel-bow');
  }
  function layout(){
   ticket=0;
+  project(tracked);
+ }
+ function project(elements){
   const k=+curve.value/100;
   const plans=[];
-  for(const el of tracked){
+  for(const el of elements){
    // Projection preserves the bounding box. Classify using the untransformed
    // area even while a user resizes the panel across the half-screen mark.
    const width=el.offsetWidth,height=el.offsetHeight;
-   const rect=width&&height?el.getBoundingClientRect():null;
-   plans.push([el,rect&&panelProjection({width,height,left:Math.round(rect.left),top:Math.round(rect.top)},innerWidth,innerHeight,k)]);
+   if(!width||!height||!k||width*height*2>=innerWidth*innerHeight){
+    if(poses.has(el))plans.push([el,null]);
+    continue;
+   }
+   const rect=el.getBoundingClientRect();
+   const left=Math.round(rect.left),top=Math.round(rect.top);
+   const key=[width,height,left,top,innerWidth,innerHeight,k].join(',');
+   if(poses.get(el)===key)continue;
+   poses.set(el,key);
+   plans.push([el,panelProjection({width,height,left,top},innerWidth,innerHeight,k)]);
   }
   for(const [el,p] of plans){
    if(!p){clear(el);continue}
@@ -101,7 +113,9 @@ export function mountLensPanels(){
    el.style.setProperty('--panel-pose','matrix3d('+p.matrix.join(',')+')');
   }
  }
- const sizes=new ResizeObserver(schedule);
+ // Apply curvature before the first paint of the opened panel. Transforms
+ // and corner radii don't resize its observed layout box.
+ const sizes=new ResizeObserver(entries=>project(entries.map(entry=>entry.target).filter(el=>tracked.has(el))));
  // Follow the position of draggable cards and context menus only. Do not
  // observe map mutations or rerun layout on the simulation's animation clock.
  const moves=new MutationObserver(records=>{

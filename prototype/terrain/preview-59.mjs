@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.26-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.27-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -363,6 +363,7 @@ async function page(html,entry){
  const comparison=entry==='tactical-map/main.js'?'<style>@font-face{font-family:"AMA Shako";font-weight:500 800;src:url("data:font/woff;base64,'+read('tactical-map/shako.woff').toString('base64')+'") format("woff")}</style>':'';
  const bootstrap=entry.startsWith('tactical-map/')?`${comparison}<script>${previewStorage};(${previewFrame})("AMAPREVIEW_FRAME_KEY")</script>`:'';
  return str(html).replace('</body>',()=>bootstrap+'</body>').replace(/<link rel="stylesheet" href="([^"?]+)(?:\?.*?)?"\s*\/?>/g,(_,file)=>'<style>'+style(resolve(dirname(html),file))+'</style>')
+  .replace(/<script defer src="\.\/map-start\.js(?:\?.*?)?"><\/script>/,()=>'<script type="module">'+str('tactical-map/map-start.js')+'</script>')
   .replace(/<script type="module" src=".*?"><\/script>/,()=>'<script type="module">await window.amaReady;'+bundle.replace(/<\/script/gi,'<\\/script')+'</script>');
 }
 const editor=await page('tactical-map/index.html','tactical-map/main.js');
@@ -390,7 +391,7 @@ const bridge=`
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.26-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.27-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
  .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

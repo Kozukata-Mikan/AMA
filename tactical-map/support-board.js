@@ -1,3 +1,4 @@
+import {controlRoom} from './control-room.js?v=5927';
 import {armyDetails} from './army-runtime.js';
 import {indexSupportRoster,filterSupportRoster} from './support-roster.js';
 import {conditionLabel,effectLabel,equipmentStatus,supportCompartments} from './support-condition.js';
@@ -65,10 +66,9 @@ function partCard(part,names){
 }
 const phases={start:'ラウンド開始',movement:'移動',special:'特殊',end:'ラウンド終了',pas:'PAS'};
 export function mountSupportBoard(store,sections){
- const css=el('link');css.rel='stylesheet';css.href=new URL('./support-board.css?v=5911',import.meta.url).href;document.head.append(css);
  const entry=el('details');entry.dataset.workflowPanel='support';entry.dataset.toolCategory='progress';entry.open=true;
  const dialog=el('dialog','','aviation-board support-board');dialog.setAttribute('aria-label','支援管制センター');
- const open=button('支援管制センターを開く',()=>{dialog.showModal();refresh();});
+ const open=button('支援管制センターを開く',showBoard);
  entry.append(el('summary','支援装備・損管'),open);document.querySelector('aside').append(entry);
  const header=el('header','','aviation-board-head'),round=el('span');
  header.append(el('h2','支援管制センター'),round,button('閉じる',()=>dialog.close()));
@@ -86,6 +86,7 @@ export function mountSupportBoard(store,sections){
  const actions=el('section','','support-column'),tabs=el('div','','support-tabs'),actionBody=el('div','','support-action-body'),activeTasks=el('div');
  actions.append(el('h3','支援操作'),tabs,actionBody,activeTasks);
  grid.append(fleet,detail,actions);dialog.append(header,stats,grid);document.body.append(dialog);
+ const room=controlRoom(dialog);
  let selected='',tab=0,mountedKey=null,unmount=null,visibleCount=80;
  const tabButtons=['救助・損管・補給・防雷網','気泡幕・傍受・機雷・気球','電子戦・フレア','発煙・照明','輸送庫・上陸・浮橋・空挺降下'].map((label,i)=>{
   const b=button(label,()=>{tab=i;refresh();});tabs.append(b);return b;
@@ -115,9 +116,13 @@ export function mountSupportBoard(store,sections){
    activeTasks.append(task);
   }
  }
- let indexedScene=null,index;
- function refresh(){
-  if(!dialog.open)return;
+ let indexedScene=null,index,rendered=null;
+ function showBoard(){
+  refresh(true);
+  room.show();
+ }
+ function refresh(opening=false){
+  if(!dialog.open&&opening!==true)return;
   const scene=store.getSceneSnapshot();
   if(scene!==indexedScene){
    index=indexSupportRoster(scene);indexedScene=scene;
@@ -126,23 +131,40 @@ export function mountSupportBoard(store,sections){
     new Option(`${g.label}（${g.total}・要対応 ${g.attention}）`,g.id)));
    if(index.options.some(g=>g.id===previous))formation.value=previous;
   }
-  const {own,damaged}=index;
-  const shown=filterSupportRoster(index,formation.value,search.value,check.checked);
-  resultCount.textContent=`該当 ${shown.length} ユニット`;
-  if(!shown.some(u=>u.instanceId===selected))selected=shown[0]?.instanceId??'';
-  const unit=shown.find(u=>u.instanceId===selected);
-  round.textContent=`R${scene.turn.number} · ${phases[scene.turn.phaseId]??scene.turn.phaseId.replace('order-','次序 ')}`;
-  const fire=own.filter(u=>u.shipState?.effects?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire)).length;
-  stats.replaceChildren(metric('自陣営',own.length),metric('要対応',damaged.size),metric('火災',fire),metric('浸水',own.filter(u=>u.shipState?.effects?.flooding).length),metric('沈没寸前',own.filter(u=>u.shipState?.status==='sinking').length));
-  roster.replaceChildren();
-  for(const u of shown.slice(0,visibleCount)){
-   const b=button('',()=>{selected=u.instanceId;refresh();});b.setAttribute('aria-pressed',String(selected===u.instanceId));
-   if(damaged.has(u.instanceId))b.classList.add('needs-attention');
-   b.append(el('strong',u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp} / ${u.snapshot.maxHp}`));
-   b.append(el('small',index.members.get(u.instanceId).group.label||'編隊なし'));roster.append(b);
+  const key=JSON.stringify([formation.value,search.value,check.checked,visibleCount]);
+  if(rendered?.scene===scene && rendered.key===key && rendered.selected===selected){
+   renderActions(rendered.unit,scene);
+   return;
   }
-  if(shown.length>visibleCount)roster.append(button('さらに表示（残り '+(shown.length-visibleCount)+'）',()=>{visibleCount+=80;refresh();}));
-  if(!shown.length)roster.append(el('p','該当ユニットなし'));
+  const fresh=rendered?.scene!==scene;
+  const {own,damaged}=index;
+  const reuse=!fresh && rendered.key===key;
+  const shown=reuse?rendered.shown:filterSupportRoster(index,formation.value,search.value,check.checked);
+  const unit=shown.find(u=>u.instanceId===selected)??shown[0];
+  selected=unit?.instanceId??'';
+  if(fresh){
+   round.textContent=`R${scene.turn.number} · ${phases[scene.turn.phaseId]??scene.turn.phaseId.replace('order-','次序 ')}`;
+   const fire=own.filter(u=>u.shipState?.effects?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire)).length;
+   stats.replaceChildren(metric('自陣営',own.length),metric('要対応',damaged.size),metric('火災',fire),metric('浸水',own.filter(u=>u.shipState?.effects?.flooding).length),metric('沈没寸前',own.filter(u=>u.shipState?.status==='sinking').length));
+  }
+  let buttons;
+  if(reuse){
+   buttons=rendered.buttons;
+   buttons.get(rendered.selected)?.setAttribute('aria-pressed','false');
+   buttons.get(selected)?.setAttribute('aria-pressed','true');
+  }else{
+   resultCount.textContent=`該当 ${shown.length} ユニット`;
+   roster.replaceChildren();
+   buttons=new Map();
+   for(const u of shown.slice(0,visibleCount)){
+    const b=button('',()=>{selected=u.instanceId;refresh();});b.setAttribute('aria-pressed',String(selected===u.instanceId));
+    if(damaged.has(u.instanceId))b.classList.add('needs-attention');
+    b.append(el('strong',u.name),el('small',`${conditionLabel(u)} · 耐性 ${u.currentHp} / ${u.snapshot.maxHp}`));
+    b.append(el('small',index.members.get(u.instanceId).group.label||'編隊なし'));roster.append(b);buttons.set(u.instanceId,b);
+   }
+   if(shown.length>visibleCount)roster.append(button('さらに表示（残り '+(shown.length-visibleCount)+'）',()=>{visibleCount+=80;refresh();}));
+   if(!shown.length)roster.append(el('p','該当ユニットなし'));
+  }
   condition.replaceChildren();parts.replaceChildren();unitTitle.textContent=unit?.name??'ユニット未選択';
   if(unit){
    condition.append(metric('耐性',`${unit.currentHp} / ${unit.snapshot.maxHp}`),metric('耐性損失',Math.max(0,unit.snapshot.maxHp-unit.currentHp)),metric('状態',conditionLabel(unit)));
@@ -154,13 +176,14 @@ export function mountSupportBoard(store,sections){
    for(const part of compartments)parts.append(partCard(part,names));
    if(!compartments.length)parts.append(el('small','部位別の配置設備なし'));
   }
+  rendered={scene,key,selected,unit,buttons,shown};
   renderActions(unit,scene);
  }
  function updateFilter(){visibleCount=80;roster.scrollTop=0;refresh();}
  search.addEventListener('input',updateFilter);check.addEventListener('change',updateFilter);
  formation.addEventListener('change',updateFilter);
- open.addEventListener('deck-open',e=>{search.value='';formation.value='';check.checked=false;selected=e.detail;tab=0;dialog.showModal();refresh();});
+ open.addEventListener('deck-open',e=>{search.value='';formation.value='';check.checked=false;selected=e.detail;tab=0;showBoard();});
  const unsubscribe=store.subscribe(refresh);
  dialog.addEventListener('close',()=>{if(dialog.open)return;unmount?.();unmount=null;mountedKey=null;});
- return ()=>{unsubscribe();unmount?.();dialog.remove();entry.remove();css.remove();};
+ return ()=>{unsubscribe();unmount?.();dialog.remove();entry.remove();room.dispose();};
 }
