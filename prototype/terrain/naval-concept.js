@@ -289,7 +289,7 @@ function layout(b,plan,w,h){
    const level=midship||tail||carrier||sub?0:.25*line;
    const dz=lines===1?(front+back)*.5:front-line*(front-back)/(lines-1);
    const width=tail?w*1.29:midship?w*1.58:hull==='recon'&&sign<0?w*1.025:1.54*w;
-   const size=Math.min(maxWidth*(hull==='combat'?.84:1),width/cols,lines===1?1:(front-back)/(lines-1)*1.07);
+   const size=Math.min(sub&&!carrier?w*.96/cols:Infinity,maxWidth*(hull==='combat'?.84:1),width/cols,lines===1?1:(front-back)/(lines-1)*1.07);
    const x=mid(col,row)*size*(carrier?1.26:1.07);
    const z=sign*dz;
    if(level)b.box(x,h,z,.80*size,level,.61*size,'facet',.90);
@@ -356,47 +356,126 @@ function zeppelin(b,plan){
  }
  fittings(plan.bridge,2).forEach((m,i)=>fitting(b,m,0,y+w,i*.44,.39));
 }
-export function drawNavy(b,plan){
- if(!plan)return;
- if(plan.domain==='air'){zeppelin(b,plan);return}
- const sub=plan.domain==='submarine',land=plan.domain==='land';
- const w=beam[plan.hull]*(.855+.042*plan.size)*(sub?.66:1);
- let h=.318+plan.size*.043+(plan.hull==='auxiliary'?.105:0);
- if(sub){
-  h=.215;
-  b.spindle(0,-.035,0,w,.39,4,'steel');
-  b.box(0,h-.10,0,w*1.42,.106,6.2,'facet',.88);
-  b.box(0,h,0,w*1.31,.014,6.09,'hull');
-  for(const sign of sides){
-   // Conform to the tapered flank of the pressure hull near the bow.
-   const edge=(z,t)=>{
-    const depth=z+.032*t,y=t*.094;
-    const radius=1+.32*(depth+1.44)/1.76;
-    return [sign*((radius-Math.tan(Math.PI/10)*Math.abs(y)/.39)*w+.004),-.035+y,depth];
-   };
-   for(const [a,c] of [[-2.19,-2.03],[-1.96,-1.90]])for(const t of sides)
-    b.quad(edge(a,0),edge(c,0),edge(c,t),edge(a,t),'mark');
+// A pressure hull with a raised, narrow casing. The waterline is y=0 in
+// this model's local space. Changing depth moves the whole assembly.
+function submarine(b,plan){
+ const {size,hull}=plan;
+ const carrier=hull==='carrier';
+ const w=.32+.027*size+.10*(beam[hull]-.55),r=.342+.023*size,y=-.088;
+ const h=y+r+.027;
+ const sections=[[-4,.47],[-3.87,.69],[-3.48,.92],[-2.86,1],[-1.4,1],
+  [1.32,1],[2.67,.86],[3.36,.61],[3.79,.32],[4,.13]];
+ const rings=sections.map(([z,k])=>Array.from({length:10},(_,i)=>{
+  const a=i*Math.PI/5;
+  return [w*k*Math.cos(a),y+r*k*Math.sin(a),z];
+ }));
+ b.skin(rings,(i,j)=>!j?'ink':i===2?'hull':i===1||i===3?'facet':i<5?'steel':'ink');
+ const casing=[[-3.70,.13],[-3.1,.47],[-1.6,.56],[1.36,.56],[3.06,.44],[3.51,.15]];
+ b.skin(casing.map(([z,q])=>[[-q*w,h,z],[q*w,h,z],[q*w*1.17,y+.13,z],[-q*w*1.17,y+.13,z]]),
+  (i,j)=>j&&i===0?'steel':'facet');
+ for(const side of sides){
+  // Stencil strips sit on the upper facets, clear of the forward planes.
+  const mark=(z,t)=>[side*(w*(1-.191*t)+.003),y+r*.588*t,z+.065*t];
+  for(const [a,c] of [[-2.75,-2.58],[-2.50,-2.43]])
+   b.quad(mark(a,.15),mark(c,.15),mark(c,.99),mark(a,.99),'mark');
+  for(const [z,width] of [[-2.95,.43],[3.05,.45]]){
+   const edge=side*(w+width);
+   b.quad([0,y,z-.14],[edge,y+.041,z+.08],[edge,y+.041,z+.29],[0,y,z+.31],'facet');
+   b.quad([0,y,z-.14],[edge,y+.041,z+.08],[edge,y+.055,z+.115],[0,y,z-.093],'light');
   }
-  if(plan.hull!=='carrier'){
-   b.box(0,h,0,.48,.57,1.11,'facet',.65);
-   b.box(0,h+.57,0,.35,.12,.75,'hull');
-   b.tube([0,h+.64,0],[0,h+1.09,0],.046);
-   b.box(0,h+1.062,-.045,.097,.077,.182,'light');
-   fittings(plan.bridge,2).forEach((m,i)=>fitting(b,m,0,h+.69,i?.25:-.25,.203));
-  }
-  for(const sign of sides)b.tri([0,0,2.8],[sign*.88,0,3.69],[0,0,3.53],'facet');
- }else{
-  surfaceHull(b,plan,w,h);
-  if(land)for(const sign of sides)for(const z of [-1.73,1.73]){
-   b.box(w*sign,-.22,z,.38,.49,2.91,'ink',.83);
-   b.box(w*sign,.24,z,.43,.086,2.57,'steel');
-   if(z<0){
-    const flank=(d,t)=>[sign*(w+.192-.0323*t),-.22+.49*t,z+d+.076*t];
-    for(const [a,c] of [[-1.09,-.94],[-.88,-.82]])b.quad(flank(a,.24),flank(c,.24),flank(c,.88),flank(a,.88),'mark');
-   }
+  b.quad([0,y,2.84],[0,y+side*.63,3.26],[0,y+side*.61,3.53],[0,y,3.68],'steel');
+  // Twin shafts and three contrasting blades, baked into the pressure hull.
+  const x=side*w*.72;
+  b.tube([x,y-.082,2.6],[x,y-.12,3.83],.049,'steel',5);
+  for(let i=0;i<3;i++){
+   const point=(a,d,z)=>[x+Math.sin(a)*d,y-.12+Math.cos(a)*d,z];
+   const a=i*2*Math.PI/3;
+   b.quad(point(a,.02,3.8),point(a+.38,.142,3.76),point(a+.93,.146,3.8),point(a+1.1,.024,3.84),'facet');
   }
  }
+ // Fore and aft torpedo mounts are tube doors in the hull, not deck guns.
+ // Keep exact counts in the plan and cap only the visible rows of doors.
+ for(const dir of sides){
+  const groups=dir<0?plan.fore:[...plan.aft,...plan.tail];
+  const count=Math.min(8,groups.reduce((n,m)=>n+(m.kind==='underwater'?m.count*m.barrels:0),0));
+  for(let i=0;i<count;i++){
+   const x=(i%2?1:-1)*w*(dir<0?.23:.28),z=dir<0?-4.006:3.86;
+   const Y=y+(.5*(Math.ceil(count/2)-1)-Math.floor(i/2))*.073;
+   b.tube([x,Y,z-dir*.22],[x,Y,z],.041,'facet',6);
+   b.tube([x,Y,z],[x,Y,z+dir*.009],.032,'ink',6);
+  }
+ }
+ // A submarine carrier retains the same sail beside its flight strip.
+ const deck=carrier?flightDeck(b,h,plan):h;
+ const x=carrier?.793:0;
+ const sail=(level,width,start,end)=>[[-.43,start],[.43,start],[1,start+.18],[1,end-.28],
+  [.24,end],[-.24,end],[-1,end-.28],[-1,start+.18]].map(([a,z])=>[x+a*width,deck+level,z]);
+ b.skin([sail(-.04,w*.58,-.76,.79),sail(.43,w*.46,-.68,.61),
+  sail(.515,w*.46,-.68,.61),sail(.58,w*.41,-.65,.56)],
+  (i,j)=>!j?'steel':j===1?'facet':j===2?(i<=2||i===7?'glass':'ink'):'hull');
+ for(const z of [-.24,.021]){
+  const top=deck+(z<0?1.04:.93);
+  b.tube([x,deck+.55,z],[x,top,z],.034,'steel');
+  b.box(x,top-.048,z-.038,.068,.056,.144,'light');
+ }
+ fittings(plan.bridge,4).forEach((m,i)=>fitting(b,m,x+(i%2?1:-1)*w*.29,deck+.58,i<2?-.48:.21,w*.54));
+ const external=rows=>rows.filter(m=>m.kind!=='underwater');
+ layout(b,{...plan,fore:external(plan.fore),aft:external(plan.aft),tail:external(plan.tail)},carrier?beam.carrier:w,deck);
+}
+
+// Keep the lower run on the terrain plane. Four articulated bogies support
+// a flattened keel; their suspension, covers and pads all share one draw.
+function tracks(b,w){
+ b.box(0,.38,0,w*1.8,.22,5.7,'ink',.92);
+ for(const side of sides)for(const z of [-1.57,1.57]){
+  const x=side*w*.93,outer=x+side*.249;
+  const face=(d,y,r=0)=>[outer+side*r,y,z+d];
+  const profile=[[-1.49,.35],[-1.32,.55],[1.31,.55],[1.49,.36],
+   [1.49,.21],[1.21,0],[-1.21,0],[-1.49,.21]];
+  const cross=offset=>profile.map(([d,y])=>face(d,y,offset));
+  b.skin([cross(-.497),cross(0)],(i,j)=>j&&i!==5?'steel':'ink');
+  // Road wheel faces are shallow, bevelled discs cut into the outer band.
+  for(let j=-2;j<=2;j++){
+   const ring=(i,r,t)=>face(j*.548+Math.cos(i*Math.PI/4)*r,.27+Math.sin(i*Math.PI/4)*r,t);
+   for(let i=0;i<8;i++){
+    b.quad(ring(i,.223,.003),ring(i+1,.223,.003),ring(i+1,.168,.025),ring(i,.168,.025),'steel');
+    b.tri(ring(i,.168,.025),ring(i+1,.168,.025),face(j*.548,.27,.021),'facet');
+   }
+   b.box(outer+side*.036,.216,z+j*.548,.025,.107,.108,'steel');
+  }
+  for(let i=-7;i<=7;i++){
+   const d=i*.159;
+   b.quad(face(d-.033,.013,.002),face(d+.033,.013,.002),face(d+.033,.068,.002),face(d-.033,.068,.002),'steel');
+  }
+  // Short transverse shoes pick up light around the curved ends of each belt.
+  for(const dir of sides)for(const [d,y,D,Y] of [[1.306,.072,1.36,.112],[1.49,.24,1.49,.303],[1.43,.42,1.39,.468]]){
+   const shoe=(a,c,x)=>face(dir*(a+.005),c,x);
+   b.quad(shoe(d,y,-.488),shoe(D,Y,-.488),shoe(D,Y,.01),shoe(d,y,.01),'facet');
+  }
+  b.box(x,.53,z,.56,.105,2.94,'facet',.93);
+  b.box(x,.636,z,.527,.032,2.72,'hull');
+  for(let i=-1;i<=1;i++)b.box(x+side*.181,.395,z+i*.88,.212,.23,.79,'steel',.91);
+  if(z<0){
+   const stripe=(d,t)=>face(d+.082*t,.40+.208*t,.039-.01*t);
+   for(const [a,c] of [[-1.16,-1.02],[-.953,-.892]])
+    b.quad(stripe(a,0),stripe(c,0),stripe(c,1),stripe(a,1),'mark');
+  }
+ }
+}
+export function drawNavy(b,plan){
+ if(!plan)return;
+ if(plan.domain==='air')return zeppelin(b,plan);
+ if(plan.domain==='submarine')return submarine(b,plan);
+ const land=plan.domain==='land',start=b.positions.length;
+ const w=beam[plan.hull]*(.855+.042*plan.size);
+ let h=.318+plan.size*.043+(plan.hull==='auxiliary'?.105:0);
+ surfaceHull(b,plan,w,h);
  if(plan.hull==='carrier')h=flightDeck(b,h,plan);
- if(!sub||plan.hull==='carrier')superstructure(b,plan,h,w);
+ superstructure(b,plan,h,w);
  layout(b,plan,w,h);
+ if(land){
+  // Ship fittings keep their deck-relative heights above the suspension.
+  for(let i=start+1;i<b.positions.length;i+=3)b.positions[i]+=.59;
+  tracks(b,w);
+ }
 }

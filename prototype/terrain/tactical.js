@@ -337,6 +337,9 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
  base.terrain(grid);
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
+ const animated=id=>id==='aurora'||id==='thunderstorm';
+ const cacheBase=renderer.software&&shots.some(s=>s.timing?.mass)&&!animated(data?.base)&&
+   !data?.fronts?.some(f=>animated(f.weather))?'replay':false;
  const sky=atmosphere(scene);sky.configure(data,profile.weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
  guide.visible=false;guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
@@ -357,7 +360,7 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
    }
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
    atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
-   replay.draw(()=>base.render(camera,units.length<=profile.medium));replay.names();
+   replay.draw(()=>base.render(camera,units.length<=profile.medium,cacheBase));replay.names();
    canvas.dataset.particles=sky.count+(renderer.weatherCount??0);
   });
  }
@@ -372,7 +375,7 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
  try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
  catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();guide.dispose();base.dispose();throw e}
  return {...replay,paint(t,tail){
-  time=t;dirty=false;
+  time=t+(t>=1&&Number.isFinite(tail)?tail/6:0);dirty=false;
   replay.paint(t,true,tail);
  },grid(){guide.visible=!guide.visible;schedule()},dispose(){
   closed=true;observer.disconnect();cancelAnimationFrame(frame);controls.removeEventListener('change',moved);

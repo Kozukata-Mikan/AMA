@@ -2,24 +2,26 @@ import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1'
 
 // The phase feed uses only the same observed events as the animation.
 // Completed rounds must come from the store's side-filtered report.
-export function journalEntries(events,units,side,resultClock){
+export function journalEntries(events,units,side,resultClock,launchClock){
   const entries=[];
   for(const [i,event] of events.entries()){
     const a=units.get(event.actorId),b=units.get(event.targetId);
+    const launch=launchClock?.(event);
+    const resultAt=resultClock?.(event);
     if(!b&&event.blast){
       const {x,y,z}=event.blast.center;
-      entries.push({own:a.side===side,t:.02,title:event.weapon,text:a.name+' → X '+x+' / Y '+y+' / Z '+z},
-        {own:a.side===side,t:.7,title:'爆心',text:'確認できた対象なし'});
+      entries.push({own:a.side===side,t:launch??.02,title:event.weapon,text:a.name+' → X '+x+' / Y '+y+' / Z '+z},
+        {own:a.side===side,t:resultAt??.7,title:'爆心',text:'確認できた対象なし'});
       continue;
     }
     const own=a.side===side,recipient=b.side===side;
     const pair=a.name+' → '+b.name;
     const result=event.hits?'命中 '+event.hits:'未命中';
     const delay=.12*i/events.length;
-    entries.push({own,t:.02+delay,title:event.weapon,text:pair});
+    entries.push({own,t:launch??.02+delay,title:event.weapon,text:pair});
     if(!event.pendingImpact){
-      entries.push({own:recipient,t:.28+delay,title:'被攻撃 · '+b.name,text:a.name+' / '+event.weapon});
-      const arrival=resultClock?.(event)??(.7+delay);
+      entries.push({own:recipient,t:launch==null?.28+delay:Math.min(resultAt??.7,launch+.12),title:'被攻撃 · '+b.name,text:a.name+' / '+event.weapon});
+      const arrival=resultAt??(.7+delay);
       entries.push({own:recipient,t:arrival,title:result,text:pair,hit:event.hits>0});
       if(own!==recipient)entries.push({own,t:arrival,title:result,text:pair,hit:event.hits>0});
     }
@@ -29,6 +31,7 @@ export function journalEntries(events,units,side,resultClock){
 
 export function mountJournal(left,right,entries){
   let cursor=0;
+  const nodes=[];
   return t=>{
     // Seeking back keeps the still-valid prefix of each observed feed.
     const pending=new Map();
@@ -39,15 +42,19 @@ export function mountJournal(left,right,entries){
     }
     while(cursor<entries.length&&entries[cursor].t<=t){
       const e=entries[cursor++],feed=e.own?left:right;
-      const item=document.createElement('div'),label=document.createElement('b');
-      label.textContent=e.title;
-      if(e.hit)label.className='replay-hit';
-      item.append(label,document.createTextNode(e.text));
+      let item=nodes[cursor-1];
+      if(!item){
+        item=nodes[cursor-1]=document.createElement('div');
+        const label=document.createElement('b');
+        label.textContent=e.title;
+        if(e.hit)label.className='replay-hit';
+        item.append(label,document.createTextNode(e.text));
+      }
       if(!pending.get(feed))pending.set(feed,document.createDocumentFragment());
       pending.get(feed).append(item);
     }
     for(const [feed,batch] of pending)if(batch)feed.append(batch);
-    for(const feed of pending.keys())feed.scrollTop=feed.scrollHeight;
+    for(const feed of pending.keys())feed.scrollTop=1e8;
   };
 }
 

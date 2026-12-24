@@ -1,4 +1,4 @@
-import {stagger} from './salvo-clock.js?v=5923';
+import {stagger,staggerBattle} from './salvo-clock.js?v=5924';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 
 // Presentation only. Work exclusively on the visible, already resolved lanes
@@ -84,10 +84,51 @@ export function representativeSalvo(shots, units) {
   return result;
 }
 
+// The journal still uses the original unbounded two-slope replay clock.
+const clock=ms=>ms<1242?ms*.7/1242:.7+(ms-1242)*.3/1058;
+function battlePlan(raw,visual,lanes,shots){
+  const events=new Map(),groups=new Map();
+  let last=1242;
+  // The area replay has one lane even if the journal lists many targets.
+  const key=s=>s.blast?'area:'+s.blast.index:salvoKey(s);
+  // Prefer a lane's exact event, including an explicitly untimed record.
+  const span=e=>events.has(e)?events.get(e):groups.get(key(e));
+  for(const [index,s] of shots.entries()){
+    if(!s.timing?.mass){events.set(lanes[index],undefined);continue}
+    const {start,arrival}=s.timing;
+    const launch=s.kind==='ray'?start+(.19-.085)*(arrival-start)/.615:
+      s.reentry?start:start-(.085-.04)*1242/.7;
+    last=Math.max(last,arrival);
+    if(!s.eligible)events.set(lanes[index],{launch,arrival});
+    if(!s.eligible&&!s.blast)continue;
+    const k=key(s),range=groups.get(k);
+    if(range){
+      range.launch=Math.min(range.launch,launch);
+      range.arrival=Math.max(range.arrival,arrival);
+    }else groups.set(k,{launch,arrival});
+  }
+  // Identity preserves distinct air/ground bursts with identical journal
+  // labels. Grouped volleys use the first flash and the last arrival.
+  if(visual!==raw)for(const [i,s] of raw.entries()){
+    if(visual[i])events.set(visual[i],span(s));
+  }
+  const launchClock=e=>{
+    const range=span(e);
+    if(range)return clock(range.launch);
+  };
+  const resultClock=e=>{
+    const range=span(e);
+    if(range&&!e.pendingImpact)return clock(range.arrival);
+  };
+  return {shots,last,mass:true,mainMs:last+1058,staggered:true,launchClock,resultClock};
+}
+
 // Keep journal and damage numbers from the original events. A grouped result
 // becomes visible only when its final representative has reached the target.
-export function planSalvo(raw,units) {
+export function planSalvo(raw,units,visual=raw) {
   const lanes=representativeSalvo(raw,units);
+  const mass=staggerBattle(lanes,units);
+  if(mass)return battlePlan(raw,visual,lanes,mass);
   const selected=lanes.filter(s=>s.eligible);
   const timed=selected.length>1?stagger(selected,units):[];
   const arrivals=new Map();
@@ -101,7 +142,7 @@ export function planSalvo(raw,units) {
   const resultClock=event=>{
     if (!event.ammoCost||event.cue&&event.cue!=='impact')return;
     const ms=arrivals.get(salvoKey(event));
-    if (ms!=null)return ms<1242?ms*.7/1242:.7+(ms-1242)*.3/1058;
+    if (ms!=null)return clock(ms);
   };
-  return {shots,last,staggered:timed.length>0,resultClock};
+  return {shots,last,mass:false,mainMs:2300,staggered:timed.length>0,resultClock};
 }

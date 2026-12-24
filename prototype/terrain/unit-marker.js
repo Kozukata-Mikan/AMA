@@ -1,6 +1,6 @@
 import {weatherAt,weatherProfile} from './climate.js';
 import {fieldMaterial,recognition} from './field-model.js';
-import {detailedGeometry} from './parametric.js';
+import {detailedGeometry,legacyNavalPlan} from './parametric.js';
 import {formGeometry} from './forms.js';
 import * as T from 'three';
 
@@ -173,9 +173,13 @@ export function unitLayer(root,initialUnits) {
     for(const [i,u] of units.entries()){
       const fade=u.status==='sunk'&&u.beforeStatus!=='sunk';
       const hidden=u.symbol?.shadow||['classified','shadow'].includes(u.observationLevel);
-      const form=hidden?null:u.form;
+      let form=hidden?null:u.form;
       const symbol=hidden?{shadow:true}:u.symbol;
       const lod=u.lod??(u.far?'far':'near');
+      if(lod==='near'&&form&&!form.layout?.plan){
+        const legacy=legacyNavalPlan(form.kind,form.layout,1+2*(form.length-1));
+        if(legacy)form={...form,layout:{...form.layout,plan:legacy}};
+      }
       const plan=form?.layout?.plan;
       const shape=plan?.wing&&lod!=='near'?'flying-wing':form?.kind;
       // Far and medium meshes only depend on the silhouette. The detailed

@@ -23,18 +23,31 @@ export function blastWaves(root,curves,span,limit=Infinity){
     batch.setMatrixAt(i,matrix.makeScale(size,size,size).setPosition(point));
     batch.setColorAt(i,tint);
   };
-  return (impact,frustum)=>{
+  const timed=impacts.some(c=>c.shot.timing?.mass);
+  const color=new T.Color();
+  return (impact,frustum,elapsed,disabled=false)=>{
     const alpha=1-impact;
     rim.material.opacity=alpha**.55;shell.material.opacity=.19*alpha;
     flash.material.opacity=Math.max(0,1-impact*2.7);
+    if(timed)rim.material.opacity=shell.material.opacity=flash.material.opacity=1;
     let n=0;
-    if(impact>0&&impact<1)for(const {shot,b} of impacts){
-      if(shot.pendingImpact)continue;
+    const global=impact;
+    if(!disabled&&(timed||impact>0&&impact<1))for(const {shot,b} of impacts){
+      const impact=timed&&shot.timing?(elapsed-shot.timing.arrival)/1058:global;
+      if(shot.pendingImpact||!(impact>0&&impact<1))continue;
       const r=shot.blast.radius*Math.sqrt(Math.min(1,impact*1.35));
       const pulse=Math.max(span*.012,shot.blast.radius*.26)*(1+impact);
       if(frustum&&!frustum.intersectsSphere(sphere.set(b,Math.max(r,pulse))))continue;
       const tint=shot.underwater||shot.blast.center.z<0?sea:land;
-      place(rim,n,b,r,tint[0]);place(shell,n,b,r,tint[1]);place(flash,n,b,pulse,tint[2]);
+      if(timed){
+        const fade=1-impact;
+        place(rim,n,b,r,color.copy(tint[0]).multiplyScalar(fade**.55));
+        place(shell,n,b,r,color.copy(tint[1]).multiplyScalar(.19*fade));
+        const strength=Math.max(0,1-impact*2.7);
+        place(flash,n,b,strength?pulse:0,color.copy(tint[2]).multiplyScalar(strength));
+      }else{
+        place(rim,n,b,r,tint[0]);place(shell,n,b,r,tint[1]);place(flash,n,b,pulse,tint[2]);
+      }
       if(++n===capacity)break;
     }
     for(const batch of [rim,shell,flash]){

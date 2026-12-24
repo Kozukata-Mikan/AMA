@@ -1,13 +1,13 @@
 import {residueTail} from './combat-residue.js';
-import {advanceReplay} from './replay-clock.js?v=5922';
+import {advanceReplay} from './replay-clock.js?v=5924';
 import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=5923';
-import {planSalvo} from './representative-salvo.js?v=5923';
+import {replayShots} from './battle-replay-data.js?v=5924';
+import {planSalvo} from './representative-salvo.js?v=5924';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5922';
-import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5923';
+import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5924';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=5918';
@@ -18,8 +18,13 @@ const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent
 function button(text,action){const b=node('button',text);b.type='button';b.onclick=action;return b;}
 const colors={ally:'#48dfff',enemy:'#ff9b65',neutral:'#ffe354'};
 
+export function formatReplayLevel(height){
+  const value=Math.round(height*10)/10;
+  return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
+}
+
 export function mountBattleReplay(store){
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=595',import.meta.url);document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5924',import.meta.url);document.head.append(style);
   const dialog=node('dialog');dialog.className='battle-replay';dialog.setAttribute('aria-label','戦闘リプレイ');
   const title=node('h2'),content=node('div'),header=node('header');
   const close=button('×',()=>dialog.close());close.setAttribute('aria-label','この段階の再生を終了');
@@ -87,7 +92,7 @@ export function mountBattleReplay(store){
       const height=unknown?sample.surface:(u.branch==='navy'||u.snapshot?.special)?navalHeight(u,sample):u.branch==='air'?u.altitude??80:u.altitude??sample.surface;
 
       const sideColor=unknown?'#b7bdcf':colors[u.side]??'#b7bdcf';
-      const level=unknown?'高度未確認':height<0?'深度 '+(-height):height>0?'高度 +'+height:'海面 0';
+      const level=unknown?'高度未確認':formatReplayLevel(height);
       spatial.push({...u,branch:u.branch,navalKind:u.projectileState||u.branch!=="navy"?undefined:navalKind(u),form:unknown||document.querySelector('#gazeForms')?.checked===false?null:gazeForm(u),symbol:spatialSymbol(u),surface:sample.surface,
         beforeStatus:u.beforeStatus,status:u.status,beforeFire:u.beforeFire,fire:u.fire,
         id:u.instanceId,x:u.x,y:u.y,heading:u.heading,z:height,name:u.name,level,color:sideColor});
@@ -110,17 +115,27 @@ export function mountBattleReplay(store){
       return {...event,kind:kind.id,large:kind.large,underwater:kind.underwater,
         skipFlash:event.ram||['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)};
     });
-    const {shots,last:lastArrival,staggered,resultClock}=planSalvo(rawShots,spatial);
-    const journal=mountJournal(own.feed,other.feed,journalEntries(observedEvents,saved.units,saved.side,resultClock));
+    const {shots,last:lastArrival,staggered,resultClock,mass,mainMs,launchClock}=planSalvo(rawShots,spatial,visual);
+    // The scrubber spans the last active impact even with motion effects disabled.
+    const damageAt=new Map();
+    if(mass)for(const e of observedEvents){
+      if(!e.hits||e.pendingImpact)continue;
+      const at=resultClock(e)??.7;
+      damageAt.set(e.targetId,Math.max(damageAt.get(e.targetId)??0,at));
+    }
+    if(mass)for(const u of spatial){
+      const at=damageAt.get(u.id);
+      if(at!==undefined)u.replayHitMs=at<.7?at*1242/.7:1242+(at-.7)*1058/.3;
+    }
+    const journal=mountJournal(own.feed,other.feed,journalEntries(observedEvents,saved.units,saved.side,resultClock,launchClock));
     const beam=shots.some(shot=>shot.kind==='ray'&&!shot.skipFlash);
     const controls=node('div');controls.className='replay-controls';
     const state=node('span'),speed=node('select');speed.setAttribute('aria-label','再生速度');
     for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value=saved.preview||staggered?'1':'2';
     const seek=node('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','再生位置');
-    // The report and scrubber still finish at 2300 ms. Only the observed
-    // impact plumes get an optional, disposable tail on automatic playback.
+    // Only the residue beyond the last active frame is optional.
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const end=2300+(reduced.matches||!intensity()?0:lastArrival-1242+residueTail(shots,new Map(spatial.map(u=>[u.id,u.z]))));
+    const end=mainMs+(reduced.matches||!intensity()?0:(mass?0:lastArrival-1242)+residueTail(shots,new Map(spatial.map(u=>[u.id,u.z]))));
     let elapsed=0,last=null,paused=false,viewer=null;
     const home=button('視点リセット',()=>viewer?.home());
     const pause=button('一時停止',()=>{
@@ -130,7 +145,7 @@ export function mountBattleReplay(store){
     });
     const restart=button('最初から',()=>{elapsed=0;paused=false;pause.textContent='一時停止';last=null;paint();schedule();});
     seek.oninput=()=>{
-      elapsed=Number(seek.value)===1000?end:Number(seek.value)*2.3;
+      elapsed=Number(seek.value)===1000?end:Number(seek.value)*mainMs/1000;
       pause.textContent=elapsed>=end?'もう一度':paused?'再生':'一時停止';
       last=null;paint();schedule();
     };
@@ -170,7 +185,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5923');
+        const {play}=await import('./tactical-gl.js?v=5924');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();
@@ -196,29 +211,33 @@ export function mountBattleReplay(store){
     // The roster is a before/after snapshot. Thousands of text nodes need
     // updating only when crossing the impact threshold (in either direction).
     let applied;
-    function showDamage(after){
-      if(applied===after)return;
+    function showDamage(after,clock){
+      if(!mass&&applied===after)return;
       applied=after;
-      for(const {u,hp} of cards){
+      for(const card of cards){
+        const {u,hp}=card;
+        const settled=mass?clock>=(damageAt.get(u.instanceId)??.7):after;
+        if(card.applied===settled)continue;
+        card.applied=settled;
         if(['shadow','classified'].includes(u.observationLevel)){hp.textContent='';continue}
-        const value=after?u.afterHp:u.beforeHp;
+        const value=settled?u.afterHp:u.beforeHp;
         const health=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
-        const damage=after&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',impacted:'着弾',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
+        const damage=settled&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',impacted:'着弾',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
         const text=damage?health+' · '+damage:health;
         if(hp.textContent!==text)hp.textContent=text;
       }
     }
     function paint(){
-      const t=Math.min(1,elapsed/2300);
+      const t=Math.min(1,elapsed/mainMs);
       const position=String(Math.round(t*1000));
       const progress=elapsed>=end?'再生終了':t>=1?'100%':Math.round(t*100)+'%';
       if(seek.value!==position)seek.value=position;
       if(state.textContent!==progress)state.textContent=progress;
-      showDamage(elapsed>=Math.max(1403,lastArrival));
-      const oldClock=t>=1?1:t<.54?t*.7/.54:.7+(t-.54)*.3/.46;
-      journal(oldClock);
+      const clock=elapsed<1242?elapsed*.7/1242:.7+(elapsed-1242)*.3/1058;
+      showDamage(elapsed>=Math.max(1403,lastArrival),clock);
+      journal(clock);
       const tail=elapsed>=end?Infinity:Math.max(0,elapsed-2300)/1000;
-      viewer?.paint(oldClock,tail);
+      viewer?.paint(Math.min(1,clock),tail);
     }
     function schedule(){
       if(frame===null&&current()&&viewer&&!paused&&elapsed<end&&!document.hidden)frame=requestAnimationFrame(tick);
@@ -227,9 +246,9 @@ export function mountBattleReplay(store){
       frame=null;
       if(!current()||!viewer||paused||document.hidden)return;
       if(last!==null){
-        if(elapsed>=2300&&now-last<40&&elapsed<end){schedule();return}
+        if(elapsed>=mainMs&&now-last<40&&elapsed<end){schedule();return}
         const delta=(now-last)*Number(speed.value);
-        elapsed=elapsed<2300?advanceReplay(elapsed,delta,true,reduced.matches,beam):
+        elapsed=elapsed<mainMs?advanceReplay(elapsed,delta,true,reduced.matches,beam,mainMs):
           reduced.matches?end:Math.min(end,elapsed+delta);
       }
       last=now;paint();

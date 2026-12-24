@@ -44,3 +44,51 @@ export function stagger(lanes,ships){
  }
  return planned;
 }
+
+// Large engagements only. The packet order uses disclosed locations and
+// weapon families, never the outcome, hidden equipment or unreported ammo.
+const travelMs={direct:610,lobbed:885,radar:850,computer:810,inertial:905,ray:930};
+const known=u=>u?.observationLevel==='identified'&&!u.symbol?.shadow;
+export function staggerBattle(lanes,units){
+ if(lanes.length<24)return;
+ const positions=new Map(units.map(u=>[u.instanceId??u.id,u]));
+ const rows=[];
+ for(const [index,s] of lanes.entries()){
+  // An observed ram has no muzzle flash; it still needs an arrival.
+  if((s.skipFlash&&!s.ram)||s.timing||(s.pendingImpact&&!(s.large&&s.kind==='inertial')))continue;
+  const from=positions.get(s.actorId),target=positions.get(s.targetId);
+  if(!known(from)||(!s.blast&&!known(target)))continue;
+  // An area shot is aimed at its recorded centre, even with no individual
+  // target. Never take a classified unit's position as its destination.
+  const to=s.blast?s.blast.center:target;
+  if(!to)continue;
+  const distance=Math.hypot(from.x-to.x,from.y-to.y);
+  if(!Number.isFinite(distance))continue;
+  const flight=s.large?1120:s.underwater?1040:s.ram?905:travelMs[s.kind]??760;
+  rows.push({index,from,flight:flight+Math.min(180,Math.round(distance*.58))});
+ }
+ if(rows.length<24)return;
+
+ // Distribute each side and branch over successive waves. Limit the clip
+ // duration even at high counts, with a short lead-in before the first flash.
+ const waves=Math.min(16,3+Math.ceil(Math.sqrt(rows.length*.4)));
+ rows.sort((a,b)=>String(a.from.side).localeCompare(String(b.from.side))||
+   String(a.from.branch).localeCompare(String(b.from.branch))||
+   a.from.y-b.from.y||a.from.x-b.from.x||a.index-b.index);
+ for(const [i,r] of rows.entries()){
+  const wave=i%waves,phase=(Math.floor(i/waves)*61+wave*29)%127;
+  r.start=Math.round(lift)+wave*224+phase;
+  r.arrival=r.start+r.flight;
+ }
+ // Blend the natural flight order with evenly spaced ranks. This separates
+ // identical ranges without flattening the distinct weapon speeds or changing
+ // how a shot flashes, travels and bursts on its own local clock.
+ rows.sort((a,b)=>a.arrival-b.arrival||a.index-b.index);
+ const first=rows[0].arrival,step=(rows.at(-1).arrival-first)/(rows.length-1);
+ const shots=lanes.slice();
+ for(const [i,r] of rows.entries()){
+  const arrival=Math.round(r.arrival*.6+(first+i*step)*.4);
+  shots[r.index]={...lanes[r.index],timing:{mass:true,start:r.start,arrival}};
+ }
+ return shots;
+}

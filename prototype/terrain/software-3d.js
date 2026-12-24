@@ -111,9 +111,25 @@ function softwareRenderer(canvas){
  const points=[],frustum=new T.Frustum(),sphere=new T.Sphere();
  let dpr=1,w,h,image,depth,rgba,triangle;
  let atmosphere,light,time,fixed,valid=false;
- // Keep at most one stationary observation below 25 MiB. A replay never
- // opts in. A camera, scene, quality, reveal or observer change always
- // submits an uncached frame before the next weather-only animation tick.
+ // The cached pass contains opaque geometry only. Flight geometry, guides,
+ // weather and smoke sprites are composited again on every frame. Replays
+ // must also invalidate on changed model buffers, losses and area waves.
+ const recorded=[];
+ function sameModels(models){
+  let same=recorded.length===models.length;
+  recorded.length=models.length;
+  for(let i=0;i<models.length;i++){
+   const mesh=models[i],row=recorded[i]??={};
+   const matrix=mesh.instanceMatrix?.version,color=mesh.instanceColor?.version;
+   const count=mesh.count,opacity=mesh.material.opacity;
+   if(row.mesh!==mesh||row.matrix!==matrix||row.color!==color||
+       row.count!==count||row.opacity!==opacity||!row.world?.equals(mesh.matrixWorld)){
+    same=false;row.mesh=mesh;row.matrix=matrix;row.color=color;row.count=count;row.opacity=opacity;
+    (row.world??=new T.Matrix4()).copy(mesh.matrixWorld);
+   }
+  }
+  return same;
+ }
  function cacheForFrame(still){
   if(!still||w*h>2100000){valid=false;return null}
   fixed??={vp:new T.Matrix4(),color:new Uint32Array(w*h),water:new Float32Array(w*h),terrain:new Float32Array(w*h)};
@@ -153,6 +169,21 @@ function softwareRenderer(canvas){
     p.x=(1+p.x)*w2;p.y=(1-p.y)*h2;
    }
   }
+ }
+ function drawLines(ctx,lines){
+  ctx.save();
+  for(const o of lines){
+   const g=o.geometry,attr=g.attributes.position,color=g.attributes.color;
+   transform.multiplyMatrices(vp,o.matrixWorld);
+   ctx.globalAlpha=o.material.opacity;
+   for(let i=g.drawRange.start,n=Math.min(attr.count,i+g.drawRange.count,i+8000);i+1<n;i+=2){
+    va.fromBufferAttribute(attr,i).applyMatrix4(transform);vb.fromBufferAttribute(attr,i+1).applyMatrix4(transform);
+    if(Math.abs(va.z)>1||Math.abs(vb.z)>1)continue;
+    ctx.strokeStyle=(color?lit.fromBufferAttribute(color,i):o.material.color).getStyle();
+    ctx.beginPath();ctx.moveTo((1+va.x)*w/2,(1-va.y)*h/2);ctx.lineTo((1+vb.x)*w/2,(1-vb.y)*h/2);ctx.stroke();
+   }
+  }
+  ctx.restore();
  }
  function render(scene,camera,still=false){
   if(!image)return;
@@ -271,6 +302,7 @@ function softwareRenderer(canvas){
    seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);
   }
   const cache=cacheForFrame(still);
+  if(cache&&still==='replay'&&!sameModels(models))valid=false;
   if(cache&&valid){
    rgba.set(cache.color);
    surface(cache.water);
@@ -301,19 +333,27 @@ function softwareRenderer(canvas){
   }
   ctx.putImageData(image,0,0);
   atmosphere?.draw(ctx,w,h);
-  ctx.save();
-  for(const o of lines){
-   const g=o.geometry,attr=g.attributes.position,color=g.attributes.color;
-   transform.multiplyMatrices(vp,o.matrixWorld);
-   ctx.globalAlpha=o.material.opacity;
-   for(let i=g.drawRange.start,n=Math.min(attr.count,i+g.drawRange.count,i+8000);i+1<n;i+=2){
-    va.fromBufferAttribute(attr,i).applyMatrix4(transform);vb.fromBufferAttribute(attr,i+1).applyMatrix4(transform);
-    if(Math.abs(va.z)>1||Math.abs(vb.z)>1)continue;
-    ctx.strokeStyle=(color?lit.fromBufferAttribute(color,i):o.material.color).getStyle();
-    ctx.beginPath();ctx.moveTo((1+va.x)*w/2,(1-va.y)*h/2);ctx.lineTo((1+vb.x)*w/2,(1-vb.y)*h/2);ctx.stroke();
+  if(cache&&still==='replay'&&lines.length){
+   // The guide spans are immutable. World projection, timed beam reveals,
+   // zoom, visibility and inspection alpha are part of the raster key.
+   if(!cache.lines){
+    const layer=document.createElement('canvas');
+    layer.width=w;layer.height=h;
+    cache.lines={vp:new T.Matrix4(),layer,ctx:layer.getContext('2d')};
    }
-  }
-  ctx.restore();
+   const batch=cache.lines;
+   let id='';
+   for(const line of lines){
+    const range=line.geometry.drawRange;
+    id+=line.id+':'+line.material.opacity+':'+range.start+':'+range.count+'/';
+   }
+   if(batch.id!==id||!batch.vp.equals(vp)){
+    batch.ctx.clearRect(0,0,w,h);
+    drawLines(batch.ctx,lines);
+    batch.vp.copy(vp);batch.id=id;
+   }
+   ctx.drawImage(batch.layer,0,0);
+  }else drawLines(ctx,lines);
   for(const g of flares)paintCombat(ctx,g,camera,w,h);
  }
  return {software:true,domElement:canvas,shadowMap:{},setPixelRatio(v){dpr=Math.min(v,1)},getPixelRatio(){return dpr},

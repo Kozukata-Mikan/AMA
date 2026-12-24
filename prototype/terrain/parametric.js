@@ -1,9 +1,33 @@
 import {fieldGeometry} from './field-model.js';
 import * as T from 'three';
+// Pre-plan records carry only exposed barrel counts per mounting position.
+// Derive the same hull from that record without consulting a live catalogue.
+export function legacyNavalPlan(kind,d={},size=1){
+ if(kind!=='sub'&&kind!=='subdeck'&&kind!=='crawler')return;
+ d??={};
+ size=Math.min(5,Math.max(1,size||1));
+ const carrier=kind==='subdeck'||d.runway>0;
+ const plan={branch:'navy',domain:kind==='crawler'?'land':'submarine',
+  hull:carrier?'carrier':'combat',size,deck:Math.min(6,d.deck||0),bridge:[]};
+ for(const key of ['fore','mid','mid2','beam','aft','tail']){
+  const row=Array.isArray(d[key])?d[key]:[];
+  plan[key]=row.slice(0,key==='beam'?10:6).map(n=>({kind:'direct',count:1,barrels:Math.max(1,Number(n)||1)}));
+ }
+ if(d.bridge>0)plan.bridge.push({kind:'station',support:true,count:d.bridge});
+ if(d.catapult>0)plan.tail.push({kind:'catapult',support:true,count:d.catapult});
+ if(d.runway>0)plan.tail.push({kind:'runway',support:true,count:d.runway});
+ return plan;
+}
 // Local coordinates: +Y up, -Z forward. Bake each arrangement into one mesh.
 export function detailedGeometry(kind,d={}){
- if(d?.plan && !kind.startsWith('star') && !['port','airport','city'].includes(kind)){
-  const built=fieldGeometry(d.plan);if(built)return built;
+ const plan=d?.plan??legacyNavalPlan(kind,d);
+ if(plan && !kind.startsWith('star') && !['port','airport','city'].includes(kind)){
+  const built=fieldGeometry(plan);
+  if(built){
+   // The standalone fallback preview has an ordinary Lambert material.
+   if(!d?.plan)built.deleteAttribute('paintRole');
+   return built;
+  }
  }
  const p=[],colors=[],tone=new T.Color(),v=new T.Vector3(),rot=new T.Quaternion();
  const dark=0x222536,steel=0x535867,edge=0x949194,deck=0x8b7364,glass=0xffbf74,ink=0x191e2a;
@@ -138,29 +162,26 @@ export function detailedGeometry(kind,d={}){
   }
   for(let i=0;i<d.deck;i++)plane(1.45,.2,-1.53+i*.4,.22);
  }else{
-  const carrier=['carrier','subdeck'].includes(kind)||d.runway>0,sub=['sub','subdeck'].includes(kind);
-  const w=carrier?.78:kind==='armored'?.58:kind==='recon'?.34:sub?.32:.46;
+  const carrier=kind==='carrier'||d.runway>0;
+  const w=carrier?.78:kind==='armored'?.58:kind==='recon'?.34:.46;
   const rings=[[-1.4,.018,.31],[-1.15,.6,.25],[-.72,.95,.23],[-.3,1,.23],[.61,1,.23],[1.17,.7,.21],[1.4,.33,.18]];
   skin(rings.map(([z,r,h])=>[[-r*w,h,z],[r*w,h,z],[r*w*.86,-.055,z],[-r*w*.86,-.055,z]]),i=>i===0?deck:dark);
-  if(kind==='crawler')for(const s of [-1,1])box(w*s,0,0,.28,.25,2.17,ink);
   if(carrier)box(0,.26,0,1.63,.058,2.75,deck);
   else box(0,.23,0,w*1.46,.108,1.21,steel);
-  const X=carrier?.63:0,H=sub?1:kind==='armored'?4:2;
+  const X=carrier?.63:0,H=kind==='armored'?4:2;
   for(let i=0;i<H;i++){
    box(X,.334+i*.125,-.24,.33-i*.037,.13,.21,steel,.82);
    box(X,.447+i*.125,-.24,.39-i*.04,.023,.22,edge);
   }
   const top=.35+H*.125;
-  if(!sub){
-   tube([X,.32,.53],[X,.91,.53],.016,dark);
-   tube([X,top+.27,-.24],[X,.9,.53],.007,ink);
-   tube([X-.21,.83,.53],[X+.21,.83,.53],.012,dark);
-   for(const side of [-1,1])tube([side*w*.65,.25,-.49],[X,top+.05,-.24],.009,steel);
-  }
+  tube([X,.32,.53],[X,.91,.53],.016,dark);
+  tube([X,top+.27,-.24],[X,.9,.53],.007,ink);
+  tube([X-.21,.83,.53],[X+.21,.83,.53],.012,dark);
+  for(const side of [-1,1])tube([side*w*.65,.25,-.49],[X,top+.05,-.24],.009,steel);
   box(X,top,-.24,.32,.033,.14,glass);
   tube([X,top,-.24],[X,top+.375,-.24],.021);
   for(let j=0;j<(d.bridge||1);j++)box(X,top+.093+j*.078,-.24,.34-j*.04,.015,.018,ink);
-  if(!sub)for(let i=0;i<(kind==='armored'?2:1);i++){
+  for(let i=0;i<(kind==='armored'?2:1);i++){
    const z=.078+i*.219;tube([X,.31,z],[X,.731,z+.04],.086,steel,8);tube([X,.704,z+.04],[X,.77,z+.04],.093,ink,8);
   }
   for(const [zone,dir] of [['fore',-1],['aft',1]])(d[zone]??[]).forEach((n,i)=>gun(0,.24+i*.105,dir*(1.04-i*.245),dir,n,1));
@@ -170,7 +191,7 @@ export function detailedGeometry(kind,d={}){
   d.tail?.forEach((n,i)=>gun((i-1)*.16,.26,1.23,1,n,.37));
   for(let j=0;j<d.catapult;j++)tube([0,.29,1.08],[j?-.63:.63,.4,1.34],.048,edge);
   for(let j=0;j<Math.min(d.deck,carrier?6:2);j++)plane((j%2?-.29:.24),.41,carrier?-.97+Math.floor(j/2)*.74:1.19,.22);
-  if(kind!=='crawler'&&!sub)for(const s of [-1,1])for(let i=1;i<rings.length;i++){
+  for(const s of [-1,1])for(let i=1;i<rings.length;i++){
    const [z,r,h]=rings[i-1],[b,a,y]=rings[i];
    tube([w*r*s,h,z],[w*a*s,y,b],.009,edge);
    tube([.9*w*r*s,.02,z],[.9*w*a*s,.02,b],.012,edge);

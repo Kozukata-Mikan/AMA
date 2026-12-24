@@ -85,3 +85,22 @@ test('fleet paint stays on the two bow stencils, independent of stores or air gr
   assert.equal(empty.materials.filter(k=>k==='mark').length,count);
  }
 });
+
+test('torpedo tubes move into the submarine hull and remain capped on dense mounts',()=>{
+ const u=unit('combat',2,'submarine');
+ u.snapshot.mounts=[{position:'前部',equipmentId:'b',count:2}];
+ const tubes=()=>{
+  const b=conceptKit(),rows=[];
+  const tube=b.tube;
+  b.tube=(a,c,r,k,n)=>{if(k==='ink'&&c[2]<-4)rows.push(c);tube(a,c,r,k,n)};
+  drawNavy(b,navalPlan(u));
+  return rows;
+ };
+ const doors=tubes();
+ assert.equal(doors.length,8);
+ assert.equal(new Set(doors.map(p=>p.join(','))).size,8);
+ u.snapshot.mounts[0].count=1000;
+ assert.deepEqual(tubes(),doors);
+ u.snapshot.mounts=[];
+ assert.equal(tubes().length,0);
+});
