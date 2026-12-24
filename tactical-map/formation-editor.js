@@ -1,3 +1,4 @@
+import {sourceText} from '../js/locale-dom.js';
 import {armyPath} from '../js/army.js';
 import {starPath} from '../js/special.js';
 import { appendFleetOptions } from "./fleet-affiliation.js?v=5919";
@@ -110,7 +111,7 @@ export function mountFormationEditor(store, parent) {
     open.disabled = !select.options.length || locked;
     select.disabled = locked;
     if (locked) message.textContent = "陣形編集は移動段階でのみ利用できます。";
-    else if (message.textContent === "陣形編集は移動段階でのみ利用できます。") message.textContent = "";
+    else if (sourceText(message) === "陣形編集は移動段階でのみ利用できます。") message.textContent = "";
     if (
       dialog.open &&
       !applying &&

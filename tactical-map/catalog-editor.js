@@ -1,3 +1,4 @@
+import {t as localized,locale as uiLanguage} from '../js/locale.js';
 import {ARMY_TRAITS,traits,trainingNames} from '../js/army-training.js';
 import {STARS,normalizeSpecial} from '../js/special.js';
 import {ARMY_TYPES,RELATIONS,SECTIONS,normalizeArmy,armySections} from '../js/army.js';
@@ -277,14 +278,15 @@ export function mountCatalogEditor({
   // open dialog, never its editable drafts, and discard it on every commit.
   let catalogData;
   const readCatalog = () => catalogData ??= store.getData();
-  const searchIndex = new WeakMap();
+  let searchIndex = new WeakMap(),indexLanguage=uiLanguage;
   function matches(item, term) {
     if (!term) return true;
+    if(indexLanguage!==uiLanguage){searchIndex=new WeakMap();indexLanguage=uiLanguage}
     let fields = searchIndex.get(item);
     if (!fields) {
       fields = [item.name, item.naval?.type, ...(item.hullNames ?? [])]
         .filter(value => value != null)
-        .map(value => value.normalize("NFKC").toLowerCase());
+        .flatMap(value => [value,localized(value)]).map(value => value.normalize("NFKC").toLowerCase());
       searchIndex.set(item, fields);
     }
     return fields.some(value => value.includes(term));

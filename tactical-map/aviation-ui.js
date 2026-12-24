@@ -1,3 +1,4 @@
+import {t as localized} from '../js/locale.js';
 import {controlRoom} from './control-room.js?v=5927';
 import {createFlightMissionEditor} from './flight-mission-ui.js?v=5928';
 import {mountAirshipBaseUI} from './aviation-base-ui.js?v=5928';
@@ -36,7 +37,7 @@ export function mountAviationUI(store){
   const squad=squadronFilter.value,query=search.value.trim().toLocaleLowerCase();
   return data?.zones.flatMap(z=>z.cards).filter(c=>
    (squad==='__none__'?!c.squadron:!squad||c.squadron===squad)&&
-   (!query||`${c.name} ${c.squadron} ${c.loadoutName}`.toLocaleLowerCase().includes(query))
+   (!query||[c.name,c.squadron,c.loadoutName,localized(c.name),localized(c.squadron),localized(c.loadoutName)].join(' ').toLocaleLowerCase().includes(query))
   )??[];
  }
  async function execute(operation,extra={}){if(busy||!selected.size)return;busy=true;updateActions();host.disabled=true;try{const ids=selectedPlanes().map(p=>p.instanceId);await store.dispatchAviation({hostId:host.value,aircraftIds:ids,operation,...extra});selected.clear();message.textContent=`${ids.length}機の操作を保存しました。`;}catch(e){message.textContent=e.message;}finally{busy=false;host.disabled=false;renderedScene=null;sync();}}

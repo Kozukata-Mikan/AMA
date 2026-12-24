@@ -1,11 +1,13 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta
+## AMA 5.9.30 Beta R2
 
-「設定」→「メニュー言語」に English を追加しました。地形を描いた直後に地図を保存すると最後の描画が抜ける問題と、壊れたラウンド記録が以前の作戦の再開を妨げる問題を修正しました。作戦確認で未登録の予備弾数を検出し、該当する武器の編集欄を開けるようになりました。
+「設定」→「言語」から日本語・简体中文・English を選べます。作戦編集、推演、図鑑、ルールブックも切り替わります。地形を描いた直後に地図を保存すると最後の描画が抜ける問題と、壊れたラウンド記録が以前の作戦の再開を妨げる問題を修正しました。作戦確認で未登録の予備弾数を検出し、該当する武器の編集欄を開けるようになりました。
 
-Choose **設定 → メニュー言語 → English** for the title screen, Edit Mode menu and Open Records. The editor, simulation, catalog and rulebook remain in Japanese. Story Mode is unavailable in this beta.
+通过 **設定 → 言語 → 简体中文** 切换语言。网页链接加上 `?lang=zh` 或 `?lang=en` 可直接以指定语言打开。界面语言不改变存档里的自定义名称和备注。
+
+Choose **設定 → 言語 → English** for the menus, operation editor, simulation, catalog and rulebook. Use `?lang=en` to open the web version in English without changing the saved preference. Story Mode is unavailable in this beta.
 
 For a quick test, choose **Edit Mode → Open Records → Start Strait Exercise**. A fresh eight-ship scenario opens with both sides under manual control. Each run uses a separate save.
 
@@ -142,7 +144,7 @@ To transfer a simulation between browsers or devices, export a full save (完全
 
 「編集モード」から「作戦を再開」で直近の進行中の推演へ進みます。保存一覧と完全セーブの読み込みは「記録を開く」、初期配置は「作戦を編集」、操作とルールは「ルールブック」です。図鑑は右下にあります。単体 HTML の「海峡演習を開始」は編集モードの右下に表示します。
 
-「設定」のメニュー言語は日本語と簡体字中国語に対応します。推演、作戦エディター、保存一覧、図鑑、ルールブックは日本語で表示します。資料の出典と任意の通信先は「著作権表記」で確認できます。ストーリーモードは準備中です。
+「設定」の言語は日本語、簡体字中国語、英語に対応します。資料の出典と任意の通信先は「著作権表記」で確認できます。ストーリーモードは準備中です。
 
 「集中 2D」で指揮します。「遥望 3D」は観察専用です。左ドラッグで移動、右ドラッグで回転、ホイールで拡大・縮小します。右上の「集中に戻る」または Esc で戻ります。戦闘再生は遥望のみです。推演画面の「レイヤー」→「画質・演出」で表示負荷と演出の強さを調整してください。初期設定は標準画質です。端末ごとの表示設定は作戦データに含めません。
 

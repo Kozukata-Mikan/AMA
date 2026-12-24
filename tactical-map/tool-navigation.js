@@ -1,3 +1,4 @@
+import {sourceText} from '../js/locale-dom.js';
 const CUSTOM_TABS = [
   ["operation", "作戦"],
   ["terrain", "地形"],
@@ -23,7 +24,7 @@ function element(tag, text = "", className = "") {
 }
 
 function customCategory(node) {
-  const title = node.querySelector("summary")?.textContent.trim();
+  const title = sourceText(node.querySelector("summary")).trim();
   if (node.classList.contains("terrain-editor")) return "terrain";
   if (title === "編隊陣形" || title === "編隊" || title === "集群")
     return "formations";

@@ -1,3 +1,4 @@
+import {sourceText} from '../js/locale-dom.js';
 import {STEPS} from './simulation-workflow-ui.js';
 import {pickProjectedTerrainPoint} from './terrain-picking.js';
 import {sampleTerrain} from './terrain-data.js';
@@ -79,6 +80,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
    if(key==='aviation')return aviation.click();
    if(b.getAttribute('aria-pressed')==='true')fold();else reveal(key);
   });
+  b.dataset.command=key;
   b.prepend(glyph(icons[key]));rail.append(b);
   if(!['support','aviation'].includes(key))switches.set(key,b);
  }
@@ -159,8 +161,8 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
   for(const c of changes){
    const n=c.target;
    if(n===by('status')&&n.classList.contains('error'))continue;
-   if(n===deck.movementStatus&&/移動段階でのみ|最大移動距離/.test(n.textContent))continue;
-   if(!n.textContent&&n===deck.saveFeedback&&toast.textContent.startsWith('未保存'))toast.hidden=true;
+   if(n===deck.movementStatus&&/移動段階でのみ|最大移動距離/.test(sourceText(n)))continue;
+   if(!n.textContent&&n===deck.saveFeedback&&sourceText(toast).startsWith('未保存'))toast.hidden=true;
    notify(n.textContent);
   }
  });

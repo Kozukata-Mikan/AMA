@@ -1,7 +1,9 @@
+import {t as localized} from '../js/locale.js';
 import {unitNeedsAttention} from './support-condition.js';
 import {NO_FLEET} from './fleet-unit-selector.js?v=5920';
 
 const searchable=value=>value.normalize('NFKC').toLowerCase().trim();
+const searchNames=value=>searchable(value)+' '+searchable(localized(value));
 const order=new Intl.Collator('ja');
 export function indexSupportRoster(scene){
  const own=scene.instances.filter(unit=>unit.observationOwn&&!unit.projectileState);
@@ -16,14 +18,14 @@ export function indexSupportRoster(scene){
    seen.add(group.id);path.unshift(group);
   }
   const label=path.map(group=>group.name).join(' › ');
-  const value={path,label,text:searchable(label)};
+  const value={path,label,text:searchNames(label)};
   paths.set(id,value);return value;
  }
  for(const unit of own){
   const attention=Boolean(unitNeedsAttention(unit));
   if(attention)damaged.add(unit.instanceId);
   const path=pathFor(unit.groupId);
-  members.set(unit.instanceId,{unit,group:path,name:searchable(unit.name)});
+  members.set(unit.instanceId,{unit,group:path,name:searchNames(unit.name)});
   if(unit.shipState?.status==='sinking')sinking.push(unit);
   if(unit.shipState?.effects?.fire||unit.buildingState?.slots?.some(s=>s.effects?.fire))fire++;
   if(unit.shipState?.effects?.flooding)flooding++;
@@ -44,6 +46,6 @@ export function filterSupportRoster(index,groupId,query,attentionOnly){
   const {group,name}=index.members.get(unit.instanceId);
   if(groupId===NO_FLEET&&group.path.length)return false;
   if(groupId&&groupId!==NO_FLEET&&!group.path.some(g=>g.id===groupId))return false;
-  return name.includes(term)||group.text.includes(term)||(!group.path.length&&'編隊なし'.includes(term));
+  return name.includes(term)||group.text.includes(term)||(!group.path.length&&searchNames('編隊なし').includes(term));
  });
 }

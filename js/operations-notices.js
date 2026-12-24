@@ -43,7 +43,7 @@ export const notices = {
     ['高程　／　可选联网',
       '选择在线高程时，系统按所选区域的瓦片编号从 s3.amazonaws.com 获取 Mapzen / Tilezen Terrain Tiles（Terrarium）。选择近似山地或平坦地形可跳过下载。海底采用自行设定的模拟深度。'],
     ['图鉴、作战与外部网站',
-      '地名搜索和高程下载均不上传图鉴或存档。自行导入的资料请查阅提供者的来源说明。地形编辑器的「資料の出典とライセンス」列有参考链接。代码中的 www.w3.org 用于标识 SVG 等命名空间。'],
+      '地名搜索和高程下载均不上传图鉴或存档。自行导入的资料请查阅提供者的来源说明。地形编辑器的「资料来源与许可」列有参考链接。代码中的 www.w3.org 用于标识 SVG 等命名空间。'],
     ['内置字体',
       '标题字「水線」和对比用的「斜光」按 AMA 标志重新绘制。未收录的字使用薄明或系统字体。AMA Deck Mincho 是 Noto Serif CJK JP Bold（© 2017–2024 Adobe）的字体子集。标题字 AMA Hakumei（薄明）由这一子集改制，调整了横画和字宽，重新绘制了数字、标点及部分汉字、假名。SIL Open Font License 1.1 全文收录于 tactical-map/mincho-subset.css。'],
     ['渲染与运行环境',

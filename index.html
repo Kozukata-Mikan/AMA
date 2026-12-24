@@ -7,7 +7,7 @@
   <title>AMA</title>
   <link rel="stylesheet" href="./css/operations-home.css?v=5930">
   <link rel="stylesheet" href="./tactical-map/arrival.css?v=5925">
-  <script type="module" src="./js/operations-home.js?v=5930"></script>
+  <script type="module" src="./js/operations-home.js?v=5930r2"></script>
 </head>
 <body>
 <div class="ama-home">
@@ -40,11 +40,11 @@
     <p role="status" id="menuIssue"></p>
   </main>
   <footer>
-    <div class="signal" lang="ja"><canvas id="voice" width="136" height="56" aria-hidden="true"></canvas>聞こえますか</div>
+    <div class="signal"><canvas id="voice" width="136" height="56" aria-hidden="true"></canvas><span data-word="signal">聞こえますか</span></div>
     <div class="foot-links">
       <a id="newEditor" data-word="window" href="./tactical-map/#arrival" target="_blank" rel="noopener" hidden>別窓で編集　↗</a>
       <button data-view="catalog"><svg viewBox="0 0 28 24" width="25" height="23" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M14 5 Q8 1 2 3V19Q8 17 14 21 Q20 17 26 19V3Q20 1 14 5V21"/></svg><span data-word="catalog">図鑑</span></button>
-      <span class="edition" data-channel="Beta">v5.9.30</span>
+      <span class="edition" data-channel="Beta R2">v5.9.30</span>
     </div>
   </footer>
 </div>
@@ -52,7 +52,7 @@
   <form method="dialog">
     <h2 id="settingsTitle" data-word="settings">設定</h2>
     <div class="preference">
-      <label data-word="language" for="language">メニュー言語</label>
+      <label data-word="language" for="language">言語</label>
       <select id="language"><option value="ja" lang="ja">日本語</option><option value="zh" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option></select>
     </div>
     <p data-word="scope"></p>

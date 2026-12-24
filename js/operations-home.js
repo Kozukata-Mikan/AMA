@@ -1,3 +1,5 @@
+import {setLanguage} from './locale.js';
+import './locale-dom.js';
 import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5926c';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
@@ -12,7 +14,7 @@ const strings={
     arrival:'Intro Animation',full:'Full',short:'Short',off:'Off',skipNote:'Click, tap or press Esc to skip. The intro is skipped automatically when reduced motion is enabled.',
     main:'Main Menu',editor:'Edit Mode',story:'Story Mode',later:'Coming soon',settings:'Settings',credits:'Credits',exit:'Exit Game',
     play:'Resume Operation',files:'Open Records',edit:'Edit Operation',manual:'Rulebook',back:'Back',catalog:'Catalog',window:'New window ↗',
-    language:'Menu Language',scope:'Changes the title screen, Edit Mode menu and Open Records. The editor, simulation, catalog and rulebook are in Japanese.',
+    signal:'Can you hear me?',language:'Language',scope:'Applies to menus, tools, simulation and the rulebook. Your saved names and notes are kept as entered.',
     license:'Credits and Sources',elevation:'Elevation data credits',quit:'Exit AMA?',cancel:'Cancel',yes:'Exit',
     desktop:'All AMA windows will close. Unsaved changes will be lost.',browser:'This tab will close. Unsaved changes will be lost.',
     closeTab:'Please close this tab in your browser.',none:'No operation to resume. Choose Open Records or Edit Operation.',
@@ -24,7 +26,7 @@ const strings={
     arrival:'入場演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
     main:'メインメニュー',editor:'編集モード',story:'ストーリーモード',later:'準備中',settings:'設定',credits:'著作権表記',exit:'ゲームを終了',
     play:'作戦を再開',files:'記録を開く',edit:'作戦を編集',manual:'ルールブック',back:'戻る',catalog:'図鑑',window:'別窓で編集　↗',
-    language:'メニュー言語',scope:'タイトル画面と編集メニューの言語を変更します。作戦エディター、推演、図鑑、ルールブックは日本語です。',
+    signal:'聞こえますか',language:'言語',scope:'メニュー、作戦編集、推演、図鑑、ルールブックに適用します。入力した名前やメモはそのまま保存されます。',
     license:'著作権・資料の出典',elevation:'標高データのクレジット',quit:'ゲームを終了しますか？',cancel:'キャンセル',yes:'終了',
     desktop:'すべての AMA ウィンドウを閉じます。保存していない変更は失われます。',
     browser:'このタブを閉じます。保存していない変更は失われます。',
@@ -36,7 +38,7 @@ const strings={
     arrival:'入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
     main:'主菜单',editor:'编辑模式',story:'故事模式',later:'暂未开放',settings:'设置',credits:'版权声明',exit:'退出游戏',
     play:'作战再开',files:'打开记录',edit:'编辑作战',manual:'规则书',back:'返回',catalog:'图鉴',window:'新窗口编辑　↗',
-    language:'菜单语言',scope:'切换主页面和编辑菜单的语言。作战编辑器、推演、图鉴和规则书仍使用日语。',
+    signal:'听得见吗？',language:'语言',scope:'应用到菜单、作战编辑器、推演、图鉴和规则书。自定义名称及备注保留原文。',
     license:'版权声明与资料来源',elevation:'高程数据署名',quit:'退出游戏？',cancel:'取消',yes:'退出',
     desktop:'将关闭所有 AMA 窗口，未保存的更改会丢失。',browser:'将关闭当前页面，未保存的更改会丢失。',
     closeTab:'请使用浏览器关闭当前页面。',none:'没有可继续的作战。可通过“打开记录”导入存档，或从“编辑作战”开始。',
@@ -55,10 +57,17 @@ function labelHomeLink(link){
 function translate(lang) {
   language.value=['en','zh','ja'].includes(lang)?lang:'ja';
   words=strings[language.value];
+  setLanguage(language.value);
+  try {sessionStorage.setItem('ama.operation.language',language.value)}catch{}
+  window.amaDesktop?.language?.(language.value);
+  const newEditor=get('newEditor');
+  if(newEditor)newEditor.href='./tactical-map/'+(language.value==='ja'?'':'?lang='+language.value)+'#arrival';
   document.documentElement.lang=language.value==='zh'?'zh-CN':language.value;
   const frame=get('map-frame');
   if(frame){
     frame.title=words.map;
+    try{frame.contentWindow?.amaSetLanguage?.(language.value)}catch{}
+    window.amaPreviewLanguage?.(language.value);
     const link=frame.contentDocument?.querySelector('[data-home-link]');
     if(link)labelHomeLink(link);
   }
@@ -80,6 +89,7 @@ for(const button of document.querySelectorAll('.home-dialog .dismiss')){
 }
 let initial='ja';
 try{initial=localStorage.getItem('ama.menu.language')}catch{}
+if(location.hash==='#reception')try{initial=sessionStorage.getItem('ama.operation.language')||initial}catch{}
 // A shared beta link can pick a starting language without changing preferences.
 const requested=new URLSearchParams(location.search).get('lang');
 translate(['en','zh','ja'].includes(requested)?requested:initial);
@@ -210,7 +220,15 @@ launch('resume',async()=>{
 });
 launch('manual',async()=>{
   const {mountSimulationRulebook}=await import('../tactical-map/simulation-rulebook.js?v=5918');
-  return mountSimulationRulebook(null,{standalone:true}).open;
+  let manual,lang;
+  return ()=>{
+    if(lang!==language.value){
+      manual?.destroy();
+      manual=mountSimulationRulebook(null,{standalone:true});
+      lang=language.value;
+    }
+    manual.open();
+  };
 });
 document.querySelector('.foot-links').addEventListener('click',()=>{cancelTuning();epoch++;issue.textContent=''});
 startReception(document.querySelector('.ama-home'));

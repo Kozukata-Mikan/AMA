@@ -1,3 +1,4 @@
+import '../js/locale-dom.js';
 import {wheelCamera} from './chart-gesture.js';
 import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {syncStationQuality} from './station-quality.js';

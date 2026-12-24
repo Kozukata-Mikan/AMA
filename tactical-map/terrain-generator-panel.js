@@ -2,7 +2,7 @@ import {parseTerrainDescription} from './terrain-generator.js';
 import {searchGeographicPlaces,GEOGRAPHIC_PRESETS} from './terrain-geography.js';
 import {runBackgroundTask} from './background-client.js?v=visual-support-bridge-1';
 import {readTerrainVertex} from './terrain-data.js';
-const initialDescription='我想要生成一片连绵10km左右的山脉';
+import {t} from '../js/locale.js';
 const labels={mountains:'連なる山脈',hills:'丘陵',island:'島',archipelago:'群島',plain:'平原',ocean:'海域',coast:'海岸',river:'河川',valley:'渓谷'};
 function node(tag,text=''){const e=document.createElement(tag);e.textContent=text;return e}
 function select(options,value){const e=node('select');for(const [id,label]of options)e.append(new Option(label,id));e.value=value;return e}
@@ -22,7 +22,19 @@ export function generationPreviewImage(terrain){
 export function mountTerrainGenerator({container,store,canAct,setBusy,saveGenerated}){
  const section=node('section');section.className='editor-section terrain-generator';section.append(node('h3','地形の自動生成'));
  const mode=field(section,'生成方式',select([['description','説明から生成'],['geographic','実在地域の概略']], 'description'));
- const description=field(section,'地形の説明 / 地名',node('textarea'));description.value=initialDescription;description.maxLength=500;description.rows=3;
+ const description=field(section,'地形の説明 / 地名',node('textarea'));description.maxLength=500;description.rows=3;
+ // These examples must match the terrain parser and the offline Cebu preset.
+ const example=()=>t(mode.value==='geographic'?'フィリピン・セブ諸島':'長さ約10kmの山脈');
+ let defaultText=example();
+ description.value=defaultText;
+ description.addEventListener('input',()=>{defaultText=null});
+ function refreshExample(){
+  if(defaultText===null||description.value!==defaultText)return false;
+  description.value=defaultText=example();
+  if(mode.value==='description')lastDescription=defaultText;
+  return true;
+ }
+ document.addEventListener?.('ama-language',refreshExample);
  const help=node('p','例：连绵10km的山脉 / 20kmの群島 / a 10km mountain range');help.className='editor-note';section.append(help);
  const analyze=button(section,'説明を設定に反映',()=>safe(()=>applyDescription()));
  const local=node('div');local.className='terrain-generator-fields';section.append(local);
@@ -91,7 +103,7 @@ export function mountTerrainGenerator({container,store,canAct,setBusy,saveGenera
  const sources=node('details');sources.append(node('summary','資料・精度について'));
  sources.append(node('p','海岸線：Natural Earth 1:10m land（public domain・概略化）。高程：Mapzen / Tilezen Terrain Tiles。地名検索：Open-Meteo / GeoNames。近似山地は実測ではなく、海底は指定した仮の深さです。小さな島・細い海峡・低い沿岸地形は生成間隔によって省略・変形されます。大域の距離は中心緯度による局所投影で近似します。'));
  const credits=node('a','資料の出典とライセンス');credits.href='./terrain-data-sources.html';credits.target='_blank';credits.rel='noopener';sources.append(credits);section.append(sources);container.append(section);
- let places=[],candidate=null,busy=false,destroyed=false,epoch=0,lastDescription=initialDescription;
+ let places=[],candidate=null,busy=false,destroyed=false,epoch=0,lastDescription=defaultText;
  function message(text,error=false){if(destroyed)return;status.textContent=text;status.classList.toggle('error',error)}
  function clearPreview(){candidate=null;preview.hidden=true;apply.disabled=true;image.removeAttribute?.('src')}
  function invalidate(){epoch++;clearPreview()}
@@ -104,9 +116,9 @@ export function mountTerrainGenerator({container,store,canAct,setBusy,saveGenera
   try{await action()}catch(e){message(e.name==='AbortError'?'接続が時間内に完了しませんでした。再試行するか近似山地を選択してください。':e.message,true)}
   finally{busy=false;setBusy(false);if(!destroyed){for(const e of [generate,search,analyze,mode,description,kind,length,angle,width,height,peak,depth,seed,detail,latitude,longitude,elevation,preset,results])e.disabled=false;apply.disabled=!candidate}}
  }
- mode.addEventListener('change',()=>{invalidate();const real=mode.value==='geographic';geo.hidden=!real;local.hidden=real;analyze.hidden=real;help.textContent=real?'例：菲律宾宿务群岛 / 沖縄 / Taiwan。座標例：+73-45（南緯73°・西経45°）。':'対応キーワード：山脈・丘陵・島・群島・平原・海域・海岸・河川・渓谷（中文・English可）';if(real){if(description.value===initialDescription)description.value='菲律宾宿务群岛';choose(GEOGRAPHIC_PRESETS[0])}else if(description.value==='菲律宾宿务群岛'){description.value=initialDescription;applyDescription()}});
+ mode.addEventListener('change',()=>{invalidate();const real=mode.value==='geographic';geo.hidden=!real;local.hidden=real;analyze.hidden=real;help.textContent=real?'例：菲律宾宿务群岛 / 沖縄 / Taiwan。座標例：+73-45（南緯73°・西経45°）。':'対応キーワード：山脈・丘陵・島・群島・平原・海域・海岸・河川・渓谷（中文・English可）';const reset=refreshExample();if(real)choose(GEOGRAPHIC_PRESETS[0]);else if(reset)applyDescription()});
  preset.addEventListener('change',()=>{if(preset.value!=='')choose(GEOGRAPHIC_PRESETS[Number(preset.value)])});
  results.addEventListener('change',()=>{if(results.value!=='')choose(places[Number(results.value)])});
  for(const e of [description,kind,length,angle,width,height,peak,depth,seed,detail,latitude,longitude,elevation])for(const event of ['input','change'])e.addEventListener(event,()=>{if(candidate){invalidate();message('設定を変更しました。プレビューを再生成してください。')}});
- return {invalidate,destroy(){destroyed=true;invalidate();section.remove()}};
+ return {invalidate,destroy(){destroyed=true;document.removeEventListener?.('ama-language',refreshExample);invalidate();section.remove()}};
 }
