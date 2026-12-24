@@ -1,6 +1,22 @@
 // The title screen must not fetch credits, including in the standalone preview.
 // Keep these entries in sync with terrain-geography.js and the desktop package.
 export const notices = {
+  en: [
+    ['AMA artwork and data',
+      'The title seascape, unit symbols, 3D models and combat effects are drawn in code. The scene at 80° S is fictional and does not show a saved operation or a surveyed location.'],
+    ['Coastlines',
+      'Made with Natural Earth. Includes simplified land data from Natural Earth 1:10m Land v5.1.1 (public domain), www.naturalearthdata.com.'],
+    ['Place search · optional network access',
+      'Searching for a place outside the presets and search history sends the query to geocoding-api.open-meteo.com. The Open-Meteo Geocoding API returns place names from GeoNames. Enter coordinates directly to skip this search.'],
+    ['Elevation · optional network access',
+      'Online elevation requests Mapzen / Tilezen Terrain Tiles (Terrarium) from s3.amazonaws.com using tile numbers for the selected area. The approximate mountain and flat terrain options work offline. Seabed depth is simulated.'],
+    ['Catalog, operations and external sites',
+      'Place searches and elevation requests do not transmit your catalog or saves. Check the provider of any imported data for attribution. The terrain editor lists data sources and licenses. References to www.w3.org in code identify namespaces such as SVG.'],
+    ['Fonts',
+      'The Waterline and Shako display glyphs were designed around the AMA logo. Other glyphs use Hakumei or system fonts. AMA Deck Mincho is a subset of Noto Serif CJK JP Bold (© 2017–2024 Adobe). AMA Hakumei adapts that subset with adjusted horizontal strokes and widths, redrawn numerals and symbols, and selected kanji and kana. The full SIL Open Font License 1.1 is included in tactical-map/mincho-subset.css.'],
+    ['Graphics and runtime',
+      '3D rendering uses Three.js r187 (MIT). The Windows build uses Electron and includes LICENSE, LICENSES.chromium.html and THREE-LICENSE.txt beside AMA.exe.'],
+  ],
   ja: [
     ['AMA の画面と資料',
       'タイトルの海景、部隊の記号、立体模型、戦闘演出はプログラムで描画します。タイトルの南緯80度は演出上の風景です。実測地図や保存した作戦の位置を表示するものではありません。'],

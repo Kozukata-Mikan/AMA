@@ -109,10 +109,12 @@ export function mountSceneLibrary({
   container,
   store,
   getView,
+  waitForTerrain = () => {},
   onLoaded
 }) {
   let busy = false;
   let destroyed = false;
+  let pending = false;
 
   const note = element(
     "p",
@@ -211,9 +213,12 @@ export function mountSceneLibrary({
       );
     }
 
+    // A released brush may still be running in the worker when the player
+    // switches tabs. Both manual slots and switch backups must include it.
+    await waitForTerrain();
     await store.updateView(getView());
 
-    const scene = store.getScene();
+    const scene = store.getSceneSnapshot();
 
     return {
       id,
@@ -239,6 +244,7 @@ export function mountSceneLibrary({
       if (busy || destroyed) return;
 
       setBusy(true);
+      pending = true;
 
       try {
         await action();
@@ -246,6 +252,7 @@ export function mountSceneLibrary({
         console.error(error);
         show(error.message ?? "操作に失敗しました。", true);
       } finally {
+        pending = false;
         setBusy(false);
       }
     });
@@ -376,6 +383,7 @@ export function mountSceneLibrary({
     });
 
   return {
+    pending: () => pending,
     destroy() {
       destroyed = true;
       container.replaceChildren();

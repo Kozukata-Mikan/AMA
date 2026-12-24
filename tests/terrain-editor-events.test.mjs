@@ -3,6 +3,8 @@ import {resetDatabase} from './save-test-environment.mjs';
 beforeEach(resetDatabase);
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
+import { mountSceneLibrary } from '../tactical-map/scene-library.js';
 import { mountTerrainEditor } from '../tactical-map/terrain-editor.js?v=visual-support-bridge-1';
 import { createBattleStore } from '../js/battle-state.js?v=visual-support-bridge-1';
 import { sampleTerrain, resizeTerrain, applyBrush, readTerrainVertex } from '../tactical-map/terrain-data.js';
@@ -15,6 +17,8 @@ class Element {
   this.classList={contains:c=>this.className.split(' ').includes(c),add:c=>{if(!this.classList.contains(c))this.className+=' '+c},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ')},toggle:(c,v)=>{if(v??!this.classList.contains(c))this.classList.add(c);else this.classList.remove(c)}};
  }
  append(...nodes){for(const n of nodes){this.children.push(n);n.parentElement=this;if(this.tagName==='select'&&!this.value&&n.value)this.value=n.value}}
+ get options(){return this.children}
+ replaceChildren(...nodes){this.children=[];this.append(...nodes)}
  setAttribute(k,v){this[k]=v}
  addEventListener(k,f){if(!this.listeners.has(k))this.listeners.set(k,new Set());this.listeners.get(k).add(f)}
  removeEventListener(k,f){this.listeners.get(k)?.delete(f)}
@@ -49,7 +53,7 @@ async function setup(large=false){
  const controller=mountTerrainEditor({container,svg,store,pickPoint:e=>({x:e.x??0,y:e.y??0}),previewTerrain:t=>{current=t},getTerrain:()=>current});
  const editing=all(container).find(n=>n.type==='checkbox');editing.checked=true;await editing.dispatch('change');
  const button=text=>all(container).find(n=>n.tagName==='button'&&n.textContent===text);
- return {svg,flush,store,container,button,getTerrain:()=>current,async dispose(){await controller.destroy();sync();await store.destroy()}};
+ return {svg,flush,store,container,button,controller,getTerrain:()=>current,async dispose(){await controller.destroy();sync();await store.destroy()}};
 }
 for(const large of [false,true])test(`pointer drawing saves and undo/redo restore terrain (${large?'7200-cell':'legacy'} map)`,async ()=>{
  const ui=await setup(large);
@@ -146,4 +150,54 @@ test('release, coalesced corner and shift-linked strokes all reach the scene', a
   }
   assert.equal(sampleTerrain(ui.getTerrain(),-75,-60).kind,'sea');
  }finally{await ui.dispose()}
+});
+
+
+test('slots and switch backups include brush strokes still being saved',async()=>{
+ const ui=await setup(), container=new Element('section');
+ const {store,controller}=ui;
+ let waiting=0;
+ const slots=mountSceneLibrary({
+  container,store,
+  getView:()=>store.getSceneSnapshot().view,
+  waitForTerrain:()=>{waiting++;return controller.whenSaved()},
+  onLoaded:()=>controller.resetHistory()
+ });
+ const button=text=>all(container).find(n=>n.tagName==='button'&&n.textContent===text);
+ const save=button('このスロットに保存'), load=button('読み込み');
+ const until=async predicate=>{
+  for(let i=0;i<1000&&!predicate();i++)await setImmediate();
+  assert.ok(predicate(),'slot action did not reach its expected state');
+ };
+ const original=store.setTerrain;
+ async function pressDuringStroke(x,action){
+  let resume;
+  const gate=new Promise(resolve=>{resume=resolve});
+  store.setTerrain=async t=>{await gate;await original(t)};
+  await ui.svg.dispatch('pointerdown',{x});
+  const stroke=ui.svg.dispatch('pointerup',{x});
+  const start=waiting;
+  const operation=action.dispatch('click');
+  try{
+   assert.equal(slots.pending(),true);
+   await until(()=>waiting>start);
+   assert.equal(sampleTerrain(store.getSceneSnapshot().terrain,x,0).kind,'sea');
+  }finally{
+   resume();
+   await Promise.all([stroke,operation]);
+   store.setTerrain=original;
+  }
+  assert.equal(slots.pending(),false);
+ }
+ try{
+  assert.equal(slots.pending(),false,'reading the slot list should not prevent closing');
+  await until(()=>!save.disabled);
+  all(ui.container).find(n=>n.tagName==='select').value='shallow';
+  const kinds=()=>[-100,100].map(x=>sampleTerrain(store.getSceneSnapshot().terrain,x,0).kind);
+  await pressDuringStroke(-100,save);
+  await pressDuringStroke(100,load);
+  assert.deepEqual(kinds(),['shallow','sea']);
+  await button('切り替え前バックアップを復元').dispatch('click');
+  assert.deepEqual(kinds(),['shallow','shallow']);
+ }finally{slots.destroy();await ui.dispose()}
 });

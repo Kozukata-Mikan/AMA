@@ -1,6 +1,6 @@
 import test,{beforeEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {resetDatabase} from './save-test-environment.mjs';
+import {resetDatabase,IDBObjectStore} from './save-test-environment.mjs';
 import {source} from './fixtures.mjs';
 import {readSave,writeSave} from '../js/save-database.js';
 import {createSimulation,openSimulation,listSimulationSaves} from '../tactical-map/simulation-store.js?v=596';
@@ -51,6 +51,27 @@ test('a broken save remains available for inspection and reports a recovery path
   await assert.rejects(resumeLatestSimulation(),/記録を開く/);
   assert.deepEqual(routed,[]);
   assert.equal(await readSave(key('bad')),'{broken');
+});
+
+test('a corrupt compressed round does not block resuming an older active save or overwrite either slot',async()=>{
+  const id=await create(),original=await readSave(key(id));
+  const damaged=JSON.stringify({...JSON.parse(original),id:'damaged',updatedAt:'2099-01-01T00:00:00.000Z',
+    roundArchive:{version:1,blocks:[{bytes:42,data:'!'}]}});
+  await writeSave(key('damaged'),damaged);
+  assert.equal((await listSimulationSaves())[0].id,'damaged');
+  await assert.rejects(openSimulation('damaged'),/ラウンド履歴/);
+  assert.equal(await resumeLatestSimulation(),true);
+  assert.deepEqual(routed,[id]);
+  assert.equal(await readSave(key('damaged')),damaged);
+  assert.equal(await readSave(key(id)),original);
+});
+
+test('resume still reports a database read failure without routing to another save',async t=>{
+  await create();
+  const failure=new DOMException('read failed','UnknownError');
+  t.mock.method(IDBObjectStore.prototype,'get',()=>{throw failure});
+  await assert.rejects(resumeLatestSimulation(),error=>error===failure);
+  assert.deepEqual(routed,[]);
 });
 
 test('lazy migration of an older browser backup does not replace the latest active save',async()=>{
