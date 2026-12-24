@@ -41,6 +41,30 @@ export function formGeometry(kind,far=false){
   }
   for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])
    tri([0,0,.53],[x*.60,y*.60,1.60],[0,0,1.44],.89);
+ }else if(kind==='sub'||kind==='subdeck'){
+  // A blunt nose and a fine tail, with planes readable from above.
+  const carrier=kind==='subdeck',w=carrier?.36:.26;
+  const hull=[[0,-1.4],[w*.75,-1.28],[w,-.89],[w,.52],[0,1.4],[-w,.52],[-w,-.89],[-w*.75,-1.28]];
+  tier(hull,-.13,.26,1,far?.81:.53);
+  tri([0,.01,.85],[.55,.01,1.2],[-.55,.01,1.2],.68);
+  tri([0,.01,.89],[0,.34,1.22],[0,.01,1.28],.96);
+  for(const s of [-1,1])tri([0,0,-1.17],[s*.55,.02,-.95],[0,0,-.85],.81);
+  if(carrier)block(0,0,.66,1.35,.13,.07,.75);
+  // The far carrier already uses all 16 triangles for its deck and planes.
+  if(!carrier||!far)block(carrier?.43:0,0,.125,.26,carrier?.20:.13,.27,.98);
+  if(!far)block(carrier?.43:0,-.09,.023,.026,carrier?.47:.40,.21,.63);
+ }else if(kind==='crawler'){
+  // Separated tracks and a continuous ship deck, even at the far tier.
+  tier([[0,-1.4],[.48,-.78],[.54,1.08],[.29,1.4],[-.29,1.4],[-.54,1.08],[-.48,-.78]],.24,.24,1,far?1:.64);
+  for(const side of [-1,1]){
+   const x=side*.54;
+   if(far){
+    tri([x-.17,.26,-1.06],[x+.17,.26,-1.06],[x+.17,.26,1.06],.45);
+    tri([x-.17,.26,-1.06],[x+.17,.26,1.06],[x-.17,.26,1.06],.45);
+   }else for(const z of [-.55,.55])block(x,z,.183,.54,0,.27,.44);
+  }
+  block(0,-.02,.21,.29,.48,.36,.85);
+  if(!far)block(0,-.73,.16,.19,.48,.16,.69);
  }else if(kind==='skyship'){
   tier([[0,-1.4],[.53,-1.08],[.78,-.4],[.65,.82],[0,1.4],[-.65,.82],[-.78,-.4],[-.53,-1.08]],.45,.33,1,.91);
   tri([0,.8,.65],[0,1.65,1.36],[0,.8,1.29],.84);
@@ -69,10 +93,10 @@ export function formGeometry(kind,far=false){
    else for(let j=-1;j<=1;j++)block(j,1,.24,1,.16,.32,.93);
   }
  }else{
-  const deck=kind==='carrier'||kind==='subdeck',sub=kind==='sub'||kind==='subdeck';
-  const w=deck?.94:kind==='armored'?.85:sub?.53:kind==='recon'?.5:.7;
+  const deck=kind==='carrier';
+  const w=deck?.94:kind==='armored'?.85:kind==='recon'?.5:.7;
   const bow=deck?.8:kind==='auxiliary'?.55:.025;
-  if(!far&&!sub&&!['skyship','crawler'].includes(kind)){
+  if(!far){
    // Contact shadow and short foam slivers, in the same instance as the hull.
    for(const s of [-1,1]){
     for(let i=0;i<9;i++){
@@ -87,11 +111,10 @@ export function formGeometry(kind,far=false){
    if(deck)block(-.19,0,.048,1.33,.32,.03,1);
    if(kind==='auxiliary')for(let i=-1;i<2;i++)block(0,i*.75,.54,.27,.32,.31,.76);
    else {
-    block(deck?.62:0,.12,deck?.14:sub?.16:w*.56,sub?.17:.42,.31,sub?.29:.35,.78);
-    if(!sub)block(deck?.62:0,.12,.092,.11,.66,kind==='recon'?.59:.28,1);
+    block(deck?.62:0,.12,deck?.14:w*.56,.42,.31,.35,.78);
+    block(deck?.62:0,.12,.092,.11,.66,kind==='recon'?.59:.28,1);
     if(kind==='armored')for(const z of [-.74,.86])block(0,z,.25,.19,.32,.19,.88);
    }
-   if(kind==='skyship'||kind==='crawler')for(const x of [-1,1])block(x,.17,.22,.94,kind==='crawler'?-.18:.1,.33,.84);
   }
  }
  const g=new T.BufferGeometry();

@@ -145,3 +145,40 @@ test('near layout keys follow the observed snapshot and cannot disclose a lost i
  assert.equal(layer.models,1);
  layer.dispose();
 });
+
+test('submarine and tracked ships retain their domain at the surface and in legacy replays',()=>{
+ const root=new T.Group(),layer=unitLayer(root,[]);
+ for(const [domain,kind] of [['submarine','sub'],['land','crawler']]){
+  const u=specimen('navy',{...defaults.navy,domain});
+  const f=gazeForm(u);
+  assert.equal(f.kind,kind);
+  if(kind==='sub')assert.deepEqual(gazeForm({...u,underwater:true,depth:11}),f);
+  const {plan,...legacy}=f.layout;
+  for(const layout of [f.layout,legacy])for(const lod of ['near','medium','far']){
+   layer.configure(['ally','enemy'].map(side=>({form:{...f,layout},side,lod})));
+   layer.begin();layer.set(0,new T.Vector3(),1);layer.set(1,new T.Vector3(4,0,0),1);layer.finish();
+   const items=root.children.filter(m=>m.visible);assert.equal(items.length,1);
+   const {geometry:g,material,count}=items[0];assert.equal(count,2);
+   g.computeBoundingBox();const {min,max}=g.boundingBox;
+   if(kind==='crawler'){
+    // Both suspended track runs must clear the ground, including the keel.
+    assert.ok(min.y>=0);
+    if(lod==='near'){
+     const p=g.attributes.position,skids=new Set();
+     for(let i=0;i<p.count;i++)if(p.getY(i)===0)skids.add(Math.sign(p.getX(i))+':'+Math.sign(p.getZ(i)));
+     assert.equal(skids.size,4);
+    }
+   }else if(lod==='near'){
+    assert.ok(min.y<-.3&&max.y>.57);
+   }
+   if(lod==='near'){
+    assert.equal(g.userData.fieldModel,'navy');
+    assert.ok(material.userData.appearance);
+   }
+  }
+  layer.configure([{form:f,lod:'near',observationLevel:'classified'}]);
+  layer.begin();layer.set(0,new T.Vector3(),1);layer.finish();
+  assert.equal(layer.models,0);
+ }
+ layer.dispose();
+});

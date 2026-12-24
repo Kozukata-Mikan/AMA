@@ -380,13 +380,13 @@ export function attackEffects(root,profile,shots,gain=1){
    }
   }
  }
- function impact(c,age,s,water,hit,reduced){
+ function impact(c,age,s,water,hit,reduced,density){
   const {b,i,shot}=c,remain=1-age;
   const spray=water||!hit&&Math.abs(b.y)<.01;
   const cold=coldBurst(shot.kind,water);
   const deflect=hit&&!shot.blast&&(shot.cue==='shatter'||shot.cue==='equipment');
   const hue=spray?0x6ddaff:hit?cold?0x57dcff:0xff861b:0xd2b69f;
-  const flash=!shot.timing?1-clamp((age-.09)/.31):
+  const flash=(!shot.timing||shot.timing.mass&&(shot.large||!density))?1-clamp((age-.09)/.31):
     shots>6?1-clamp((age-.021)/.069):1-clamp((age-.034)/.117);
   if(reduced){
    emit(1,b,null,s*(hit?2:1.3),hue,.33*remain);return;
@@ -473,9 +473,17 @@ export function attackEffects(root,profile,shots,gain=1){
    emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,remain*(spray?.61:1.63));
   }
  }
- function paint(active,clock,scale,visible,reduced,tail=Infinity){
+ function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0){
   n=0;launches.clear();impacts.clear();
-  let lanes=0;
+  let lanes=0,weight=0;
+  // Reserve the core of each live shot. Recycle capacity from cooling
+  // impacts for the first shock front and the new muzzle flashes.
+  const mass=active.some(c=>c.shot.timing?.mass);
+  if(mass)for(const c of active){
+   const t=c.time??clock;
+   c.weight=t<.7?(t<.18?6:2):t<.76?(c.shot.hits||c.shot.blast?14:4):t<.9?3:t<1?1.5:.65;
+   weight+=c.weight;
+  }
   for(const c of active){
    if((c.time??clock)<.7){lanes++;continue}
    if(c.shot.pendingImpact)continue;
@@ -484,17 +492,24 @@ export function attackEffects(root,profile,shots,gain=1){
    const previous=impacts.get(key);
    if(!previous||c.shot.hits>previous.shot.hits)impacts.set(key,c);
   }
-  const per=Math.max(1,Math.floor(capacity/Math.max(1,lanes+impacts.size)));
+  const share=(capacity-active.length)/Math.max(1,weight);
+  const flat=Math.max(1,Math.floor(capacity/Math.max(1,lanes+impacts.size)));
   for(const c of active){
    if(n>=capacity||!gain)break;
    const {shot,a,b,time:t=clock}=c;
    if(t<.04||t>=1&&(!Number.isFinite(tail)||reduced))continue;
+   const per=mass?Math.max(1,1+Math.floor(share*c.weight)):flat;
    const age=clamp((t-.7)/.3);
    const f=flightProgress(t,shot);
    const water=t<.7?shot.underwater&&a.y<=0:b.y<0||shot.underwater&&b.y===0;
-   attenuation=t>=.7&&water?.41:1;
+   const stacked=c.overlap??1;
+   const waterLight=t>=.7&&water?.41:1;
+   attenuation=waterLight*stacked;
    const tint=water?0x34dcff:shot.large?0xff6227:palettes[shot.kind]??0xff922d;
-   const s=scale*(shot.timing?(shots<=6?1.40:1.08):(shot.large?1.49:1.24)*(active.length<=6?1.30:1));
+   // Tighten the halo only where many events share a screen area.
+   // At inspection distance the original radius and peak are restored.
+   const packed=shot.timing?.mass&&!shot.large;
+   const s=shot.timing?.mass?scale*(packed?1.24*(1-.28*density)*(.70+.30*stacked):1.49):scale*(shot.timing?(shots<=6?1.40:1.08):(shot.large?1.49:1.24)*(active.length<=6?1.30:1));
    const endpoint=b;
    const hit=shot.hits>0||!!shot.blast;
    const start=n;
@@ -503,8 +518,8 @@ export function attackEffects(root,profile,shots,gain=1){
    if(t<.7&&!reduced&&t<.64&&!shot.skipFlash&&(shot.timing||!launches.has(a))&&visible(a,9*s)){
     launches.add(a);
     const budget=end;
-    end=start+Math.floor(per*.18);if(!shot.timing||shot.slot===0&&shot.kind==="lobbed")muzzleSmoke(c,t,s,water);
-    end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s*(shot.timing?(shot.slot>0?.56:.87):1),tint,water);
+    end=start+Math.floor(per*.18);if(!shot.timing||shot.timing.mass||shot.slot===0&&shot.kind==="lobbed")muzzleSmoke(c,t,s,water);
+    end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s*(shot.timing&&!shot.timing.mass?(shot.slot>0?.56:.87):1),tint,water);
     end=budget;
    }
    if(t<.7){
@@ -515,13 +530,14 @@ export function attackEffects(root,profile,shots,gain=1){
    const key=shot.timing?c:endpoint;
    if(impacts.get(key)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
    impacts.delete(key);
-   end=Math.min(capacity,start+Math.floor(per*.24));
-   if(shot.timing&&shots>6)attenuation*=.48;
+   end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
+   if(shot.timing&&shots>6)attenuation*=shot.timing.mass?1-density*.5:.48;
    const seconds=shot.timing?(t-.7)*1.058/.3:age*1.058+(t>=1?tail:0);
    if(!reduced)lingeringCloud(c,seconds,s*.8);
-   if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);
+   if(shot.timing?.mass)attenuation=waterLight*stacked*(1-density*.66*clamp((age-.065)/.32));
+   else if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);
    if(t>=1)continue;
-   end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced);
+   end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced,density);
    if(shot.kind==='ray'&&age<.18&&!reduced)emit(0,a,b,s*.64,tint,.41*(1-age/.18)**2);
   }
   geometry.instanceCount=n;layer.visible=n>0;
