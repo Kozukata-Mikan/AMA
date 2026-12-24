@@ -101,3 +101,49 @@ test('external terrain update invalidates an unapplied generated preview',async(
  const ui=await setup();
  try{await ui.button('地形プレビューを生成').dispatch('click');assert.equal(ui.button('この地形を地図に適用').disabled,false);await ui.store.setTerrain(flatTerrain());assert.equal(ui.button('この地形を地図に適用').disabled,true)}finally{await ui.dispose()}
 });
+
+test('rapid strokes wait for the last save and retain separate undo frames',async()=>{
+ const ui=await setup();
+ try{
+  const original=ui.store.setTerrain;
+  let resume,signal;
+  const paused=new Promise(resolve=>{signal=resolve});
+  const gate=new Promise(resolve=>{resume=resolve});
+  let saved=0;
+  ui.store.setTerrain=async t=>{if(!saved++){signal();await gate}await original(t)};
+  const mode=all(ui.container).find(n=>n.tagName==='select');
+  mode.value='shallow';
+  await ui.svg.dispatch('pointerdown',{x:-100});
+  const a=ui.svg.dispatch('pointerup',{x:-95});
+  await paused;
+  await ui.svg.dispatch('pointerdown',{x:0});
+  const b=ui.svg.dispatch('pointerup',{x:4});
+  await ui.svg.dispatch('pointerdown',{x:100});
+  const c=ui.svg.dispatch('pointerup',{x:104});
+  resume();
+  await Promise.all([a,b,c]);
+  const kinds=()=>[-100,0,100].map(x=>sampleTerrain(ui.getTerrain(),x,0).kind);
+  assert.equal(saved,3);
+  assert.deepEqual(kinds(),['shallow','shallow','shallow']);
+  await ui.button('地形を元に戻す').dispatch('click');
+  assert.deepEqual(kinds(),['shallow','shallow','sea']);
+  await ui.button('地形を元に戻す').dispatch('click');
+  assert.deepEqual(kinds(),['shallow','sea','sea']);
+ }finally{await ui.dispose()}
+});
+
+test('release, coalesced corner and shift-linked strokes all reach the scene', async()=>{
+ const ui=await setup();
+ try{
+  all(ui.container).find(n=>n.tagName==='select').value='shallow';
+  await ui.svg.dispatch('pointerdown',{x:-150,y:-100});
+  await ui.svg.dispatch('pointermove',{x:0,y:0,getCoalescedEvents:()=>[{x:-150,y:0}]});
+  await ui.svg.dispatch('pointerup',{x:0,y:100});
+  await ui.svg.dispatch('pointerdown',{x:150,y:100,shiftKey:true});
+  await ui.svg.dispatch('pointerup',{x:150,y:100});
+  for(const [x,y] of [[-150,-100],[-150,0],[0,100],[75,100],[150,100]]){
+   assert.equal(sampleTerrain(ui.getTerrain(),x,y).kind,'shallow');
+  }
+  assert.equal(sampleTerrain(ui.getTerrain(),-75,-60).kind,'sea');
+ }finally{await ui.dispose()}
+});

@@ -8,6 +8,7 @@ import {mountCards} from './unit-cards.js?v=5920';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
+import {drawEditorSurfaces} from './terrain-surfaces.js';
 import {mountAssemblyBoard} from "./assembly-board.js?v=5919";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
@@ -19,15 +20,15 @@ import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
-import { pickProjectedTerrainPoint } from "./terrain-picking.js?v=day-catalog-pas-1";
+import { pickProjectedTerrainPoint } from "./terrain-picking.js?v=5929";
 import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js";
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5926c";
+import { mountEditor } from "./editor.js?v=5929";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
-import { drawTerrainFaces, projectMap } from "./map-display.js?v=5918";
+import { projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
@@ -46,7 +47,7 @@ import {
 } from "./cluster-engine.js?v=aviation-operations-1";
 
 
-import { mountTerrainEditor } from "./terrain-editor.js?v=5919";
+import { mountTerrainEditor } from "./terrain-editor.js?v=5929";
 
 let terrain = createDemoTerrain();
 let terrainController = null;
@@ -285,6 +286,7 @@ function drawGrid() {
 }
 
 
+let terrainPreview = null;
 let renderedTerrainWindow = "";
 let renderedTerrainSource = null;
 let terrainViewFrame = null;
@@ -323,75 +325,27 @@ function contourTriangle(triangle, level) {
   );
 }
 
-function drawTerrain(force = true) {
-  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal, 128, 8);
+// Never publish an in-progress stroke to deployment, save or simulation.
+function drawTerrain(force = true, markersOnly = false) {
+  const surface = terrainPreview ?? terrain;
+  const window = terrainRenderWindow(surface, view, svg.viewBox.baseVal, 128, 8);
   const key = `${window.key}:${terrainColorVisible}:${getVerticalExaggeration()}`;
-  if (!force && renderedTerrainSource === terrain && renderedTerrainWindow === key) return;
-  renderedTerrainSource = terrain;
+  if (!force && renderedTerrainSource === surface && renderedTerrainWindow === key) return;
+  const keepContours = markersOnly && renderedTerrainWindow === key &&
+    (renderedTerrainSource === terrain || renderedTerrainSource === surface);
+  renderedTerrainSource = surface;
   renderedTerrainWindow = key;
-  const grid = makeTerrainRenderGrid(terrain, window);
-  layers.terrain.replaceChildren();
-
-  // 必须先绘制面，再绘制水域标记和等高线。
-  drawTerrainFaces({
-    layer: layers.terrain,
-    terrain,
-    colored: terrainColorVisible,
-    grid
-  });
-
-  const dx = terrain.width / (terrain.cols - 1);
-  const dy = terrain.height / (terrain.rows - 1);
-
-  // 水域标记按最近网格顶点的区域绘制。
-  function drawWaterMask(kind, className) {
-
-    let pathData = "";
-
-    for (let row = 0; row < grid.length; row++) {
-      for (let col = 0; col < grid[row].length; col++) {
-        const center = grid[row][col];
-        if (center.kind !== kind) continue;
-        const sample = sampleTerrain(terrain, center.x, center.y);
-
-        // 随高度变化隐藏不再适用的水域标记。
-        if (sample.kind !== kind) continue;
-
-        const corners = [
-          [center.x - dx / 2, center.y - dy / 2],
-          [center.x + dx / 2, center.y - dy / 2],
-          [center.x + dx / 2, center.y + dy / 2],
-          [center.x - dx / 2, center.y + dy / 2]
-        ].map(([x, y]) => {
-          const px = Math.max(
-            -terrain.width / 2,
-            Math.min(terrain.width / 2, x)
-          );
-
-          const py = Math.max(
-            -terrain.height / 2,
-            Math.min(terrain.height / 2, y)
-          );
-
-          const height = sampleTerrain(terrain, px, py).surface;
-          return project(px, py, height);
-        });
-
-        pathData += pathFromPoints(corners) + " Z ";
-      }
-    }
-
-    if (pathData) {
-      createSVG("path", {
-        d: pathData,
-        class: className
-      }, layers.terrain);
-    }
+  const grid = makeTerrainRenderGrid(surface, window);
+  // Water and road stamps do not alter any contour or unit geometry.
+  // Swap just the fill group while dragging, leaving the contours intact.
+  const fills=createSVG("g",{"class":"editor-surfaces"});
+  drawEditorSurfaces({layer:fills, terrain:surface, grid, colored:terrainColorVisible});
+  drawRoads(fills,grid);
+  if (keepContours && layers.terrain.firstElementChild) {
+    layers.terrain.firstElementChild.replaceWith(fills);
+    return;
   }
-
-  drawWaterMask("shallow", "shallow-surface");
-  drawWaterMask("river", "river-surface");
-  drawRoads(layers.terrain,grid);
+  layers.terrain.replaceChildren(fills);
 
   const contours = new Map();
   for (let row = 0; row < grid.length - 1; row++) {
@@ -403,9 +357,9 @@ function drawTerrain(force = true) {
         const hi = Math.max(...triangle.map(v => v.z));
         const applicable = [];
         if (lo < 0 && hi >= 0) applicable.push(0);
-        for (let level = Math.max(terrain.contourInterval,
-          (Math.floor(lo / terrain.contourInterval) + 1) * terrain.contourInterval);
-          level <= hi; level += terrain.contourInterval) applicable.push(level);
+        for (let level = Math.max(surface.contourInterval,
+          (Math.floor(lo / surface.contourInterval) + 1) * surface.contourInterval);
+          level <= hi; level += surface.contourInterval) applicable.push(level);
         for (const level of applicable) {
           const path = contourTriangle(triangle, level);
           if (path) {
@@ -418,7 +372,7 @@ function drawTerrain(force = true) {
   }
   for (const [level, paths] of [...contours].sort((a,b) => a[0]-b[0])) {
     createSVG("path", { d: paths.join(""),
-      class: level === 0 ? "contour coast" : level % (terrain.contourInterval * 3) === 0 ? "contour contour-major" : "contour" }, layers.terrain);
+      class: level === 0 ? "contour coast" : level % (surface.contourInterval * 3) === 0 ? "contour contour-major" : "contour" }, layers.terrain);
   }
 }
 
@@ -1170,7 +1124,7 @@ function getSVGPoint(event) {
 
 // 从屏幕位置寻找可见地形三角形上的地图坐标。
 // 不直接按海平面反投影，否则山地上的笔刷会发生偏移。
-function pickTerrainPoint(event) {
+function pickTerrainPoint(event, surface = terrain) {
   const screen = getSVGPoint(event);
 
   const point = {
@@ -1178,7 +1132,7 @@ function pickTerrainPoint(event) {
     y: (screen.y - view.y) / view.scale
   };
 
-  return pickProjectedTerrainPoint(terrain, point);
+  return pickProjectedTerrainPoint(surface, point);
 }
 
 // 根据单位所在高度平面拾取部署位置。
@@ -1265,7 +1219,7 @@ function drawDeploymentPreview(unit, spatial, append=false) {
 }
 
 
-function redrawTerrain() {
+function redrawTerrain(refreshUnits = true) {
   drawGrid();
   drawTerrain();
   drawAxes();
@@ -1275,7 +1229,7 @@ function redrawTerrain() {
   routeElement = null;
   drawRoute();
 
-  drawUnits();
+  if (refreshUnits) drawUnits();
 }
 
 
@@ -1294,6 +1248,7 @@ function zoomAt(factor, center) {
 svg.addEventListener("wheel", event => {
   event.preventDefault();
 
+  if (terrainController?.drawing()) return;
   if(!drag&&!svg.matches('.unit-deploying,.terrain-editing')&&zoomCamera.wheel(event))return;
   const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1;
   zoomAt(factor, getSVGPoint(event));
@@ -1530,8 +1485,10 @@ async function startEditor() {
       const next = store.getSceneSnapshot().terrain;
 
       if (next !== terrain) {
+        terrainPreview = null;
         terrain = next;
-        redrawTerrain();
+        // mountEditor.renderMap below will reposition units once on commit.
+        redrawTerrain(false);
       }
     });
 
@@ -1542,6 +1499,7 @@ async function startEditor() {
       catalog,
       store,
       spatialState: getUnitSpatialState,
+      waitForTerrain: () => terrainController?.whenSaved(),
       
       async onSceneLoaded() {
         await terrainController?.resetHistory();
@@ -1615,9 +1573,9 @@ async function startEditor() {
         return terrain;
       },
 
-      previewTerrain(next) {
-        terrain = next;
-        redrawTerrain();
+      previewTerrain(next, markersOnly) {
+        terrainPreview = next === terrain ? null : next;
+        drawTerrain(true, markersOnly);
       }
     });
 

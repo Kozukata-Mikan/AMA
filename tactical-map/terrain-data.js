@@ -105,7 +105,8 @@ function writeTerrainVertex(terrain, col, row, vertex) {
 }
 
 export function terrainMaximumHeight(terrain) {
-  if (Object.isFrozen(terrain) && maximumHeights.has(terrain)) return maximumHeights.get(terrain);
+  const cacheable = Object.isFrozen(terrain) || editContexts.has(terrain);
+  if (cacheable && maximumHeights.has(terrain)) return maximumHeights.get(terrain);
   let maximum = 0;
   if (terrain.version === 2 || terrain.version === 3) {
     if (terrain.base) maximum = terrainMaximumHeight(terrain.base);
@@ -117,7 +118,7 @@ export function terrainMaximumHeight(terrain) {
   } else {
     for (const h of terrain.heights) maximum = Math.max(maximum, h);
   }
-  if (Object.isFrozen(terrain)) maximumHeights.set(terrain, maximum);
+  if (cacheable) maximumHeights.set(terrain, maximum);
   return maximum;
 }
 
@@ -421,16 +422,33 @@ export function resizeTerrain(source, settings) {
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const point = gridPosition(result, col, row);
-      const sample = sampleTerrain(source, point.x, point.y);
-
-      // 新增范围默认是海洋，不复制旧地图边缘。
-      result.heights.push(sample.inside ? sample.height : -20);
-      result.rivers.push((sample.kind === "river" ? 1 : 0)+(sample.road?4:0));
-      result.shallows.push(sample.kind === "shallow" ? 1 : 0);
+      // A mixed shoreline can have both a dry vertex and water in its
+      // nearest-marker region. Preserve both flags on an interval-only edit.
+      const [z, flags, shallow] = sampleTerrainVertex(source, point.x, point.y);
+      result.heights.push(z);
+      result.rivers.push(flags);
+      result.shallows.push(shallow);
     }
   }
 
   return validateTerrain(result);
+}
+
+// A marker owns the half-cell on each side of its vertex. The extrema of
+// linear height on that region lie at the vertex or an incident edge midpoint.
+// The NW/SE diagonal, unlike NE/SW, is part of the triangulation.
+function crossesSurface(terrain, col, row, height, water) {
+  for (const [dc,dr] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]]) {
+    const c=col+dc, r=row+dr;
+    if (c<0 || r<0 || c>=terrain.cols || r>=terrain.rows) continue;
+    if ((height + readTerrainVertex(terrain,c,r)[0] <= 0) === water) return true;
+  }
+  for (const dir of [-1,1]) {
+    const c=col+dir, r=row-dir;
+    if (c<0 || r<0 || c>=terrain.cols || r>=terrain.rows) continue;
+    if ((readTerrainVertex(terrain,c,row)[0] + readTerrainVertex(terrain,col,r)[0] <= 0) === water) return true;
+  }
+  return false;
 }
 
 export function applyBrush(terrain, point, brush) {
@@ -489,6 +507,13 @@ export function applyBrush(terrain, point, brush) {
     (point.y + radius + terrain.height / 2) / dy
   ));
 
+  // On a legacy coarse grid a small brush can fall entirely between four
+  // samples. In that case stamp the nearest sample rather than dropping it.
+  const cx = Math.round((point.x + terrain.width / 2) / dx);
+  const cy = Math.round((point.y + terrain.height / 2) / dy);
+  const nearest = gridPosition(terrain,cx,cy);
+  const snap = Math.hypot(nearest.x-point.x,nearest.y-point.y) >= radius;
+
   if (brush.mode === "smooth") {
     for (let r = Math.max(0, minRow - 1); r <= Math.min(terrain.rows - 1, maxRow + 1); r++) {
       for (let c = Math.max(0, minCol - 1); c <= Math.min(terrain.cols - 1, maxCol + 1); c++) {
@@ -500,12 +525,13 @@ export function applyBrush(terrain, point, brush) {
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
       const position = gridPosition(terrain, col, row);
-      const distance = Math.hypot(position.x - point.x, position.y - point.y);
+      const distance = snap && col === cx && row === cy ? 0 : Math.hypot(position.x - point.x, position.y - point.y);
       if (distance > radius) continue;
 
       const index = row * terrain.cols + col;
       const weight = 1 - distance / radius;
-      const vertex = readTerrainVertex(terrain, col, row).slice();
+      const initial = readTerrainVertex(terrain, col, row);
+      const vertex = initial.slice();
       const height = old.get(index) ?? vertex[0];
       let next = height;
 
@@ -538,7 +564,7 @@ export function applyBrush(terrain, point, brush) {
 
         case "river":
           // 河流不强制降低到海平面。
-          if (height > 0) vertex[1] |= 1;
+          if (height > 0 || crossesSurface(terrain,col,row,height,false)) vertex[1] |= 1;
           break;
 
         case "road":
@@ -553,7 +579,7 @@ export function applyBrush(terrain, point, brush) {
 
         case "shallow":
           // 浅海只在海域上绘制，不修改高度。
-          if (height <= 0) vertex[2] = 1;
+          if (height <= 0 || crossesSurface(terrain,col,row,height,true)) vertex[2] = 1;
           break;
 
         case "eraseShallow":
@@ -579,7 +605,7 @@ export function applyBrush(terrain, point, brush) {
       }
 
       vertex[0] = Math.max(-200, Math.min(600, next));
-      writeTerrainVertex(terrain, col, row, vertex);
+      if (!sameVertex(initial,vertex)) writeTerrainVertex(terrain, col, row, vertex);
     }
   }
 }
