@@ -15,6 +15,7 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
   kind.setAttribute("aria-label", "目標の種類");
   kind.append(new Option("単艦", "unit"), new Option("編隊", "group"));
   const target = element("select");
+  target.dataset.formationTarget = "";
   target.setAttribute("aria-label", "編隊攻撃の目標");
   const save = element("button", "編隊攻撃計画を保存");
   save.type = "button";

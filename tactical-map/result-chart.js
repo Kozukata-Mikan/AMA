@@ -1,3 +1,4 @@
+import {t as localized,locale as uiLanguage} from '../js/locale.js';
 import {projectDisplayPoint as project} from './relief-display.js';
 import {terrainMaximumHeight} from './terrain-data.js';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js';
@@ -235,7 +236,7 @@ function drawUnits(g,items,v,w,h){
  for(const {r,x,y} of visible){
    if(labels>=limit)break;
    if(x<0||x>w||y<0||y>h||!r.name)continue;
-   const name=r.name.length>20?r.name.slice(0,19)+'…':r.name;
+   const label=localized(r.name),name=label.length>20?label.slice(0,19)+'…':label;
    const width=Math.min(w*.43,g.measureText(name).width),dy=compact?clamp(h*.1,25,31):sparse?42:26;
    const sign=x>w*.76?-1:1;
    const vert=r.lost||y<h*.2?1:-1;

@@ -27,8 +27,8 @@ const orbitWorker=(await build({...common,format:'iife',entryPoints:['tactical-m
 // Only the standalone reviewer opens directly into an existing command.
 // The sample prepares the deck via actual in-game actions. It never fires weapons.
 function reviewCommands(key,view,project,updateView,selectUnit,unitCards){
- const title={units:'部隊',attack:'攻撃',air:'航空',support:'支援'}[key];
- const control=[...document.querySelectorAll('.cd-rail button')].find(b=>b.textContent===title);
+ const command=key==='air'?'aviation':key;
+ const control=[...document.querySelectorAll('.cd-rail button')].find(b=>b.dataset.command===command);
  if(!control)return;
  const center=key==='units'?project(-15,23):project(0,15);
  view.scale=key==='attack'?(innerWidth>1050?3.85:3.1):key==='units'?1.87:2.8;
@@ -41,7 +41,7 @@ function reviewCommands(key,view,project,updateView,selectUnit,unitCards){
   unitCards.show('汐風');
  }
  if(key!=='attack')return;
- const target=document.querySelector('select[aria-label="編隊攻撃の目標"]');
+ const target=document.querySelector('select[data-formation-target]');
  if(!target)return;
  for(let parent=target.parentNode;parent;parent=parent.parentNode)if(parent.tagName==='DETAILS')parent.open=true;
  if([...target.options].some(o=>o.value==='夕鶴'))target.value='夕鶴';
@@ -192,6 +192,7 @@ function previewHost(editorHTML,battle,worker,land,orbitWorker) {
  })();
  const frameKeys=new Map();
  let editorPort,trialPort,openCatalog=false,compareType=false;
+ window.amaPreviewLanguage=language=>editorPort?.postMessage({language});
  function open(frame,html){
    const key=crypto.getRandomValues(new Uint32Array(4)).join('.');
    frameKeys.set(frame,key);
@@ -240,7 +241,7 @@ function previewHost(editorHTML,battle,worker,land,orbitWorker) {
      }else if(data.start)window.amaStart(data.start,'',data.entry);
      else if(data.seq&&window.amaSession)port.postMessage({seq:data.seq,value:await request(data)});
    };
-   port.postMessage({ready:true,embedded:window.parent!==window,temporary:!!window.amaSession,worker,land,
+   port.postMessage({ready:true,language:document.getElementById('language').value,embedded:window.parent!==window,temporary:!!window.amaSession,worker,land,
      arrivalKind,compareType:frame===editor&&compareType,reviewPane:frame===trial?reviewPane:'',horizon:frame===trial?window.amaHorizon:null,
      entryMotion:document.getElementById('entryMotion').value,trialId:window.trialId,exerciseId:window.exerciseId,editor:frame===editor,catalog:frame===editor&&openCatalog});
  });
@@ -298,6 +299,10 @@ function previewFrame(key){
  }
  window.amaReady=new Promise(resolve=>{
    port.onmessage=({data})=>{
+     if(data.language){
+       window.amaLanguage=data.language;
+       window.amaSetLanguage?.(data.language);
+     }
      if(data.ready){
        previewStorage(data.temporary);
        if(data.temporary)window.amaSession=request=>new Promise(done=>{

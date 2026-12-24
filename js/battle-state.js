@@ -667,8 +667,9 @@ export async function createBattleStore(units) {
     }
   } catch (error) {
     recoveryBlocked = true;
-    storageWarning =
-      "保存データの復元に失敗しました。元データは上書きしていません。編集前にバックアップと復元が必要です。";
+    storageWarning = error?.name === "SecurityError"
+      ? "ブラウザーが保存領域へのアクセスを拒否しました。保存の許可を確認して再読み込みしてください。"
+      : "保存データの復元に失敗しました。元データは上書きしていません。編集前にバックアップと復元が必要です。";
     console.warn(error);
   }
 

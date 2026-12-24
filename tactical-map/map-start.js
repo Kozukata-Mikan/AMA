@@ -9,7 +9,16 @@
 
   // A srcdoc frame has no reload URL. Return to its existing host instead.
   const preview = location.href === 'about:srcdoc';
-  if (preview) action.textContent = '戻る';
+  // This entry also runs if a dependency of the locale module is missing.
+  let lang = new URLSearchParams(location.search).get('lang') || window.amaLanguage;
+  if (!lang && parent !== window) {
+    try { lang = parent.document.getElementById('language')?.value; } catch { /* Sandbox */ }
+  }
+  try { lang ||= sessionStorage.getItem('ama.operation.language'); } catch { /* Sandbox */ }
+  try { lang ||= localStorage.getItem('ama.menu.language'); } catch { /* Private mode */ }
+  const label = (ja, en, zh) => lang === 'en' ? en : lang === 'zh' ? zh : ja;
+  status.querySelector('span').textContent = label('読み込み中…', 'Loading…', '正在加载…');
+  action.textContent = preview ? label('戻る', 'Back', '返回') : label('再読み込み', 'Reload', '重新加载');
   action.onclick = event => {
     event.preventDefault();
     if (window.amaExit) window.amaExit();
@@ -21,12 +30,12 @@
     loading.abort();
     status.classList.add('failed');
     status.setAttribute('role', 'alert');
-    status.querySelector('span').textContent = message;
+    status.querySelector('span').textContent = window.amaTranslate?.(message) ?? message;
     if (!preview) {
       // A missing save cannot be fixed by retrying the same URL.
       const home = document.createElement('a');
       home.href = '../';
-      home.textContent = 'メニューに戻る';
+      home.textContent = label('メニューに戻る', 'Back to menu', '返回菜单');
       home.onclick = event => {
         try {
           if (parent !== window && parent.amaReturnHome?.(window, 0)) event.preventDefault();
@@ -53,11 +62,11 @@
   };
 
   window.addEventListener('error', event => {
-    if (event.target instanceof HTMLScriptElement) fail('起動ファイルを読み込めませんでした。');
-    else if (event.target === window) fail(event.message || '起動に失敗しました。');
+    if (event.target instanceof HTMLScriptElement) fail(label('起動ファイルを読み込めませんでした。', 'Could not load startup files.', '无法加载启动文件。'));
+    else if (event.target === window) fail(event.message || label('起動に失敗しました。', 'Startup failed.', '启动失败。'));
   }, options);
   window.addEventListener('unhandledrejection', event => {
-    fail(event.reason?.message || '起動に失敗しました。');
+    fail(event.reason?.message || label('起動に失敗しました。', 'Startup failed.', '启动失败。'));
   }, options);
 
   // Deferred scripts run after parser-inserted stylesheets have settled.
@@ -68,5 +77,5 @@
     try { return !link.sheet?.cssRules.length; }
     catch { return true; }
   });
-  if (missing) fail('表示設定を読み込めませんでした。' + new URL(missing.href).pathname.split('/').pop());
+  if (missing) fail(label('表示設定を読み込めませんでした。', 'Could not load styles. ', '无法加载样式。') + new URL(missing.href).pathname.split('/').pop());
 })();

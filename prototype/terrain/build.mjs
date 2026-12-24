@@ -24,7 +24,7 @@ await writeFile(
 // The browser edition and the desktop shell load the exact same viewer.
 await writeFile(
   "../../tactical-map/terrain-3d.html",
-  await readFile("dist/AMA-Terrain.html"),
+  (await readFile("dist/AMA-Terrain.html","utf8")).replace("</title>",'</title><script type="module" src="../js/locale-dom.js"></script>'),
 );
 
 await build({

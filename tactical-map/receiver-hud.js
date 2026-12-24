@@ -1,3 +1,4 @@
+const localized=value=>globalThis.amaTranslate?.(value)??value;
 // Draw the receiver on a separate, low-resolution phosphor raster. The scene
 // is never read back from the GPU. One sprite per visible, disclosed caption.
 import {getTimePeriod,getWeatherInfo,weatherAlong} from './environment-data.js?v=5918';
@@ -63,7 +64,7 @@ export function receiverHud(view,replay=false){
   layer.id='gazeHud';
   const exit=document.getElementById('gazeExit');
   if(exit){
-   const t=phosphor('集中に戻る','#fff4ff',15,1.13),a=phosphor('<','#f3daff',0,2,true);
+   const t=phosphor(localized('集中に戻る'),'#fff4ff',15,1.13),a=phosphor('<','#f3daff',0,2,true);
    const out=canvas(t.w+38,Math.max(26,t.h+18)),c=out.getContext('2d');
    c.drawImage(a.sprite,0,Math.round((out.height-14)/2)-10);c.drawImage(t.sprite,19,-1);
    exit.replaceChildren(out);
@@ -97,7 +98,7 @@ export function receiverHud(view,replay=false){
   const small=replay||mobile;
   const clock=glyph(weather.time,'#fff4ff',0,small?3:4,true);
   const date=glyph(day,'#eedaff',0,small?1.55:2,true);
-  const forecast=glyph(sky+'  /  '+period,'#f6e8ff',15,small?1:1.2);
+  const forecast=glyph(localized(sky)+'  /  '+localized(period),'#f6e8ff',15,small?1:1.2);
   const top=y+date.h+(small?7:11);
   put(date,x,y);put(clock,x,top);put(forecast,x-1,top+clock.h+(small?4:10));
   const text=day+' '+weather.time+' '+sky+' '+period;
@@ -108,6 +109,7 @@ export function receiverHud(view,replay=false){
   if(!name||total>=limit||x<0||y<0||x>w||y>h||attempts--<=0)return;
   const tint=ink[side]??ink.unknown;
   const max=Math.max(5,Math.min(32,Math.floor((w-28)/18)));
+  name=localized(name);
   const value=name.length>max?Array.from(name).slice(0,max-1).join('')+'…':name;
   const g=glyph(value,tint,16,replay||mobile?1:1.17);
   const gap=replay?12:16;

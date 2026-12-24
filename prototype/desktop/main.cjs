@@ -51,6 +51,11 @@ app.setName("AMA");
 if (!app.commandLine.hasSwitch("user-data-dir"))
   app.setPath("userData", path.join(app.getPath("appData"), "AMA-Desktop"));
 app.whenReady().then(() => {
+  ipcMain.on("ama:language", ({sender, senderFrame}, lang) => {
+    if (!senderFrame || senderFrame !== sender.mainFrame || !local(senderFrame.url)) return;
+    if (!["/", "/index.html"].includes(new URL(senderFrame.url).pathname)) return;
+    if (["en", "zh", "ja"].includes(lang)) installMenu(lang);
+  });
   ipcMain.on("ama:quit", ({ sender, senderFrame }) => {
     if (!senderFrame || senderFrame !== sender.mainFrame || !local(senderFrame.url)) return;
     if (["/", "/index.html"].includes(new URL(senderFrame.url).pathname)) app.quit();
@@ -72,24 +77,32 @@ app.whenReady().then(() => {
       return new Response(null, { status: 403 });
     return net.fetch(pathToFileURL(file).href);
   });
+  installMenu("ja");
+  openWindow();
+});
+function installMenu(lang) {
+  const labels = {
+    en: ["Operation Editor", "Terrain Editor", "Exit", "Edit", "View"],
+    zh: ["作战编辑器", "地形编辑器", "退出", "编辑", "视图"],
+    ja: ["作戦エディター", "地形エディター", "終了", "編集", "表示"],
+  }[lang];
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
         label: "AMA",
         submenu: [
-          { label: "作戦エディター", click: () => openWindow("ama://game/tactical-map/") },
+          { label: labels[0], click: () => openWindow("ama://game/tactical-map/") },
           {
-            label: "地形エディター",
+            label: labels[1],
             click: () => openWindow("ama://game/tactical-map/terrain-3d.html"),
           },
           { type: "separator" },
-          { role: "quit" },
+          { role: "quit", label: labels[2] },
         ],
       },
-      { role: "editMenu" },
-      { role: "viewMenu" },
+      { role: "editMenu", label: labels[3] },
+      { role: "viewMenu", label: labels[4] },
     ]),
   );
-  openWindow();
-});
+}
 app.on("window-all-closed", () => app.quit());

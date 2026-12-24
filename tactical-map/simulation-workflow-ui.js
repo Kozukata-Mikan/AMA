@@ -1,3 +1,4 @@
+import {sourceText} from '../js/locale-dom.js';
 export const STEPS = [
   { id: "start", label: "ラウンド開始", group: "start" },
   { id: "movement", label: "移動計画・移動処理", group: "movement" },
@@ -56,7 +57,7 @@ export function mountSimulationWorkflow(store) {
   function findPanel(...titles) {
     return originalDetails.find(node => {
       const summary = node.querySelector(":scope > summary");
-      return titles.includes(summary?.textContent.trim());
+      return titles.includes(sourceText(summary).trim());
     });
   }
 

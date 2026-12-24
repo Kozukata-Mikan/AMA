@@ -1,3 +1,5 @@
+import {t as localized} from '../js/locale.js';
+import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';
 import {sampleTerrain} from './terrain-data.js';
 import {firingArcDefinition} from './weapon-firing-arc.js';
@@ -78,11 +80,12 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  function list(limit=100){
   const s=scene(),q=normal(query.value),groups=new Map(s.groups.map(g=>[g.id,g])),cache=new Map();
   function path(id){if(!groups.has(id))return '';if(!cache.has(id)){const g=groups.get(id);cache.set(id,path(g.parentId)+' / '+g.name)}return cache.get(id)}
-  const rows=s.instances.filter(u=>valid(u)&&(!filter.value||(!sim||u.observationOwn)&&flags(u).includes(filter.value))&&normal([u.name,u.snapshot.name,u.snapshot.naval?.type,u.aircraftState?.formationId,path(u.groupId)].join(' ')).includes(q));
+  const matches=fields=>!q||normal(fields.join(' ')).includes(q)||normal(fields.map(localized).join(' ')).includes(q);
+  const rows=s.instances.filter(u=>valid(u)&&(!filter.value||(!sim||u.observationOwn)&&flags(u).includes(filter.value))&&matches([u.name,u.snapshot.name,u.snapshot.naval?.type,u.aircraftState?.formationId,path(u.groupId)]));
   results.replaceChildren(el('p',rows.length+' 件'));
   for(const u of rows.slice(0,limit))results.append(btn(u.name+' · '+ancestry(s,u)+'   '+(u.x==null?'未配置':hp(u)),()=>{find.close();jump(u);show(u.instanceId)}));
   if(rows.length>limit)results.append(btn('さらに表示',()=>list(limit+100)));
-  if(!filter.value)for(const m of s.lastContacts??[])if(normal(m.name??'').includes(q))results.append(btn((m.name||'未識別')+' · 最終確認 R'+m.turn+' · '+pos(m,m.z),()=>{find.close();locate(m,m.z)}));
+  if(!filter.value)for(const m of s.lastContacts??[])if(matches([m.name??'']))results.append(btn((m.name||'未識別')+' · 最終確認 R'+m.turn+' · '+pos(m,m.z),()=>{find.close();locate(m,m.z)}));
  }
  query.oninput=filter.onchange=()=>list();
  function jump(u){if(!u.aviationStored){select(u.instanceId);if(u.x!=null)locate(u,z(u))}}
@@ -285,7 +288,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
     document.querySelector('.assembly-left:not([hidden]) header button:last-child')?.click();
     document.querySelector('#editor').hidden=false;
     document.getElementById('tool-tab-custom-units').click();select(c.id);
-    const panel=[...document.querySelectorAll('#tool-pane-custom-units details')].find(d=>d.querySelector('summary')?.textContent==='ユニット設定');
+    const panel=[...document.querySelectorAll('#tool-pane-custom-units details')].find(d=>sourceText(d.querySelector('summary'))==='ユニット設定');
     if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'})}
   }));
   anchor();

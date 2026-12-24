@@ -1,3 +1,4 @@
+import {t as localized,locale as uiLanguage} from '../js/locale.js';
 import {groupUnits,readPref,writePref,btn} from './workbench.js';
 import {FACTION_OPTIONS} from "../js/faction-data.js";
 import {compareNavalCatalogEntries} from "../js/naval-catalog-order.js";
@@ -249,13 +250,15 @@ export function mountAssemblyBoard(store,catalog,editor,spatial){
     ).map(u => ({
       unit: u,
       names: [...new Set(u.hullNames?.length ? u.hullNames : [u.name])].map(name => ({
-        name, k: key(u.id,name), label: foldText([u.name,u.naval?.type,name].join(" "))
+        name, k: key(u.id,name), label: foldText([u.name,u.naval?.type,name,localized(u.name),localized(name)].join(" "))
       }))
     }));
   }
+  let indexLanguage=uiLanguage;
   function renderChoices(){
     if(right.hidden)return;
     const terms=foldText(search.value).trim().split(/\s+/);
+    if(indexLanguage!==uiLanguage){catalogIndex=null;indexLanguage=uiLanguage}
     catalogIndex ??= indexCatalog();
     const items=catalogIndex.filter(({unit:u})=>(branch.value==="*"||branch.value===u.branch)&&(faction.value==="*"||faction.value===u.faction));
     list.replaceChildren();choiceButtons.clear();let total=0;ordered=[];

@@ -1,3 +1,4 @@
+import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
 import {wheelCamera} from './chart-gesture.js';
 import {syncStationQuality} from './station-quality.js';

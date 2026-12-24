@@ -1,3 +1,4 @@
+import {t as uiText} from '../js/locale.js';
 import {beginDeployment,deploymentIntent,abortDeployment} from './orbit-transition.js?v=5926c';
 import {TURN_PHASES} from './rules-engine.js';
 import {listSimulationSaves,importSimulationSave,latestResumableSimulationId} from './simulation-store.js?v=5926';
@@ -76,7 +77,7 @@ export function mountSimulationSaveUI({store=null,parent,entry=store?'':'arrival
   dialog.showModal();controls();loadList();
  });
  close.addEventListener('click',()=>dialog.close());refresh.addEventListener('click',loadList);
- exportButton.addEventListener('click',async()=>{if(busy||!store)return;busy=true;controls();try{const current=store.getSceneSnapshot(),s={day:current.environment.day,time:current.environment.time,turnNumber:current.turn.number},text=await store.exportSaveJSON(),blob=new Blob([text],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=`AMA-推演セーブ-DAY${s.day??1}-${s.time.replace(':','')}-R${s.turnNumber}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent=`DAY${s.day??1} ${s.time} / R${s.turnNumber} の完全セーブを書き出しました。`;}catch(e){status.textContent=errorText(e);}finally{busy=false;controls();}});
+ exportButton.addEventListener('click',async()=>{if(busy||!store)return;busy=true;controls();try{const current=store.getSceneSnapshot(),s={day:current.environment.day,time:current.environment.time,turnNumber:current.turn.number},text=await store.exportSaveJSON(),blob=new Blob([text],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=`AMA-${uiText('推演セーブ')}-DAY${s.day??1}-${s.time.replace(':','')}-R${s.turnNumber}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent=`DAY${s.day??1} ${s.time} / R${s.turnNumber} の完全セーブを書き出しました。`;}catch(e){status.textContent=errorText(e);}finally{busy=false;controls();}});
  upload.addEventListener('change',()=>{
   const file=upload.files?.[0];
   if(file)restore(()=>{

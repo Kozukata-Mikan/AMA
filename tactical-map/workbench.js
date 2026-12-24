@@ -1,3 +1,4 @@
+import {sourceText} from '../js/locale-dom.js';
 import {missingDeploymentAmmo} from './equipment-runtime.js?v=5930';
 import {editGoals} from './campaign-goals-ui.js';
 import {rotateFormationPoint} from './formation-layout.js?v=fleet-cohesion-6';
@@ -106,7 +107,7 @@ export function mountWorkbench(store,catalog,board,api){
  editor.querySelector('.tool-search').append(btn('×',()=>editor.hidden=true));
  function stopPaint(){if(svg.classList.contains('terrain-editing'))editor.querySelector('.terrain-editor input[type=checkbox]')?.click()}
  board.launcher.addEventListener('click',stopPaint);
- tools.addEventListener('click',e=>{if(e.target.tagName==='BUTTON'&&e.target.textContent!=='地形')stopPaint()});
+ tools.addEventListener('click',e=>{if(e.target.tagName==='BUTTON'&&sourceText(e.target)!=='地形')stopPaint()});
  let active=null,frame;
  function cancel(){cancelAnimationFrame(frame);frame=null;active=null;clear();tray.hidden=true}
  function deploy(units,existing){
