@@ -107,3 +107,12 @@ body.cd .aviation-board.no-bases :is(.aviation-board-filter,.aviation-board-head
  .aviation-board-action-row>strong{width:100%}
  .aviation-board-filter input{flex-basis:100%}
 }
+
+/* The shield intercepts map gestures without touching the battlefield tree. */
+body.cd dialog.aviation-board[open] {
+ position:fixed;inset:0;z-index:302;overscroll-behavior:contain
+}
+.control-room-shield {display:none}
+dialog.aviation-board[open]+.control-room-shield {
+ display:block;position:fixed;inset:0;z-index:301;background:#02091645;touch-action:none
+}

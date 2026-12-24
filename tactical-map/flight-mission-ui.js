@@ -8,12 +8,30 @@ export function createFlightMissionEditor(store,selected){
  const note=node('p','CARは終点到達または滞空時間半分で帰投。終点到達後は残り移動距離があってもその場で停止し、次のラウンドから帰投します。CAPは残り1Rで帰投を開始し、間に合わなければ墜落します。CASは主動武器と選択掛載を使用します。帰投後の着陸は次のラウンド開始に自動登録し、通常の滑走路枠・駐機枠・時間制限を照合します。護衛は攻撃隊の100マス以内の識別済み敵機を迎撃します。手動移動計画がある機体は、そのラウンドの自動航行を休止します。');note.className='note';panel.append(note);
  const save=node('button','航路を保存'),clear=node('button','航路を解除');save.type=clear.type='button';status.setAttribute('role','status');panel.append(save,clear,status);
  const reset=(c,options)=>{const old=c.value;c.replaceChildren(...options.map(([id,name])=>new Option(name,id)));if(options.some(([id])=>id===old))c.value=old;};
- let lastSelection='';
+ let lastSelection='',choiceScene;
  function sync(){const scene=store.getSceneSnapshot(),planes=selected(),p=planes[0],signature=planes.map(p=>p.instanceId).join('|'),saved=signature!==lastSelection?p?.aircraftState?.flightPlan:null;lastSelection=signature;if(saved){kind.value=saved.kind;waypoints.value=saved.waypoints.map(w=>`${w.x}, ${w.y}`).join('\n');radius.value=String(saved.radius);altitude.value=String(saved.altitude);}
   reset(behavior,({CAR:[['avoid','敵機遭遇で帰投'],['priority','任務優先']],CAS:[['adjust','攻撃方式を事前設定'],['escort','攻撃隊を護衛']],CAP:[['engage','積極交戦'],['conservative','保守巡航']]})[kind.value]??[]);if(saved)behavior.value=saved.behavior;
   reset(method,[['','攻撃方式を選択'],...AIR_ATTACK_MODES.filter(m=>airAttackModes(p).includes(m[0])).map(m=>[m[0],m[1]])]);
-  reset(target,[['','攻撃目標を選択'],...scene.instances.filter(u=>!u.observationOwn&&u.observationLevel==='identified'&&!airborneUnit(u)&&u.currentHp!==0).map(u=>[u.instanceId,u.name]),...scene.groups.filter(g=>scene.instances.some(u=>u.groupId===g.id&&!u.observationOwn&&u.observationLevel==='identified'&&!airborneUnit(u))).map(g=>['group:'+g.id,'編隊：'+g.name])]);
-  const groups=new Map();for(const u of scene.instances){const f=u.aircraftState?.flightPlan;if(!u.observationOwn||u.aircraftState?.mission!=='airborne'||f?.kind!=='CAS'||f.behavior==='escort')continue;const id=u.aircraftState.clusterId??u.instanceId;if(!groups.has(id))groups.set(id,[u.instanceId,scene.groups.find(g=>g.id===id)?.name??u.name]);}reset(escort,[['','護衛対象を選択'],...[...groups.values()]]);
+  if(choiceScene!==scene){
+   // Only the current observer's identified contacts can contribute. The
+   // available targets and escorts are independent of the selected aircraft.
+   const targets=[['','攻撃目標を選択']],groupIds=new Set(),escorts=new Map();
+   const names=new Map(scene.groups.map(g=>[g.id,g.name]));
+   for(const u of scene.instances){
+    if(!u.observationOwn&&u.observationLevel==='identified'&&!airborneUnit(u)){
+     groupIds.add(u.groupId);
+     if(u.currentHp!==0)targets.push([u.instanceId,u.name]);
+    }
+    const f=u.aircraftState?.flightPlan;
+    if(!u.observationOwn||u.aircraftState?.mission!=='airborne'||f?.kind!=='CAS'||f.behavior==='escort')continue;
+    const id=u.aircraftState.clusterId??u.instanceId;
+    if(!escorts.has(id))escorts.set(id,[u.instanceId,names.get(id)??u.name]);
+   }
+   for(const g of scene.groups)if(groupIds.has(g.id))targets.push(['group:'+g.id,'編隊：'+g.name]);
+   reset(target,targets);
+   reset(escort,[['','護衛対象を選択'],...escorts.values()]);
+   choiceScene=scene;
+  }
   if(saved){target.value=saved.targetGroupId?'group:'+saved.targetGroupId:saved.targetId??'';escort.value=saved.escortId??'';method.value=saved.attackMethod??'';}
   for(const c of [behavior,altitude])labels.get(c).hidden=!kind.value;
   labels.get(waypoints).hidden=!['CAR','CAS'].includes(kind.value)||kind.value==='CAS'&&behavior.value==='escort';labels.get(radius).hidden=kind.value!=='CAP';labels.get(target).hidden=labels.get(method).hidden=kind.value!=='CAS'||behavior.value==='escort';labels.get(escort).hidden=kind.value!=='CAS'||behavior.value!=='escort';

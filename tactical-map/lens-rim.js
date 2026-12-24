@@ -69,8 +69,9 @@ export function mountLensRim(){
   for(const node of nodes){
    const value=k&&plans.get(node);
    node.toggleAttribute('data-rim-key',!!value);
-   if(value)node.style.setProperty('--rim-pose',value);
-   else node.style.removeProperty('--rim-pose');
+   if(value){
+    if(node.style.getPropertyValue('--rim-pose')!==value)node.style.setProperty('--rim-pose',value);
+   }else node.style.removeProperty('--rim-pose');
   }
  }
  // Only react to changes in chrome geometry, never unit movement or animation.

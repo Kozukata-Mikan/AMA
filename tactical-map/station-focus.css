@@ -204,3 +204,12 @@ body.ui-simulation.cd .battle-replay:has(>.replay-list)>header h2,
 body.ui-simulation.cd .battle-replay>.replay-list :is(summary,.replay-entry strong) {
  font-family:var(--station-title);letter-spacing:normal;
 }
+
+/* Keep the existing optics and chart composited separately from the moving
+   glass. Reserve panel layers only while visible, never per unit or row. */
+body.cd:not(.gaze-only) :is(.simulation-map-panel,.glass-optics,.glass-horizon) {
+ will-change:transform;
+}
+body.cd dialog.aviation-board[open],body.cd:not(.cd-fold) .workspace>aside.tool-sidebar,
+body.cd .ml-panel:not([hidden]) {will-change:transform,opacity}
+body.cd dialog.aviation-board[open]+.control-room-shield {will-change:opacity}

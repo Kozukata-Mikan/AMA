@@ -14,7 +14,7 @@ import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5911";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
@@ -1740,6 +1740,8 @@ async function startEditor() {
       disposeToolNavigation();
       disposeViewSettings();
     });
+    if (window.amaMapStart) window.amaMapStart.ready();
+    else document.documentElement.classList.remove('preparing-map');
   } catch (error) {
     console.error(error);
 
@@ -1749,9 +1751,12 @@ async function startEditor() {
       `編集機能の起動に失敗しました：${error.message}`;
 
     container.replaceChildren(paragraph);
+    window.amaMapStart?.fail(paragraph.textContent);
   }
 }
 
 
-if(location.hash==='#arrival')showArrival(consumeArrival(),'作戦編集');
-await startEditor();
+if (!window.amaMapStart?.error) {
+  if(location.hash==='#arrival')showArrival(consumeArrival(),'作戦編集');
+  await startEditor();
+}

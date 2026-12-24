@@ -11,13 +11,33 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
  for(const u of scene.instances){if(!u.observationOwn||!balloonActive(u)||!Number.isFinite(u.x)||!Number.isFinite(u.y))continue;const observer=balloonObserver(scene,u),top=project(u.x,u.y,observer.reconnaissanceAltitude),bottom=project(u.x,u.y,observer.reconnaissanceAltitude-30);add('line',{x1:bottom.x,y1:bottom.y,x2:top.x,y2:top.y,stroke:'#eac867','stroke-width':1});add('ellipse',{cx:top.x,cy:top.y,rx:7,ry:5,fill:'#eac867',stroke:'#102a35','stroke-width':1});}
  const active=(scene.supportRuntime?.tasks??[]).filter(t=>t.status==='active'),participants=new Set(active.map(t=>t.providerId));
 
- for(const unit of scene.instances){
-  if(unit.x==null||unit.y==null||unit.branch==='building'||['shadow','classified'].includes(unit.observationLevel))continue;
-  if(unit.instanceId!==highlightId&&!participants.has(unit.instanceId)&&!['repair-station','damage-control-station','supply-station'].some(role=>supportCapacity(unit,role)>0))continue;
+ const circle={class:'unit-support-circle',fill:'none','stroke-width':'1.3','stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'};
+ function drawRange(node,unit){
   const radius=supportRadius(unit),z=sampleTerrain(scene.terrain,unit.x,unit.y).surface;
   const pts=Array.from({length:64},(_,i)=>{const a=i*Math.PI/32,p=project(unit.x+Math.cos(a)*radius,unit.y+Math.sin(a)*radius,z);return `${p.x},${p.y}`;}).join(' ');
-  add('polygon',{points:pts,class:'unit-support-circle',fill:'none',stroke:unit.side==='enemy'?'#ff9b65':unit.side==='neutral'?'#ffe354':'#75cfff','stroke-width':'1.3','stroke-dasharray':'4 3','vector-effect':'non-scaling-stroke'});
+  node.setAttribute('points',pts);
+  node.setAttribute('stroke',unit.side==='enemy'?'#ff9b65':unit.side==='neutral'?'#ffe354':'#75cfff');
  }
+ const permanent=new Set();
+ for(const unit of scene.instances){
+  if(unit.x==null||unit.y==null||unit.branch==='building'||['shadow','classified'].includes(unit.observationLevel))continue;
+  if(!participants.has(unit.instanceId)&&!['repair-station','damage-control-station','supply-station'].some(role=>supportCapacity(unit,role)>0))continue;
+  permanent.add(unit.instanceId);
+  drawRange(add('polygon',circle),unit);
+ }
+ // Mutate only geometry. Keeping the same element preserves the lens layer
+ // filter and doesn't invalidate unit membership, labels or camera caches.
+ const highlight=add('polygon',{...circle,'data-support-highlight':''});
+ function selectProvider(id){
+  const unit=id&&!permanent.has(id)&&scene.instances.find(u=>u.instanceId===id);
+  if(!unit?.observationOwn||unit.observationLevel!=='identified'||unit.branch==='building'||
+     !Number.isFinite(unit.x)||!Number.isFinite(unit.y)){
+   highlight.removeAttribute('points');
+   return;
+  }
+  drawRange(highlight,unit);
+ }
+ selectProvider(highlightId);
  for(const {a,b,kind,planned} of supportLinks(scene)){
    const point=u=>{const {x,y,z}=blastUnitPoint(scene,u);return project(x,y,z);};
    const p=point(a),q=point(b),dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy);
@@ -40,6 +60,7 @@ export function drawSupportOverlay(parent,scene,project,highlightId=''){
    const angle=Math.atan2(dy-4*(1-2*t)*lift,dx+2*(1-2*t)*lift)*180/Math.PI;
    add('path',{class:'support-direction','data-owner':a.instanceId,d:'M -7 -6 L 6 0 L -7 6 L -4 0 Z',transform:'translate('+x+' '+y+') rotate('+angle+')',fill:color,stroke:'#073332','stroke-width':1,'vector-effect':'non-scaling-stroke'});
  }
+ return selectProvider;
 }
 
 export function supportLinks(scene){

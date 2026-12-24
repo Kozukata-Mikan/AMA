@@ -46,7 +46,13 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  header.append(hint);
  sheet.onclick=e=>{if(e.target.closest('button'))more.open=false;};
  const switches=new Map();
- const syncRail=()=>{for(const [key,b] of switches)b.setAttribute('aria-pressed',String(!body.classList.contains('cd-fold')&&by('tool-tab-simulation-'+key)?.getAttribute('aria-selected')==='true'));};
+ function syncRail(){
+  const show=!body.classList.contains('cd-fold');
+  for(const [key,b] of switches){
+   const value=String(show&&by('tool-tab-simulation-'+key)?.getAttribute('aria-selected')==='true');
+   if(b.getAttribute('aria-pressed')!==value)b.setAttribute('aria-pressed',value);
+  }
+ }
  function fold(){body.classList.add('cd-fold');syncRail();}
  function reveal(key,target){
   body.classList.remove('cd-fold');
@@ -55,7 +61,6 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
    for(let n=target;n&&n!==aside;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
    target.scrollIntoView({block:'center',behavior:'instant'});
   }
-  syncRail();
  }
  deck.weapon=(u,id)=>{
   reveal('attack',deck.actor);deck.aim(u);
