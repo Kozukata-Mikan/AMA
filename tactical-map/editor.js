@@ -98,6 +98,7 @@ export function mountEditor({
   renderMap,
   getView,
   setView,
+  waitForTerrain = () => {},
   onSceneLoaded = () => {}
 }) {
 
@@ -233,6 +234,7 @@ export function mountEditor({
       message("地図の表示位置を保存しました。");
     })),
     button("JSON 書き出し", safely(async () => {
+      await waitForTerrain();
       // 本地保存失败时仍允许导出内存中的有效场景。
       try {
         await store.updateView(getView());
@@ -1151,6 +1153,7 @@ introSection.append(
 
       launching=true;
       try {
+        await waitForTerrain();
         const source=store.getScene();
         source.view=getView();
         // Keep catalog validation feedback on the editor screen.

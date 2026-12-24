@@ -1,6 +1,9 @@
+import {mountBrushTools,mountBrushCursor} from './terrain-tools.js';
+import {terrainFacilities} from './terrain-facilities.js';
+import {strokePath} from './terrain-stroke-path.js';
 import {forkTerrainForEditing, MAX_TERRAIN_SAMPLES} from "./terrain-data.js";
 import {applyTerrainFrame} from "./terrain-edit-history.js";
-import {createTerrainStrokeSession} from "./terrain-stroke-session.js?v=visual-support-bridge-1";
+import {createTerrainStrokeSession} from "./terrain-stroke-session.js?v=5929";
 import {mountTerrainGenerator} from './terrain-generator-panel.js?v=visual-support-bridge-1';
 import {runBackgroundTask} from "./background-client.js?v=visual-support-bridge-1";
 
@@ -67,39 +70,12 @@ export function mountTerrainEditor({
   editing.type = "checkbox";
   field(container, "地形編集モード", editing);
 
-   const mode = node("select");
-
-  const brushOptions = [
-    ["raise", "標高を上げる"],
-    ["lower", "標高を下げる"],
-    ["smooth", "平滑化"],
-    ["level", "指定標高に近づける"],
-    ["land", "陸地を描く"],
-    ["sea", "海域を描く"],
-    ["road","道路を描く"],["eraseRoad","道路を消す"],["river", "河川を描く"],
-    ["eraseRiver", "河川を消す"],
-    ["shallow", "浅海を描く"],
-    ["eraseShallow", "浅海を消す"]
-  ];
-
-  for (const [value, title] of brushOptions) {
-    mode.append(new Option(title, value));
-  }
-
-  field(container, "ブラシ", mode);
-
-  const radius = field(container, "半径（5～200）", numberInput(30));
-  const strength = field(container, "強度（0.1～50）", numberInput(5));
-  const target = field(container, "指定標高（-200～600）", numberInput(20));
-
-  container.append(node(
-    "p",
-    "編集モードでは地図上をドラッグして描画します。河川は陸地上、浅海は海域上に描けます。河川と浅海には、サイズレベル 1～2 の水上海軍ユニットのみ配置できます。",
-    "editor-note"
-  ));
-
-  const sizeSection = node("section", "", "editor-section");
-  sizeSection.append(node("h3", "地図サイズ"));
+  const tools = mountBrushTools(container);
+  const cursor = mountBrushCursor(svg,tools);
+  const facilities = node("p","","editor-note terrain-facilities");
+  const help = node("p","Shift ＋ クリックで前の終点から直線　Esc で取消\n[ ] で半径変更　Ctrl ＋ Z / Y で元に戻す・やり直す","editor-note brush-help");
+  const sizeSection = node("details", "", "editor-section terrain-size");
+  sizeSection.append(node("summary", "地図サイズと等高線"));
 
   const width = field(sizeSection, "幅（120～14401）", numberInput(600));
   const height = field(sizeSection, "高さ（120～14401）", numberInput(600));
@@ -118,7 +94,7 @@ export function mountTerrainEditor({
   const actions = node("div", "", "editor-actions");
   const historyActions = node("div", "", "editor-actions");
 
-  container.append(sizeSection, historyActions, status);
+  container.append(historyActions, help, status, facilities, sizeSection);
   sizeSection.append(actions);
 
   let undo = [];
@@ -128,6 +104,13 @@ export function mountTerrainEditor({
   let known = getTerrain();
   let saving = false;
   let finishing = false;
+  let anchor = null;
+  let lastPointer = null;
+  let hoverFrame = null;
+  const writes = new Set();
+  let tail = Promise.resolve();
+  let failedWrite = null;
+  const busy = () => !!stroke || !!writes.size || finishing;
 
   const environmentController = mountEnvironmentEditor({
     container,
@@ -135,7 +118,7 @@ export function mountTerrainEditor({
     store,
 
     canApply() {
-      return stroke === null && !finishing;
+      return !busy();
     }
   });
 
@@ -151,6 +134,10 @@ export function mountTerrainEditor({
 
   function updateFields() {
     const terrain = getTerrain();
+    if(lastPointer)hover(lastPointer);
+    facilities.textContent = terrainFacilities(store.getSceneSnapshot());
+    undoBtn.disabled=!undo.length;
+    redoBtn.disabled=!redo.length;
     width.value = terrain.width;
     height.value = terrain.height;
     cols.value = terrain.cols;
@@ -164,7 +151,7 @@ export function mountTerrainEditor({
 
     result.addEventListener("click", async () => {
       try {
-        if (stroke || finishing) throw new Error("描画・計算が完了してから操作してください。");
+        if (busy()) throw new Error("描画・計算が完了してから操作してください。");
         await action();
       } catch (error) {
         show(error.message, true);
@@ -187,6 +174,7 @@ export function mountTerrainEditor({
       previewTerrain(known);
       throw error;
     } finally { saving = false; }
+    if (historyFrame.kind === 'replace') anchor=null;
     undo.push(historyFrame.kind === 'replace' ? {...historyFrame, after:known} : historyFrame);
     if (undo.length > 20) undo.shift();
     redo = [];
@@ -194,6 +182,11 @@ export function mountTerrainEditor({
     show("地形を保存し、配置条件を再検証しました。");
   }
 
+  addButton(actions, "1 格単位に設定", () => {
+    cols.value = Math.ceil(Number(width.value)) + 1;
+    rows.value = Math.ceil(Number(height.value)) + 1;
+    show("列数と行数を設定しました。適用すると編集の間隔が約 1 格になります。");
+  });
   addButton(actions, "サイズと等高線間隔を適用", async () => {
     if (!confirm("地図サイズとグリッドを変更しますか？ユニット座標は変更されません。範囲外の地形は切り取られ、新しい範囲は海域になります。")) return;
     const before = store.getSceneSnapshot().terrain;
@@ -216,17 +209,17 @@ export function mountTerrainEditor({
     try {
       await store.setTerrain(next);
       known=store.getSceneSnapshot().terrain;
-      source.pop();destination.push(entry);
+      source.pop();destination.push(entry);anchor=null;
       updateFields();show(forward?"地形操作をやり直しました。":"地形操作を元に戻しました。");
     } catch(error) {known=store.getSceneSnapshot().terrain;previewTerrain(known);throw error;}
     finally {saving=false;finishing=false;}
   }
-  addButton(historyActions,"地形を元に戻す",()=>restoreHistory(false));
-  addButton(historyActions,"地形をやり直す",()=>restoreHistory(true));
+  const undoBtn=addButton(historyActions,"地形を元に戻す",()=>restoreHistory(false));
+  const redoBtn=addButton(historyActions,"地形をやり直す",()=>restoreHistory(true));
 
   const generatorController = mountTerrainGenerator({
     container, store,
-    canAct:()=>!stroke&&!finishing&&!store.isSaving()&&!store.isRecoveryBlocked(),
+    canAct:()=>!busy()&&!store.isSaving()&&!store.isRecoveryBlocked(),
     setBusy:value=>{finishing=value},
     async saveGenerated(next,before){
       await saveTerrain(next,before,{kind:'replace',before,after:next});
@@ -234,95 +227,170 @@ export function mountTerrainEditor({
     }
   });
 
-  function schedulePreview() {
-    if (frame !== null) return;
+  function leave(){
+    lastPointer=null;
+    if(hoverFrame!==null)cancelAnimationFrame(hoverFrame);
+    hoverFrame=null;
+    cursor.clear();
+  }
 
-    frame = requestAnimationFrame(() => {
-      frame = null;
-      if (stroke) previewTerrain(stroke.working);
+  function hover(event){
+    if(!editing.checked)return;
+    lastPointer=event;
+    if(hoverFrame!==null)return;
+    hoverFrame=requestAnimationFrame(()=>{
+      hoverFrame=null;
+      if(!editing.checked||!lastPointer)return;
+      const p=pickPoint(lastPointer,stroke?.base??getTerrain());
+      cursor.draw(p,stroke?.session?.working??getTerrain(),!stroke&&lastPointer.shiftKey?anchor:null,stroke?.brush);
     });
   }
 
-  async function paint(event) {
-    const active=stroke, point=pickPoint(event);
-    if(!active || !point)return;
-    const start=active.last??point, distance=Math.hypot(point.x-start.x,point.y-start.y);
-    const steps=Math.max(1,Math.ceil(distance/Math.max(3,active.brush.radius/3)));
-    const points=[];
-    for(let index=1;index<=steps;index++)points.push({x:start.x+(point.x-start.x)*index/steps,y:start.y+(point.y-start.y)*index/steps});
-    active.last=point;active.changed=true;
-    await active.session.enqueue(points);
-    if(stroke===active)schedulePreview();
-  }
-
-  function release(pointerId) {
-    if (svg.hasPointerCapture(pointerId)) {
-      svg.releasePointerCapture(pointerId);
-    }
-  }
-
-  async function finish(event, cancel = false) {
-    if (!stroke || stroke.pointerId !== event.pointerId) return;
-    const completed=stroke;stroke=null;finishing=true;
-    if(frame!==null){cancelAnimationFrame(frame);frame=null;}
-    release(event.pointerId);
-    try {
-      if(cancel || !completed.changed){
-        await completed.session.cancel();previewTerrain(store.getSceneSnapshot().terrain);
-        show("地形描画を取り消しました。");
-      } else {
-        const result=await completed.session.finish();
-        if(result.frame.changes.length)await saveTerrain(result.terrain,completed.before,result.frame);
-        else {previewTerrain(store.getSceneSnapshot().terrain);show("地形を保存しました（変更なし）。");}
+  function schedulePreview(active) {
+    if (frame !== null || stroke!==active || active.cancelled) return;
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (stroke===active) {
+        previewTerrain(active.session.working,active.markersOnly);
+        if(lastPointer)hover(lastPointer);
       }
-    } catch(error) {
-      await completed.session.cancel().catch(()=>{});
-      previewTerrain(store.getSceneSnapshot().terrain);show(error.message,true);
-    } finally {finishing=false;}
+    });
   }
 
-  async function down(event) {
+  function invalidateStrokes(){
+    anchor=null;
+    if(stroke)stroke.cancelled=true;
+    for(const active of writes) active.cancelled=true;
+  }
+
+  // A new stroke can start while the preceding stroke is being saved. Its
+  // screen samples are collected immediately, but each edit gets the last
+  // committed terrain as its base, preserving one undo frame per stroke.
+  function begin(active) {
+    if(active.cancelled)return;
+    active.before=store.getSceneSnapshot().terrain;
+    // A buffered stroke belongs to this edit sequence, never to an import.
+    if(active.before!==known)throw Error("地形が更新されました。描画をやり直してください。");
+    active.session=createTerrainStrokeSession(active.before,active.brush);
+    if(active.buffer.length)submit(active,active.buffer.splice(0));
+  }
+
+  function submit(active,points) {
+    if(!points.length||active.cancelled)return;
+    active.changed=true;
+    if(!active.session){active.buffer.push(...points);return}
+    return active.session.enqueue(points).then(()=>schedulePreview(active),error=>{
+      active.error=error;
+      if(stroke===active)return finish(active,true);
+    });
+  }
+
+  function paint(event,final=false) {
+    const active=stroke, points=[];
+    // Keep the picking surface stable while the brush raises its own slope.
+    for(const e of event.getCoalescedEvents?.()??[])active.path.add(pickPoint(e,active.base),points);
+    active.path.add(pickPoint(event,active.base),points);
+    if(final)active.path.flush(points);
+    return submit(active,points);
+  }
+
+  function finish(event, cancel = false) {
+    if (!stroke || stroke.pointerId !== event.pointerId) return;
+    const active=stroke;
+    stroke=null;
+    if(frame!==null){cancelAnimationFrame(frame);frame=null}
+    if(svg.hasPointerCapture(event.pointerId))svg.releasePointerCapture(event.pointerId);
+    if(cancel)active.cancelled=true;
+    if(!active.cancelled&&active.changed)anchor=active.path.end();
+    writes.add(active);
+    if(!active.cancelled)show(writes.size>1?"描画を順に保存中（"+writes.size+"）":"地形を保存中…");
+    tail=active.ready.then(async()=>{
+      if(active.error)throw active.error;
+      if(active.cancelled||!active.changed){
+        await active.session?.cancel();
+        previewTerrain(store.getSceneSnapshot().terrain);
+        if(!failedWrite)show("地形描画を取り消しました。");
+        return;
+      }
+      const result=await active.session.finish();
+      if(active.cancelled)return;
+      if(result.frame.changes.length)await saveTerrain(result.terrain,active.before,result.frame);
+      else {
+        previewTerrain(store.getSceneSnapshot().terrain);
+        show("地形を保存しました（変更なし）。浅海は海域、河川と道路は陸地が対象です。");
+      }
+    }).catch(async error=>{
+      failedWrite=error;
+      await active.session?.cancel().catch(()=>{});
+      invalidateStrokes();
+      previewTerrain(store.getSceneSnapshot().terrain);
+      show(error.message,true);
+    }).finally(()=>{
+      writes.delete(active);
+      if(lastPointer)hover(lastPointer);
+    });
+    return tail;
+  }
+
+  function down(event) {
     if(!editing.checked || event.button!==0 || stroke)return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(finishing || store.isSaving()){show("計算・保存中です。完了してから次の描画を開始してください。",true);return;}
-    if(store.isRecoveryBlocked()){show("保存データを復元してから編集してください。",true);return;}
+    if(finishing || (store.isSaving()&&!saving)){show("計算・保存中です。完了してから描画してください。",true);return}
+    if(store.isRecoveryBlocked()){show("保存データを復元してから編集してください。",true);return}
     try {
-      const before=store.getSceneSnapshot().terrain;
-      const brush={mode:mode.value,radius:Number(radius.value),strength:Number(strength.value),target:Number(target.value)};
-      const session=createTerrainStrokeSession(before,brush);
-      stroke={pointerId:event.pointerId,before,working:session.working,session,brush,last:null,changed:false};
+      const brush=tools.read();
+      if(!writes.size)failedWrite=null;
+      const active=stroke={pointerId:event.pointerId,base:getTerrain(),brush,
+        markersOnly:['river','road','shallow','eraseRiver','eraseRoad','eraseShallow'].includes(brush.mode),
+        path:strokePath(brush,event.shiftKey?anchor:null),buffer:[],ready:Promise.resolve()};
       svg.setPointerCapture(event.pointerId);
-      await paint(event);
-    } catch(error) {await finish(event,true);show(error.message,true);}
-  }
-
-  async function move(event) {
-    if (!stroke || stroke.pointerId !== event.pointerId) return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    try {
-      await paint(event);
-    } catch (error) {
-      await finish(event, true);
-      show(error.message, true);
+      if(writes.size){
+        active.ready=tail.then(()=>begin(active));
+        active.ready.catch(error=>{active.error=error});
+      }else begin(active);
+      hover(event);
+      return paint(event);
+    } catch(error) {
+      if(stroke){stroke.error=error;return finish(event,true)}
+      show(error.message,true);
     }
   }
 
-  async function up(event) {
+  function move(event) {
+    if(!stroke){hover(event);return}
+    if(stroke.pointerId!==event.pointerId)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    hover(event);
+    return paint(event);
+  }
+
+  function up(event) {
     if (!stroke || stroke.pointerId !== event.pointerId) return;
     event.stopImmediatePropagation();
-    await finish(event);
+    // The pointer may have moved since the last dispatched move event.
+    if(Number.isFinite(event.clientX)||Number.isFinite(event.x))paint(event,true);
+    else {const points=[];stroke.path.flush(points);submit(stroke,points)}
+    return finish(event);
   }
 
-  async function cancel(event) {
-    await finish(event, true);
-  }
+  function cancel(event) { return finish(event,true) }
+  function lost(event) { return finish(event,true) }
 
-  async function lost(event) {
-    // 正常松开时 stroke 已经清空；意外失去捕获时取消操作。
-    await finish(event, true);
+  function key(event) {
+    if(!editing.checked||event.defaultPrevented||event.isComposing||document.querySelector?.("dialog[open]")||
+       event.target?.closest?.('input:not([type=checkbox]),select,textarea,[contenteditable=true],dialog'))return;
+    if(event.key==='Escape'&&stroke){
+      event.preventDefault();finish(stroke,true);
+    }else if((event.ctrlKey||event.metaKey) && ['z','y'].includes(event.key.toLowerCase())){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(busy())return;
+      (event.key.toLowerCase()==='y'||event.shiftKey?redoBtn:undoBtn).click();
+    }else if(!stroke && (event.key==='[' ||event.key===']')){
+      event.preventDefault();
+      tools.changeRadius(event.key==='['?-5:5);
+      if(lastPointer)hover(lastPointer);
+    }
   }
 
   function click(event) {
@@ -333,9 +401,11 @@ export function mountTerrainEditor({
   editing.addEventListener("change", async () => {
     if (stroke) await finish({ pointerId: stroke.pointerId }, true);
     svg.classList.toggle("terrain-editing", editing.checked);
+    if(!editing.checked) leave();
+    else show("ドラッグで描画。浅海は海域、河川と道路は陸地が対象です。");
   });
   
-    async function handleDisclosureToggle() {
+  async function handleDisclosureToggle() {
     if (disclosure.open) {
       // 兼容不支持 details.name 的浏览器。
       const panel = host.closest("#editor") ?? host;
@@ -354,13 +424,22 @@ export function mountTerrainEditor({
       await finish({ pointerId: stroke.pointerId }, true);
     }
 
+    leave();
     editing.checked = false;
     svg.classList.remove("terrain-editing");
   }
 
   disclosure.addEventListener("toggle", handleDisclosureToggle);
+  // Tabs and the close button can hide an open <details> without toggling it.
+  const sidebar=host.closest("#editor");
+  const visibility=sidebar && new MutationObserver(()=>{
+    if(editing.checked && host.closest("[hidden]"))editing.click();
+  });
+  visibility?.observe(sidebar,{subtree:true,attributes:true,attributeFilter:['hidden']});
 
 
+  svg.addEventListener("pointerleave", leave);
+  window.addEventListener("keydown", key, true);
   svg.addEventListener("pointerdown", down, true);
   svg.addEventListener("pointermove", move, true);
   svg.addEventListener("pointerup", up, true);
@@ -373,8 +452,9 @@ export function mountTerrainEditor({
 
     // 另一页面修改地形或导入场景时，不能重做旧地图上的操作。
     if (!saving && incoming !== known) {
+      invalidateStrokes();
       if (stroke) await finish({ pointerId: stroke.pointerId }, true);
-
+      failedWrite=null;
       generatorController.invalidate();
       undo = [];
       redo = [];
@@ -389,8 +469,16 @@ export function mountTerrainEditor({
   show("地形編集モードを有効にして描画してください。");
 
   return {
-    canChangeDisplay:()=>stroke===null&&!finishing,
+    canChangeDisplay:()=>!busy(),
+    drawing:()=>!!stroke,
+    async whenSaved(){
+      if(stroke||finishing)throw Error("地形の編集を完了してください。");
+      while(writes.size)await tail;
+      if(failedWrite){const error=failedWrite;failedWrite=null;throw error}
+    },
     async resetHistory() {
+      invalidateStrokes();
+      failedWrite=null;
       generatorController.invalidate();
       // 切换场景时清理上一张地图的撤销、重做记录。
       if (stroke) {
@@ -401,6 +489,7 @@ export function mountTerrainEditor({
       redo = [];
       known = getTerrain();
 
+      leave();
       editing.checked = false;
       svg.classList.remove("terrain-editing");
 
@@ -411,15 +500,22 @@ export function mountTerrainEditor({
 
     async destroy() {
 
+      invalidateStrokes();
       generatorController.destroy();
       environmentController.destroy();
 
       if (stroke) await finish({ pointerId: stroke.pointerId }, true);
+      await tail;
       unsubscribe();
 
+      visibility?.disconnect();
       disclosure.removeEventListener("toggle", handleDisclosureToggle);
       svg.classList.remove("terrain-editing");
 
+      leave();
+      cursor.destroy();
+      window.removeEventListener("keydown", key, true);
+      svg.removeEventListener("pointerleave", leave);
       svg.removeEventListener("pointerdown", down, true);
       svg.removeEventListener("pointermove", move, true);
       svg.removeEventListener("pointerup", up, true);

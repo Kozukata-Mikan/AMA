@@ -1,0 +1,55 @@
+/* Keep the editing instruments legible against the same glass as the roster. */
+body.ui-custom #editor .brush-palette {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:8px 0 14px;
+}
+body.ui-custom #editor .brush-palette button {
+  padding:8px 2px;min-height:38px;display:flex;align-items:center;justify-content:center;gap:7px;
+  color:#c5daea;background:linear-gradient(0deg,#6590b115,#6590b106);border-bottom:var(--ed-rule);
+}
+body.ui-custom #editor .brush-tool svg {color:#9dd2e7;flex:none}
+body.ui-custom #editor .brush-tool:nth-child(n+10) {min-height:28px;padding:4px;color:#a7bdcd;font-size:12px;background:none}
+body.ui-custom #editor .brush-tool:hover {background:#98d6ff19}
+body.ui-custom #editor .brush-tool[aria-pressed=true] {
+  background:linear-gradient(0deg,#eab67923,#eab6790b);color:var(--station-gold);
+  border-color:currentColor;box-shadow:inset 0 -1px currentColor;
+}
+body.ui-custom #editor .brush-tool[aria-pressed=true] svg {color:inherit}
+body.ui-custom #editor .brush-list,body.ui-custom #editor .brush-value[hidden] {display:none}
+body.ui-custom #editor .brush-value {
+  display:grid;grid-template-columns:4.5em 1fr 5em;gap:10px;align-items:center;
+  color:var(--station-muted);font-size:13px;margin:5px 0;
+}
+body.ui-custom #editor .brush-value input {margin:0;width:100%;padding:5px 7px;text-align:right}
+body.ui-custom #editor .brush-value input[type=range] {border:0;background:none;padding:0;accent-color:#b2dcea;height:16px;cursor:pointer}
+body.ui-custom #editor .brush-sample {
+  display:flex;gap:6px;justify-content:space-between;align-items:center;margin:11px 0 6px;
+  font-size:13px;color:var(--station-accent);min-height:34px;border-block:var(--ed-rule);flex-wrap:wrap;
+}
+body.ui-custom #editor .brush-position {font:13px/1.5 var(--station-num);font-variant-numeric:tabular-nums;color:var(--station-ink)}
+body.ui-custom #editor .terrain-facilities {white-space:pre-line;color:var(--station-gold);line-height:1.65}
+body.ui-custom #editor .terrain-facilities:empty {display:none}
+body.ui-custom #editor .brush-help {font-size:12px;line-height:1.7;margin-block:9px}
+body.ui-custom #editor .terrain-editor .editor-status {white-space:pre-line;line-height:1.6}
+body.ui-custom #editor .terrain-editor .editor-actions {display:flex;gap:6px;margin:8px 0}
+body.ui-custom #editor .terrain-editor .editor-actions button {padding:6px}
+body.ui-custom #editor .terrain-editor .terrain-size summary {font-size:15px}
+body.ui-custom #editor .terrain-size label {display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+body.ui-custom #editor .terrain-size input {width:42%;margin:0}
+#map .brush-cursor path {stroke:currentColor;stroke-width:1.25;stroke-linejoin:round;fill:currentColor;fill-opacity:.075}
+#map .brush-cursor .brush-guide {stroke-dasharray:5 4;fill:none}
+#map.terrain-editing :is(.unit,.ml-pile,.ml-target,.ml-tag) {cursor:crosshair}
+@media(max-width:740px){
+  body.ui-custom #editor .brush-list {display:block;margin-bottom:10px}
+  body.ui-custom #editor .brush-palette {display:none}
+  body.ui-custom #editor .brush-value {grid-template-columns:4.2em 1fr 4.5em;gap:6px}
+}
+body.ui-custom #editor .brush-help {white-space:pre-line}
+body.ui-custom #editor:has(.terrain-editor input[type=checkbox]:checked):has(#tool-pane-custom-terrain:not([hidden])) > p.editor-status:not(.error) {display:none}
+body.ui-custom #editor .brush-value input[type=range] {appearance:none;background:linear-gradient(#7d9fb8,#7d9fb8) center/100% 1px no-repeat}
+body.ui-custom #editor .brush-value input[type=range]::-webkit-slider-thumb {
+  appearance:none;width:10px;height:10px;background:#0d273b;transform:rotate(45deg);
+  border:2px solid #a8d4ed;box-shadow:0 0 7px #84d8ff65;
+}
+body.ui-custom #editor .brush-value input[type=range]::-moz-range-thumb {
+  width:7px;height:7px;background:#0d273b;transform:rotate(45deg);border-radius:0;border:2px solid #a8d4ed;
+}
