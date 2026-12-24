@@ -1,6 +1,6 @@
 import {subscribeBackgroundStatus} from './background-client.js?v=visual-support-bridge-1';
 // Saving/computing is visible; selection and panning remain usable.
-export function mountSaveIndicator(store) {
+export function mountSaveIndicator(store, pendingEdits = () => false) {
   const indicator = document.createElement('p');
   indicator.textContent = '保存中… 完了するまでページを閉じないでください。';
   indicator.setAttribute('role', 'status');
@@ -20,7 +20,7 @@ export function mountSaveIndicator(store) {
   const unsubscribe = store.subscribeSaving(value => { saving = value; sync(); });
   const stopComputing = subscribeBackgroundStatus(count => { computing = count; sync(); });
   function beforeUnload(event) {
-    if (!store.isSaving() && !computing) return;
+    if (!store.isSaving() && !computing && !pendingEdits()) return;
     event.preventDefault();
     event.returnValue = '';
   }

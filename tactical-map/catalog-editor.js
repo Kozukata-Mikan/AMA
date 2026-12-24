@@ -1660,6 +1660,7 @@ export function mountCatalogEditor({
     const help=input('', 'checkbox');help.checked=false;const helpLabel=node('label');helpLabel.append(help,node('span','項目の説明を表示'));guide.append(helpLabel);help.addEventListener('change',()=>form.classList.toggle('catalog-show-help',help.checked));
     guide.append(button('保存',()=>form.requestSubmit()));detail.append(guide,form);
     catalogSectionNavigation(guide,[...form.querySelectorAll(':scope > .catalog-form-grid > fieldset, :scope > h4, :scope > fieldset')]);
+    return controls;
   }
 
   shell.append(header,categories,toolbar,status,body,fileInput);
@@ -1685,6 +1686,29 @@ export function mountCatalogEditor({
   }
 
   return {
+    // Reuse the regular catalog form so validation and save rules stay identical.
+    editAmmo(id) {
+      if (!confirmDiscard()) return;
+      const item = readCatalog().equipment.find(e => e.id === id && e.kind === "weapon");
+      editing = false;
+      category = "equipment";
+      equipmentFilter = "weapon";
+      categorySelect.value = "equipment-weapon";
+      factionFilter.value = "";
+      selectedId = id;
+      search.value = "";
+      renderList();
+      dialog.showModal();
+      if (!item) {
+        renderDetail();
+        message("武器が図鑑にありません。対応する図鑑データを読み込んでください。", true);
+        return;
+      }
+      const ammo = renderForm(item).get("ammo");
+      message("装備1組の予備弾数を入力して保存してください。0は残弾なし、空欄は未登録です。");
+      ammo.focus();
+      ammo.scrollIntoView({block:"center"});
+    },
     destroy() {
       disposePreview();
       unsubscribe();

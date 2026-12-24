@@ -1,5 +1,5 @@
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
-import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5926c';
+import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5930';
 import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5926c';
 import {mountAviationComplementEditor} from './aviation-complement-ui.js?v=field-support-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
@@ -9,12 +9,12 @@ import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
 import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=5926";
-import { mountSceneLibrary } from "./scene-library.js";
+import { mountSceneLibrary } from "./scene-library.js?v=5930";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
-import { mountCatalogEditor } from "./catalog-editor.js?v=5924";
+import { mountCatalogEditor } from "./catalog-editor.js?v=5930";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
-import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=5919";
+import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=5930";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
 
 
@@ -184,29 +184,25 @@ export function mountEditor({
 
   const librarySection = section("地図ライブラリ・保存スロット");
 
+  // Slot loads, file imports and resets must all discard the old selection
+  // and restore the saved camera, even when the two stored views are equal.
+  async function resetLoadedScene() {
+    selectedId = "";
+    selectedGroupId = "";
+    const scene = store.getSceneSnapshot();
+    setView(scene.view);
+    lastSavedView = JSON.stringify(scene.view);
+    await onSceneLoaded();
+    refresh();
+    syncCampaignIntro(true);
+  }
+
   const libraryController = mountSceneLibrary({
     container: librarySection,
     store,
     getView,
-
-    async onLoaded() {
-      // 不保留上一张地图的单位和编队选择。
-      selectedId = "";
-      selectedGroupId = "";
-
-      const scene = store.getSceneSnapshot();
-
-      // 即使两个场景保存的视角数值相同，也明确恢复视角。
-      setView(scene.view);
-      lastSavedView = JSON.stringify(scene.view);
-
-      await onSceneLoaded();
-      refresh();
-
-      // 即使两个存档的介绍内容相同，也不保留上一份草稿。
-      syncCampaignIntro(true);
-
-    }
+    waitForTerrain,
+    onLoaded: resetLoadedScene
   });
 
   // ===== 场景操作 =====
@@ -267,10 +263,9 @@ export function mountEditor({
         "現在のユニット、編隊、行動記録、表示設定を初期化しますか？必要なデータは先に書き出してください。復元に失敗している場合は、保存領域の元データを先にバックアップしてください。"
       )) return;
 
-      selectedId = "";
-      selectedGroupId = "";
+      await waitForTerrain();
       await store.clear();
-      syncCampaignIntro(true);
+      await resetLoadedScene();
       message("作戦を初期化しました。");
     }))
   );
@@ -291,8 +286,9 @@ export function mountEditor({
       )) return;
 
       // 存储层先完整验证，失败时不修改当前场景。
+      await waitForTerrain();
       await store.importScene(text);
-      syncCampaignIntro(true);
+      await resetLoadedScene();
       message(
         "作戦データを読み込みました。配置条件に合わないユニットは一覧から修正してください。"
       );
@@ -1163,6 +1159,11 @@ introSection.append(
         enterSimulation(id,"orbit");
       } catch(error) {
         abortDeployment();
+        if (error.code === "MISSING_DEPLOYMENT_AMMO") {
+          message(error.message, true);
+          document.dispatchEvent(new CustomEvent("ama-review-deployment"));
+          return;
+        }
         throw error;
       } finally {
         launching=false;
@@ -1278,6 +1279,8 @@ introSection.append(
   );
 
   return {
+    pendingSlot: libraryController.pending,
+    editAmmo: catalogController.editAmmo,
     select(instanceId) {
       selectedId = instanceId;
       refreshSelection();

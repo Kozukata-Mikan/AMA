@@ -25,7 +25,15 @@ async function compress(batch) {
 async function expand(block, remaining, previous) {
   if (!Number.isSafeInteger(block?.bytes) || block.bytes < 1 || block.bytes > remaining ||
       typeof block.data !== 'string') invalid();
-  const bytes = Uint8Array.from(atob(block.data),c=>c.charCodeAt(0));
+  // atob reports malformed save data as a DOMException. Keep that local to
+  // this slot so resume can still distinguish real IndexedDB failures.
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(block.data),c=>c.charCodeAt(0));
+  } catch (error) {
+    if (error.name === 'InvalidCharacterError') invalid();
+    throw error;
+  }
   const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   const output = new Uint8Array(block.bytes);
   let pos = 0;

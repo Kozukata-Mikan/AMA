@@ -1,3 +1,4 @@
+import {missingDeploymentAmmo} from './equipment-runtime.js?v=5930';
 import {editGoals} from './campaign-goals-ui.js';
 import {rotateFormationPoint} from './formation-layout.js?v=fleet-cohesion-6';
 import {supportCapacity} from './support-equipment.js?v=visual-support-bridge-1';
@@ -38,9 +39,8 @@ export function inspectScene(scene,catalog,spatial){
   else {const v=spatial(u);if(!v.valid)warn(v.reason,true)}
   const g=groups.get(u.groupId);
   if(u.groupId&&(!g||g.side&&g.side!==u.side))warn('所属編隊の陣営を確認');
-  const s=u.snapshot,eq=new Set((s.equipmentSnapshots??[]).map(e=>e.id));
+  const s=u.snapshot;
   if(!templates.has(u.unitId))warn('現図鑑に未登録（保存資料を使用）');
-  if(s.mounts?.some(m=>!eq.has(m.equipmentId)))warn('装備資料が不足');
   if(!s.aviationComplement?.length)continue;
   let slots=0;
   for(const entry of s.aviationComplement){
@@ -49,6 +49,14 @@ export function inspectScene(scene,catalog,spatial){
   }
   if(slots>supportCapacity(u,'parking-stand'))warn('駐機枠超過',true);
   if(!supportCapacity(u,'preparation-area'))warn('整備区なし');
+ }
+ try{
+  for(const {unit,item} of missingDeploymentAmmo(scene,catalog)){
+   issues.push({u:unit,block:true,equipmentId:item.id,message:
+    `「${item.name||item.id}」の予備弾数が未登録 · 図鑑で編集`});
+  }
+ }catch(error){
+  issues.push({block:true,message:error.message});
  }
  return issues;
 }
@@ -69,13 +77,19 @@ export function mountWorkbench(store,catalog,board,api){
   title.append(el('span','作戦確認','station-heading'),' · '+scene.instances.length+' 部隊');
   check.replaceChildren(btn('閉じる',()=>check.close()),title,
    el('p','要修正 '+blocks+' 件　注意 '+(issues.length-blocks)+' 件'));
-  for(const {u,message,block} of issues){
-   const b=btn((block?'要修正':'注意')+' · '+u.name+'　'+message,()=>{check.close();locate(u)});
+  for(const {u,message,block,equipmentId} of issues){
+   const label=(block?'要修正':'注意')+' · '+(u?u.name+'　':'')+message;
+   const b=u?btn(label,()=>{
+    check.close();
+    if(equipmentId)api.editAmmo(equipmentId);
+    else locate(u);
+   }):el('p',label);
    b.className=block?'wb-error':'wb-note';check.append(b);
   }
   check.append(btn('保存・書き出し',()=>{check.close();panel('operation')}),btn('推演設定へ',()=>{check.close();panel('simulation')}));
   check.showModal();
  }
+ listen(document,'ama-review-deployment',review);
  const undo=btn('↶ 戻す',store.undo),redo=btn('↷ やり直す',store.redo);
  function sync(){const h=store.historyState();undo.disabled=!h.undo;redo.disabled=!h.redo;cancel()}
  const unsubscribe=store.subscribe(sync);

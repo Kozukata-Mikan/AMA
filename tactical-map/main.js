@@ -3,7 +3,7 @@ import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5921";
-import {mountWorkbench} from './workbench.js?v=5915';
+import {mountWorkbench} from './workbench.js?v=5930';
 import {mountCards} from './unit-cards.js?v=5920';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
@@ -23,10 +23,10 @@ import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js
 import { pickProjectedTerrainPoint } from "./terrain-picking.js?v=5929";
 import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js";
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
-import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
+import { mountSaveIndicator } from "./save-indicator.js?v=5930";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5929";
+import { mountEditor } from "./editor.js?v=5930";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
@@ -1022,7 +1022,8 @@ const view = {
 
 const zoomCamera = wheelCamera({svg,plane:document.getElementById('cameraPlane'),
   view,min:VIEW_SCALE_MIN,max:VIEW_SCALE_MAX,commit:updateView});
-window.addEventListener('pagehide',zoomCamera.dispose,{once:true});
+// Restored tabs still need wheel coordinates committed before a brush or drag.
+window.addEventListener('pagehide',event=>{if(!event.persisted)zoomCamera.dispose()});
 
 function updateView() {
   zoomCamera.cancel();
@@ -1474,7 +1475,9 @@ async function startEditor() {
     const battle = await createBattleStore(catalog);
     // Editor panels pull getSceneSnapshot() and only need a change signal.
     const store = { ...battle, subscribe: battle.subscribeChanged };
-    const disposeSaveIndicator = mountSaveIndicator(store);
+    const disposeSaveIndicator = mountSaveIndicator(store, () =>
+      editorController?.pendingSlot() || (terrainController && !terrainController.canChangeDisplay())
+    );
 
     terrain = store.getSceneSnapshot().terrain;
 
@@ -1679,7 +1682,7 @@ async function startEditor() {
       for(const n of svg.querySelectorAll('[data-instance-id]'))n.classList.toggle('wb-highlight',ids.has(n.dataset.instanceId));
     }
     const select=id=>editorController.select(id);
-    const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select});
+    const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select,editAmmo:editorController.editAmmo});
     cards=mountCards(store,{svg,select,locate:u=>focus([u]),height:u=>getUnitSpatialState(u).height});
     const disposeLens=mountLens({store,svg,viewport,view,cards,height:u=>getUnitSpatialState(u).height,project,updateView});
     svg.addEventListener('pointerdown',()=>svg.querySelectorAll('.wb-highlight').forEach(n=>n.classList.remove('wb-highlight')));

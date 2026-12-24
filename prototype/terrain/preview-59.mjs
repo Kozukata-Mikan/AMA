@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.29-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.30-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -81,7 +81,6 @@ const local={name:'preview-url',setup(b){
        .replace('function writeEntry(entry) {',"$& if(window.amaSession)return window.amaSession({op:'put',raw:entry});")
        .replace('function deleteEntry(id) {',"$& if(window.amaSession)return window.amaSession({op:'delete',key:id});");
    }
-   if(path.endsWith('/simulation-save-ui.js'))code=code.replace('const current=el(', "if(window.amaSession)note.textContent='一時保存のみです。画面を閉じる前に完全セーブを書き出してください。';const current=el(");
    if(path.endsWith('/data-store.js')){
      const seed=Object.fromEntries(['navy','air','army'].map(k=>[k,JSON.parse(str('data/'+k+'.json'))]));
      code=code.replace('await fetch(url)','new Response(JSON.stringify(('+literal(seed)+')[branch]))');
@@ -380,7 +379,7 @@ const review=`
  @media(max-width:1050px){#reviewLinks{left:4vw;transform:none;top:2%}}
  @media(max-width:900px){#reviewLinks small,.ama-home .latitude{display:none}#reviewLinks{left:0;right:0;justify-content:space-evenly;top:0;gap:4px;flex-wrap:wrap;padding:4px 0;font-size:clamp(12px,3.5vw,15px)}}
  </style>
- <nav id="reviewLinks" aria-label="表示演習"><small>画面プレビュー</small><button data-review="type">書体比較</button><button data-review="orbit">地球演出</button><button data-review="editor">作戦編集</button><button data-review="units">球面表示</button><button data-review="attack">攻撃計画</button><button data-review="air">航空管制盤</button><button data-review="support">支援管制盤</button></nav>`;
+ <nav id="reviewLinks" aria-label="表示演習"><small data-word="study">画面プレビュー</small><button data-review="type" data-word="type">書体比較</button><button data-review="orbit" data-word="orbit">地球演出</button><button data-review="editor" data-word="edit">作戦編集</button><button data-review="units" data-word="units">球面表示</button><button data-review="attack" data-word="attack">攻撃計画</button><button data-review="air" data-word="air">航空管制盤</button><button data-review="support" data-word="support">支援管制盤</button></nav>`;
 const bridge=`
  <iframe id="trial" title="推演モード" hidden style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999"></iframe>
  ${result?'<script id="resultFixture" type="application/json">'+result.replaceAll('<','\\u003c')+'</script>':''}
@@ -391,7 +390,7 @@ const bridge=`
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.29-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.30-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
  .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

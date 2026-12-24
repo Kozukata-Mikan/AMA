@@ -438,10 +438,7 @@ export function applyEquipmentDamageAssignments(
  * 不修改传入场景、部署快照、图鉴或已有推演。
  * 不猜弹药；图鉴缺值或存在冲突时明确拒绝。
  */
-export function prepareSimulationAmmoSource(
-  source,
-  catalogUnits
-) {
+function scanDeploymentAmmo(source, catalogUnits, apply) {
   if (
     !isObject(source) ||
     !Array.isArray(source.instances) ||
@@ -488,7 +485,10 @@ export function prepareSimulationAmmoSource(
     }
   }
 
-  const working = copy(source);
+  // The editor checks the same active mounts as launch, without copying
+  // terrain or mutating the deployed snapshots. Report each weapon once.
+  const working = apply ? copy(source) : source;
+  const missing = new Map();
 
   for (const unit of working.instances) {
     // 不能拿运行中的推演当成新部署资料进行补齐。
@@ -547,16 +547,32 @@ export function prepareSimulationAmmoSource(
       if (!registeredAmmo.has(item.id)) {
         // 建筑暂不执行攻击，保留未登记备弹，不伪造0或阻断部署。
         if (unit.branch === "building") continue;
-        throw new Error(
-          "図鑑の予備弾数が未登録のため、" +
-          "推演を開始できません。"
-        );
+        if (!missing.has(item.id)) missing.set(item.id, {unit, item});
+        continue;
       }
 
-      item.ammo = registeredAmmo.get(item.id);
+      if (apply) item.ammo = registeredAmmo.get(item.id);
     }
   }
 
+  return {working, missing};
+}
+
+export function missingDeploymentAmmo(source, catalogUnits) {
+  return scanDeploymentAmmo(source, catalogUnits, false).missing.values();
+}
+
+export function prepareSimulationAmmoSource(source, catalogUnits) {
+  const {working, missing} = scanDeploymentAmmo(source, catalogUnits, true);
+  if (missing.size) {
+    const {item} = missing.values().next().value;
+    const error = new Error(
+      `「${item.name || item.id}」の予備弾数が未登録のため、推演を開始できません。` +
+      "図鑑の「武器」で予備弾数を登録してください。"
+    );
+    error.code = "MISSING_DEPLOYMENT_AMMO";
+    throw error;
+  }
   return working;
 }
 

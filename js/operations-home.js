@@ -2,13 +2,25 @@ import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5926c';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
 import {startReception} from './polar-title.js?v=5926c';
-import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5914';
+import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5930';
 
 const get=id=>document.getElementById(id);
 const primary=get('primary'), edit=get('editMenu'), issue=get('menuIssue'), prev=get('homeModules');
 const language=get('language');
 const strings={
+  en:{
+    arrival:'Intro Animation',full:'Full',short:'Short',off:'Off',skipNote:'Click, tap or press Esc to skip. The intro is skipped automatically when reduced motion is enabled.',
+    main:'Main Menu',editor:'Edit Mode',story:'Story Mode',later:'Coming soon',settings:'Settings',credits:'Credits',exit:'Exit Game',
+    play:'Resume Operation',files:'Open Records',edit:'Edit Operation',manual:'Rulebook',back:'Back',catalog:'Catalog',window:'New window ↗',
+    language:'Menu Language',scope:'Changes the title screen, Edit Mode menu and Open Records. The editor, simulation, catalog and rulebook are in Japanese.',
+    license:'Credits and Sources',elevation:'Elevation data credits',quit:'Exit AMA?',cancel:'Cancel',yes:'Exit',
+    desktop:'All AMA windows will close. Unsaved changes will be lost.',browser:'This tab will close. Unsaved changes will be lost.',
+    closeTab:'Please close this tab in your browser.',none:'No operation to resume. Choose Open Records or Edit Operation.',
+    error:'Unable to open this screen.',trial:'Strait Exercise',temporary:'Preview / Temporary saves only. Export before closing.',preview:'Preview / Saves are separate from the full game.',
+    map:'Tactical Map',menu:'Menu',skip:'Skip',study:'Preview',type:'Fonts',orbit:'Orbit',units:'Display',attack:'Attack',air:'Air Control',support:'Support'
+  },
   ja:{
+    map:'戦術マップ',menu:'メニュー',skip:'スキップ',study:'画面プレビュー',type:'書体比較',orbit:'地球演出',units:'球面表示',attack:'攻撃計画',air:'航空管制盤',support:'支援管制盤',
     arrival:'入場演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
     main:'メインメニュー',editor:'編集モード',story:'ストーリーモード',later:'準備中',settings:'設定',credits:'著作権表記',exit:'ゲームを終了',
     play:'作戦を再開',files:'記録を開く',edit:'作戦を編集',manual:'ルールブック',back:'戻る',catalog:'図鑑',window:'別窓で編集　↗',
@@ -20,6 +32,7 @@ const strings={
     error:'画面を開けませんでした。',trial:'海峡演習を開始',temporary:'体験版　／　一時保存のみ。閉じると消去されます。',preview:'体験版　／　セーブは正式版と別管理'
   },
   zh:{
+    map:'战术地图',menu:'菜单',skip:'跳过',study:'画面预览',type:'字体对比',orbit:'地球演出',units:'球面显示',attack:'攻击计划',air:'航空管制',support:'支援管制',
     arrival:'入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
     main:'主菜单',editor:'编辑模式',story:'故事模式',later:'暂未开放',settings:'设置',credits:'版权声明',exit:'退出游戏',
     play:'作战再开',files:'打开记录',edit:'编辑作战',manual:'规则书',back:'返回',catalog:'图鉴',window:'新窗口编辑　↗',
@@ -34,10 +47,22 @@ let words;
 function textNode(tag,text) {
   const el=document.createElement(tag);el.textContent=text;return el;
 }
+function labelHomeLink(link){
+  link.textContent='‹ AMA '+words.menu;
+  link.title=words.main;
+  link.lang=document.documentElement.lang;
+}
 function translate(lang) {
-  language.value=lang==='zh'?'zh':'ja';
+  language.value=['en','zh','ja'].includes(lang)?lang:'ja';
   words=strings[language.value];
-  document.documentElement.lang=language.value==='zh'?'zh-CN':'ja';
+  document.documentElement.lang=language.value==='zh'?'zh-CN':language.value;
+  const frame=get('map-frame');
+  if(frame){
+    frame.title=words.map;
+    const link=frame.contentDocument?.querySelector('[data-home-link]');
+    if(link)labelHomeLink(link);
+  }
+  if(get('reviewLinks'))get('reviewLinks').ariaLabel=words.study;
   document.querySelectorAll('[data-word]').forEach(el=>el.textContent=words[el.dataset.word]);
   primary.ariaLabel=words.main;edit.ariaLabel=words.editor;
   const body=get('sources');body.replaceChildren();
@@ -55,7 +80,9 @@ for(const button of document.querySelectorAll('.home-dialog .dismiss')){
 }
 let initial='ja';
 try{initial=localStorage.getItem('ama.menu.language')}catch{}
-translate(initial);
+// A shared beta link can pick a starting language without changing preferences.
+const requested=new URLSearchParams(location.search).get('lang');
+translate(['en','zh','ja'].includes(requested)?requested:initial);
 const motion=get('entryMotion');
 try{
   const value=localStorage.getItem('ama.arrival');
@@ -64,6 +91,10 @@ try{
 motion.onchange=()=>{try{localStorage.setItem('ama.arrival',motion.value)}catch{}};
 language.onchange=()=>{
   translate(language.value);
+  if(requested)try{
+    const url=new URL(location.href);url.searchParams.delete('lang');
+    history.replaceState(history.state,'',url);
+  }catch{}
   try{localStorage.setItem('ama.menu.language',language.value)}catch{}
 };
 function showSetting(id){
@@ -146,20 +177,36 @@ function launch(id,load){
     try{
       open??=await load();
       if(ticket===epoch)await open(()=>ticket===epoch);
-    }catch(e){if(ticket===epoch)issue.textContent=words.error+' '+e.message}
+    }catch(e){
+      if(ticket!==epoch)return;
+      issue.textContent=language.value==='en' && e.message?.startsWith('再開できる作戦')
+        ? 'No readable operation found. Check Open Records.' : words.error+' '+e.message;
+    }
     finally{button.disabled=false}
   });
 }
 launch('continue',async()=>{
-  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5926c');
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5930');
   return async active=>{
     if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
   };
 });
 launch('resume',async()=>{
-  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5926c');
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5930');
   const host=document.createElement('div');prev.append(host);
-  mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
+  let dispose,locale;
+  return ()=>{
+    if(locale!==language.value){
+      dispose?.();
+      dispose=mountSimulationSaveUI({
+        parent:host,menuLanguage:language.value,
+        // Standalone previews already have their own built-in trial launcher.
+        exercise:!get('trialLaunch')
+      });
+      locale=language.value;
+    }
+    host.querySelector('button').click();
+  };
 });
 launch('manual',async()=>{
   const {mountSimulationRulebook}=await import('../tactical-map/simulation-rulebook.js?v=5918');
@@ -173,7 +220,12 @@ window.amaMapOrbit=(source,action,caption)=>{
  if(source!==get('map-frame').contentWindow)return false;
  hostOrbit(action,0,caption);return true;
 };
-function enterFromHome(){showArrival(entryMotion(),'作戦編集')}
+function enterFromHome(){
+  epoch++;issue.textContent='';
+  showArrival(entryMotion(),words.edit);
+  const skip=get('skipArrival');
+  if(skip)skip.textContent=words.skip+'　›';
+}
 // Returning from a completed campaign always lands on the first menu.
 // This code is also used by the single-file review host.
 function showTitleAfterResult(amount){
@@ -232,7 +284,7 @@ editor.addEventListener('load',()=>{
   const logo=doc.querySelector('.topbar small');
   if(logo){
     const link=doc.createElement('a');
-    link.href='../';link.textContent='‹ '+logo.textContent+' メニュー';link.title='メインメニューへ戻る';
+    link.href='../';link.dataset.homeLink='';labelHomeLink(link);
     link.style.cssText='color:inherit;text-decoration:none;cursor:pointer;display:inline-block;padding:3px 0';
     link.onclick=e=>{e.preventDefault();watcher?.disconnect();pendingCatalog=false;home.hidden=false;editor.hidden=true};
     logo.replaceChildren(link);

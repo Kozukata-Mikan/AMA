@@ -1,4 +1,9 @@
-AMA 5.9.29 桌面版 · Windows x64
+AMA 5.9.30 Beta · Windows x64
+解压整个文件夹，运行 AMA.exe。设置 → 菜单语言 → English 可切换英文菜单。编辑器、推演、图鉴、规则书仍为日文。
+Extract the entire folder and run AMA.exe. Choose 設定 → メニュー言語 → English for English menus and Open Records. The editor, simulation, catalog and rulebook are in Japanese.
+快速开始演习（双方均手动操作） / Quick start (manual control of both sides)
+编辑模式 → 打开记录 → 开始海峡演习 / Edit Mode → Open Records → Start Strait Exercise
+5.9.30 · 修复连续绘制后立即保存地图可能遗漏笔画、损坏回合记录妨碍恢复的问题。跨版本测试前请导出完整存档。
 5.9.29 · 修复自定义模式贴岸浅海与河川断缝，新增地形笔刷预览、直线描绘和设施地表检查。
 5.9.28 · 优化专注模式的弹窗响应，复用玻璃渐变，保留实时模糊和曲面效果。改进大编队的列表、支援筛选及航空管制盘的重复打开。
 5.9.27 · 修复作战编辑、推演加载时旧界面闪现。优化专注模式的部队、编队、支援管制及航空管制切换，保留曲面、模糊和淡入效果。

@@ -1,6 +1,16 @@
 # AMA
 AMAベースのルール計算システム
 
+## AMA 5.9.30 Beta
+
+「設定」→「メニュー言語」に English を追加しました。地形を描いた直後に地図を保存すると最後の描画が抜ける問題と、壊れたラウンド記録が以前の作戦の再開を妨げる問題を修正しました。作戦確認で未登録の予備弾数を検出し、該当する武器の編集欄を開けるようになりました。
+
+Choose **設定 → メニュー言語 → English** for the title screen, Edit Mode menu and Open Records. The editor, simulation, catalog and rulebook remain in Japanese. Story Mode is unavailable in this beta.
+
+For a quick test, choose **Edit Mode → Open Records → Start Strait Exercise**. A fresh eight-ship scenario opens with both sides under manual control. Each run uses a separate save.
+
+To transfer a simulation between browsers or devices, export a full save (完全セーブ) and import it under **Edit Mode → Open Records**. An observation log cannot resume a simulation. Back up your saves before testing. Report issues with the version, browser or OS, steps to reproduce, and turn and phase if applicable.
+
 ## AMA 5.9.29　地形の描画と施設の確認
 
 作戦編集で「地形」を開き、地形編集モードを有効にします。ブラシは地表に沿って表示されます。前の終点から直線を引くには Shift を押しながらクリックします。半径は [ と ]、描画の取消は Esc、地形の履歴は Ctrl + Z と Ctrl + Y で操作できます。
