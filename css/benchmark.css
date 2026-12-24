@@ -1,0 +1,26 @@
+.test-option {border-top:1px solid #a8c7de38;padding-top:16px}
+#startTest {display:flex;width:100%;gap:12px;align-items:center;margin:0 0 5px;border:none;color:var(--light)}
+#startTest span:last-child {margin-left:auto;font-size:20px}
+#startTest:hover {color:white}
+#testNote,#testData p {font-size:14px;line-height:1.6;color:#aebfd2}
+#frameTest {width:min(650px,96vw);font-variant-numeric:tabular-nums}
+#frameTest.running {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;margin:0;overflow:hidden;background:#060d19}
+#frameTest.running::backdrop {background:#060d19;backdrop-filter:none}
+#benchmarkFrame {position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none}
+.test-strip {position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:clamp(12px,3vw,44px);padding:10px 4vw;background:#060e1ef2;color:#e0effc;border-bottom:1px solid #d2e6ff33}
+.meter {margin-left:auto;color:#b5cce1;font:14px/1.35 Consolas,monospace;white-space:nowrap}
+#testRate {color:var(--light);font-size:22px}
+#testStop {margin:0;padding:3px 12px;white-space:nowrap;border:1px solid #a1b9cd66}
+#testProgress {position:absolute;inset:auto 0 0;height:2px;background:var(--light);transform-origin:left}
+#testHeading {margin:0 0 8px}
+#testData table {border-collapse:collapse;margin:20px 0 16px;width:100%;font-size:clamp(12px,2.6vw,16px)}
+#testData :is(th,td) {text-align:right;padding:10px 2px;border-bottom:1px solid #c4dff62b}
+#testData tr :first-child {text-align:left}
+#testData th {color:#afc1d4;font-weight:400;line-height:1.3}
+#testData td:nth-child(2),#testAgain {color:var(--light)}
+.test-actions {display:flex;gap:1em;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:480px){
+  .test-actions,.test-strip,#testInfo {font-size:13px}
+  .test-actions {gap:6px}
+  #frameTest:not(.running) {padding:14px}
+}

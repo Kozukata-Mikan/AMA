@@ -1,21 +1,21 @@
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
-import {syncStationQuality} from './station-quality.js';
+import {syncStationQuality} from './station-quality.js?v=5930r3s';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5927';
 import {mountLensPanels} from './lens-panels.js?v=5928';
-import {mountGlass} from './glass-map.js?v=5930r3';
+import {mountGlass} from './glass-map.js?v=5930r3s';
 import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
-import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
+import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5924';
+import {mountTacticalView} from './tactical-view.js?v=5930r3s';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r3";
 import {mountCards} from './unit-cards.js?v=5930r3';
@@ -98,9 +98,10 @@ import {
 
 
 import {
+  openBenchmarkSimulation,
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5926";
+} from "./simulation-store.js?v=5930r3s";
 
 import {
   gridPosition,
@@ -1556,7 +1557,7 @@ svg.addEventListener("pointerdown", event => {
     viewY: view.y
   };
 
-  svg.setPointerCapture(event.pointerId);
+  if (!trialFrame || event.isTrusted) svg.setPointerCapture(event.pointerId);
 });
 
 function panFrame() {
@@ -1639,19 +1640,25 @@ registerPageDisposer(mountReliefControls($('axesToggle').parentElement, {
   onChange(){if(store)drawMap();}
 }));
 
-const finishDeployment=receiveDeployment();
+// Only the settings dialog's own same-origin frame may start a temporary run.
+const trialFrame = new URLSearchParams(location.search).get("benchmark")==="strait" &&
+  window.frameElement?.id==="benchmarkFrame" ? window.frameElement : null;
+const notifyTrial = detail => trialFrame?.dispatchEvent(new CustomEvent("ama-benchmark",{detail}));
+const finishDeployment=trialFrame ? null : receiveDeployment();
 try {
   if (window.amaMapStart?.error) throw new Error(window.amaMapStart.error);
   const id = new URL(location.href).searchParams.get("id");
 
-  if (!id) {
+  if (!id && !trialFrame) {
     throw new Error("自定義モードから推演を開始してください。");
   }
 
-  const arrival=consumeArrival();
-  store = withPhaseThoughts(await openSimulation(id));
-  registerPageDisposer(mountSaveIndicator(store));
-  registerPageDisposer(mountSimulationSaveUI({store,parent:document.querySelector('header')}));
+  const arrival=trialFrame ? null : consumeArrival();
+  store = withPhaseThoughts(trialFrame ? await openBenchmarkSimulation() : await openSimulation(id));
+  if (!trialFrame) {
+    registerPageDisposer(mountSaveIndicator(store));
+    registerPageDisposer(mountSimulationSaveUI({store,parent:document.querySelector('header')}));
+  }
 
 // 开场关闭前，不挂载战斗操作面板，也不绘制战场单位。
 // 模块支持顶层await，当前HTML已使用type="module"。
@@ -1739,7 +1746,12 @@ registerPageDisposer(store.subscribe(() => {
   }
 
 
+  if (trialFrame) {
+    const {runFrameTest} = await import('./frame-test.js?v=5930r3s');
+    await runFrameTest(svg,notifyTrial);
+  }
 } catch (error) {
+  notifyTrial({type:"error"});
   finishDeployment?.(false);
   console.error(error);
   show(error.message, true);

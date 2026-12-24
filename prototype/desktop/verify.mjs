@@ -41,6 +41,39 @@ async function start() {
   await page.waitForFunction(()=>document.readyState==='complete' && typeof document.querySelector('#manual')?.onclick==='function');
   return { browser, page };
 }
+async function checkDesktopSettings(page) {
+  const open = async () => {
+    await page.click("#openSettings");
+    await page.waitForSelector("#settings[open] #qualityTier", {visible:true});
+  };
+  const list = () => page.evaluate(async () => {
+    const {listSimulationSaves} = await import("./tactical-map/simulation-store.js?v=5930r3s");
+    return listSimulationSaves();
+  });
+  const slots = await list();
+  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta R3.1");
+  await open();
+  for (const tier of ["low", "high", "standard"]) {
+    await page.select("#qualityTier", tier);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("ama.quality")), tier);
+  }
+  await page.click("#startTest");
+  await page.waitForSelector("#benchmarkFrame", {visible:true});
+  await page.click("#testStop");
+  await page.waitForSelector("#benchmarkFrame", {hidden:true});
+  await page.click("#startTest");
+  await page.waitForSelector("#testSummary", {visible:true, timeout:90000});
+  const rows = await page.$$eval("#testRows tr", rows =>
+    rows.map(row=>Number(row.cells[1].textContent)));
+  assert.equal(rows.length, 3, await page.$eval("#testInfo", el=>el.textContent));
+  assert.ok(rows.every(fps=>fps>0));
+  assert.equal(await page.$("#benchmarkFrame"), null);
+  assert.deepEqual(await list(), slots);
+  await page.click("#testReturn");
+  await page.click("#settings .dismiss");
+  console.log("PASS settings, isolated benchmark, cancel, three measured phases", rows);
+}
+
 let browser, page, id;
 try {
   ({ browser, page } = await start());
@@ -48,6 +81,7 @@ try {
   // under the real app protocol before testing the direct editor menu URL.
   assert.ok(await page.evaluate(()=>typeof window.amaDesktop?.quit==='function'));
   assert.ok(await page.$eval('#story',b=>b.disabled));
+  await checkDesktopSettings(page);
   await page.click('#openQuit');
   await page.waitForSelector('#quit[open]');
   await page.click('#quit .dismiss');
@@ -110,6 +144,8 @@ try {
   }, scenario);
   await browser.close();
   ({ browser, page } = await start());
+  assert.equal(await page.$eval("#qualityTier", el=>el.value), "standard");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("ama.quality")), "standard");
   await page.click('#enterEdit');
   await page.waitForSelector('#editMenu:not([hidden]):not(.signal-in)');
   await page.click('#resume');
@@ -164,7 +200,9 @@ try {
     for (let i = 0; i < 8; i++) svg.dispatchEvent(new WheelEvent("wheel", {
       clientX: anchor.x, clientY: anchor.y, deltaY: -80, cancelable: true
     }));
-    if (!plane.classList.contains("in-flight") || !plane.style.transform)
+    // The transform is applied on the next animation frame. Only the
+    // in-flight marker is synchronous while wheel events are coalesced.
+    if (!plane.classList.contains("in-flight"))
       throw Error("Camera preview did not start");
     if (geometry !== document.querySelector("#terrainLayer").firstElementChild ||
         before !== viewport.getAttribute("transform"))

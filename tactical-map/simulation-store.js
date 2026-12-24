@@ -772,7 +772,7 @@ export async function latestResumableSimulationId() {
   return null;
 }
 
-export async function importSimulationSave(text){
+async function decodeSimulationSave(text){
  assertSaveText(text);let file;try{file=JSON.parse(text);}catch(error){throw Error('推演セーブのJSONを読み取れません。ファイルを確認してください。',{cause:error});}
  if(!file||typeof file!=='object'||Array.isArray(file))throw Error('推演セーブの書式が不正です。');
  if(file.exportType==='observation'||file.restorable===false)throw Error('観察JSONは再開用セーブではありません。「完全セーブを書き出す」で保存したファイルを使用してください。');
@@ -780,17 +780,37 @@ export async function importSimulationSave(text){
  if(file.format!==undefined){if(file.format!==SIMULATION_SAVE_FORMAT||file.version!==1||file.restorable!==true)throw Error('この推演セーブの形式・バージョンには対応していません。');source=file.simulation;}
  if(!source||source.mode!=='simulation'||typeof source.id!=='string'||!source.initialScene||source.exportType==='observation'||source.restorable===false)throw Error('再開用の完全な推演セーブを指定してください。自定義作戦・図鑑・観察JSONからは再開できません。');
  // Use the same lossless unpacking and runtime validation as a normal reopen.
- // All checks finish before the single new-key database write.
  let value;try{value=await readSaved(source.id,source);validateTerrain(value.terrain);validateTerrain(value.initialScene.terrain);if(value.instances.length>10000||new Set(value.instances.map(u=>u.instanceId)).size!==value.instances.length||new Set(value.groups.map(g=>g.id)).size!==value.groups.length)throw Error('ユニット数・識別番号を確認してください。');}catch(error){throw Error('推演セーブの復元検証に失敗しました。既存データは変更していません。'+error.message,{cause:error});}
+ return value;
+}
+
+export async function importSimulationSave(text){
+ const value = await decodeSimulationSave(text);
  const originalId=value.id,id=newId(),now=new Date().toISOString();value.id=id;value.updatedAt=now;value.restoredFrom={id:originalId,importedAt:now};
  await writeSaved(value);return id;
 }
 
 export async function openSimulation(id) {
   requireText(id, "推演番号");
+  const savedRaw = await readSave(PREFIX + id);
+  return simulationStore(await readSaved(id, savedRaw), savedRaw);
+}
+
+// Load the bundled battle independently of the user's slots, even if a save
+// happens to share its ID. Each run gets a fresh, validated in-memory scene.
+export async function openBenchmarkSimulation() {
+  const response = await fetch(new URL("../data/strait-exercise.json", import.meta.url));
+  if (!response.ok) throw new Error("海峡演習を読み込めませんでした。");
+  return simulationStore(await decodeSimulationSave(await response.text()));
+}
+
+function simulationStore(initialState, savedRaw = null) {
+  const id = initialState.id;
+  function requirePersistentSave() {
+    if (savedRaw === null) throw new Error("フレームレートテスト中は保存操作を行えません。");
+  }
 
   const serializePhase = createPhaseSerializer();
-  let savedRaw = await readSave(PREFIX + id);
   let saving = false;
   const savingListeners = new Set();
   function setSaving(value) {
@@ -803,7 +823,7 @@ export async function openSimulation(id) {
     savingListeners.add(listener); listener(saving);
     return () => savingListeners.delete(listener);
   }
-  let state = freezeSpecialHistory(await readSaved(id, savedRaw));
+  let state = freezeSpecialHistory(initialState);
   if(!state.reconMemory)updateReconMemory(state);
   ownAircraftTemplates(state.instances);
   ownShipTemplates(state.instances);
@@ -846,7 +866,8 @@ export async function openSimulation(id) {
     }
   }
 
-    async function commit(change, backgroundOperation = null, attackPreflight = false, backgroundRequest = null) {
+  async function commit(change, backgroundOperation = null, attackPreflight = false, backgroundRequest = null) {
+    requirePersistentSave();
     if (saving) throw new Error("保存中です。完了してから次の操作を行ってください。");
     setSaving(true);
     try {
@@ -3029,6 +3050,7 @@ if (equipmentPower) {
     },
 
     async exportSaveJSON(){
+      requirePersistentSave();
       if(saving)throw Error('保存・計算中です。処理の完了後に完全セーブを書き出してください。');
       const exportedState=state,expectedRaw=savedRaw;
       if(await readSave(PREFIX+id)!==expectedRaw||saving||state!==exportedState)throw Error('推演が更新されました。保存完了を確認し、再読み込みしてから書き出してください。');

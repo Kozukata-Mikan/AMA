@@ -3,14 +3,19 @@ import './locale-dom.js';
 import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5926c';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
-import {startReception} from './polar-title.js?v=5926c';
+import {startReception} from './polar-title.js?v=5930r3s';
+import {qualityTier,setQualityTier} from '../tactical-map/visual-settings.js?v=5930r3s';
 import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5930';
 
 const get=id=>document.getElementById(id);
 const primary=get('primary'), edit=get('editMenu'), issue=get('menuIssue'), prev=get('homeModules');
 const language=get('language');
+const edition=document.querySelector('.edition');
+if(edition && window.amaDesktop?.build)edition.dataset.channel='Beta '+window.amaDesktop.build;
 const strings={
   en:{
+    quality:'Graphics Quality',qualityLow:'Performance',qualityStandard:'Standard',qualityHigh:'High',
+    qualityIssue:'Could not save the graphics setting. Allow local storage and try again.',
     arrival:'Intro Animation',full:'Full',short:'Short',off:'Off',skipNote:'Click, tap or press Esc to skip. The intro is skipped automatically when reduced motion is enabled.',
     main:'Main Menu',editor:'Edit Mode',story:'Story Mode',later:'Coming soon',settings:'Settings',credits:'Credits',exit:'Exit Game',
     play:'Resume Operation',files:'Open Records',edit:'Edit Operation',manual:'Rulebook',back:'Back',catalog:'Catalog',window:'New window ↗',
@@ -22,6 +27,8 @@ const strings={
     map:'Tactical Map',menu:'Menu',skip:'Skip',study:'Preview',type:'Fonts',orbit:'Orbit',units:'Display',attack:'Attack',air:'Air Control',support:'Support'
   },
   ja:{
+    quality:'画質',qualityLow:'性能優先',qualityStandard:'標準',qualityHigh:'高画質',
+    qualityIssue:'画質を保存できませんでした。ローカルストレージを許可してから再度お試しください。',
     map:'戦術マップ',menu:'メニュー',skip:'スキップ',study:'画面プレビュー',type:'書体比較',orbit:'地球演出',units:'球面表示',attack:'攻撃計画',air:'航空管制盤',support:'支援管制盤',
     arrival:'入場演出',full:'標準',short:'短縮',off:'オフ',skipNote:'クリック、タップ、Esc でスキップできます。端末で視差効果を減らす設定を有効にすると演出を省略します。',
     main:'メインメニュー',editor:'編集モード',story:'ストーリーモード',later:'準備中',settings:'設定',credits:'著作権表記',exit:'ゲームを終了',
@@ -34,6 +41,8 @@ const strings={
     error:'画面を開けませんでした。',trial:'海峡演習を開始',temporary:'体験版　／　一時保存のみ。閉じると消去されます。',preview:'体験版　／　セーブは正式版と別管理'
   },
   zh:{
+    quality:'画质',qualityLow:'性能优先',qualityStandard:'标准',qualityHigh:'高画质',
+    qualityIssue:'无法保存画质设置，请允许本地存储后重试。',
     map:'战术地图',menu:'菜单',skip:'跳过',study:'画面预览',type:'字体对比',orbit:'地球演出',units:'球面显示',attack:'攻击计划',air:'航空管制',support:'支援管制',
     arrival:'入场演出',full:'完整',short:'短切',off:'关闭',skipNote:'点击、轻触或按 Esc 跳过。系统开启减少动态效果时，自动省略演出。',
     main:'主菜单',editor:'编辑模式',story:'故事模式',later:'暂未开放',settings:'设置',credits:'版权声明',exit:'退出游戏',
@@ -231,7 +240,19 @@ launch('manual',async()=>{
   };
 });
 document.querySelector('.foot-links').addEventListener('click',()=>{cancelTuning();epoch++;issue.textContent=''});
-startReception(document.querySelector('.ama-home'));
+const refreshTitle=startReception(document.querySelector('.ama-home'));
+const quality=get('qualityTier');
+quality.value=qualityTier();
+function syncQuality(saved=true){
+  quality.value=qualityTier();
+  get('qualityIssue').hidden=saved;
+  refreshTitle();
+}
+quality.onchange=()=>syncQuality(setQualityTier(quality.value));
+window.addEventListener('storage',event=>{
+  if(event.key===null||event.key==='ama.quality')syncQuality();
+});
+window.addEventListener('pageshow',()=>syncQuality());
 // Only the current application frame may drive the outer loading screen.
 // The outer frame survives navigation, so the orbital camera never restarts.
 window.amaMapOrbit=(source,action,caption)=>{

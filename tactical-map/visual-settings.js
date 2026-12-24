@@ -11,6 +11,10 @@ export function qualityTier(){
  const id=read('quality','standard');
  return Object.hasOwn(tiers,id)?id:'standard';
 }
+export function setQualityTier(id){
+ if(!Object.hasOwn(tiers,id))return false;
+ try{localStorage.setItem('ama.quality',id);return true}catch{return false}
+}
 // Animation targets are independent of the visual quality budget.
 export function gazeFrameRate(){
  const value=read('gazeFrameRate','auto');
@@ -27,23 +31,20 @@ export const thoughtsEnabled=()=>read('thought','on')!=='off'&&intensity()>0;
 export function mountPreferences(refresh){
  const field=document.getElementById('renderSettings');
  const range=field.querySelector('#effectStrength'),out=field.querySelector('output');
- const quality=field.querySelector('#qualityTier');
  range.value=Math.round(intensity()*100);
  out.value=range.value+'%';
- quality.value=qualityTier();
  const rate=field.querySelector('#gazeFrameRate');
  rate.value=String(gazeFrameRate());
  rate.onchange=()=>save('gazeFrameRate',rate.value);
  for(const [id,key] of [['gazeCompatibility','gazeCompatibility'],['gazeForms','forms'],['gazeCRT','crt'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
    const input=field.querySelector('#'+id);
-   input.checked=read(key,'on')!=='off';
+   input.checked=id==='gazeCompatibility'?gazeCompatibility():read(key,'on')!=='off';
    input.onchange=()=>save(key,input.checked?'on':'off');
  }
- quality.onchange=()=>save('quality',quality.value);
  range.oninput=()=>{out.value=range.value+'%';save('intensity',range.value)};
  function save(key,value){
    try{localStorage.setItem('ama.'+key,value)}catch{}
-   refresh(key==='quality'||key==='forms');
+   refresh(key==='forms');
  }
 }
 export function limitSignals(map,count){

@@ -54,7 +54,8 @@ button:disabled{cursor:default}
 .home-dialog h2{font:700 27px/1.4 var(--print);margin-bottom:24px;letter-spacing:.03em}
 .home-dialog p{color:#bdcad6;line-height:1.8;font-size:15px;white-space:pre-line}
 .preference{display:flex;align-items:center;justify-content:space-between;margin:0 0 18px;gap:1em}
-.motion-setting{margin-top:24px;border-top:1px solid #879ab22e;padding-top:20px}
+.motion-setting,.quality-setting{margin-top:24px;border-top:1px solid #879ab22e;padding-top:20px}
+#qualityIssue{color:var(--light)}
 .preference select{background:#142132;border:1px solid #485567;padding:6px 13px}
 .home-dialog button{margin-top:24px;padding:6px 0;color:#d8e5ec;border-bottom:1px solid #aac0db77;font-weight:600}
 .home-dialog button:hover,#confirmQuit{color:var(--light)}

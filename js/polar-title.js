@@ -1,4 +1,5 @@
 import {polarField, polarGlow, polarLight} from './polar-field.js';
+import {qualityTier} from '../tactical-map/visual-settings.js?v=5930r3s';
 
 import {iceFlight} from './ice-flight.js?v=5926c';
 import {drawStrait} from './polar-strait.js?v=5926c';
@@ -181,7 +182,7 @@ export async function drawHorizon(c, openSea=false, signal, key='title') {
 
 // The menu and the debrief expose one frame of the same 3D passage.
 // Only an actual menu may publish the unobstructed sky to the entrance flight.
-export async function exposeTitle(ctx,{key='title',progress=0,signal,saveSea}={}){
+export async function exposeTitle(ctx,{key='title',progress=0,signal,saveSea,tier=qualityTier()}={}){
   const plate=ctx.canvas;
   let scene;
   try{
@@ -192,8 +193,6 @@ export async function exposeTitle(ctx,{key='title',progress=0,signal,saveSea}={}
     signal?.throwIfAborted();
     saveSea?.(plate);
     if(engine.status!=='fulfilled')throw engine.reason;
-    let tier='standard';
-    try{tier=localStorage.getItem('ama.quality')||tier}catch{}
     scene=engine.value.makePassage(tier);
     scene.resize(1600);
     const light=scene.draw(progress,0);
@@ -254,32 +253,44 @@ export function startReception(home) {
       voice.fillRect(4.4*j,28-h,2.1,2*h);
     }
   }
-  let timer;
+  let timer,exposed,exposing=false;
   function schedule() {
     clearInterval(timer);
     if (document.hidden || home.hidden || document.querySelector('#trial:not([hidden]),dialog[open]')) return;
+    // Coalesce tier changes until the menu is visible, away from benchmark frames.
+    const tier=qualityTier();
+    if(!exposing&&tier!==exposed)expose(tier);
     draw(1.7);
     if (!reduced.matches) timer=setInterval(()=>draw(performance.now()/1000),65);
   }
   // One exposure, no live 3D context left behind while the menu is idle.
   // Keep a procedural 2D fallback for devices without the renderer.
   const ctx=plate.getContext('2d',{willReadFrequently:true});
-  async function expose(){
+  async function expose(tier){
+    exposing=true;
     try{
+      // Keep the last complete image visible while the new sky is being drawn.
+      const next=exposed?plate.cloneNode(false).getContext('2d',{willReadFrequently:true}):ctx;
       const saveSea=document.getElementById('trial')?
         canvas=>canvas.toBlob(blob=>{window.amaHorizon=blob},'image/jpeg',.94):null;
-      const light=await exposeTitle(ctx,{saveSea});
+      const light=await exposeTitle(next,{saveSea,tier});
+      if(next!==ctx){
+        ctx.drawImage(next.canvas,0,0);
+        plate.dataset.backend=next.canvas.dataset.backend;
+      }
       lightX=light.x*1600-2;lightY=light.y*900-2;
     }finally{
+      exposed=tier;exposing=false;
       plate.parentElement.classList.add('visible');
       schedule();
     }
   }
-  expose();
+  expose(qualityTier());
   document.addEventListener('visibilitychange',schedule);
   reduced.addEventListener('change',schedule);
   const observer = new MutationObserver(schedule);
   observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden','open']});
+  return schedule;
 }
 
 // Title-study air pass. Keep it separate so moving snow and water never

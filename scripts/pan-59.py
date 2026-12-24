@@ -38,16 +38,16 @@ with sync_playwright() as pw:
         p.wait_for_timeout(900)
         if args.gaze:
             p.set_viewport_size({'width':960,'height':600})
-            p.locator('#fit').click()
-            p.locator('#viewMode').click()
-            p.wait_for_selector('#tacticalSurface canvas[data-units]')
-            p.locator('#fit').click()
-            p.wait_for_timeout(500)
         for q in (['low','standard','high'] if args.gaze else ['focus']):
             if args.gaze:
-                p.locator('#qualityTier').evaluate("(e,q)=>{e.value=q;e.dispatchEvent(new Event('change'))}",q)
-                p.wait_for_function("q=>document.querySelector('#tacticalSurface canvas').dataset.quality===q",arg=q)
+                # Select the same device preference as the menu before opening the receiver.
+                assert p.evaluate("async q=>(await import('./visual-settings.js')).setQualityTier(q)",q)
+                p.locator('#viewMode').click()
+                p.wait_for_function("""q=>document.querySelector('#tacticalSurface canvas[data-units]')?.dataset.quality===q &&
+                  document.querySelector('#gazeHud')?.dataset.center""",arg=q)
+                p.wait_for_timeout(500)
             x,y=p.evaluate("""()=>{const svg=document.getElementById('map');
+             if(document.querySelector('#gazeReceiver[open]'))return [innerWidth/2,innerHeight/2];
              for(let y=119;y<innerHeight-105;y+=30)for(let x of [Math.floor(innerWidth/2)+1,178,292,innerWidth-198]){
               const e=document.elementFromPoint(x,y);
               if(svg.contains(e)&&!e.closest('[role=button], .ml-overlay, .unit'))return [x,y]
@@ -55,33 +55,34 @@ with sync_playwright() as pw:
             }""")
             p.mouse.move(x,y)
             p.mouse.down()
-            assert p.evaluate("document.querySelector('#map').hasPointerCapture(1)")
-            stats=p.evaluate("""async ([x,y,n])=>{
-               const svg=document.querySelector('#map'),vt=document.querySelector('#viewport');
+            target='#gazeLens' if args.gaze else '#map'
+            assert p.evaluate("s=>document.querySelector(s).hasPointerCapture(1)",target)
+            stats=p.evaluate("""async ([x,y,n,target])=>{
+               const surface=document.querySelector(target),vt=document.querySelector('#viewport');
+               const hud=document.querySelector('#gazeHud'),cameraBefore=hud?.dataset.center;
                const raf=()=>new Promise(r=>requestAnimationFrame(r));
                const nums=[],initial=vt.getScreenCTM().e;
                for(let i=0;i<=n;i++){
-                 svg.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,clientX:x+i*5,clientY:y,bubbles:true,button:0,buttons:1}));
+                 surface.dispatchEvent(new PointerEvent('pointermove',{pointerId:1,clientX:x+i*5,clientY:y,bubbles:true,button:0,buttons:1}));
                  nums.push(await raf());
                }
-               return {before:initial,delta:vt.getScreenCTM().e-initial,
+               return {before:initial,delta:vt.getScreenCTM().e-initial,cameraBefore,cameraAfter:hud?.dataset.center,
                 ms:Math.round(nums[n]-nums[0]),fps:+(1000*n/(nums[n]-nums[0])).toFixed(1),
                 peak:Math.round(Math.max(...nums.slice(1).map((t,i)=>t-nums[i]))),
                 units:document.querySelectorAll('#unitLayer .unit').length,
-                gl:{...document.querySelector('#tacticalSurface canvas')?.dataset}}
-            }""",[x,y,10 if args.gaze else 64])
+                gl:{...document.querySelector('#tacticalSurface canvas[data-backend]')?.dataset}}
+            }""",[x,y,10 if args.gaze else 64,target])
             p.mouse.up()
             p.wait_for_timeout(400)
             after=p.evaluate("document.querySelector('#viewport').getScreenCTM().e")
             print(json.dumps(dict(stats,n=n,quality=q,after=after)),flush=True)
             assert abs(stats['before']+stats['delta']-after)<.1
-            assert abs(stats['delta']-(50 if args.gaze else 320))<.1
+            # The observation camera must leave the tactical map stationary.
+            assert abs(stats['delta']-(0 if args.gaze else 320))<.1
             if args.gaze:
                 assert stats['gl']['quality']==q
-                p.locator('#fit').click()
-                p.wait_for_timeout(600)
-        if args.gaze:
-            p.locator('#viewMode').click()
-            p.wait_for_selector('#tacticalSurface canvas',state='detached')
+                assert stats['cameraBefore']!=stats['cameraAfter']
+                p.locator('#gazeExit').click()
+                p.wait_for_selector('#tacticalSurface canvas',state='detached')
         assert not errors,errors
     browser.close()
