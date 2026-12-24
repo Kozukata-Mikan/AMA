@@ -1,6 +1,6 @@
 import {getTimePeriod} from './environment-data.js?v=5918';
 import {sides} from './campaign-goals.js';
-import {mountResultChart} from './result-chart.js?v=5926';
+import {mountResultChart} from './result-chart.js?v=5926c';
 import {confirmResult} from './result-return.js?v=5926c';
 import {resultHorizon,projectHorizon} from './result-horizon.js?v=5926c';
 import {receive,signalStrength} from '../js/menu-signal.js?v=5925';

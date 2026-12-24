@@ -40,6 +40,8 @@ try{
  assert.equal(await page.$$eval('dialog[open]',e=>e.length),1);
  assert.equal(await page.$eval('.cr-cell .cr-pair',e=>e.textContent),'0-1');
  assert.ok(await page.$('.cr-empty'));
+ const mapVisibility=()=>page.$eval('main.workspace',n=>getComputedStyle(n).visibility);
+ assert.equal(await mapVisibility(),'hidden');
  const image=()=>page.$eval('#campaignResult .cr-chart canvas',c=>c.toDataURL());
  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,480))); // let the high-resolution terrain settle
  const digest=await image();
@@ -56,6 +58,7 @@ try{
  assert.ok(await page.$('#campaignResult[open]'));
  await page.click('.cr-top button');
  await page.waitForSelector('#campaignResult',{hidden:true});
+ assert.equal(await mapVisibility(),'visible');
  await page.click('.cd-more > summary');await page.click('.cd-more > div > button:last-child');
  await page.waitForSelector('#campaignResult[open]');
  await page.reload();await page.waitForSelector('#campaignResult[open]');

@@ -34,6 +34,9 @@
  --loss:#ffa08a;
 }
 #campaignResult[open]{display:block}
+/* The opaque final chart covers the live projection. Keep its dimensions
+   and camera intact but skip painting the SVG and lens until dismissal. */
+body:has(> #campaignResult[open]) > :is(main.workspace,header,#status,.glass-optics,.glass-horizon){visibility:hidden}
 #campaignResult .cr-plate{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) min(52%,max(455px,41%));grid-template-rows:minmax(0,1fr)}
 #campaignResult::backdrop{background:var(--deep)}
 #campaignResult :is(h2,h3,p,ul,li){margin:0;padding:0}

@@ -37,7 +37,7 @@ function chartGrain(){
  }
  function tile(water){
    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
-   const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h),p=image.data;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true}),image=ctx.createImageData(w,h),p=image.data;
    for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){
      // Cross-fade the field only at tile edges so the middle keeps its contrast.
      const u=x/w,v=y/h,s=Math.max(0,u*12-11),t=Math.max(0,v*12-11);
@@ -94,7 +94,10 @@ function bake(terrain,region,bounds,limit,grain){
  const canvas=document.createElement('canvas');
  const {x,y,w,h}=bounds,k=limit/Math.max(w,h);
  canvas.width=Math.ceil(w*k);canvas.height=Math.ceil(h*k);
- const g=canvas.getContext('2d'),left=x-w/2,top=y-h/2;
+ // Rasterize the densely hatched terrain cache once in CPU memory. This
+ // avoids sharing the GPU queue with the title's one-shot 3D exposure.
+ // Pan, zoom and markers still composite on the normal display canvas.
+ const g=canvas.getContext('2d',{willReadFrequently:true}),left=x-w/2,top=y-h/2;
  g.setTransform(k,0,0,k,-left*k,-top*k);g.lineJoin=g.lineCap='round';
  const strokes={'chart-contour':['#b3d7e941',.82],'chart-contour-major':['#c1ddf473',1.08],
   'chart-river':['#709eb4',1.35],'chart-road':['#bca47e',1.2],'chart-coast':['#c9edf8dc',1.15],'chart-coast-halo':['#80cff94d',3.25]};
