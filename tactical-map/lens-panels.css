@@ -1,3 +1,13 @@
+/* These values are used only on the projected surface itself. Keep
+   pose changes out of the computed styles of all its list items. */
+@property --tint-size {syntax:"*";inherits:false}
+@property --panel-tint {syntax:"*";inherits:false}
+:root[data-station-quality="low"] :is(aside.tool-sidebar,dialog.aviation-board) {--panel-tint:initial!important}
+@media(prefers-reduced-transparency:reduce){
+ :is(aside.tool-sidebar,dialog.aviation-board) {--panel-tint:initial!important}
+}
+@property --panel-pose {syntax:"*";inherits:false}
+@property --panel-bow {syntax:"*";inherits:false}
 /* A curved silhouette on the outside of the glass, with the native scroll
    track and bottom-right resize grip left accessible. The station themes
    include ID-specific radius rules, so override only the projected corners. */

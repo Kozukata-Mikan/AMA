@@ -11,8 +11,12 @@ export function createFlightMissionEditor(store,selected){
  let lastSelection='',choiceScene;
  function sync(){const scene=store.getSceneSnapshot(),planes=selected(),p=planes[0],signature=planes.map(p=>p.instanceId).join('|'),saved=signature!==lastSelection?p?.aircraftState?.flightPlan:null;lastSelection=signature;if(saved){kind.value=saved.kind;waypoints.value=saved.waypoints.map(w=>`${w.x}, ${w.y}`).join('\n');radius.value=String(saved.radius);altitude.value=String(saved.altitude);}
   reset(behavior,({CAR:[['avoid','敵機遭遇で帰投'],['priority','任務優先']],CAS:[['adjust','攻撃方式を事前設定'],['escort','攻撃隊を護衛']],CAP:[['engage','積極交戦'],['conservative','保守巡航']]})[kind.value]??[]);if(saved)behavior.value=saved.behavior;
-  reset(method,[['','攻撃方式を選択'],...AIR_ATTACK_MODES.filter(m=>airAttackModes(p).includes(m[0])).map(m=>[m[0],m[1]])]);
-  if(choiceScene!==scene){
+  const modes=airAttackModes(p);
+  reset(method,[['','攻撃方式を選択'],...AIR_ATTACK_MODES.filter(m=>modes.includes(m[0])).map(m=>[m[0],m[1]])]);
+  // Neither the manual deck nor CAR/CAP use the CAS lists. Build them
+  // on first use, then refresh at every observer or revision change, even
+  // if the user has hidden the fields since selecting a target.
+  if(choiceScene!==scene&&(kind.value==='CAS'||choiceScene)){
    // Only the current observer's identified contacts can contribute. The
    // available targets and escorts are independent of the selected aircraft.
    const targets=[['','攻撃目標を選択']],groupIds=new Set(),escorts=new Map();

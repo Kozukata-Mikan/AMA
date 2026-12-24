@@ -4,8 +4,8 @@ import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5927';
-import {mountLensPanels} from './lens-panels.js?v=5927';
-import {mountGlass} from './glass-map.js?v=5920';
+import {mountLensPanels} from './lens-panels.js?v=5928';
+import {mountGlass} from './glass-map.js?v=5928';
 import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
@@ -27,7 +27,7 @@ import {rangeLabel} from './recon-range.js';
 import {createChartPreview} from "./chart-camera-preview.js?v=597";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
-import {mountSupportBoard} from './support-board.js?v=5927';
+import {mountSupportBoard} from './support-board.js?v=5928';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5926c';
@@ -37,7 +37,7 @@ import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=5927';
+import {mountAviationUI} from './aviation-ui.js?v=5928';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
@@ -74,7 +74,7 @@ import {
 
 import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5921";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
-import { mountSupportUI } from "./simulation-support-ui.js?v=visual-support-bridge-1";
+import { mountSupportUI } from "./simulation-support-ui.js?v=5928";
 import { drawSupportOverlay } from "./support-map-display.js?v=5927";
 import {
   getTrainingTraitLabel,
@@ -1084,9 +1084,8 @@ function renderHistory(scene) {
 }
 
 function renderGroups(scene) {
-  $("groups").replaceChildren();
-
-  for (const group of scene.groups) {
+  const fragment=document.createDocumentFragment();
+  appendRoster(fragment,scene.groups,group=>{
     const card = node("details");
     let members=[];
     try {
@@ -1122,8 +1121,9 @@ function renderGroups(scene) {
       })
     );
 
-    $("groups").append(card);
-  }
+    return card;
+  },43);
+  $("groups").replaceChildren(fragment);
 }
 
 let listRows,memberRows;

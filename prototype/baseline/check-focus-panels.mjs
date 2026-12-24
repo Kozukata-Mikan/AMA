@@ -61,10 +61,33 @@ try{
   await page.evaluate(()=>document.querySelector('.cd-next').focus());
   assert.ok(await focusInBoard());
   const ring=()=>page.$eval('[data-support-highlight]',n=>n.getAttribute('points'));
+  // The colour layer is reusable, but the backdrop must still use live
+  // glass, honour the low preset and never include a rendered map.
+  const surface=()=>page.$eval(panel,el=>{
+    const style=getComputedStyle(el);
+    return [style.backgroundImage.includes('data:image/png'),style.backdropFilter];
+  });
+  assert.deepEqual(await surface(),[true,'blur(4px)']);
+  const prior=await page.evaluate(()=>{
+    const root=document.documentElement;
+    const before=root.dataset.stationQuality;
+    root.dataset.stationQuality='low';
+    return before;
+  });
+  assert.deepEqual(await surface(),[false,'none']);
+  await page.evaluate(value=>{document.documentElement.dataset.stationQuality=value},prior);
+  assert.deepEqual(await surface(),[true,'blur(4px)']);
   const first=await ring();
   assert.ok(first);
   await click(panel+' .support-column:first-child .support-roster button:nth-child(2)');
   assert.notEqual(await ring(),first);
+  const original=await page.$(panel+' .support-roster button');
+  await page.$eval(panel+' .support-roster',el=>
+    [...el.querySelectorAll('button')].find(b=>b.textContent.startsWith('さらに表示')).click());
+  assert.ok(await original.evaluate(el=>el.isConnected));
+  await page.$eval(panel+' .support-roster',el=>
+    [...el.querySelectorAll('button')].find(b=>b.querySelector('strong')?.textContent==='DD-127').click());
+  assert.equal(await page.$eval(panel+' .support-column:nth-child(2) h3',n=>n.textContent),'DD-127');
   await page.keyboard.press('Escape');
   await frames();
   assert.equal(await page.$('dialog[open]'),null);

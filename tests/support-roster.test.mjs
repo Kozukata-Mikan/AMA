@@ -14,3 +14,19 @@ test('nested fleet and ship search includes descendants, combines damage filters
  assert.deepEqual(ids(NO_FLEET,''),['l']);assert.deepEqual(ids('','外方'),[]);
  assert.deepEqual(index.options.find(g=>g.id==='p'),{id:'p',label:'第１艦隊',total:2,attention:1});
 });
+
+test('support counters and rescue candidates use the full observed allied roster, not the filtered list',()=>{
+ const sinking={status:'sinking',effects:{fire:{},flooding:{}}};
+ const ship=(id,own=true)=>({instanceId:id,name:id,observationOwn:own,shipState:sinking,currentHp:0,snapshot:{maxHp:10}});
+ const port={...ship('port'),shipState:null,buildingState:{slots:[{effects:{fire:{}}},{effects:{fire:{}}}]}};
+ const scene={groups:[],instances:[ship('A'),port,ship('B'),ship('enemy',false),{...ship('missile'),projectileState:{}}]};
+ const roster=indexSupportRoster(scene);
+ assert.deepEqual(filterSupportRoster(roster,'','port',false),[port]);
+ assert.deepEqual(roster.sinking.map(u=>u.instanceId),['A','B']);
+ assert.equal(roster.members.get('A').unit,scene.instances[0]);
+ assert.equal(roster.members.has('enemy'),false);
+ assert.equal(roster.fire,3);
+ assert.equal(roster.flooding,2);
+ const next=indexSupportRoster({groups:[],instances:[ship('A',false),ship('enemy')]});
+ assert.deepEqual(next.sinking.map(u=>u.instanceId),['enemy']);
+});

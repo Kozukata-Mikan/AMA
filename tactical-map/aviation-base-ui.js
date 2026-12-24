@@ -1,4 +1,4 @@
-import {createFlightMissionEditor} from './flight-mission-ui.js?v=5927';
+import {createFlightMissionEditor} from './flight-mission-ui.js?v=5928';
 import {isAirshipBase,isAirship} from './aviation-services.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import {aviationRunways,aviationLanes,aviationHostAlive} from './aviation-operations.js?v=visual-support-bridge-1';
@@ -15,7 +15,7 @@ export function mountAirshipBaseUI(store,parent){
  const losses=node('details');losses.append(node('summary','航空機損失｜迷航・不時着'));const lossHistory=node('div');losses.append(lossHistory);
  const info=node('p'),status=node('p'),action=node('button'),queue=node('div');status.setAttribute('role','status');action.type='button';panel.append(note,info,action,status,queue,losses);parent.append(panel);
  const reset=(control,options)=>{const old=control.value;control.replaceChildren(...options.map(([id,label])=>new Option(label,id)));if(options.some(([id])=>id===old))control.value=old;};
- function selection(scene){const h=scene.instances.find(u=>u.instanceId===host.value);let planes=scene.instances.filter(p=>p.observationOwn&&hasAircraftTemplate(p)&&p.aircraftState?.status!=='destroyed');
+ function selection(scene){if(!host.value)return [];const h=scene.instances.find(u=>u.instanceId===host.value);let planes=scene.instances.filter(p=>p.observationOwn&&hasAircraftTemplate(p)&&p.aircraftState?.status!=='destroyed');
  if(operation.value==='landing')planes=planes.filter(p=>p.aircraftState.mission==='airborne'&&h&&aircraftFacilityCompatible(p.snapshot.aircraft.type,h)&&Math.hypot(p.x-h.x,p.y-h.y)<=(h.branch==='building'?25:12.5)+1e-7);
  else planes=planes.filter(p=>p.aircraftState.hostId===host.value&&p.aircraftState.status==='operational'&&p.currentHp===p.snapshot.maxHp&&(operation.value==='prepare'?['parked','ready'].includes(p.aircraftState.mission)&&p.aircraftState.preparedTurn!==scene.turn.number:p.aircraftState.mission==='ready'));
  return planes;

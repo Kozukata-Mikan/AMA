@@ -11,7 +11,7 @@ body.cd.glass-deck :is(.cd-rail button,.cd-focus,.cd-steps button,.cd-selected,.
 body.cd.glass-deck>header :is(#title,summary,button,select,.observation-control span){letter-spacing:normal}
 body.cd.glass-deck .workspace>aside.tool-sidebar{
  left:var(--station-rail);top:calc(var(--bar) + 14px);bottom:calc(var(--foot) + 14px);
- padding:0 var(--station-pad) 15px;background:var(--station-surface);backdrop-filter:var(--station-blur);
+ padding:0 var(--station-pad) 15px;background:var(--panel-tint,var(--station-surface));backdrop-filter:var(--station-blur);
  color:var(--station-ink);font:400 var(--station-size)/1.55 var(--station-sans);
  width:min(clamp(358px,26vw,450px),100vw - var(--station-rail) - 12px);
  min-width:min(305px,100vw - var(--station-rail) - 10px);

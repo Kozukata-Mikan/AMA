@@ -335,7 +335,14 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  on($('#effectStrength'),'input',queue);on($('#qualityTier'),'change',resize);on(rm,'change',queue);
  on(window,'resize',resize);on(document,'visibilitychange',queue);
  const dirtyView=()=>{dirty=true;queue()};
- const viewWatch=new MutationObserver(dirtyView);
+ // Folding a command pane only clips the left scale in CSS. Repainting
+ // the full horizon (and remeasuring the target) is unnecessary there.
+ let concealed=root.matches('.gaze-only,.cd-clean');
+ const viewWatch=new MutationObserver(records=>{
+  const next=root.matches('.gaze-only,.cd-clean');
+  if(next!==concealed||records.some(change=>change.target!==root))dirtyView();
+  concealed=next;
+ });
  for(const [el,attrs] of [[viewport,['transform']],[root,['class']],[svg,['class','style']],[svg.parentElement,['style']]])viewWatch.observe(el,{attributes:true,attributeFilter:attrs});
  const unitWatch=new MutationObserver(dirtyView);
  unitWatch.observe($('#unitLayer'),{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','transform']});
