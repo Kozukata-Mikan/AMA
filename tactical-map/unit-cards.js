@@ -193,7 +193,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   if(open&&sim)open.root.style.zIndex=++top;
   if(open)shimmer(open.root);
  }
- const observer=new MutationObserver(anchor);observer.observe(svg.querySelector('#viewport'),{attributes:true,attributeFilter:['transform']});
+ const observer=new MutationObserver(()=>{
+  // A camera-only change cannot expose a leader when there is no open card.
+  if(!sim||(current&&cards.size)||link.style.display==='block')anchor();
+ });observer.observe(svg.querySelector('#viewport'),{attributes:true,attributeFilter:['transform']});
  observer.observe(svg.parentElement,{attributes:true,attributeFilter:['style']});
  if(sim){
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});

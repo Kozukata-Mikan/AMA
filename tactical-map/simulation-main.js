@@ -1,12 +1,12 @@
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
-import {wheelCamera} from './chart-gesture.js';
+import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5927';
 import {mountLensPanels} from './lens-panels.js?v=5928';
-import {mountGlass} from './glass-map.js?v=5928';
+import {mountGlass} from './glass-map.js?v=5930r3';
 import {consumeArrival,showArrival} from './arrival.js?v=5926c';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5920';
@@ -17,15 +17,16 @@ import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
 import {mountTacticalView} from './tactical-view.js?v=5924';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5921";
-import {mountCards} from './unit-cards.js?v=5920';
+import {mountLens} from "./map-lens.js?v=5930r3";
+import {mountCards} from './unit-cards.js?v=5930r3';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5927';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
-import {createChartPreview} from "./chart-camera-preview.js?v=597";
+import {cameraSample} from './camera-sampling.js';
+import {createChartPreview} from "./chart-camera-preview.js?v=5930r3";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5928';
@@ -53,7 +54,7 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { terrainMaximumHeight } from "./terrain-data.js";
 import { applySceneLighting, drawDistanceGrid } from "./simulation-scene-display.js?v=day-catalog-pas-1";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
-import { drawSimulationCartography } from "./simulation-cartography.js?v=530";
+import { drawSimulationCartography } from "./simulation-cartography.js?v=5930r3";
 import {
   projectMap,
   drawMapAxes,
@@ -249,7 +250,18 @@ const svg = $("map");
 const viewport = $("viewport");
 const view = { x: 0, y: 0, scale: 1 };
 const plane = $("cameraPlane");
-const zoomCamera = wheelCamera({svg,plane,view,min:.01,max:8,commit:settleCamera});
+const panRest=pendingPan(()=>{
+  const started=performance.now();
+  plane.style.removeProperty('transform');
+  settleCamera();
+  cameraSample('panFlush',performance.now()-started);
+});
+registerPageDisposer(panRest.take);
+const layout = cameraLayout(svg,plane,panRest.finish);
+registerPageDisposer(layout.dispose);
+const zoomCamera = wheelCamera({svg,plane,view,min:.01,max:8,layout,sample:cameraSample,
+  begin(){cameraPreview.moving();return panRest.take()},
+  compact:canCoast,commit:settleCamera,rebase:paintCamera});
 registerPageDisposer(zoomCamera.dispose);
 
 function node(tag, text = "") {
@@ -333,34 +345,51 @@ function relationColor(side) {
 }
 
 let renderedTerrain = null;
-let renderedTerrainColored = null;
+let renderedTerrainColored = null, renderedRelief = null;
 
 let terrainRenderFrame = null;
 let renderedWindowKey = "";
 let overviewTerrain = null, overviewStyle = "";
 let cameraSettleTimer;
-const cameraPreview = createChartPreview($("terrainCameraDetail"));
-const overviewPreview = createChartPreview($("terrainCameraBase"));
-registerPageDisposer(cameraPreview.clear);
-registerPageDisposer(overviewPreview.clear);
+const cameraPreview = createChartPreview($("terrainCameraDetail"), $("terrainLayer"), svg, view);
+const overviewPreview = createChartPreview($("terrainCameraBase"), $("terrainOverviewLayer"), svg, view);
+registerPageDisposer(cameraPreview.dispose);
+registerPageDisposer(overviewPreview.dispose);
 
 function renderSimulationTerrain(terrain, colored) {
   if(tacticalCamera())return;
-  const style = colored + ":" + getVerticalExaggeration();
-  if (overviewTerrain !== terrain || overviewStyle !== style) {
+  const detailStyle = getVerticalExaggeration();
+  const style = colored + ":" + detailStyle;
+  // If the source already fits the native grid budget, moving the view
+  // never changes its sampling. Retain its full extent even when panning
+  // across the edge. Larger charts retain their windowed detail.
+  const complete = terrain.cols <= 129 && terrain.rows <= 129;
+  const sameSource = renderedTerrain === terrain && renderedTerrainColored === colored && renderedRelief === detailStyle;
+  if (complete && sameSource) return cameraPreview.refine();
+  if (complete && overviewTerrain) {
+    overviewPreview.clear();
+    $("terrainOverviewLayer").replaceChildren();
+    overviewTerrain = null;
+  }
+  if (!complete && (overviewTerrain !== terrain || overviewStyle !== style)) {
     const overview = terrainRenderWindow(terrain, null, null, 48);
-    drawSimulationCartography($("terrainOverviewLayer"), terrain, makeTerrainRenderGrid(terrain, overview), {colored});
     const baseScale = Math.min(1, 1200 / Math.max(terrain.width,terrain.height));
-    overviewPreview.capture($("terrainOverviewLayer"), baseScale);
+    overviewPreview.render({terrain,window:overview,scale:baseScale,colored,relief:detailStyle,immediate:true,
+      draw:()=>drawSimulationCartography($("terrainOverviewLayer"),terrain,makeTerrainRenderGrid(terrain,overview),{colored})});
     overviewTerrain = terrain;
     overviewStyle = style;
   }
-  const window = terrainRenderWindow(terrain, view, svg.viewBox.baseVal, 128, 8);
-  const displayKey = `${window.key}:${getVerticalExaggeration()}`;
-  if (renderedTerrain === terrain && renderedTerrainColored === colored && renderedWindowKey === displayKey) return;
+  const window = complete ? terrainRenderWindow(terrain) :
+    terrainRenderWindow(terrain, view, svg.viewBox.baseVal, 128, 8);
+  const displayKey = (complete ? 'full:' : window.key + ':') + detailStyle;
+  if (sameSource && renderedWindowKey === displayKey) return cameraPreview.refine();
   const layer = $("terrainLayer");
-  drawSimulationCartography(layer, terrain, makeTerrainRenderGrid(terrain, window), {colored});
-  cameraPreview.capture(layer,view.scale);
+  // The initial draw may precede fit-to-view. On small charts cover the
+  // first few zoom steps in the atlas, still within the same memory cap.
+  const scale=complete ? Math.max(4/3,view.scale) : view.scale;
+  cameraPreview.render({terrain,window,scale,colored,relief:detailStyle,immediate:!sameSource,
+    draw:()=>drawSimulationCartography(layer, terrain, makeTerrainRenderGrid(terrain, window), {colored})});
+  renderedRelief = detailStyle;
   renderedTerrain = terrain;
   renderedTerrainColored = colored;
   renderedWindowKey = displayKey;
@@ -633,6 +662,7 @@ document.addEventListener("support-provider-select",({detail})=>{
 });
 function drawMap(refreshSelection=false) {
   zoomCamera.finish();
+  panRest.finish();
   if(drag?.cached)finishCachedPan();
   const scene = getRenderScene();
   const terrain = scene.terrain;
@@ -927,26 +957,43 @@ function pickCounter(event){
 function finishCachedPan(){
   if(!drag?.cached)return;
   drag.cached=false;
+  if(drag.frame!=null)cancelAnimationFrame(drag.frame);
   plane.classList.remove('in-flight');
   plane.style.removeProperty('transform');
   paintCamera();
 }
+// No clipping, grid, or window update may be postponed. In particular a
+// freshly exposed part of a large map must start sampling right away.
+function canCoast(){
+  return layout.valid && !gridVisible && !svg.chartClipped && !tacticalCamera() &&
+    renderedTerrain?.cols<=129 && renderedTerrain.rows<=129 &&
+    displayedMarkers.size<128;
+}
 function paintCamera() {
+  const started=performance.now();
   tactical?.queue();
-  viewport.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.scale})`);
+  const transform = `translate(${view.x} ${view.y}) scale(${view.scale})`;
+  if (viewport.getAttribute("transform") !== transform) {
+    viewport.setAttribute("transform", transform);
+    cameraSample('viewport',performance.now()-started);
+  }
 }
 function settleCamera() {
+  const started = performance.now();
+  if(panRest.take())plane.style.removeProperty('transform');
   zoomCamera.cancel();
   finishCachedPan();
   clearTimeout(cameraSettleTimer);
   if (terrainRenderFrame !== null) cancelAnimationFrame(terrainRenderFrame);
   terrainRenderFrame = null;
   paintCamera();
+  cameraPreview.still();
   if (store) {
     renderSimulationTerrain(getRenderScene().terrain, terrainColorVisible);
-    renderDistanceGrid();
+    if(gridVisible)renderDistanceGrid();
   }
   svg.classList.remove("camera-moving");
+  cameraSample("settle",performance.now()-started);
 }
 function updateView(interacting = false) {
   if (!interacting) return settleCamera();
@@ -1434,38 +1481,58 @@ $("export").addEventListener("click", safely(() => {
 
 }));
 
-function screenPoint(event) {
+function screenPoint(event, matrix=panRest.active?layout.read().matrix:svg.getScreenCTM()) {
   const point = svg.createSVGPoint();
   point.x = event.clientX;
   point.y = event.clientY;
 
-  return point.matrixTransform(svg.getScreenCTM().inverse());
+  return point.matrixTransform(matrix.inverse());
 }
 
 // 只有观察视角移动，没有单位拖放。
 svg.addEventListener("wheel", event => {
-  if(drag?.cached)finishCachedPan();
   event.preventDefault();
-
+  if(!event.deltaY)return;
   if(!drag && zoomCamera.wheel(event))return;
-  const point = screenPoint(event);
-  const oldScale = view.scale;
+  // Keep pointer capture and the original, untransformed screen matrix
+  // while interleaving wheel ticks with a drag. The next pan frame folds
+  // both deltas into the SVG once, then resumes compositor translation.
+  const combined=drag?.cached && canCoast();
+  if(drag?.cached && !combined)finishCachedPan();
+  const point=combined?screenPoint(event,layout.read().matrix):screenPoint(event);
+  const next=zoomView(view,point,event.deltaY<0?1.1:1/1.1,.01,8);
+  if(next.scale===view.scale && combined)return;
+  Object.assign(view,next);
 
-  const nextScale = Math.max(
-    0.01,
-    Math.min(8, oldScale * (event.deltaY < 0 ? 1.1 : 1 / 1.1))
-  );
-
-  const ratio = nextScale / oldScale;
-
-  view.x = point.x - (point.x - view.x) * ratio;
-  view.y = point.y - (point.y - view.y) * ratio;
-  view.scale = nextScale;
-
+  if (drag) {
+    // A wheel event can arrive between two captured pointer moves.
+    // The next delta must start at this zoomed position, not the pre-zoom view.
+    drag.viewX = view.x; drag.viewY = view.y;
+    drag.x = point.x; drag.y = point.y;
+    if(combined){
+      drag.clientX=event.clientX;drag.clientY=event.clientY;
+      drag.dx=drag.dy=drag.offsetX=drag.offsetY=0;
+      drag.zoomed=true;
+      if(drag.frame==null)drag.frame=requestAnimationFrame(panFrame);
+      return;
+    }
+  }
   updateView(true);
 }, { passive: false });
 
 let drag = null;
+
+// Restore the SVG's own coordinates before picking, giving a command,
+// measuring a changed viewport or entering another mode.
+const panEvents=new AbortController();
+const panCapture={capture:true,signal:panEvents.signal};
+registerPageDisposer(()=>panEvents.abort());
+for(const name of ['keydown','contextmenu','blur','pagehide'])
+  window.addEventListener(name,panRest.finish,panCapture);
+window.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!svg.contains(e.target)||e.target.closest('[role="button"],.unit,.ml-pile,.ml-tag'))
+    panRest.finish();
+},panCapture);
 
 svg.addEventListener("pointerdown", event => {
   if (event.button !== 0 || event.target.closest('[role="button"]')) {
@@ -1474,11 +1541,14 @@ svg.addEventListener("pointerdown", event => {
 
   if(drag)return;
   if(terrainRenderFrame!==null||svg.classList.contains("camera-moving"))settleCamera();
-  const point = screenPoint(event);
-  const factor=svg.getScreenCTM().a;
+  const started=performance.now(),{matrix,rect}=layout.read();
+  const point=screenPoint(event,matrix),factor=matrix.a;
+  const carry=panRest.take();
+  cameraSample("panMatrix",performance.now()-started);
   drag = {
-    factor,cached:factor>0,
-    clientX:event.clientX,clientY:event.clientY,offsetX:0,offsetY:0,
+    factor,cached:factor>0&&!matrix.b&&!matrix.c&&factor===matrix.d,reach:focusGutter(rect),
+    clientX:event.clientX,clientY:event.clientY,offsetX:-(carry?.x??0),offsetY:-(carry?.y??0),
+    dx:0,dy:0,
     id: event.pointerId,
     x: point.x,
     y: point.y,
@@ -1489,21 +1559,36 @@ svg.addEventListener("pointerdown", event => {
   svg.setPointerCapture(event.pointerId);
 });
 
+function panFrame() {
+  drag.frame=null;
+  const started=performance.now();
+  const dx=drag.dx-drag.offsetX,dy=drag.dy-drag.offsetY;
+  if(!plane.classList.contains('in-flight')){
+    cameraPreview.moving();
+    plane.classList.add('in-flight');
+  }
+  const reach=svg.chartClipped?Math.min(132,drag.reach):drag.reach;
+  if(drag.zoomed||Math.max(Math.abs(dx),Math.abs(dy))>reach){
+    drag.zoomed=false;
+    drag.offsetX=drag.dx;drag.offsetY=drag.dy;
+    plane.style.removeProperty('transform');
+    paintCamera();
+  }else {
+    plane.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
+  }
+  cameraSample('panFrame',performance.now()-started);
+}
+
 svg.addEventListener("pointermove", event => {
   if (!drag || drag.id !== event.pointerId) return;
 
   if(drag.cached){
     const x=event.clientX-drag.clientX,y=event.clientY-drag.clientY;
     view.x=drag.viewX+x/drag.factor;view.y=drag.viewY+y/drag.factor;
-    const dx=x-drag.offsetX,dy=y-drag.offsetY;
-    if(!plane.classList.contains('in-flight'))plane.classList.add('in-flight');
-    const reach=svg.chartClipped?132:Math.max(300,Math.min(innerWidth,innerHeight)*.43);
-    if(Math.max(Math.abs(dx),Math.abs(dy))>reach){
-      drag.offsetX=x;drag.offsetY=y;
-      plane.style.removeProperty('transform');
-      paintCamera();
-      renderSimulationTerrain(getRenderScene().terrain,terrainColorVisible);
-    }else {plane.style.transform='translate3d('+dx+'px,'+dy+'px,0)';tactical?.queue()}
+    drag.dx=x;drag.dy=y;
+    // Coalesce input, never coordinates. A release before this frame still
+    // settles the exact last position from view.
+    if(drag.frame==null)drag.frame=requestAnimationFrame(panFrame);
     return;
   }
   const point = screenPoint(event);
@@ -1517,9 +1602,24 @@ svg.addEventListener("pointermove", event => {
 function endDrag(event) {
   if (!drag || drag.id !== event.pointerId) return;
 
-  finishCachedPan();
-  drag = null;
-  settleCamera();
+  if(drag.cached && event.type==='pointerup' && canCoast()){
+    // Deliver the last point even if pointerup precedes the scheduled frame.
+    if(drag.frame!=null){cancelAnimationFrame(drag.frame);panFrame()}
+    const dx=drag.dx-drag.offsetX,dy=drag.dy-drag.offsetY;
+    drag=null;
+    plane.classList.remove('in-flight');
+    if(dx||dy){
+      panRest.park(dx,dy);
+      cameraSample('panPark',0);
+    }else{
+      plane.style.removeProperty('transform');
+      settleCamera();
+    }
+  }else{
+    finishCachedPan();
+    drag = null;
+    settleCamera();
+  }
 
   if (svg.hasPointerCapture(event.pointerId)) {
     svg.releasePointerCapture(event.pointerId);
@@ -1606,7 +1706,8 @@ registerPageDisposer(store.subscribe(() => {
   unitCards=mountCards(store,{svg,deck,select:selectUnit,height:u=>unitHeight(u,store.getSceneSnapshot().terrain),
     locate(u,height){const pt=project(u.x,u.y,height);view.x=425-pt.x*view.scale;view.y=325-pt.y*view.scale;updateView()}});
   registerPageDisposer(unitCards.destroy);
-  registerPageDisposer(mountLens({store,svg,viewport,view,cards:unitCards,height:(u,s)=>unitHeight(u,s.terrain),project,updateView,roster,selectUnit}));
+  registerPageDisposer(mountLens({store,svg,viewport,view,cards:unitCards,height:(u,s)=>unitHeight(u,s.terrain),project,updateView,roster,selectUnit,
+    stationaryFrame:()=>canCoast()?layout.read():null}));
   registerPageDisposer(mountFleetStatusUI(store,{onSelect:id=>{selectUnit(id);unitCards.show(id)}}));
   registerPageDisposer(mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectUnit,selected:()=>selectedId}));
   registerPageDisposer(mountGoals(store,rows=>showResult(store,rows,unitHeight)));

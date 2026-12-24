@@ -59,10 +59,9 @@ function indexKite(radius,deg,length,alpha){
  g.fillStyle=gold;g.fill('evenodd');
  g.restore();
 }
-function edges(dx,dy,lean){
+function edgeScale(s,dx,dy,lean){
  // The HUD and its controls follow the lens independently of map coordinates.
 
- for(let s of [-1,1]){
   g.save();g.translate(800+dx,450+dy);g.scale(s,1);g.globalAlpha=.56*Math.min(1,bend*1.55);
   let edge=y=>769-y*y*.00045*bend*(1+s*lean*.24);
   const P=(Y,m=0)=>[edge(Y)+m,Y];
@@ -82,7 +81,6 @@ function edges(dx,dy,lean){
    g.restore()
   }
   g.restore()
- }
 }
 function north(dx,dy,lean){
  // The view looks toward NW: +X east, -Y north in this projection.
@@ -179,7 +177,36 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  const stop=new AbortController(),on=(node,key,fn,opt={})=>node?.addEventListener(key,fn,{...opt,signal:stop.signal});
  const root=document.body;
  const surface=(tag,cls)=>{const c=document.createElement(tag);c.className=cls;c.setAttribute('aria-hidden','true');root.append(c);return c};
- const lens=surface('div','glass-optics'),rim=surface('canvas','glass-horizon'),dial=surface('canvas','glass-sweep');
+ const lens=surface('div','glass-optics'),rim=surface('div','glass-horizon'),dial=surface('canvas','glass-sweep');
+ // The moving graduations occupy three narrow strips. Crop in *device*
+ // pixels and keep the original 1600×900 projection and pixel density.
+ // The parent keeps the same clipping, safe area and deck visibility.
+ const panes=[-1,1,0].map(side=>{
+   const canvas=document.createElement('canvas');
+   rim.append(canvas);
+   return {canvas,side,ctx:canvas.getContext('2d')};
+ });
+ function sizePanes(){
+   const w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));
+   // When the full backing spans whole device pixels, align interior
+   // crops to the common CSS/device grid at quarter-step display scales.
+   const unit=dpr%1 && Number.isInteger(dpr*4) &&
+     innerWidth*dpr===w && innerHeight*dpr===h ? dpr*4 : 1;
+   for(const pane of panes){
+     const {side,canvas}=pane;
+     // Include the largest bend, spring overshoot, selection dots and
+     // rotated kite tips. In small views the north scale is not drawn.
+     const width=Math.ceil(w*(side?180:820)/1600/unit)*unit;
+     const left=side<0?0:side>0?w-width:Math.floor((w-width)/2/unit)*unit;
+     const top=side?Math.floor(h*75/900/unit)*unit:0;
+     const height=side?h-2*top:Math.min(h,Math.ceil(h*(115/900+85/Math.max(1,innerHeight))/unit)*unit);
+     canvas.width=width;canvas.height=height;
+     canvas.kiteScale={px:w/Math.max(1,innerWidth),py:h/Math.max(1,innerHeight)};
+     canvas.style.cssText='position:absolute;left:'+left*100/w+'%;top:'+top*100/h+
+       '%;width:'+width*100/w+'%;height:'+height*100/h+'%';
+     pane.projection=[w/1600,0,0,h/900,-left,-top];
+   }
+ }
  const orbit=makeOrbit(root);
  const read=(k,d)=>{try{return localStorage.getItem('ama.optics.'+k)??d}catch{return d}};
  const save=(k,v)=>{try{localStorage.setItem('ama.optics.'+k,v)}catch{}};
@@ -228,11 +255,10 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   low=qualityTier()==='low';
   dpr=Math.min(devicePixelRatio,low?1:1.75);
   u=clip(Math.min(innerWidth/1600,innerHeight/900),.64,1.45);
-  rim.width=innerWidth*dpr;rim.height=innerHeight*dpr;
+  sizePanes();
   sz=Math.ceil(862*u);
   dial.width=dial.height=Math.ceil(sz*dpr);
   dial.style.width=dial.style.height=sz+'px';
-  rim.kiteScale={px:rim.width/Math.max(1,innerWidth),py:rim.height/Math.max(1,innerHeight)};
   dial.kiteScale={px:dial.width/sz,py:dial.height/sz};
   dirty=true;queue()
  }
@@ -253,26 +279,29 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   color=tone(node);return {x,y,node}
  }
  function frame(pt,lean,lift){
-  g=rim.getContext('2d');
-  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,rim.width,rim.height);
-  g.setTransform(rim.width/1600,0,0,rim.height/900,0,0);
   const gazeX=pt?clip(pt.x/innerWidth*2-1,-1,1):0;
   const gazeY=pt?clip(pt.y/innerHeight*2-1,-1,1):0;
   const dx=clip(gazeX*7.8*bend-21*lean,-24,24);
   const dy=clip(gazeY*9*bend-22*lift,-32,32);
-  edges(dx,dy,lean);
-  if(innerWidth>=970&&innerHeight>600){
-   g.save();g.translate(0,85*900/innerHeight-37);north(dx,dy,lean);g.restore();
-  }
-  if(pt){
-    const hh=clip(900*pt.y/innerHeight-450,-262,262);
-    for(const sign of [-1,1]){
-     const x=800+sign*(769-hh*hh*.00045*bend*(1+sign*lean*.24))+dx;
-     const y=450+hh+dy;
-     if(bend>0){
-      dot(x,y,2.1,color,.95);
-      ln(x,y,x-sign*13,y,color,1.2,.74);
-     }
+  for(const {ctx,projection,side,canvas} of panes){
+    g=ctx;
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
+    g.setTransform(...projection);
+    if(!side){
+      if(innerWidth>=970&&innerHeight>600){
+        g.save();g.translate(0,85*900/innerHeight-37);north(dx,dy,lean);g.restore();
+      }
+      continue;
+    }
+    edgeScale(side,dx,dy,lean);
+    if(pt){
+      const hh=clip(900*pt.y/innerHeight-450,-262,262);
+      const x=800+side*(769-hh*hh*.00045*bend*(1+side*lean*.24))+dx;
+      const y=450+hh+dy;
+      if(bend>0){
+        dot(x,y,2.1,color,.95);
+        ln(x,y,x-side*13,y,color,1.2,.74);
+      }
     }
   }
  }
@@ -340,13 +369,15 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  let concealed=root.matches('.gaze-only,.cd-clean');
  const viewWatch=new MutationObserver(records=>{
   const next=root.matches('.gaze-only,.cd-clean');
-  if(next!==concealed||records.some(change=>change.target!==root))dirtyView();
+  // An unselected horizon is screen-fixed. The pan spring already queues
+  // its own frames, so scrolling alone need not repaint a full-size canvas.
+  if(next!==concealed||(active&&records.some(change=>change.target!==root)))dirtyView();
   concealed=next;
  });
  for(const [el,attrs] of [[viewport,['transform']],[root,['class']],[svg,['class','style']],[svg.parentElement,['style']]])viewWatch.observe(el,{attributes:true,attributeFilter:attrs});
- const unitWatch=new MutationObserver(dirtyView);
+ const unitWatch=new MutationObserver(()=>{if(active)dirtyView()});
  unitWatch.observe($('#unitLayer'),{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','transform']});
- on(svg,'layerspainted',dirtyView);
+ on(svg,'layerspainted',()=>{if(active)dirtyView()});
  on(deck?.actor,'change',()=>{
   if(actor)unitCards.select(!hidden(target(deck.actor.value))?deck.actor.value:'');
   actor='';dirtyView()

@@ -1,7 +1,13 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R2
+## AMA 5.9.30 Beta R3
+
+集中モードで、海図を拡大・縮小した際の再描画を減らしました。ドラッグ中にホイールを回しても、カーソルを基準に操作を続けられます。
+
+专注模式的滚轮缩放和连续拖动会复用地形图层。按住鼠标拖动时也可以用滚轮缩放。Windows 版沿用正式版存档，独立镜头测试版的记录可通过完整存档导入。
+
+Focus mode reuses terrain layers during zoom and pan. You can zoom around the cursor while dragging. The Windows build keeps the regular save profile. Use full save export and import to transfer records from the separate camera test builds.
 
 「設定」→「言語」から日本語・简体中文・English を選べます。作戦編集、推演、図鑑、ルールブックも切り替わります。地形を描いた直後に地図を保存すると最後の描画が抜ける問題と、壊れたラウンド記録が以前の作戦の再開を妨げる問題を修正しました。作戦確認で未登録の予備弾数を検出し、該当する武器の編集欄を開けるようになりました。
 

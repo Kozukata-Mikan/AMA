@@ -53,3 +53,14 @@ test('in-flight planes, hidden charts and unexpected transform lists use native 
  assert.equal(read().matrix,fallback);
  assert.deepEqual(calls,{root:2,native:4,rect:6});
 });
+
+test('a resident chart sizes captions for the SVG pose, ignoring the temporary easing transform',()=>{
+ const {read,plane,calls,root,bounds,fallback}=chart();
+ plane.style.transform='translate3d(15px,7px,0) scale(.95)';
+ const frame={matrix:root,rect:bounds};
+ assert.deepEqual(read(frame),{bounds,matrix:{a:1.25,e:725,f:441.25}});
+ assert.deepEqual(calls,{root:0,native:0,rect:0});
+ assert.equal(read().matrix,fallback);
+ plane.style.transform='';
+ assert.deepEqual(read(),read(frame));
+});

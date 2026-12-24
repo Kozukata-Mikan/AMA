@@ -54,11 +54,6 @@ html.preparing-map body:has(.campaign-intro) #mapStart{display:none}
 }
 #skipArrival:focus-visible{outline:1px solid #fff6;outline-offset:2px}
 #arrival #skipArrival:hover{background:#111a2dcc}
-/* Reuse the normal camera's terrain-only snapshot during the dissolve.
-   Map symbols, labels and plans still come from the observed SVG layers. */
-html.dissolving #map:has(#terrainCameraDetail image) #terrainLayer{display:none}
-html.dissolving #map #terrainCameraDetail{display:inline}
-
 /* Interference is restricted to the transfer. No persistent compositor or
    filters are left on the editor, simulation, or viewport. */
 #orbitTransit {
