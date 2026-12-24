@@ -597,7 +597,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css?v=5930r3">
 
-  <script type="module" src="./simulation-main.js?v=5930r3"></script>
+  <script type="module" src="./simulation-main.js?v=5930r3s"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -639,7 +639,6 @@
       <button id="viewMode" type="button" aria-pressed="false" title="遥望　観察専用 · 左ドラッグで移動、右ドラッグで回転、ホイールで拡大・縮小">遥望 3D</button>
       <fieldset id="renderSettings">
         <legend>画質と演出</legend>
-        <label>画質<select id="qualityTier"><option value="low">性能優先</option><option value="standard" selected>標準</option><option value="high">高画質</option></select></label>
         <label title="次に遥望画面を開く際、WebGL を使用せず互換描画に切り替えます。"><input type="checkbox" id="gazeCompatibility"> 遥望・互換描画（CPU）</label>
         <label>遥望・環境の更新<select id="gazeFrameRate" title="固定カメラでの海面・天候などの更新頻度。実際の描画速度は端末と画面の更新頻度に依存します。">
           <option value="auto">自動（最大60 FPS）</option>

@@ -1,6 +1,14 @@
 # AMA
 AMAベースのルール計算システム
 
+## AMA 5.9.30 Beta R3.1 · Windows
+
+「設定」で画質を選び、「フレームレートを測定」で海峡演習を実行できます。測定用の戦場は一時的なもので、セーブには残りません。
+
+在主页面「设置」中选择画质并运行帧率测试。海峡演习在临时战场上测试专注缩放、平移和遥望环视，不占用存档。可在结果页导出 JSON。
+
+Open Settings, select Graphics Quality and choose Run frame rate test. A temporary Strait Exercise measures Focus zoom, pan and 3D orbit. You can export the result as JSON. No campaign save is created.
+
 ## AMA 5.9.30 Beta R3
 
 集中モードで、海図を拡大・縮小した際の再描画を減らしました。ドラッグ中にホイールを回しても、カーソルを基準に操作を続けられます。

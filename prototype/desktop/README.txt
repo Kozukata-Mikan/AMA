@@ -1,6 +1,12 @@
-AMA 5.9.30 Beta R3 · Windows x64
+AMA 5.9.30 Beta R3.1 · Windows x64
 解压整个文件夹，运行 AMA.exe。在「設定 → 言語」选择简体中文，编辑器、推演、图鉴和规则书也会切换。自定义名称和备注保留原文。
 Extract the entire folder and run AMA.exe. Select 設定 → 言語 → English for menus, the operation editor, simulation, catalog and rulebook. Custom names and notes are preserved.
+主菜单 → 设置 → 画质，选择性能优先、标准或高画质。Windows 会记住本机的选择。
+选择「运行帧率测试」后，海峡演习会自动测试专注缩放、平移和遥望环视，约需 16 秒。请保持窗口可见且大小不变。按 Esc 可停止。
+测试用的是临时战场，不会占用存档。对比不同画质时请保持窗口尺寸一致。结果页可导出 JSON，文件名含桌面版本和画质。
+設定 → 画質で画質を選び、「フレームレートを測定」を押します。測定中はウィンドウのサイズを変えないでください。セーブデータには影響しません。
+Settings → Graphics Quality → Run frame rate test. Keep the window visible at a fixed size. Esc stops the test. You can save the results as JSON. Your campaign saves are untouched.
+
 快速开始演习（双方均手动操作） / Quick start (manual control of both sides)
 编辑模式 → 打开记录 → 开始海峡演习 / Edit Mode → Open Records → Start Strait Exercise
 5.9.30 Beta R3 · 专注模式减少连续缩放和平移时的重复绘制。沿用正式版存档。独立镜头测试版的战役可通过完整存档导入。
@@ -33,7 +39,7 @@ Extract the entire folder and run AMA.exe. Select 設定 → 言語 → English 
 5.9.5 · 遥望模式采用独立观察镜头、电视受像效果与点阵字幕。战斗回放保留播放控制及战况记录。
 5.9.4 · 遥望地图、战斗回放和图鉴共用参数化舰船、航空机与陆军模型。海雾涂装、石墨金属与黄昏斜光。命中时分层呈现放射火花、冲击波和滞留烟尘。
 先解压整个文件夹，然后双击 AMA.exe。首页进入作战编辑器，可从已有作战或导入的作战 JSON 开始推演。菜单 AMA 可打开新窗口或独立地形编辑器。
-推演仅在「集中 2D」下达指令。点击「遥望 3D」进入观察画面，左拖平移、右拖旋转、滚轮缩放、空格复位，右上角「集中に戻る」或 Esc 返回。战斗播放集统一使用三维视角。画质和受像效果可在「レイヤー → 画質・演出」调整。
+推演仅在「集中 2D」下达指令。点击「遥望 3D」进入观察画面，左拖平移、右拖旋转、滚轮缩放、空格复位，右上角「集中に戻る」或 Esc 返回。战斗播放集统一使用三维视角。画质档位在主菜单的「设置」中调整。遥望滤镜、兼容渲染和环境刷新频率仍在推演的显示选项中。
 自定义「時間と天候」→「局地天候・移動」添加天气区并保存。推演右上「気象予報」可查看未来六小时，关闭气象图或三维特效不影响规则。
 存档保存在当前 Windows 用户的应用数据目录 AMA-Desktop。关闭程序后使用同一个 Windows 账户打开即可继续。与浏览器版互通请使用完整推演存档 JSON 的导出和导入。
 推演操作 · 左键选中己方单位，右键点击地图或单位查看当前阶段的指令。攻击目标和爆心选好后，请在攻击面板保存。底栏阶段名打开对应工具，右下角按钮推进。连续结算仅处理攻击阶段，遇到交战暂停。按 Esc 可关闭菜单、退出纯地图或收起侧栏。

@@ -1,4 +1,4 @@
-import {gazeCompatibility,gazeFrameRate,qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js?v=5920';
+import {gazeCompatibility,gazeFrameRate,qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js?v=5930r3s';
 import {deckCounts} from './gaze-layout.js?v=594';
 import {weatherScene} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
@@ -177,7 +177,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
  window.addEventListener('keydown',keyDown,{...opts,capture:true});
  lens.addEventListener('pointerdown',e=>{
   if(leaving||e.button===1)return;
-  lens.setPointerCapture(e.pointerId);
+  if(e.isTrusted)lens.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,rotate:e.button===2});
  },opts);
  lens.addEventListener('pointermove',e=>{

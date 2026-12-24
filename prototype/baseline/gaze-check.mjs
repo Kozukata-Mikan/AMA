@@ -65,13 +65,24 @@ export async function checkCamera(page) {
 }
 
 export async function checkGazeQuality(page) {
-  // Graphics preferences belong to command mode. Check each on a fresh receiver.
-  for(const q of ['low','high','standard']){
-    await page.select('#qualityTier',q);
-    await enterGaze(page);
-    assert.equal(await page.$eval(view,c=>c.dataset.quality),q);
-    assert.equal(await page.$$eval(view,els=>els.length),1);
-    await leaveGaze(page,q==='high');
+  // Change quality in the menu without navigating away from the running exercise.
+  assert.equal(await page.$('#qualityTier'),null);
+  const menu=await page.browserContext().newPage();
+  try{
+    await menu.goto(new URL('../index.html',page.url()).href);
+    await menu.click('#openSettings');
+    await menu.waitForSelector('#settings[open] #qualityTier',{visible:true});
+    for(const q of ['low','high','standard']){
+      await menu.select('#qualityTier',q);
+      await page.bringToFront();
+      await page.waitForFunction(q=>document.documentElement.dataset.stationQuality===q,{},q);
+      await enterGaze(page);
+      assert.equal(await page.$eval(view,c=>c.dataset.quality),q);
+      assert.equal(await page.$$eval(view,els=>els.length),1);
+      await leaveGaze(page,q==='high');
+    }
+  }finally{
+    await menu.close();
   }
   console.log('PASS 3 quality settings, repeated observation and renderer disposal');
 }

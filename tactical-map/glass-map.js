@@ -1,5 +1,5 @@
 import {glassMotion} from './glass-motion.js';
-import {intensity,qualityTier} from './visual-settings.js?v=5920';
+import {intensity,qualityTier} from './visual-settings.js?v=5930r3s';
 const $=s=>document.querySelector(s);
 let g,bend=1;
 const rad=Math.PI/180,clip=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -361,7 +361,9 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  on(curve,'input',()=>{save('curve',curve.value);bend=+curve.value/100;dirty=true;queue()});
  on(spins,'change',()=>{save('spin',spins.checked?'on':'off');aim(active,actor)});
  on(rings,'change',()=>{save('rings',rings.checked?'on':'off');queue()});
- on($('#effectStrength'),'input',queue);on($('#qualityTier'),'change',resize);on(rm,'change',queue);
+ on($('#effectStrength'),'input',queue);on(rm,'change',queue);
+ on(window,'storage',event=>{if(event.key===null||event.key==='ama.quality')resize()});
+ on(window,'pageshow',event=>{if(event.persisted)resize()});
  on(window,'resize',resize);on(document,'visibilitychange',queue);
  const dirtyView=()=>{dirty=true;queue()};
  // Folding a command pane only clips the left scale in CSS. Repainting

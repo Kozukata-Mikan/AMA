@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0c1421">
   <title>AMA</title>
-  <link rel="stylesheet" href="./css/operations-home.css?v=5930">
+  <link rel="stylesheet" href="./css/operations-home.css?v=5930r3s">
   <link rel="stylesheet" href="./tactical-map/arrival.css?v=5925">
-  <script type="module" src="./js/operations-home.js?v=5930r2"></script>
+  <script type="module" src="./js/operations-home.js?v=5930r3s"></script>
+  <link rel="stylesheet" href="./css/benchmark.css?v=5930r3s">
+  <script type="module" src="./js/benchmark-menu.js?v=5930r3s"></script>
 </head>
 <body>
 <div class="ama-home">
@@ -61,8 +63,50 @@
       <select id="entryMotion"><option value="full" data-word="full">標準</option><option value="short" data-word="short">短縮</option><option value="off" data-word="off">オフ</option></select>
     </div>
     <p data-word="skipNote"></p>
+    <div class="preference quality-setting">
+      <label for="qualityTier" data-word="quality">画質</label>
+      <select id="qualityTier" aria-describedby="qualityIssue">
+        <option value="low" data-word="qualityLow">性能優先</option>
+        <option value="standard" selected data-word="qualityStandard">標準</option>
+        <option value="high" data-word="qualityHigh">高画質</option>
+      </select>
+    </div>
+    <p id="qualityIssue" data-word="qualityIssue" role="status" hidden></p>
+    <section class="test-option">
+      <button type="button" id="startTest" aria-describedby="testNote">
+        <svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 10h5l3-7 4 12 4-9 2 4h6"/></svg>
+        <span data-test-label="run">フレームレートを測定</span><span aria-hidden="true">→</span>
+      </button>
+      <p id="testNote" data-test-label="note"></p>
+    </section>
     <button class="dismiss" data-word="back">戻る</button>
   </form>
+</dialog>
+<dialog class="home-dialog" id="frameTest" aria-labelledby="testHeading">
+  <div id="testView">
+    <div class="test-strip">
+      <span id="testPhase" role="status"></span>
+      <span class="meter"><b id="testRate">–</b> FPS</span>
+      <button id="testStop" data-test-label="stop" autofocus></button>
+      <div id="testProgress"></div>
+    </div>
+  </div>
+  <div id="testSummary" hidden>
+    <h2 id="testHeading" data-test-label="title"></h2>
+    <p id="testInfo" role="status"></p>
+    <div id="testData">
+      <table>
+        <thead><tr><th data-test-label="scene"></th><th data-test-label="fps"></th><th>P95 ms</th><th data-test-label="worst"></th><th>&gt;50 ms</th></tr></thead>
+        <tbody id="testRows"></tbody>
+      </table>
+      <p data-test-label="explain"></p>
+    </div>
+    <div class="test-actions">
+      <button id="testReturn" data-test-label="back"></button>
+      <button id="testSave" data-test-label="export"></button>
+      <button id="testAgain" data-test-label="repeat"></button>
+    </div>
+  </div>
 </dialog>
 <dialog class="home-dialog" id="credits" aria-labelledby="creditsTitle">
   <h2 id="creditsTitle" data-word="license">著作権・資料の出典</h2>
