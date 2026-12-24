@@ -1,7 +1,7 @@
 import { listSaveMetadata } from "../js/save-database.js";
 import {
   openSimulation
-} from "./simulation-store.js?v=5922";
+} from "./simulation-store.js?v=5923";
 
 import {
   readWeaponTargetScope

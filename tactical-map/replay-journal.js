@@ -2,7 +2,7 @@ import {getPhaseLabel} from './simulation-rulebook.js?v=visual-support-bridge-1'
 
 // The phase feed uses only the same observed events as the animation.
 // Completed rounds must come from the store's side-filtered report.
-export function journalEntries(events,units,side){
+export function journalEntries(events,units,side,resultClock){
   const entries=[];
   for(const [i,event] of events.entries()){
     const a=units.get(event.actorId),b=units.get(event.targetId);
@@ -19,8 +19,9 @@ export function journalEntries(events,units,side){
     entries.push({own,t:.02+delay,title:event.weapon,text:pair});
     if(!event.pendingImpact){
       entries.push({own:recipient,t:.28+delay,title:'被攻撃 · '+b.name,text:a.name+' / '+event.weapon});
-      entries.push({own:recipient,t:.7+delay,title:result,text:pair,hit:event.hits>0});
-      if(own!==recipient)entries.push({own,t:.7+delay,title:result,text:pair,hit:event.hits>0});
+      const arrival=resultClock?.(event)??(.7+delay);
+      entries.push({own:recipient,t:arrival,title:result,text:pair,hit:event.hits>0});
+      if(own!==recipient)entries.push({own,t:arrival,title:result,text:pair,hit:event.hits>0});
     }
   }
   return entries.sort((a,b)=>a.t-b.t);

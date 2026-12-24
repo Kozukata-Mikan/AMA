@@ -1,3 +1,5 @@
+import {salvoTime,replayMs} from '../../tactical-map/salvo-clock.js';
+import {replayGuides} from './replay-guides.js';
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
 import {profiles} from './quality.js';
@@ -43,8 +45,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     }
     labels.push({p:p.clone(),origin:p,u,known,visible:false});
   });
-  // Frame the whole path without drawing a static ray between the combatants.
-  // Only altitude references and explicitly disclosed area centres are guides.
+  // Guides use only disclosed curves, never an unrevealed destination.
   const splashes=new Map();
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
@@ -60,12 +61,13 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     // An observed near miss finishes alongside the hull. Keep all copies of
     // one splash together and never move a recorded blast centre or a unit.
     if(!shot.hits&&!shot.blast&&!shot.ram&&!shot.pendingImpact&&Math.abs(b.y)<.01){
-      if(!splashes.has(b)){
+      const key=shot.timing?shot:b;
+      if(!splashes.has(key)){
         const offset=new T.Vector3(a.z-b.z,0,b.x-a.x);
         if(!offset.lengthSq())offset.x=1;
-        splashes.set(b,b.clone().addScaledVector(offset.normalize(),span*.079));
+        splashes.set(key,b.clone().addScaledVector(offset.normalize(),span*(shot.timing ? .095*shot.spread : .079)));
       }
-      b=splashes.get(b);
+      b=splashes.get(key);
     }
     const curve=replayCurve(a,b,shot),box=new T.Box3(),sample=new T.Vector3();
     for(let j=0;j<=profile.segments;j++){
@@ -79,6 +81,16 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     return item;
   });
   for(const e of labels)if(e.known&&e.u.projectileState)e.leg=missiles.get(e.u.id);
+  const guides=replayGuides(curves,framing,profile.segments,undisclosed);
+  const hadGuideLayer=camera.layers.isEnabled(1);
+  if(guides){camera.layers.enable(1);root.add(guides.layer)}
+  // The visible unit has one final damage snapshot. Apply it after the last
+  // confirmed hit, so the hull cannot sink before its projectiles arrive.
+  const finalHit=new Map();
+  for(const {shot} of curves)if(shot.timing&&shot.hits>0)
+    finalHit.set(shot.targetId,Math.max(finalHit.get(shot.targetId)??0,shot.timing.arrival));
+  for(const {shot} of curves)if(!shot.timing&&shot.hits>0&&finalHit.has(shot.targetId))
+    finalHit.set(shot.targetId,Math.max(finalHit.get(shot.targetId),1242));
   const wave=blastWaves(root,curves,span,profile.waves);
   function geometry(points,colors){
     const geom=new T.BufferGeometry();
@@ -113,7 +125,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     camera.lookAt(aim);
   }
   function home(){
-    inspected=null;lines.material.opacity=.34;
+    inspected=null;lines.material.opacity=.34;guides?.update(clock,false);
     // Frame the actual projected flight paths. A bounding sphere alone wastes
     // most of the viewport on a wide screen, particularly in a two-ship duel.
     const facing=new T.Vector3(.5,.65,1).normalize();
@@ -162,7 +174,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const subject=labels.find(e=>e.u.id===id);
     if(!subject?.known||!subject.u.form?.layout?.plan)return;
     const {p,u}=subject;
-    release();inspected=id;lines.material.opacity=.06;
+    release();inspected=id;lines.material.opacity=.06;guides?.update(clock,true);
     const size=scale*Math.max(1,u.form.length);
     const azimuth=2.1-(u.heading||0)*Math.PI/180;
     const offset=new T.Vector3(Math.sin(azimuth),.68,Math.cos(azimuth)).normalize();
@@ -213,7 +225,8 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     for(const [i,u] of items.entries())labels[i].far=u.lod==='far';
   }
   function paint(t,notify=true,tail=Infinity){
-    clock=t;tailClock=tail;
+    clock=t;tailClock=tail;guides?.update(t,inspected!==null);
+    const elapsed=replayMs(t,tail);
     // At most one body per observed projectile. Keep the inspection camera
     // at a fixed offset even while scrubbing backwards through a launch.
     for(const e of labels)if(e.leg){
@@ -238,18 +251,22 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const reduced=!!motionPreference?.matches;
     const impact=Math.max(0,(t-.7)/.3);
     wave(reduced||!gain?0:impact,frustum);
-    const sink=Math.min(1,impact/.91),motion=sink*sink*(3-2*sink);
+    const progress=Math.min(1,impact/.91);
     const stage=t>=.7?2:t>=.32?1:0;
     if(hasChanges&&post!==stage){post=stage;relayout=true}
     if(relayout)configureModels();
-    markers.begin(1-motion);fx.begin(profile.density);
+    markers.begin(1-progress*progress*(3-2*progress));fx.begin(profile.density);
     let wrecks=0;
     for(const [index,entry] of labels.entries()){
       const {p,origin,u,known}=entry;
       if(entry.hidden){entry.visible=false;continue}
       if(!entry.leg)p.copy(origin);
-      const status=known?(t<.7?u.beforeStatus:u.status):undefined;
-      const fire=known&&(t<.7?u.beforeFire:u.fire);
+      const arrival=finalHit.get(u.id);
+      const before=arrival===undefined?t<.7:elapsed<arrival;
+      const sink=arrival===undefined?progress:Math.min(1,Math.max(0,(elapsed-arrival)/963));
+      const motion=sink*sink*(3-2*sink);
+      const status=known?(before?u.beforeStatus:u.status):undefined;
+      const fire=known&&(before?u.beforeFire:u.fire);
       let size=scale,pitch=0,wreck=false;
       const crashed=status==='sunk'&&u.navalKind==='air';
       if(entry.leg){
@@ -303,6 +320,8 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     active.length=0;
     for(const c of curves){
       if(!frustum.intersectsBox(c.box))continue;
+      const t=c.time=c.shot.timing?salvoTime(elapsed,c.shot):clock;
+      if(t<.04||t>=1&&(reduced||!Number.isFinite(tail)))continue;
       if(t>=.7&&(c.shot.pendingImpact||!visible(c.b,span*(c.shot.large?.68:.18))))continue;
       if(t<.7&&c.shot.kind!=='ray'&&!visible(c.curve.getPoint(flightProgress(t,c.shot),point),span*.23)
         &&(t>=.47||!visible(c.a,span*.13)))continue;
@@ -313,14 +332,18 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     // Only already visible launches and confirmed hits can light the water.
     if(reflections){
       let n=0;
-      const release=t<.7;
-      if(!reduced&&gain&&t>=.04)for(const {a,b,shot} of active){
-        const energy=release?(shot.kind==='ray'?Math.max(0,1-Math.abs(t-beamStart)*12):Math.max(0,1-Math.max(0,t-.08)/.14)):Math.max(0,1-(t-.70)/.13);
+      if(!reduced&&gain)for(const {a,b,shot,time:t} of active){
+        const release=t<.7;
+        const energy=release?(shot.kind==='ray'?Math.max(0,1-Math.abs(t-beamStart)*12):Math.max(0,1-Math.max(0,t-.08)/.14)):Math.max(0,1-(t-.70)/(shot.timing ? .045 : .13));
         if(!energy||release&&shot.reentry)continue;
         const source=release?a:b;
         if(shot.underwater||Math.abs(source.y)>.02||!visible(source,scale*10)||
           (release?shot.skipFlash:(!shot.hits&&!shot.blast||shot.pendingImpact)))continue;
-        if(reflections.slice(0,n).some(l=>l.x===source.x&&l.y===source.z))continue;
+        let duplicate=false;
+        for(let j=0;j<n;j++)if(reflections[j].x===source.x&&reflections[j].y===source.z){
+          reflections[j].w=Math.max(reflections[j].w,energy*gain);duplicate=true;break;
+        }
+        if(duplicate)continue;
         reflections[n++].set(source.x,source.z,scale*(release?9:13),energy*gain);
         if(n>=reflections.length)break;
       }
@@ -346,6 +369,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function refresh(){paint(clock,false,tailClock)}
   function draw(render){renderImpulse(camera,clock,kick,render)}
   return {paint,names,home,inspect,refresh,draw,lighting:markers.lighting,dispose(){
+    if(guides&&!hadGuideLayer)camera.layers.disable(1);
     controls.removeEventListener?.('start',release);
     fx.dispose();markers.dispose();controls.dispose();
     hud?.dispose();

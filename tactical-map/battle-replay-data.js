@@ -47,7 +47,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       if(r.damage?.applications?.some(x=>x.changed))cues.set(key(report.targetId,r),'equipment');
   }
   const identified=id=>visible.has(id)&&!['shadow','classified'].includes(visible.get(id).observationLevel);
-  function add(actorId, targetId, groupId, hits, {override,blast,cue,ram,pendingImpact,reentry}={}) {
+  function add(actorId, targetId, groupId, hits, {override,blast,cue,ram,pendingImpact,reentry,ammoCost}={}) {
     if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
     const known = identified(actorId);
     // An anonymous contact cannot disclose a launch link or a warhead's result.
@@ -58,6 +58,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     events.push({
       actorId, targetId, ...(ram?{ram:true}:{}), ...(cue?{cue}:{}), ...(blast?{blast}:{}), hits: Number(hits) || 0,
       ...(pendingImpact?{pendingImpact:true}:{}), ...(reentry?{reentry:true}:{}),
+      ...(ammoCost?{ammoCost}:{}),
       weapon: known ? override ?? weapon?.name ?? '攻撃' : '未識別兵装',
       guidance: pendingImpact||reentry ? '慣性（大型）' : known ? weapon?.guidance ?? '平射' : '平射'
     });
@@ -76,10 +77,22 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     const {center:{x,y,z},radius}=selection.blast;
     blasts.set(id,{center:{x,y,z},radius,index:blasts.size});
   }
+  // Only own, observed, single-target expenditure is a public replay cue.
+  // A range order may produce several reports for one physical discharge.
+  const ranges=new Set((record?.rangeSelections??[]).map(r=>r.commandId));
+  const costs=new Map();
+  for(const r of record?.resourceReports??[]){
+    if(!r.commandId||ranges.has(r.commandId)||!visible.get(r.unitId)?.observationOwn)continue;
+    if(Number.isSafeInteger(r.ammoCost)&&r.ammoCost>0)costs.set(r.commandId,r);
+  }
   for(const hit of record?.hitReports??[]){
+    const r=costs.get(hit.commandId);
+    const ammoCost=r&&r.unitId===hit.unitId&&r.groupId===hit.groupId&&!reentryOf(hit)&&
+      visible.get(hit.unitId)?.observationLevel==='identified'&&visible.get(hit.targetId)?.observationLevel==='identified'
+      ?r.ammoCost:undefined;
     const blast=visible.get(hit.unitId)?.observationOwn?blasts.get(hit.commandId):null;
     const added=add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,
-      {blast,cue:cues.get(key(hit.targetId,hit)),reentry:reentryOf(hit)});
+      {blast,cue:cues.get(key(hit.targetId,hit)),reentry:reentryOf(hit),ammoCost});
     if(blast&&added)shown.add(hit.commandId);
   }
   for(const r of record?.resourceReports??[]){
