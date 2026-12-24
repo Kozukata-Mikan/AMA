@@ -146,6 +146,32 @@ function initializeSimulationEndRuntime(scene) {
 function copy(value) {
   return JSON.parse(JSON.stringify(value));
 }
+
+// A final map needs positions, symbol geometry and casualty markers only.
+// Keep orders, manifests, equipment, history and the live recon cache separate.
+function resultMarkers(units) {
+  const markers = [];
+  for (const u of units) {
+    if (u.projectileState || u.transportHostId || !Number.isFinite(u.x) || !Number.isFinite(u.y)) continue;
+    if (hasAircraftTemplate(u) && !['airborne', 'landing'].includes(u.aircraftState?.mission)) continue;
+    const {instanceId, name, branch, side, x, y, heading, sizeLevel, altitude, underwater, depth} = u;
+    const {naval, aircraft, army, special, building} = u.snapshot;
+    const snapshot = {};
+    if (special) snapshot.special = {star: special.star};
+    if (naval) snapshot.naval = {kind: naval.kind, iconType: naval.iconType};
+    if (aircraft) snapshot.aircraft = {type: aircraft.type};
+    if (army) snapshot.army = {type: army.type};
+    if (building) snapshot.building = copy(building);
+    const marker = {instanceId, name, branch, side, x, y, heading, sizeLevel, altitude, underwater, depth,
+      snapshot, observationLevel: 'identified'};
+    for (const key of ['shipState', 'aircraftState', 'armyState', 'buildingState']) {
+      if (u[key]) marker[key] = {status: u[key].status};
+    }
+    if (branch === 'army' && u.currentHp === 0) marker.armyState = {status: 'destroyed'};
+    markers.push(marker);
+  }
+  return markers;
+}
 // ===== 旗舰身份校验 =====
 // 旧推演没有字段时视为未设置。
 // 只校验当前场景，不修改初始快照，也不产生任何战斗效果。
@@ -1234,6 +1260,19 @@ export async function openSimulation(id) {
   getCampaignGoals(){return goalSummary(state,getObservationSide(state))},
   getResultLosses(side = getObservationSide(state)) {
     return resultLosses(state, side);
+  },
+  getResultSceneSnapshot() {
+    if (!state.simulationEndRuntime.endedAt) {
+      throw new Error('全陣営の終局図は、推演終了後に確認できます。');
+    }
+    return freezeSnapshot({
+      name: state.name,
+      terrain: state.terrain,
+      turn: {number: state.turn.number},
+      environment: copy(state.environment),
+      controls: {observationSide: getObservationSide(state)},
+      instances: resultMarkers(state.instances)
+    });
   },
   getSimulationStatus() {
   const runtime = state.simulationEndRuntime;

@@ -1,7 +1,7 @@
-import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5924';
-import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5924';
-import {cancelTuning,receive,tune} from './menu-signal.js?v=598';
-import {startReception} from './polar-title.js?v=5924';
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5926c';
+import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
+import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
+import {startReception} from './polar-title.js?v=5926c';
 import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5914';
 
 const get=id=>document.getElementById(id);
@@ -151,13 +151,13 @@ function launch(id,load){
   });
 }
 launch('continue',async()=>{
-  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5924');
+  const {resumeLatestSimulation}=await import('../tactical-map/simulation-save-ui.js?v=5926c');
   return async active=>{
     if(!await resumeLatestSimulation(active)&&active())issue.textContent=words.none;
   };
 });
 launch('resume',async()=>{
-  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5924');
+  const {mountSimulationSaveUI}=await import('../tactical-map/simulation-save-ui.js?v=5926c');
   const host=document.createElement('div');prev.append(host);
   mountSimulationSaveUI({parent:host});return ()=>host.querySelector('button').click();
 });
@@ -174,9 +174,39 @@ window.amaMapOrbit=(source,action,caption)=>{
  hostOrbit(action,0,caption);return true;
 };
 function enterFromHome(){showArrival(entryMotion(),'作戦編集')}
+// Returning from a completed campaign always lands on the first menu.
+// This code is also used by the single-file review host.
+function showTitleAfterResult(amount){
+  epoch++;cancelTuning();hostOrbit('cancel');
+  document.querySelector('.ama-home').hidden=false;
+  issue.textContent='';edit.hidden=true;primary.hidden=false;
+  (get('newEditor')??get('trialLaunch')).hidden=true;
+  const first=get('enterEdit');
+  point(first);first.focus({preventScroll:true});
+  if(!amount||!entryMotion()||!signalStrength())return;
+  const screen=document.querySelector('.ama-home');
+  screen.style.setProperty('--signal',amount);
+  screen.classList.add('reacquire');
+  const clear=()=>{screen.classList.remove('reacquire');screen.style.removeProperty('--signal')};
+  const fx=screen.getAnimations?.().find(a=>a.animationName==='title-reception');
+  if(fx)fx.finished.then(clear,clear);else clear();
+  receive(primary);
+}
+if(location.hash==='#reception'){
+  try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+  showTitleAfterResult(signalStrength());
+}
 // Share one editor instance and its in-memory edits across menu visits.
 const home=document.querySelector('.ama-home'),editor=document.querySelector('#map-frame');
 let pendingCatalog=false,watcher;
+window.amaReturnHome=(source,signal)=>{
+  if(editor.hidden||source!==editor.contentWindow)return false;
+  watcher?.disconnect();pendingCatalog=false;
+  // The live frame navigated away from the editor to simulation.html. Drop
+  // that document so the next 作戦を編集 opens an editor, not the old result.
+  editor.hidden=true;editor.removeAttribute('src');
+  showTitleAfterResult(signal);return true;
+};
 function tryCatalog(){
   const doc=editor.contentDocument;
   if(!doc||!pendingCatalog)return;

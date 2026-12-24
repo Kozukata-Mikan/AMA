@@ -3,7 +3,7 @@
 import {intensity} from '../tactical-map/visual-settings.js?v=5920';
 
 let pending;
-function strength(){
+export function signalStrength(){
   if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return 0;
   try{if(localStorage.getItem('ama.signal')==='off')return 0}catch{}
   return intensity();
@@ -34,14 +34,14 @@ function play(node,phase,amount,finish){
 }
 
 export function receive(node){
-  const amount=strength();
+  const amount=signalStrength();
   if(amount&&node&&!node.hidden)play(node,'signal-in',amount);
 }
 
 export function tune(button,commit,wholeList=false){
   if(pending?.button===button)return;
   cancelTuning();
-  const amount=strength();
+  const amount=signalStrength();
   if(!amount){commit();return}
   const node=wholeList?button.closest('.choices'):button;
   const request=pending={node,button};

@@ -1,5 +1,5 @@
 import {source,ship} from '../../tests/fixtures.mjs';
-import {createSimulation} from '../../tactical-map/simulation-store.js?v=595';
+import {createSimulation} from '../../tactical-map/simulation-store.js?v=5926';
 import {sampleTerrain,createDemoTerrain,gridPosition} from '../../tactical-map/terrain-data.js';
 import {navalPlacement} from '../../tactical-map/naval-kind.js';
 import {weapon,host,aircraft} from '../../tests/scenarios/carrier-air-strike.mjs';

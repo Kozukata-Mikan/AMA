@@ -1,5 +1,5 @@
 // Self-contained review build, kept separate from both release targets.
-// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.24-Preview.html
+// From prototype/terrain: node preview-59.mjs /path/to/AMA-5.9.26-Preview.html
 import {build} from 'esbuild';
 import {readFileSync as read,writeFileSync as write} from 'node:fs';
 import {resolve,dirname} from 'node:path';
@@ -15,6 +15,8 @@ if(resultFile){
  if(save.format!=='ama-simulation-save'||!save.restorable||!save.simulation?.simulationEndRuntime?.endedAt)
    throw Error('終了済みの推演の完全セーブを指定してください。');
 }
+// Optional art picker stays out of both release builds and ordinary reviews.
+const compareHorizons=!!result && process.argv.includes('--horizons');
 const style=p=>str(p)
  .replace(/url\("\.\/([a-z]+\.woff)(?:\?v=\d+)?"\)/g,(_,file)=> 'url("data:font/woff;base64,'+read(resolve(dirname(p),file)).toString('base64')+'")')
  .replace(/@import url\("(.+?)(?:\?.*?)?"\);/g,(_,file)=>style(resolve(dirname(p),file)));
@@ -88,6 +90,7 @@ const local={name:'preview-url',setup(b){
    if(path.endsWith('/operations-home.js')){
      code=code.slice(0,code.indexOf('// Share one editor instance'))+`
        window.amaEditorFilm=enterFromHome;
+       window.amaShowTitle=showTitleAfterResult;
        choice(document.querySelector('[data-view="tactical-map"]'),()=>window.amaEditor(false));
        document.querySelector('[data-view="catalog"]').onclick=()=>window.amaEditor(true);
      `;
@@ -112,10 +115,16 @@ const local={name:'preview-url',setup(b){
    }
    $&`).replace('if (arrival &&',`if (window.amaReviewPane) (${reviewCommands})(window.amaReviewPane,view,project,updateView,selectUnit,unitCards);
    else if (arrival &&`);
+   if(compareHorizons && path.endsWith('/campaign-result.js')){
+     const mount='stopHorizon=projectHorizon(art,sky,signalStrength()>0);';
+     if(!code.includes(mount))throw Error('Result viewer mount not found');
+     code="import {compareHorizon} from '../prototype/terrain/result-study.js';\n"+
+       code.replace(mount,'stopHorizon=compareHorizon(d,art,sky,env.day,exit.signal);');
+   }
    if(result && path.endsWith('/simulation-main.js'))
      code=code.replace('const introduction=showCampaignIntro(', 'const introduction=store.getSimulationStatus().ended?Promise.resolve():showCampaignIntro(');
    if(result && path.endsWith('/trial-59.js'))code+=`
-     import {importSimulationSave} from '../../tactical-map/simulation-store.js?v=5924';
+     import {importSimulationSave} from '../../tactical-map/simulation-store.js?v=5926';
      const embedded=document.getElementById('resultFixture');
      try{window.amaStart(await importSimulationSave(embedded.textContent))}
      catch(error){window.amaExit();document.getElementById('menuIssue').textContent=error.message}
@@ -183,7 +192,7 @@ function previewHost(editorHTML,battle,worker,land,orbitWorker) {
    }
  })();
  const frameKeys=new Map();
- let editorPort,openCatalog=false,compareType=false;
+ let editorPort,trialPort,openCatalog=false,compareType=false;
  function open(frame,html){
    const key=crypto.getRandomValues(new Uint32Array(4)).join('.');
    frameKeys.set(frame,key);
@@ -208,20 +217,24 @@ function previewHost(editorHTML,battle,worker,land,orbitWorker) {
    open(trial,battle);
    if(demo)trial.focus({preventScroll:true});
  };
- window.amaExit=()=>{frameKeys.delete(trial);trial.hidden=true;trial.removeAttribute('srcdoc')};
+ window.amaExit=()=>{trialPort=null;frameKeys.delete(trial);trial.hidden=true;trial.removeAttribute('srcdoc')};
  window.addEventListener('message',async event=>{
    const frame=[editor,trial].find(f=>event.source===f.contentWindow);
    if(!frame||!event.data?.key||event.data.key!==frameKeys.get(frame)||!event.ports.length)return;
    frameKeys.delete(frame);
    await window.amaReady;
    const port=event.ports[0];
-   if(frame===editor)editorPort=port;
+   if(frame===editor)editorPort=port;else trialPort=port;
    port.onmessage=async({data})=>{
      if(data.orbit){
        window.amaMapOrbit(editor.contentWindow,data.orbit,data.caption);
      }else if(data.sample&&frame===editor){
        window.amaMapOrbit(editor.contentWindow,'begin');
        await window.amaOrbitExercise();
+     }else if(data.resultHome&&frame===trial&&trialPort===port){
+       // The offline editor is separate. Keep its in-memory document.
+       window.amaExit();editor.hidden=true;openCatalog=false;
+       window.amaShowTitle(data.signal);
      }else if(data.exit){
        if(frame===trial)window.amaExit();
        else{editor.hidden=true;document.querySelector('.ama-home').hidden=false}
@@ -310,6 +323,7 @@ function previewFrame(key){
        };
        window.amaStart=(id,pane,entry)=>port.postMessage({start:id,entry});
        window.amaExit=()=>port.postMessage({exit:true});
+       if(!data.editor)window.amaLeaveResult=signal=>port.postMessage({resultHome:true,signal});
        window.amaWorker=URL.createObjectURL(new Blob([data.worker],{type:'text/javascript'}));
        window.amaLand=URL.createObjectURL(new Blob([data.land]));
        if(data.editor){
@@ -376,7 +390,7 @@ const bridge=`
  <script type="module">await window.amaReady;${sample.replace(/<\/script/gi,'<\\/script')}</script>
  <!-- ${str('THREE-LICENSE.txt')} -->
 `;
-write(process.argv[2]||'AMA-5.9.24-Preview.html',menu
+write(process.argv[2]||'AMA-5.9.26-Preview.html',menu
  .replace(/<a id="newEditor".*?<\/a>/,'<button id="trialLaunch" data-word="trial" hidden>海峡演習を開始</button>')
  .replace('</footer>','</footer>'+(result?'':review)+'<small id="previewNote" data-word="preview"></small>')
  .replace('</body>',()=>bridge+'</body>'));

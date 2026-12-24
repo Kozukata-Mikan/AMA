@@ -1,3 +1,4 @@
+import './build-flight.mjs';
 import { build } from "esbuild";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 const result = await build({
