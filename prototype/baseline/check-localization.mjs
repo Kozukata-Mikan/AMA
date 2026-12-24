@@ -54,6 +54,15 @@ async function editor(page, lang) {
   await frame.waitForSelector(".wb-tools", {visible: true});
   await frame.waitForFunction(title => document.body.innerText.includes(title), {}, words[lang].title);
   assert.deepEqual(await Promise.all(keys.map(key => text(frame, tab(key)))), words[lang].tabs);
+  // Labels can all be present in the DOM even if they stack into six rows.
+  const layout = await frame.$$eval('.tool-tabs [role=tab]', tabs => ({
+    count: tabs.length,
+    rows: new Set(tabs.map(el => el.offsetTop)).size,
+    clipped: tabs.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent)
+  }));
+  assert.equal(layout.count, 6);
+  assert(layout.rows <= 2, 'tab rows: ' + layout.rows);
+  assert.deepEqual(layout.clipped, []);
   return frame;
 }
 async function checkSlots(frame, lang) {
