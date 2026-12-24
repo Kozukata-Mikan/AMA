@@ -46,7 +46,12 @@ export function replayCurve(a,b,shot){
    v.x=a.x+(b.x-a.x)*f-(b.z-a.z)*side;
    v.z=a.z+(b.z-a.z)*f+(b.x-a.x)*side;
   }
-  if(!shot.underwater)return v;
+  if(!shot.underwater){
+   const side=(shot.deflection||0)*4*f*(1-f);
+   if(shot.kind==='lobbed'){v.y+=d*.059*side;v.z+=(b.x-a.x)*side*.023}
+   if(shot.kind==='radar'){v.z+=(b.x-a.x)*side*.136;v.x-=(b.z-a.z)*side*.136;v.y+=d*.029*side}
+   return v;
+  }
   // Resolve the crossing once in curve space. High release has a visible
   // accelerating drop, followed by a separate, exclusively submerged wake.
   if(f<entry)v.y=a.y*(1-(f/entry)**2);
@@ -64,10 +69,11 @@ export function replayCurve(a,b,shot){
 
 // One bounded, deterministic impulse, independent of salvo count. Never move
 // the orbit target or the user's camera. HUD text stays on the receiver.
-export function cameraImpulse(t,active,gain,reduced,visible){
- if(reduced||!gain||t<.04||t>=.88)return 0;
+export function cameraImpulse(globalTime,active,gain,reduced,visible){
+ if(reduced||!gain)return 0;
  let peak=0;
- for(const {shot,a,b} of active){
+ for(const {shot,a,b,time:t=globalTime} of active){
+  if(t<.04||t>=.88)continue;
   if(shot.skipFlash||shot.ram||shot.underwater)continue;
   if(t<.7){
    if(t>.15||a.y<0||!['lobbed','direct'].includes(shot.kind)||!visible(a,0))continue;

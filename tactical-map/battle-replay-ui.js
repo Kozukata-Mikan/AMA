@@ -4,9 +4,10 @@ import {intensity,receiverStrength,tiers,qualityTier} from './visual-settings.js
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=5922';
+import {replayShots} from './battle-replay-data.js?v=5923';
+import {planSalvo} from './representative-salvo.js?v=5923';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5922';
-import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5919';
+import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5923';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=5918';
@@ -80,7 +81,6 @@ export function mountBattleReplay(store){
       return !event.blast&&['classified','shadow'].includes(target?.observationLevel)
         ?{...event,pendingImpact:true}:event;
     });
-    const journal=mountJournal(own.feed,other.feed,journalEntries(observedEvents,saved.units,saved.side));
     for(const u of units){
       const sample=sampleTerrain(saved.terrain,u.x,u.y);
       const unknown=['shadow','classified'].includes(u.observationLevel);
@@ -105,20 +105,22 @@ export function mountBattleReplay(store){
     if(!own.list.childElementCount)own.list.append(node('p','観察側の参加なし'));
     if(!other.list.childElementCount)other.list.append(node('p','相手側の参加なし'));
     const visual=replayShots(observedEvents);
-    const shots=visual.map(event=>{
+    const rawShots=visual.map(event=>{
       const kind=getGuidanceKind(event.guidance)??{id:'direct'};
       return {...event,kind:kind.id,large:kind.large,underwater:kind.underwater,
         skipFlash:event.ram||['shadow','classified'].includes(saved.units.get(event.actorId).observationLevel)};
     });
+    const {shots,last:lastArrival,staggered,resultClock}=planSalvo(rawShots,spatial);
+    const journal=mountJournal(own.feed,other.feed,journalEntries(observedEvents,saved.units,saved.side,resultClock));
     const beam=shots.some(shot=>shot.kind==='ray'&&!shot.skipFlash);
     const controls=node('div');controls.className='replay-controls';
     const state=node('span'),speed=node('select');speed.setAttribute('aria-label','再生速度');
-    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value=saved.preview?'1':'2';
+    for(const rate of [0.5,1,2,4])speed.add(new Option(rate+'×',String(rate)));speed.value=saved.preview||staggered?'1':'2';
     const seek=node('input');seek.type='range';seek.min='0';seek.max='1000';seek.value='0';seek.setAttribute('aria-label','再生位置');
     // The report and scrubber still finish at 2300 ms. Only the observed
     // impact plumes get an optional, disposable tail on automatic playback.
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const end=2300+(reduced.matches||!intensity()?0:residueTail(shots,new Map(spatial.map(u=>[u.id,u.z]))));
+    const end=2300+(reduced.matches||!intensity()?0:lastArrival-1242+residueTail(shots,new Map(spatial.map(u=>[u.id,u.z]))));
     let elapsed=0,last=null,paused=false,viewer=null;
     const home=button('視点リセット',()=>viewer?.home());
     const pause=button('一時停止',()=>{
@@ -168,7 +170,7 @@ export function mountBattleReplay(store){
       status.textContent=forceCPU?'互換 3D に切り替えています…':'遥望の映像を読み込んでいます…';
       hint.textContent='';
       try{
-        const {play}=await import('./tactical-gl.js?v=5922');
+        const {play}=await import('./tactical-gl.js?v=5923');
         if(!current())return;
         const {terrain,environment}=saved;
         const quality=qualityTier();
@@ -212,7 +214,7 @@ export function mountBattleReplay(store){
       const progress=elapsed>=end?'再生終了':t>=1?'100%':Math.round(t*100)+'%';
       if(seek.value!==position)seek.value=position;
       if(state.textContent!==progress)state.textContent=progress;
-      showDamage(t>=.61);
+      showDamage(elapsed>=Math.max(1403,lastArrival));
       const oldClock=t>=1?1:t<.54?t*.7/.54:.7+(t-.54)*.3/.46;
       journal(oldClock);
       const tail=elapsed>=end?Infinity:Math.max(0,elapsed-2300)/1000;

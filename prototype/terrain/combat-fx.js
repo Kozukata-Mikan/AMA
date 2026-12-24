@@ -386,7 +386,8 @@ export function attackEffects(root,profile,shots,gain=1){
   const cold=coldBurst(shot.kind,water);
   const deflect=hit&&!shot.blast&&(shot.cue==='shatter'||shot.cue==='equipment');
   const hue=spray?0x6ddaff:hit?cold?0x57dcff:0xff861b:0xd2b69f;
-  const flash=1-clamp((age-.09)/.31);
+  const flash=!shot.timing?1-clamp((age-.09)/.31):
+    shots>6?1-clamp((age-.021)/.069):1-clamp((age-.034)/.117);
   if(reduced){
    emit(1,b,null,s*(hit?2:1.3),hue,.33*remain);return;
   }
@@ -444,6 +445,16 @@ export function attackEffects(root,profile,shots,gain=1){
     emit(2,p,null,radius*(.88+.38*Math.sin(theta*4.9)),j%3?0xff6321:hue,heat*.73,i+j+age*1.3);
    }
   }
+  // Tight, cool jets rise at the exact observed near-miss point.
+  if(shot.timing&&spray&&!hit&&!water&&age<.65){
+   for(let j=0;j<7&&n<end;j++){
+    const a=j*2.4+i,h=.65+.32*Math.sin(a*1.9);
+    const t=age/.65,dy=17*s*h*t*(1-t),r=s*t*(.6+(j%3)*.68);
+    p.set(b.x+r*Math.cos(a),b.y+dy,b.z+r*Math.sin(a));
+    q.copy(b).lerp(p,t*.87);
+    emit(5,p,q,s*(.25+.39*t),j%2?0x9ac3db:0xe8faff,(1-t)*.91);
+   }
+  }
   // Ballistic debris has an analytic velocity, drag and gravity. Misses throw
   // up a narrower, cooler water column or dust instead of a damage flash.
   const count=Math.ceil((hit?40:14)*profile.density);
@@ -462,37 +473,38 @@ export function attackEffects(root,profile,shots,gain=1){
    emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,remain*(spray?.61:1.63));
   }
  }
- function paint(active,t,scale,visible,reduced,tail=Infinity){
+ function paint(active,clock,scale,visible,reduced,tail=Infinity){
   n=0;launches.clear();impacts.clear();
-  if(t>=.7){
-   // Multiple batteries may register both a miss and a hit on one target.
-   // Keep the strongest contact independently of shot ordering.
-   for(const c of active){
-    if(c.shot.pendingImpact)continue;
-    const previous=impacts.get(c.b);
-    if(!previous||c.shot.hits>previous.shot.hits)impacts.set(c.b,c);
-   }
-  }
-  const per=Math.max(1,Math.floor(capacity/Math.max(1,t<.7?active.length:impacts.size)));
-  const age=clamp((t-.7)/.3);
+  let lanes=0;
   for(const c of active){
-   if(n>=capacity||!gain||t<.04||t>=1&&(!Number.isFinite(tail)||reduced))break;
-   const {shot,a,b}=c;
+   if((c.time??clock)<.7){lanes++;continue}
+   if(c.shot.pendingImpact)continue;
+   // A single time bucket must not suppress subsequent arrivals on the same hull.
+   const key=c.shot.timing?c:c.b;
+   const previous=impacts.get(key);
+   if(!previous||c.shot.hits>previous.shot.hits)impacts.set(key,c);
+  }
+  const per=Math.max(1,Math.floor(capacity/Math.max(1,lanes+impacts.size)));
+  for(const c of active){
+   if(n>=capacity||!gain)break;
+   const {shot,a,b,time:t=clock}=c;
+   if(t<.04||t>=1&&(!Number.isFinite(tail)||reduced))continue;
+   const age=clamp((t-.7)/.3);
    const f=flightProgress(t,shot);
    const water=t<.7?shot.underwater&&a.y<=0:b.y<0||shot.underwater&&b.y===0;
    attenuation=t>=.7&&water?.41:1;
    const tint=water?0x34dcff:shot.large?0xff6227:palettes[shot.kind]??0xff922d;
-   const s=scale*(shot.large?1.49:1.24)*(active.length<=6?1.30:1);
+   const s=scale*(shot.timing?(shots<=6?1.40:1.08):(shot.large?1.49:1.24)*(active.length<=6?1.30:1));
    const endpoint=b;
    const hit=shot.hits>0||!!shot.blast;
    const start=n;
    // Reserve a projectile for every visible lane before spending detail.
    end=Math.min(capacity,start+per);
-   if(t<.7&&!reduced&&t<.64&&!shot.skipFlash&&!launches.has(a)&&visible(a,9*s)){
+   if(t<.7&&!reduced&&t<.64&&!shot.skipFlash&&(shot.timing||!launches.has(a))&&visible(a,9*s)){
     launches.add(a);
     const budget=end;
-    end=start+Math.floor(per*.18);muzzleSmoke(c,t,s,water);
-    end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s,tint,water);
+    end=start+Math.floor(per*.18);if(!shot.timing||shot.slot===0&&shot.kind==="lobbed")muzzleSmoke(c,t,s,water);
+    end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s*(shot.timing?(shot.slot>0?.56:.87):1),tint,water);
     end=budget;
    }
    if(t<.7){
@@ -500,10 +512,14 @@ export function attackEffects(root,profile,shots,gain=1){
     else trail(c,f,s,tint,reduced);
     continue;
    }
-   if(impacts.get(endpoint)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
-   impacts.delete(endpoint);
+   const key=shot.timing?c:endpoint;
+   if(impacts.get(key)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
+   impacts.delete(key);
    end=Math.min(capacity,start+Math.floor(per*.24));
-   if(!reduced)lingeringCloud(c,age*1.058+(t>=1?tail:0),s*.8);
+   if(shot.timing&&shots>6)attenuation*=.48;
+   const seconds=shot.timing?(t-.7)*1.058/.3:age*1.058+(t>=1?tail:0);
+   if(!reduced)lingeringCloud(c,seconds,s*.8);
+   if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);
    if(t>=1)continue;
    end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced);
    if(shot.kind==='ray'&&age<.18&&!reduced)emit(0,a,b,s*.64,tint,.41*(1-age/.18)**2);

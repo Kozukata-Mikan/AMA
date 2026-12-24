@@ -208,7 +208,7 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   if(enabled&&(!still||clock<reflectedAt||clock-reflectedAt>=.8/profile.farHz)){
    reflectedAt=clock;
    const mirror=camera.isPerspectiveCamera?perspective:ortho;
-   mirror.copy(camera,false);mirror.userData.reflection=true;mirror.position.y*=-1;
+   mirror.copy(camera,false);mirror.layers.disable(1);mirror.userData.reflection=true;mirror.position.y*=-1;
    camera.getWorldDirection(dir);dir.y*=-1;
    mirror.lookAt(dir.add(mirror.position));
    ocean.visible=false;renderer.setRenderTarget(target);

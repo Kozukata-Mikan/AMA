@@ -9,7 +9,7 @@ export function trialShot(store,replay){
  entry.style.cssText='color:#ffdb99;border-color:#bd965554;background:#282830';
  const type=document.createElement('select');
  type.id='trialType';type.setAttribute('aria-label','試射の兵装');type.style.cssText='width:auto;max-width:7.5em';
- for(const [key,label] of [['抛射','主砲'],['平射（水下）','魚雷'],['射線','射線']])type.add(new Option(label,key));
+ for(const [key,label] of [['抛射','主砲'],['平射（水下）','魚雷'],['射線','射線'],['salvo','一斉射撃']])type.add(new Option(label,key));
  document.querySelector('#viewMode').after(type,entry);
  entry.onclick=()=>{
   const scene=store.getSceneSnapshot();
@@ -23,8 +23,14 @@ export function trialShot(store,replay){
   ]};
   const data=buildPhaseReplay({instances:scene.instances,settlementRuntime:{attackRecords:[record]}},scene,scene);
   const [outbound,inbound]=data.battles[0].events;
-  Object.assign(outbound,{guidance:type.value,weapon:'演習'+type.selectedOptions[0].text});
-  Object.assign(inbound,{guidance:'平射',weapon:'演習速射砲'});
+  if(type.value==='salvo'){
+   // Disclosed rehearsal only. Use the same representative lanes as real playback.
+   Object.assign(outbound,{guidance:'抛射',weapon:'演習主砲',ammoCost:10,hits:2});
+   Object.assign(inbound,{actorId:a.instanceId,targetId:b.instanceId,guidance:'雷达',weapon:'演習誘導弾',ammoCost:6,hits:4});
+  }else{
+   Object.assign(outbound,{guidance:type.value,weapon:'演習'+type.selectedOptions[0].text});
+   Object.assign(inbound,{guidance:'平射',weapon:'演習速射砲'});
+  }
   replay.preview(data,scene.terrain,type.selectedOptions[0].text);
  };
 }
