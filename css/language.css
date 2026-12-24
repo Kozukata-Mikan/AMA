@@ -4,10 +4,10 @@ html[lang="en"] :is(button,summary,label,select,option,.station-heading,.station
   font-kerning:normal;
 }
 html[lang="en"] body.ui-custom #editor .tool-tabs {
-  display:flex;flex-wrap:wrap;gap:1px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;
 }
 html[lang="en"] body.ui-custom #editor .tool-tabs button {
-  flex:1 0 auto;font:600 13px/1.25 "Segoe UI",Arial,sans-serif;
+  width:100%;min-width:0;font:600 14px/1.25 "Segoe UI",Arial,sans-serif;
   letter-spacing:normal;padding:7px 5px;
 }
 html[lang="en"] body.ui-custom .topbar .controls :is(button,summary) {
