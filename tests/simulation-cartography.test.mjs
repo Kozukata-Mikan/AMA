@@ -34,7 +34,7 @@ test('mode switch and stylesheet are wired to the simulation page',async()=>{
  const html=await readFile(new URL('../tactical-map/simulation.html',import.meta.url),'utf8');
  const js=await readFile(new URL('../tactical-map/simulation-main.js?v=visual-support-bridge-1',import.meta.url),'utf8');
  const css=await readFile(new URL('../tactical-map/simulation-cartography.css',import.meta.url),'utf8');
- assert(html.includes('href="./simulation-cartography.css"'));assert(html.includes('id="mapStyleLabel"'));
+ assert.match(html,/href="\.\/simulation-cartography\.css(?:\?v=[\w-]+)?"/);assert(html.includes('id="mapStyleLabel"'));
  assert(js.includes('drawSimulationCartography(layer, terrain, makeTerrainRenderGrid(terrain, window), {colored})'));
  assert(css.includes('.chart-coast'));assert(css.includes('@media (max-width: 760px)'));
 });

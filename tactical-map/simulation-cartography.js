@@ -1,5 +1,5 @@
-import {drawRoads} from './roads.js';
-import { projectMap } from './map-display.js?v=day-catalog-pas-1';
+import {roadPath} from './roads.js?v=5930r3';
+import {projectDisplayPoint as projectMap} from './relief-display.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const LAND = ['#243538','#304043','#3c454d','#4a4b59','#5b5665','#71697b'];
@@ -8,11 +8,20 @@ const DARK=['#1e3034','#263639','#313b45','#403f50','#504959','#62596c'];
 const LEVELS = [10, 30, 60, 120, 240];
 const pathPoint = p => `${p.x.toFixed(3)},${p.y.toFixed(3)}`;
 
-function node(tag, attributes, parent) {
-  const element = document.createElementNS(NS, tag);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  parent.append(element);
-  return element;
+export function paintChartPaths(layer, paths) {
+  const fragment = document.createDocumentFragment();
+  for (const attributes of paths) {
+    const element = document.createElementNS(NS, 'path');
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    fragment.append(element);
+  }
+  layer.replaceChildren(fragment);
+}
+
+export function drawSimulationCartography(layer, terrain, grid, options) {
+  const chart = chartPaths(terrain, grid, options);
+  paintChartPaths(layer, chart.paths);
+  return chart;
 }
 
 // This is display geometry only. Never write interpolated/coarser values to terrain.
@@ -42,8 +51,10 @@ function contourSegment(triangle, level) {
   return points.length === 2 ? `M${pathPoint(points[0])}L${pathPoint(points[1])}` : '';
 }
 
-export function drawSimulationCartography(layer, terrain, grid, {colored = true} = {}) {
-  const fragment = document.createDocumentFragment();
+// Keep the same painter order for browser SVG, charts and worker rasterisation.
+export function chartPaths(terrain, grid, {colored = true} = {}) {
+  const paths = [];
+  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   let faces = new Map();
   const coast = [], contours = new Map(), rivers = [];
   let maximum = 0;
@@ -54,9 +65,9 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
   function flush() {
     for (const [color, polygons] of faces) for (let i = 0; i < polygons.length; i += 256) {
       // Matching half-pixel edges cover SVG anti-alias cracks between batches.
-      node('path', {d: polygons.slice(i,i+256).join(''), fill: color, stroke: color,
+      paths.push({d: polygons.slice(i,i+256).join(''), fill: color, stroke: color,
         'stroke-width': '.55', 'stroke-linejoin': 'round',
-        'vector-effect': 'non-scaling-stroke', class: 'chart-face'}, fragment);
+        'vector-effect': 'non-scaling-stroke', class: 'chart-face'});
     }
     faces = new Map();
   }
@@ -65,6 +76,8 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
     const points = vertices.map(v => projectMap(v.x, v.y, Math.max(0, v.z)));
     // Uniform winding keeps overlapping subpaths from cutting holes in a batch.
     const area = points.reduce((sum, a, i) => {
+      xMin = Math.min(xMin, a.x); xMax = Math.max(xMax, a.x);
+      yMin = Math.min(yMin, a.y); yMax = Math.max(yMax, a.y);
       const b = points[(i+1)%points.length]; return sum + a.x*b.y - b.x*a.y;
     }, 0);
     if (area < 0) points.reverse();
@@ -129,15 +142,25 @@ export function drawSimulationCartography(layer, terrain, grid, {colored = true}
       rivers.push(`M${pathPoint(point)}L${pathPoint(projectMap(neighbor.x,neighbor.y,Math.max(0,neighbor.z)))}`);
     }
   }
-  for (const [level, segments] of contours) node('path', {
+  for (const [level, segments] of contours) paths.push({
     d: segments.join(''), fill: 'none', class: level % (interval*3) === 0 ? 'chart-contour chart-contour-major' : 'chart-contour'
-  }, fragment);
-  drawRoads(fragment,grid);
-  if (rivers.length) node('path', {d:rivers.join(''), fill:'none', class:'chart-river'}, fragment);
+  });
+  const road = roadPath(grid);
+  if (road) paths.push(road);
+  if (rivers.length) paths.push({d:rivers.join(''), fill:'none', class:'chart-river'});
   if (coast.length) {
     const d = coast.join('');
-    node('path', {d, fill:'none', class:'chart-coast-halo'}, fragment);
-    node('path', {d, fill:'none', class:'chart-coast'}, fragment);
+    paths.push({d, fill:'none', class:'chart-coast-halo'});
+    paths.push({d, fill:'none', class:'chart-coast'});
   }
-  layer.replaceChildren(fragment);
+  // Match pathPoint's precision. Roads and river markers can extend beyond
+  // the solid mesh, and an isolated vertex can have a marker but no faces.
+  const bounds = {x:0, y:0, width:0, height:0};
+  if (Number.isFinite(xMin)) {
+    bounds.x = Number(xMin.toFixed(3));
+    bounds.y = Number(yMin.toFixed(3));
+    bounds.width = Number(xMax.toFixed(3)) - bounds.x;
+    bounds.height = Number(yMax.toFixed(3)) - bounds.y;
+  }
+  return {paths, bounds};
 }

@@ -1,4 +1,4 @@
-import {lensProjection} from './lens-projection.js';
+import {lensProjection} from './lens-projection.js?v=5930r3';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
@@ -40,7 +40,7 @@ function drawFlags(parent,members,p,y){
 }
 const colors={ally:'#88d9ff',enemy:'#ff9b65',neutral:'#ffe354'};
 const round=n=>Math.round(n*10)/10;
-export function mountLens({store,svg,viewport,view,cards,height,project,updateView,roster,selectUnit}){
+export function mountLens({store,svg,viewport,view,cards,height,project,updateView,roster,selectUnit,stationaryFrame}){
  const units=svg.querySelector('#unitLayer'),sim=!!roster;
  let lastClick,drag,pending,selection,previous,side,lastScale,rows=[],picked=new Set(),lastPicked;
  const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
@@ -483,7 +483,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(previous){draft=null;actorId=''}
   }
   if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
-  const {matrix,bounds}=projection.read(),scale=matrix?.a||view.scale;
+  const {matrix,bounds}=projection.read(stationaryFrame?.()),scale=matrix?.a||view.scale;
   overlay.replaceChildren();
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(refresh){
@@ -570,6 +570,14 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
     const row=byNode.get(e.target);
     if(row)trackSelection(row);
    }
+  }
+  // Repaint captions with a small chart's scale change, before the
+  // browser rasterizes that viewport. Avoid invalidating its tiles a
+  // second time on the next animation frame. Heavy rosters stay batched.
+  if(!pending && !unitsChanged && !filterChanged && rows.length<128 &&
+     lastScale!==view.scale && entries.every(e=>e.target===viewport) && stationaryFrame?.()){
+   render();
+   return;
   }
   // A following compositor gesture can move the cached chart another
   // 132 px. Leave that much room within the 180 px clip pad across drags.
