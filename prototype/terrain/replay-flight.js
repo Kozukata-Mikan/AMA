@@ -25,7 +25,6 @@ export function replayCurve(a,b,shot){
  const entry=shot.underwater&&a.y>0?Math.min(.46,.22+a.y/(d+1)*.48):0;
  const exit=shot.underwater&&b.y>0?1-Math.min(.4,.18+b.y/(d+1)*.48):1;
  const depth=Math.min(0,a.y,b.y)-Math.min(6,.035*d);
- const route=[0,.28,.57,.8,1],offset=[0,.063,-.038,.024,0];
  return {entry,exit,getPoint(f,v=new Vector3()){
   if(f<=0)return v.copy(a);
   if(f>=1)return v.copy(b);
@@ -35,21 +34,10 @@ export function replayCurve(a,b,shot){
   }
   const p=flightPoint(start,finish,kind,f);
   v.set(p.x,p.z,p.y);
-  if(kind.id==='computer'){
-   // Straight legs with a narrow eased turn either side of each waypoint.
-   let j=0;
-   while(j<3&&f>route[j+1])j++;
-   const local=(f-route[j])/(route[j+1]-route[j]);
-   const ease=x=>x<.12?x*x/.24:x-.06;
-   const k=local<.5?ease(local)/.88:1-ease(1-local)/.88;
-   const side=offset[j]+(offset[j+1]-offset[j])*k;
-   v.x=a.x+(b.x-a.x)*f-(b.z-a.z)*side;
-   v.z=a.z+(b.z-a.z)*f+(b.x-a.x)*side;
-  }
   if(!shot.underwater){
    const side=(shot.deflection||0)*4*f*(1-f);
    if(shot.kind==='lobbed'){v.y+=d*.059*side;v.z+=(b.x-a.x)*side*.023}
-   if(shot.kind==='radar'){v.z+=(b.x-a.x)*side*.136;v.x-=(b.z-a.z)*side*.136;v.y+=d*.029*side}
+   if(shot.kind==='radar'){v.z+=(b.x-a.x)*side*.042;v.x-=(b.z-a.z)*side*.042;v.y+=d*.018*side}
    return v;
   }
   // Resolve the crossing once in curve space. High release has a visible
@@ -69,6 +57,7 @@ export function replayCurve(a,b,shot){
 
 // One bounded, deterministic impulse, independent of salvo count. Never move
 // the orbit target or the user's camera. HUD text stays on the receiver.
+const launchKick=[0,.006,.012,.021];
 export function cameraImpulse(globalTime,active,gain,reduced,visible){
  if(reduced||!gain)return 0;
  let peak=0;
@@ -76,11 +65,13 @@ export function cameraImpulse(globalTime,active,gain,reduced,visible){
   if(t<.04||t>=.88)continue;
   if(shot.skipFlash||shot.ram||shot.underwater)continue;
   if(t<.7){
-   if(t>.15||a.y<0||!['lobbed','direct'].includes(shot.kind)||!visible(a,0))continue;
-   peak=Math.max(peak,(shot.kind==='lobbed'?.009:.006)*(1-(t-.04)/.11)**2);
+   const age=t-(shot.kind==='ray'?beamStart:.04);
+   if(age<0||age>=.11||shot.reentry||a.y<0||!visible(a,0))continue;
+   // Earlier clips have no band. Preserve their original gun feedback.
+   const strength=launchKick[shot.kickTier]??(shot.kind==='lobbed'?.009:shot.kind==='direct'?.006:0);
+   peak=Math.max(peak,strength*(1-age/.11)**2);
   }else if(shot.large&&!shot.pendingImpact&&(shot.hits||shot.blast)&&b.y>=0&&visible(b,0)){
-   peak=.043*(1-(t-.7)/.18)**3;
-   break;
+   peak=Math.max(peak,.043*(1-(t-.7)/.18)**3);
   }
  }
  return Math.min(1,gain)*peak;

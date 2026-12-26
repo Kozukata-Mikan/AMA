@@ -58,7 +58,7 @@ test('size 4 and size 1 ships retain the map length ratio and common beam',()=>{
   assert.ok(Math.abs(large.x-small.x)<1e-5);
 });
 test('new army and city emblems remain distinct in 3D',()=>{
- for(const [branch,key,ids] of [['army','type',['signal','medic','transport','sof','shortDrone','ssm','sam']],['building','cityType',['town','metro','fortress']]]){
+ for(const [branch,key,ids] of [['army','type',['infantry','engineer','signal','medic','transport','sof','shortDrone','ssm','sam']],['building','cityType',['town','metro','fortress']]]){
   const shapes=new Set();
   for(const id of ids){
    const g=unitGeometry(spatialSymbol({branch,sizeLevel:1,snapshot:{[branch]:{kind:'city',[key]:id}}}));

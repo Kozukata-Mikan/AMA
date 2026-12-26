@@ -1,4 +1,5 @@
 import {fieldGeometry} from './field-model.js';
+import {facilityGeometry} from './facility-models.js';
 import * as T from 'three';
 // Pre-plan records carry only exposed barrel counts per mounting position.
 // Derive the same hull from that record without consulting a live catalogue.
@@ -18,10 +19,18 @@ export function legacyNavalPlan(kind,d={},size=1){
  if(d.runway>0)plan.tail.push({kind:'runway',support:true,count:d.runway});
  return plan;
 }
+// Earlier recordings used aggregate equipment counts. Keep the recorded
+// lead rank and support silhouettes without reading the live unit.
+export function legacyArmyPlan(kind,d){
+ if(kind!=='column'||!['marine','engineer'].includes(d?.type))return;
+ return {branch:'army',type:d.type,rank:Math.max(0,Math.min(3,d.rank??3)),
+  sections:[true,false,d.rear>0,false,d.command>0,d.aid>0]};
+}
 // Local coordinates: +Y up, -Z forward. Bake each arrangement into one mesh.
 export function detailedGeometry(kind,d={}){
- const plan=d?.plan??legacyNavalPlan(kind,d);
- if(plan && !kind.startsWith('star') && !['port','airport','city'].includes(kind)){
+ if(['port','airport','city'].includes(kind))return facilityGeometry(kind,d);
+ const plan=d?.plan??legacyNavalPlan(kind,d)??legacyArmyPlan(kind,d);
+ if(plan && !kind.startsWith('star')){
   const built=fieldGeometry(plan);
   if(built){
    // The standalone fallback preview has an ordinary Lambert material.
@@ -114,7 +123,7 @@ export function detailedGeometry(kind,d={}){
   const type=d.type??'infantry';
   for(let i=0;i<(d.rank??3);i++){
    const x=[0,-.78,.78][i],z=[-.65,.23,.23][i];
-   if(['infantry','mountain','marine','assault','sof','cavalry'].includes(type)){
+   if(['infantry','mountain','assault','sof','cavalry'].includes(type)){
     for(let j=-1;j<=1;j++){box(x+j*.198,0,z,.115,.32,.12,dark,.7);box(x+j*.198,.33,z,.098,.1,.097,edge)}
    }else{
     const heavy=type==='heavy';
@@ -140,27 +149,6 @@ export function detailedGeometry(kind,d={}){
    for(let i=0;i<2*n;i++)tube(point(i),point(i+1),.052,l?glass:edge);
   }
   for(let j=0;j<n;j++)box(1.94*Math.sin(j*6.28/n),.75+.43*Math.sin(j),1.94*Math.cos(j*6.28/n),.11,.21,.11,edge,.12);
- }else if(['city','airport','port'].includes(kind)){
-  box(0,0,0,3.6,.09,3.6,dark);
-  if(kind==='airport'){
-   for(let i=0;i<(d.runways??1);i++){
-    const x=(i-((d.runways??1)-1)/2)*.6;
-    box(x,.09,0,.45,.05,3.48,steel);
-    for(let j=-3;j<=3;j++)box(x,.14,j*.43,.033,.012,.19,edge);
-   }
-   box(-1.38,.09,-1,.29,.7,.31,steel);box(-1.38,.79,-1,.46,.105,.46,glass);
-  }else if(kind==='city'){
-   for(let j=0;j<(d.city==='town'?5:12);j++)box(j%4*.66-1,.09,Math.floor(j/4)*.77-.98,.53,.47+(j*7%5)*.32,.59,steel);
-  }else for(let j=-1;j<=1;j++){
-   box(j,.1,1,.49,.11,2.49,steel);tube([j,.2,.16],[j,1,.16],.076);tube([j,1,.16],[j+.48,1.23,.76],.047);
-  }
-  let k=0;
-  for(const id of ['repair','supply','control'])for(let i=0;i<d[id];i++,k++){
-   const x=k%2?1.38:-1.38,z=1.56-Math.floor(k/2)*.36;
-   if(id==='supply')tube([x,.1,z],[x,.45,z],.16,edge,8);
-   else box(x,.09,z,.43,id==='repair'?.32:.65,.29,id==='repair'?deck:edge,.79);
-  }
-  for(let i=0;i<d.deck;i++)plane(1.45,.2,-1.53+i*.4,.22);
  }else{
   const carrier=kind==='carrier'||d.runway>0;
   const w=carrier?.78:kind==='armored'?.58:kind==='recon'?.34:.46;

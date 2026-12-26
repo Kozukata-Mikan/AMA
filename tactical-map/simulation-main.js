@@ -4,28 +4,29 @@ import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-
 import {syncStationQuality} from './station-quality.js?v=5930r3s';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
-import {mountLensRim} from './lens-rim.js?v=5927';
+import {mountLensRim} from './lens-rim.js?v=5930r35';
 import {mountLensPanels} from './lens-panels.js?v=5928';
 import {mountGlass} from './glass-map.js?v=5930r3s';
-import {consumeArrival,showArrival} from './arrival.js?v=5926c';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r35';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
-import {qualityTier,tiers,limitSignals} from './visual-settings.js?v=5930r3s';
+import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5930r3s';
+import {mountTacticalView} from './tactical-view.js?v=5930r35';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r3";
 import {mountCards} from './unit-cards.js?v=5930r3';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=5927';
+import {mountCommandDeck} from './command-deck.js?v=5930r35';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {cameraSample} from './camera-sampling.js';
+import {mountEngagementCamera} from './engagement-camera.js?v=5930r35';
 import {createChartPreview} from "./chart-camera-preview.js?v=5930r3";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
@@ -65,10 +66,10 @@ import {
   showCampaignIntro
 } from "./campaign-intro.js";
 
-import { drawUnitIcon } from "./unit-icon-renderer.js?v=5922";
+import { drawUnitIcon } from "./unit-icon-renderer.js?v=5930r32";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
-import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5918";
+import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5930r35";
 import {
   getShipDetailLines,
   getReconConditions
@@ -82,7 +83,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5924";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r35";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -101,7 +102,7 @@ import {
   openBenchmarkSimulation,
   openSimulation,
   resolveEntity
-} from "./simulation-store.js?v=5930r3s";
+} from "./simulation-store.js?v=5930r32";
 
 import {
   gridPosition,
@@ -1707,6 +1708,13 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(forecast.destroy);
   tactical=mountTacticalView({svg,view,observedScene:()=>store.getSceneSnapshot(),weatherEnabled:forecast.enabled,scene:getRenderScene,unitHeight,show});
   registerPageDisposer(tactical.dispose);
+  registerPageDisposer(mountEngagementCamera({
+    svg,plane,layout,view,project,
+    available:()=>!drag&&!tacticalCamera()&&!$('gazeReceiver')?.open,
+    animate:()=>intensity()>0,
+    prepare(){zoomCamera.finish();panRest.finish()},
+    moving:cameraPreview.moving,rebase:paintCamera,commit:settleCamera
+  }));
   refresh();
   fitMap();
   registerPageDisposer(mountBattleReportUI(store));
@@ -1747,7 +1755,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r3s');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r35');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

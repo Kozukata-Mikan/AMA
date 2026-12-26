@@ -52,7 +52,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     labels.push(entry);byId.set(u.id,entry);
   });
   // Guides use only disclosed curves, never an unrevealed destination.
-  const splashes=new Map();
+  const splashes=new Map(),wingSides=new Map();
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
     let b=shot.blast?centerOf(shot.blast.center):positions.get(shot.targetId);
@@ -62,7 +62,13 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
         segment(b.clone().sub(step),b.clone().add(step),tint);
     }
     // Only the anonymous observed path is allowed for an unclassified contact.
-    if(undisclosed.has(shot.actorId))shot={...shot,skipFlash:true,kind:'direct',large:false,underwater:false};
+    if(undisclosed.has(shot.actorId))shot={...shot,skipFlash:true,kind:'direct',large:false,underwater:false,
+      kickTier:0,railgun:false,hotRay:false};
+    if(shot.kind==='computer'&&byId.get(shot.actorId)?.u.branch==='air'){
+      const side=-(wingSides.get(shot.actorId)??-1);
+      wingSides.set(shot.actorId,side);
+      shot={...shot,airLaunch:true,releaseSide:side};
+    }
     if(undisclosed.has(shot.targetId)&&!shot.blast)shot={...shot,pendingImpact:true};
     // An observed near miss finishes alongside the hull. Keep all copies of
     // one splash together and never move a recorded blast centre or a unit.

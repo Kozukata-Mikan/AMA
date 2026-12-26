@@ -21,7 +21,10 @@ export function mountLensRim(){
  const bottom=root.querySelectorAll('.cd-round,.cd-count,.cd-recover,.cd-next,.cd-options>summary');
  const corners=root.querySelectorAll('#environmentBadge,.chart-legend,.cd-focus');
  const side=Array.from(rail.children),phases=Array.from(steps.children);
- const nodes=[...top,...bottom,...side,...phases,...corners];
+ const receiver=root.querySelector('.engagement-nav');
+ const nav=Array.from(receiver?.children??[]);
+ const signal=root.querySelector('.engagement-none span');
+ const nodes=[...top,...bottom,...side,...phases,...corners,...nav,...(signal?[signal]:[])];
  let ticket=0;
  const schedule=()=>{if(!ticket)ticket=requestAnimationFrame(layout)};
  function layout(){
@@ -57,6 +60,18 @@ export function mountLensRim(){
    const y=((origin+node.offsetTop+node.offsetHeight/2)/height-.5)*900;
    const dx=gap+Math.min(reach,y*y*.00045*width/1600*(fold?1.3:1));
    plans.set(node,pose(dx*k,0,clamp(-y*.00061,-.155,.155)*k,y*.032*k,14*k));
+  }
+  // The two selectors and the readout are tangents to the compass arc.
+  // Offsets are measured within the strip, independent of card avoidance.
+  if(receiver?.offsetWidth){
+   const r=receiver.offsetWidth/2;
+   for(const node of nav){
+    const x=(node.offsetLeft+node.offsetWidth/2-r)/r;
+    plans.set(node,pose(0,7*x*x*k,x*.098*k,-13*k,-x*17*k));
+   }
+  }
+  if(signal){
+   plans.set(signal,pose(0,0,0,-14*k,0));
   }
   for(const node of corners){
    const upper=node.id==='environmentBadge';

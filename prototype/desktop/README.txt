@@ -1,4 +1,18 @@
-AMA 5.9.30 Beta R3.1 · Windows x64
+AMA 5.9.30 Beta R3.5 · Windows x64
+
+完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R3.1、R3.2、R3.3、R3.4 的 Windows x64 完整版，可直接跨版更新。
+先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
+如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
+打开原来的 AMA.exe，标题应为 5.9.30 Beta R3.5。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
+
+更新用 ZIP は Windows x64 版の Beta R3.1～R3.4 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
+To update a Windows x64 installation of Beta R3.1–R3.4, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+
+专注模式的 None 和金色 hit 共用单层弧形边框。切换交战时，运镜按距离和缩放幅度调整到约 0.9–1.6 秒，靠近目标时减速。
+新增工兵，沿用步兵通行规则。两栖步兵在遥望和图鉴中使用船型履带战车。原骑兵战车改名为侦察战车，保留既有战役目标与单位编号。
+
 解压整个文件夹，运行 AMA.exe。在「設定 → 言語」选择简体中文，编辑器、推演、图鉴和规则书也会切换。自定义名称和备注保留原文。
 Extract the entire folder and run AMA.exe. Select 設定 → 言語 → English for menus, the operation editor, simulation, catalog and rulebook. Custom names and notes are preserved.
 主菜单 → 设置 → 画质，选择性能优先、标准或高画质。Windows 会记住本机的选择。
@@ -6,6 +20,14 @@ Extract the entire folder and run AMA.exe. Select 設定 → 言語 → English 
 测试用的是临时战场，不会占用存档。对比不同画质时请保持窗口尺寸一致。结果页可导出 JSON，文件名含桌面版本和画质。
 設定 → 画質で画質を選び、「フレームレートを測定」を押します。測定中はウィンドウのサイズを変えないでください。セーブデータには影響しません。
 Settings → Graphics Quality → Run frame rate test. Keep the window visible at a fixed size. Esc stops the test. You can save the results as JSON. Your campaign saves are untouched.
+
+次序结算后，金色 hit 表示本次序有可见交战，即使全部未命中也会显示。没有可见交战时显示 None。点击地图或遥望窗口顶部的数字，展开本次序的交战列表。达到 8 场时可按编号或单位名搜索。按 Esc 收起列表，再按 Esc 返回地图。进入下一次序后清除旧回放，PAS 不显示切换控件。
+次序の処理後、観察できる交戦があれば金色の「hit」、なければ「None」が点灯します。「hit」は命中の判定ではありません。地図と再生画面の上部にある数字を押すと、その次序の交戦を一覧から選べます。8 件以上なら番号や部隊名で検索できます。Esc で一覧を閉じ、再生中に Esc を押すと地図に戻ります。次の次序に進むと前の映像は消去されます。PAS では切替ボタンは表示されません。
+After each numbered order, gold “hit” means you observed an engagement, even if every shot missed. “None” means no engagement was visible. Select the counter above the map or replay to pick an engagement from that order. For eight or more, search by number or unit name. Esc closes the list, then returns to the map. Moving on clears the recording. Controls are hidden during PAS.
+
+遥望与图鉴按探测、机动性、武器和设施类型区分模型。战斗播放更新强射线、电磁炮、雷达及数控轨迹，并按穿深分档表现开火震动。战斗判定、存档位置不变。
+遥望と図鑑の艦船・航空機・施設モデルを更新しました。強力な射線、電磁砲、誘導弾の軌跡、発射時の揺れを調整しました。戦闘判定と保存先は従来どおりです。
+Updated 3D models, high-power rays, railguns, radar and computer-guided flight paths, and recoil by penetration class. Combat rules and the save location are unchanged.
 
 快速开始演习（双方均手动操作） / Quick start (manual control of both sides)
 编辑模式 → 打开记录 → 开始海峡演习 / Edit Mode → Open Records → Start Strait Exercise

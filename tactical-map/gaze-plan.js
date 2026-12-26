@@ -1,4 +1,5 @@
 import {SECTIONS} from '../js/army.js';
+import {penetrationTier} from './weapon-appearance.js';
 
 // Geometry inputs come only from observed units or catalogue samples. Do not
 // resolve an equipment ID through the unrestricted scenario or live catalogue.
@@ -16,7 +17,7 @@ function weaponShape(g=''){
  if(/抛射|拋射/.test(g))return 'lobbed';
  if(/射線|射线/.test(g))return 'ray';
  if(/雷达|レーダー/.test(g))return 'radar';
- if(/数控/.test(g))return 'computer';
+ if(/数控|数値制御/.test(g))return 'computer';
  if(/惯性|慣性/.test(g))return 'inertial';
  return 'direct';
 }
@@ -24,11 +25,14 @@ export function navalPlan(u,deck=0,equipment){
  if(!known(u,'navy'))return null;
  const s=u.snapshot??u;
  if(s.special)return null;
- const {iconType,kind,type=''}=s.naval??{};
+ const {iconType,kind,type='',detection}=s.naval??{};
  const hull=templates.includes(iconType)?iconType:/^CV/i.test(type)?'carrier':/^(BB|BC|BBV)$/i.test(type)?'armored':'combat';
  const domain=['surface','submarine','air','land'].includes(kind)?kind:u.underwater?'submarine':'surface';
  const plan={hull,domain,size:bounded(u.sizeLevel??s.sizeLevel,5)||1,
    fore:[],mid:[],mid2:[],beam:[],aft:[],tail:[],bridge:[],deck:u.observationOwn===false?0:bounded(deck,6)};
+ // Keep visual variants in the observed plan so all three viewing distances
+ // agree. Temporary changes to the reconnaissance rules never rebuild a hull.
+ if(/^[ASU]$/i.test(String(detection??'').trim()))plan.modern=true;
  const defs=equipment??new Map((s.equipmentSnapshots??[]).map(e=>[e.id,e]));
  for(const m of s.mounts??[]){
   const id=String(m.equipmentId??''),e=defs.get(m.equipmentId),count=bounded(m.count??1,1e6);
@@ -37,6 +41,7 @@ export function navalPlan(u,deck=0,equipment){
   const key=e?.supportEffect||(m.equipmentId==='eq-seaplane-catapult'?'catapult':
     id.startsWith('eq-support-')?id.slice(11):'station');
   const row={kind:support?key:weaponShape(e.guidance),count,barrels:support?0:bounded(e.barrelCount,1000)||1,support};
+  if(!support&&String(e.guidance).trim()==='平射'&&penetrationTier(e.penetration)>=2)row.railgun=true;
   plan[zoneOf(m.position)].push(row);
  }
  return plan;
@@ -106,5 +111,9 @@ export function airPlan(u,equipment){
  // internal rack into external hardpoints. Support pods stay outside the bay.
  const bay=payload>6?(fired?'open':'closed'):null;
  if(bay)stores.length=0;
- return {type,size,engines,wing:size>=4||engines>4,active,defense,pods,stores,bay,payload,remaining};
+ const wing=size>=4||engines>4;
+ const plan={type,size,engines,wing,active,defense,pods,stores,bay,payload,remaining};
+ const agility=String(a.maneuverability??'').trim().match(/^(\d+(?:\.\d+)?)\s*R$/i);
+ if(!wing&&agility&&Number(agility[1])>=5)plan.forwardSwept=true;
+ return plan;
 }

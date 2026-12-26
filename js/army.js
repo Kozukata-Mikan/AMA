@@ -1,7 +1,8 @@
 export const ARMY_TYPES=[
  ['infantry','歩兵'],['motor','機動歩兵'],['mountain','山岳歩兵'],['marine','水陸両用歩兵'],
  ['tank','戦車'],['cavalry','騎兵'],['artillery','砲兵'],['heavy','重戦車'],
- ['cruiser','騎兵戦車'],['spg','自走砲'],['assault','空中突撃歩兵'],['at','対戦車兵器'],
+ ['cruiser','偵察戦車'],['spg','自走砲'],['assault','空中突撃歩兵'],['at','対戦車兵器'],
+ ['engineer','工兵'],
  ['signal','通信兵器'],['medic','衛生兵'],['transport','輸送兵'],['sof','特殊作戦兵器'],
  ['shortDrone','近距離無人兵器'],['ssm','地対地ミサイル'],['sam','地対空ミサイル']
 ];
@@ -25,6 +26,9 @@ export function armySections(t){
   });
 }
 export function armyPath(unit){
+  const type=unit.snapshot?.army?.type??unit.army?.type;
+  // The engineer emblem uses a 3:2 frame and an open-bottom beam with three legs.
+  if(type==='engineer')return 'M -12 -8 L 12 -8 L 12 8 L -12 8 Z M -6 3 L -6 -3 L 6 -3 L 6 3 M 0 -3 L 0 3';
   const cross='M -12 -12 L 12 12 M -12 12 L 12 -12 ',slash='M -12 12 L 12 -12 ';
   const ring=(x,y,w,h)=>Array.from({length:20},(_,i)=>{
     const a=i*Math.PI/10;
@@ -46,5 +50,5 @@ export function armyPath(unit){
     marine:cross+'M -11 7 L -7 5 L -3 7 L 1 5 L 5 7 L 9 5 L 11 7',tank:armor,cavalry:slash,
     artillery:dot,heavy:armor+'M -10 -12 L -10 12 M -8 -12 L -8 12',cruiser:armor+slash,
     spg:armor+dot,assault:cross+'M -7 -11 L 0 -6 L 7 -11 M -7 -8 L 0 -3 L 7 -8',at:armor+'M -12 12 L 0 -12 L 12 12'};
-  return 'M -12 -12 L 12 -12 L 12 12 L -12 12 Z '+(symbols[unit.snapshot?.army?.type??unit.army?.type]??cross);
+  return 'M -12 -12 L 12 -12 L 12 12 L -12 12 Z '+(symbols[type]??cross);
 }

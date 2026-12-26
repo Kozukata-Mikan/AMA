@@ -1,8 +1,19 @@
 import * as T from 'three';
 
+// Keep the coarse instance key independent of stores, equipment counts
+// and mutable combat state. Aircraft and naval hulls retain their outlines.
+export function silhouetteKind(kind,plan){
+ if(plan?.branch==='army'&&plan.type==='marine')return 'amphibian';
+ if(plan?.wing)return 'flying-wing';
+ if(plan?.forwardSwept)return kind==='rotor'?'forward-rotor':'forward-wing';
+ return plan?.modern?'modern-'+kind:kind;
+}
+
 // Local north is -Z. Every volume is a folded outline, with baked facets.
 // Width and length are applied later by the instance matrix.
 export function formGeometry(kind,far=false){
+ const modern=kind.startsWith('modern-');
+ if(modern)kind=kind.slice(7);
  const xyz=[],tones=[];
  function tri(a,b,c,k){
   xyz.push(...a,...b,...c);
@@ -44,14 +55,15 @@ export function formGeometry(kind,far=false){
  }else if(kind==='sub'||kind==='subdeck'){
   // A blunt nose and a fine tail, with planes readable from above.
   const carrier=kind==='subdeck',w=carrier?.36:.26;
-  const hull=[[0,-1.4],[w*.75,-1.28],[w,-.89],[w,.52],[0,1.4],[-w,.52],[-w,-.89],[-w*.75,-1.28]];
+  const shoulder=modern?.89:.75;
+  const hull=[[0,-1.4],[w*shoulder,-1.28],[w,-.89],[w,.52],[0,1.4],[-w,.52],[-w,-.89],[-w*shoulder,-1.28]];
   tier(hull,-.13,.26,1,far?.81:.53);
   tri([0,.01,.85],[.55,.01,1.2],[-.55,.01,1.2],.68);
   tri([0,.01,.89],[0,.34,1.22],[0,.01,1.28],.96);
   for(const s of [-1,1])tri([0,0,-1.17],[s*.55,.02,-.95],[0,0,-.85],.81);
   if(carrier)block(0,0,.66,1.35,.13,.07,.75);
   // The far carrier already uses all 16 triangles for its deck and planes.
-  if(!carrier||!far)block(carrier?.43:0,0,.125,.26,carrier?.20:.13,.27,.98);
+  if(!carrier||!far)block(carrier?.43:0,0,modern?.15:.125,modern?.32:.26,carrier?.20:.13,.27,.98);
   if(!far)block(carrier?.43:0,-.09,.023,.026,carrier?.47:.40,.21,.63);
  }else if(kind==='crawler'){
   // Separated tracks and a continuous ship deck, even at the far tier.
@@ -63,22 +75,43 @@ export function formGeometry(kind,far=false){
     tri([x-.17,.26,-1.06],[x+.17,.26,1.06],[x-.17,.26,1.06],.45);
    }else for(const z of [-.55,.55])block(x,z,.183,.54,0,.27,.44);
   }
-  block(0,-.02,.21,.29,.48,.36,.85);
+  if(modern)tier([[-.29,-.31],[.29,-.31],[.29,.23],[-.29,.23]],.48,.49,.51,.91);
+  else block(0,-.02,.21,.29,.48,.36,.85);
   if(!far)block(0,-.73,.16,.19,.48,.16,.69);
  }else if(kind==='skyship'){
   tier([[0,-1.4],[.53,-1.08],[.78,-.4],[.65,.82],[0,1.4],[-.65,.82],[-.78,-.4],[-.53,-1.08]],.45,.33,1,.91);
   tri([0,.8,.65],[0,1.65,1.36],[0,.8,1.29],.84);
   tri([-1,.8,1.29],[1,.8,1.29],[0,.8,.76],.72);
+  if(modern)block(0,.12,.28,.46,.21,.27,.83);
  }else if(kind.startsWith('star')){
   tier(ring(2*Number(kind.slice(4)),1.8,true),0,.16,.95,.85);
   if(!far)tier(ring(4,.65),.17,.78,.08,1);
  }else if(kind==='flying-wing'){
   tier([[0,-1.35],[2.14,.77],[2.03,1.06],[.71,.51],[.49,.84],[0,.68],[-.49,.84],[-.71,.51],[-2.03,1.06],[-2.14,.77]],.02,.14,1,.94);
   if(!far)for(const side of [-1,1])block(side*.57,-.09,.16,.48,.15,.16,.82);
+ }else if(kind==='forward-wing'||kind==='forward-rotor'){
+  const rotor=kind==='forward-rotor',span=rotor?.95:1.72;
+  tier([[0,-1.44],[.23,-.12],[0,1.37],[-.23,-.12]],-.074,.20,.96,.97);
+  for(const s of [-1,1]){
+   // Split wing and tail from the fuselage. A single triangle fan cannot
+   // trace the concave gap behind each forward-swept leading edge.
+   tier([[s*.12,-.29],[s*span,-.98],[s*span,-.64],[s*.12,.67]],0,.068,1,.86);
+   tri([0,.07,.79],[s*.62,.12,1.17],[0,.07,1.3],.68);
+   if(rotor)tri([0,.35,-.14],[s*1.58,.35,-.18],[s*1.58,.35,-.09],.98);
+   else tri([0,.05,-.93],[s*.55,.085,-.65],[0,.05,-.58],.78);
+  }
+  if(!far)block(0,-.47,.117,.38,.1,.11,.96);
  }else if(kind==='wing'||kind==='rotor'){
   tier([[0,-2],[.24,-.5],[1.85,.64],[.2,.34],[.44,1.24],[0,1],[-.44,1.24],[-.2,.34],[-1.85,.64],[-.24,-.5]],0,.1,.98,.85);
   if(!far)block(0,-.24,.13,.81,.09,.17,1);
   if(kind==='rotor')block(0,0,1.7,.046,.39,.04,1);
+ }else if(kind==='amphibian'){
+  tier([[-.44,-1.45],[.44,-1.45],[.69,-.86],[.69,1.24],[-.69,1.24],[-.69,-.86]],.17,.5,.93,.75);
+  for(const s of [-1,1])block(s*.65,.06,.105,1.08,0,.35,.46);
+  if(!far){
+   block(.22,-.44,.27,.31,.67,.25,.95);
+   block(.22,-.94,.045,.31,.81,.066,1);
+  }
  }else if(['armor','column','battery'].includes(kind)){
   block(0,0,1,1.3,0,.38,.47);
   if(!far){
@@ -106,8 +139,17 @@ export function formGeometry(kind,far=false){
     }
    }
   }
-  tier([[-bow,-1.4],[bow,-1.4],[w,-.68],[w,1.09],[w*.66,1.4],[-w*.66,1.4],[-w,1.09],[-w,-.68]],0,.30,1.03,far?1:.52);
-  if(!far){
+  tier([[-bow,-1.4],[bow,-1.4],[w,-.68],[w,1.09],[w*.66,1.4],[-w*.66,1.4],[-w,1.09],[-w,-.68]],0,.30,modern?.94:1.03,far?1:.52);
+  if(modern){
+   const x=deck?.63:0,r=deck?.18:w*.71;
+   tier([[-.42,-.38],[.42,-.38],[1,-.18],[1,.16],[.42,.36],[-.42,.36],[-1,.16],[-1,-.18]]
+    .map(([a,z])=>[x+a*r,z]),.30,.43,.69,.97);
+   if(!far){
+    tier([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,z])=>[x+a*r*.47,z*.15]),.73,kind==='recon'?.50:.32,.36,.81);
+    if(deck)block(-.19,0,.048,1.33,.32,.03,.75);
+    if(kind==='armored')for(const z of [-.74,.86])block(0,z,.25,.19,.32,.115,.88);
+   }
+  }else if(!far){
    if(deck)block(-.19,0,.048,1.33,.32,.03,1);
    if(kind==='auxiliary')for(let i=-1;i<2;i++)block(0,i*.75,.54,.27,.32,.31,.76);
    else {

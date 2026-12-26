@@ -47,11 +47,11 @@ async function checkDesktopSettings(page) {
     await page.waitForSelector("#settings[open] #qualityTier", {visible:true});
   };
   const list = () => page.evaluate(async () => {
-    const {listSimulationSaves} = await import("./tactical-map/simulation-store.js?v=5930r3s");
+    const {listSimulationSaves} = await import("./tactical-map/simulation-store.js?v=5930r32");
     return listSimulationSaves();
   });
   const slots = await list();
-  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta R3.1");
+  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta R3.5");
   await open();
   for (const tier of ["low", "high", "standard"]) {
     await page.select("#qualityTier", tier);

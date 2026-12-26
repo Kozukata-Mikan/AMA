@@ -13,6 +13,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
 import {mountReplay} from './replay.js';
+import {replayStage} from './replay-stage.js';
 
 export function stage(view,forceCPU=false){
  const renderer=createRenderer({antialias:true,alpha:true},forceCPU);
@@ -218,12 +219,22 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   else renderer.render(scene,camera);
   if(sun.castShadow)sun.position.copy(sunDirection);
  }
+ function resetReplay(){
+  // Keep the framebuffer obscured until the replacement has actually drawn.
+  canvas.style.visibility='hidden';canvas.style.translate='';
+  for(const k of ['fieldModels','weather','period','time','solar','wind','particles'])delete canvas.dataset[k];
+  stars.dispose();
+  for(const flash of reflections)flash.w=0;
+  reflectedAt=-Infinity;
+  renderer.renderLists?.dispose();
+  renderer.resetReplay?.();
+ }
  function dispose(){
   cache.clear();target.dispose();stars.dispose();world.dispose();sun.shadow.dispose();
   for(const m of [ground,ocean])m.material.dispose();
   renderer.dispose();renderer.forceContextLoss();canvas.remove();
  }
- return {render,target,world,stars,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,dispose};
+ return {render,target,world,stars,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,resetReplay,dispose};
 }
 
 // Both cameras use the same scene snapshot. Disabling the weather effect
@@ -330,8 +341,12 @@ export function chart(host,forceCPU=false){
  return {update,suspend,dispose(){hud.dispose();sky.dispose();animating=false;suspend();markers.dispose();fx?.dispose();base.dispose()}};
 }
 
-export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7){
- const base=stage(view,forceCPU),{scene,renderer,canvas}=base;
+export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7,pool){
+ return replayStage(pool,view,quality,forceCPU,stage,base=>
+  playOnStage(base,view,grid,units,shots,weather,crt,quality,strength));
+}
+function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
+ const {scene,renderer,canvas}=base;
  const profile=base.configure(quality);
  const data=visualWeather(weather);
  base.terrain(grid);
@@ -348,6 +363,7 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
  function schedule(){
   if(!frame&&!closed)frame=requestAnimationFrame(()=>{
    frame=0;
+   if(closed)return;
    const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
    // Weather and campaign time are fixed for the observed replay. Seeking
    // advances particles but only moving the observer changes the light rig.
@@ -361,25 +377,32 @@ export function play(view,grid,units,shots,weather,crt=true,quality='standard',f
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
    atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
    replay.draw(()=>base.render(camera,units.length<=profile.medium,cacheBase));replay.names();
+   if(canvas.style.visibility)canvas.style.visibility='';
    canvas.dataset.particles=sky.count+(renderer.weatherCount??0);
   });
  }
  function moved(){dirty=true;schedule()}
  function resize(){
+  if(closed)return;
   const w=view.clientWidth||1,h=view.clientHeight||1;
+  // The initial ResizeObserver delivery usually repeats the synchronous size.
+  if(w===width&&h===height)return;
+  width=w;height=h;
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();moved();
  }
+ let width,height;
  resize();
  const observer=new ResizeObserver(resize);
  observer.observe(view);controls.addEventListener('change',moved);
  try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
- catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();guide.dispose();base.dispose();throw e}
+ catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();scene.remove(guide);guide.dispose();throw e}
  return {...replay,paint(t,tail){
+  if(closed)return;
   time=t+(t>=1&&Number.isFinite(tail)?tail/6:0);dirty=false;
   replay.paint(t,true,tail);
  },grid(){guide.visible=!guide.visible;schedule()},dispose(){
   closed=true;observer.disconnect();cancelAnimationFrame(frame);controls.removeEventListener('change',moved);
-  guide.dispose();sky.dispose();replay.dispose();base.dispose();
+  scene.remove(guide);guide.dispose();sky.dispose();replay.dispose();
  }};
 }
 export {makePassage} from './passage.js';

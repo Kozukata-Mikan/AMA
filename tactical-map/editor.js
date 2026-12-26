@@ -11,7 +11,7 @@ import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=5926";
 import { mountSceneLibrary } from "./scene-library.js?v=5930";
 import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
-import { mountCatalogEditor } from "./catalog-editor.js?v=5930";
+import { mountCatalogEditor } from "./catalog-editor.js?v=5930r32";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
 import { prepareSimulationAmmoSource } from "./equipment-runtime.js?v=5930";

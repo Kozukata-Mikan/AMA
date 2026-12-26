@@ -1,5 +1,6 @@
 // Replay reads committed outcomes and observed snapshots; it never rolls or applies damage.
-import {layoutOf,deckCounts} from './gaze-layout.js?v=594';
+import {layoutOf,deckCounts} from './gaze-layout.js?v=5930r32';
+import {weaponAppearance} from './weapon-appearance.js';
 export function splitEngagements(events) {
   const byUnit = new Map();
   for (const event of events) {
@@ -53,9 +54,13 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     // An anonymous contact cannot disclose a launch link or a warhead's result.
     if((pendingImpact||reentry)&&(!known||(targetId!==null&&!identified(targetId))))return;
     const source = raw.get(actorId);
-    const group = source?.equipmentState?.groups.find(g => g.id === groupId);
-    const weapon = source?.snapshot?.equipmentSnapshots?.find(e => e.id === group?.equipmentId);
+    const group = known && groupId!=null && source?.equipmentState?.groups?.find(g => g.id === groupId);
+    const weapon = group ? source?.snapshot?.equipmentSnapshots?.find(e => e.id === group.equipmentId) : null;
+    const identifiedSource=visible.get(actorId).observationLevel==='identified';
+    const firing=identifiedSource&&!ram&&!reentry&&
+      (pendingImpact?raw.get(targetId)?.projectileState?.weapon:weapon);
     events.push({
+      ...(firing?weaponAppearance(firing):{}),
       actorId, targetId, ...(ram?{ram:true}:{}), ...(cue?{cue}:{}), ...(blast?{blast}:{}), hits: Number(hits) || 0,
       ...(pendingImpact?{pendingImpact:true}:{}), ...(reentry?{reentry:true}:{}),
       ...(ammoCost?{ammoCost}:{}),

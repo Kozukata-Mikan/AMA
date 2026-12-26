@@ -1,7 +1,8 @@
 import {weatherAt,weatherProfile} from './climate.js';
 import {fieldMaterial,recognition} from './field-model.js';
-import {detailedGeometry,legacyNavalPlan} from './parametric.js';
-import {formGeometry} from './forms.js';
+import {detailedGeometry,legacyNavalPlan,legacyArmyPlan} from './parametric.js';
+import {facilityGeometry,facilityVariant} from './facility-models.js';
+import {formGeometry,silhouetteKind} from './forms.js';
 import * as T from 'three';
 
 // Local map paths use M/L/Q/Z only. Extrude closed silhouettes and give
@@ -176,16 +177,17 @@ export function unitLayer(root,initialUnits) {
       let form=hidden?null:u.form;
       const symbol=hidden?{shadow:true}:u.symbol;
       const lod=u.lod??(u.far?'far':'near');
-      if(lod==='near'&&form&&!form.layout?.plan){
-        const legacy=legacyNavalPlan(form.kind,form.layout,1+2*(form.length-1));
+      if(form&&!form.layout?.plan){
+        const legacy=legacyArmyPlan(form.kind,form.layout)??
+          (lod==='near'?legacyNavalPlan(form.kind,form.layout,1+2*(form.length-1)):null);
         if(legacy)form={...form,layout:{...form.layout,plan:legacy}};
       }
       const plan=form?.layout?.plan;
-      const shape=plan?.wing&&lod!=='near'?'flying-wing':form?.kind;
-      // Far and medium meshes only depend on the silhouette. The detailed
-      // equipment layout remains part of the key for nearby models.
+      const shape=lod==='near'?form?.kind:silhouetteKind(form?.kind,plan);
+      // A distant base keeps its type and foundation, but no dynamic stores.
+      const facility=lod!=='near'&&facilityVariant(shape,form?.layout);
       let key;
-      if(shape&&lod!=='near')key=lod+':'+Number(fade)+':'+shape;
+      if(shape&&lod!=='near')key=lod+':'+Number(fade)+':'+(facility||shape);
       else{
         const layout=lod==='near'?(plan??form?.layout):null;
         const source=layout??symbol;
@@ -197,7 +199,7 @@ export function unitLayer(root,initialUnits) {
         }
       }
       let group=groups.get(key);
-      if(!group){group={symbol,count:0,fade,form,lod,shape};groups.set(key,group)}
+      if(!group){group={symbol,count:0,fade,form,lod,shape,facility};groups.set(key,group)}
       group.count++;
       const slot=slots[i]??={tint:new T.Color()};
       const tint=slot.tint.set(u.color??(u.side==='ally'?0x68bdff:u.side==='enemy'?0xff9b65:u.side==='neutral'?0xffe354:0xb7bdcf));
@@ -210,7 +212,8 @@ export function unitLayer(root,initialUnits) {
     for(const [key,g] of groups){
       const {form,lod,fade}=g,detail=form&&lod==='near';
       const mat=detail&&form.layout?.plan?(fade?fieldFade:field):detail?(fade?litFade:lit):form?(fade?foldedFade:folded):fade?fading:material;
-      g.mesh=acquire(key,g.count,()=>detail?detailedGeometry(form.kind,form.layout):form?formGeometry(g.shape,lod==='far'):unitGeometry(g.symbol),mat);
+      g.mesh=acquire(key,g.count,()=>detail?detailedGeometry(form.kind,form.layout):
+        g.facility?facilityGeometry(form.kind,form.layout,lod):form?formGeometry(g.shape,lod==='far'):unitGeometry(g.symbol),mat);
       g.mesh.castShadow=g.mesh.receiveShadow=!!detail&&shadow===2;
     }
     wrecks=acquire('wrecks',units.length,()=>unitGeometry(cross),material);

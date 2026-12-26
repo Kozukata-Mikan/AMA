@@ -5,6 +5,8 @@ export const sides={ally:'味方',enemy:'敵',neutral:'中立'};
 export const actions={destroy:'撃破',capture:'占領',identify:'完全識別'};
 const valid=n=>Number.isSafeInteger(n)&&n>0;
 function requireGoal(ok,reason){if(!ok)throw Error('戦役目標：'+reason)}
+// Older goals store Japanese class labels, unlike unit snapshots which keep the cruiser ID.
+const currentType=type=>type==='陸軍 / 騎兵戦車'?'陸軍 / 偵察戦車':type;
 export function typesOf(u){
  const branch=u.snapshot?.special?'special':u.branch;
  const tag={air:'航空機',navy:'艦船',army:'陸軍',building:'施設',special:'特殊部隊'}[branch];
@@ -35,7 +37,7 @@ export function normalizeGoals(goals=[]){
    requireGoal(['hold','defend'].includes(action)?!ids.length&&!types.length:!!ids.length!==!!types.length,'対象を選択してください。');
    requireGoal(!types.length||(!limit&&action!=='identify'),'種類指定は撃破・占領のみです。');
    requireGoal(over===0||types.length&&valid(over),'指定数は0以上の整数です。');
-   return {side,loss,action,limit,ids:[...ids],types:[...types],over};
+   return {side,loss,action,limit,ids:[...ids],types:[...new Set(types.map(currentType))],over};
  });
 }
 function collect(g,units,byId){
@@ -105,7 +107,7 @@ export function evaluateGoals(scene,prior){
 }
 export function goalText(g,names){
  if(g.action==='hold')return g.limit+'ラウンド持ちこたえる';
- const what=g.types.length?g.types.join('・')+' 合計'+g.over+'件超':g.ids.map(id=>names.get(id)??'対象なし').join('、');
+ const what=g.types.length?g.types.map(currentType).join('・')+' 合計'+g.over+'件超':g.ids.map(id=>names.get(id)??'対象なし').join('、');
  if(g.action==='defend')return g.limit+'R以内に自陣営の他の敗北条件が成立';
  const verb=ownGoal(g)?{capture:'占領される',destroy:'撃破される',identify:'完全識別される'}[g.action]:actions[g.action];
  return (g.limit?g.limit+'R以内に':'')+verb+(g.loss&&g.limit?'できない':'')+' · '+what;

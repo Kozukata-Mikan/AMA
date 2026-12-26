@@ -1,24 +1,148 @@
-body dialog.battle-replay{
- --monitor:#d3c1ec;--dim-monitor:#aeb0c6;--edge:#b5acdb26;
- width:min(1680px,96vw);height:92vh;max-width:96vw;max-height:96vh;
- box-sizing:border-box;padding:clamp(11px,1.3vw,22px);color:#e2e4ec;
- background:linear-gradient(135deg,#161d2a,#101420 54%,#171828);
- border:1px solid var(--edge);border-radius:7px;box-shadow:0 18px 70px #01050bb8;
+/* A single row, tucked below the compass, becomes the receiver's header.
+   The map may offset the row if a floating card occupies that space. */
+body.cd {
+ --eng-y:calc(118px + 2.7dvh);
+ --eng-strip:clamp(332px,22.5vw,436px);
+ --eng-key:clamp(96px,6vw,119px);
 }
-.battle-replay::backdrop{background:#050611da}
-.battle-replay[open]{display:flex;flex-direction:column;gap:14px}
-.battle-replay>header{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px;padding:0 0 10px;background:transparent;border-bottom:1px solid var(--edge)}
-.battle-replay h2{margin:0}
-body .battle-replay h2{font-size:clamp(15px,1.1vw,18px)}
-.battle-replay:has(.replay-player) h2::before{content:'遥望';display:inline-block;font-size:13px;letter-spacing:.28em;line-height:1.1;color:var(--monitor);margin-right:16px;padding-right:15px;border-right:1px solid #c4afd95e}
-.battle-replay>header button{flex:none}
-.replay-list{overflow:auto;scrollbar-width:thin;padding-inline:3px}
-.replay-list details{line-height:1.6;max-height:32vh;overflow:auto}
-.replay-list select{width:auto}
-.replay-list p{font-size:14px;color:#b5bfd0}
-.battle-replay .replay-list .replay-entry{width:100%;margin:6px 0;padding:16px;display:flex;align-items:center;text-align:left}
-.replay-entry span{min-width:0;color:#bed0df}
-.replay-entry strong{color:#e6e8ed;font-size:16px}
+@media(max-width:969px),(max-height:600px){
+ body.cd{--eng-y:calc(var(--bar,62px) + 35px)}
+}
+body .engagement-nav,body .engagement-none {
+ position:fixed;z-index:9;pointer-events:none;user-select:none;
+ text-shadow:0 1px 3px #010912,0 0 9px #020712;
+}
+body .engagement-nav[hidden],body .engagement-none[hidden],
+body:is(.cd-clean,.gaze-only)>.engagement-nav,body:is(.cd-clean,.gaze-only)>.engagement-none{display:none!important}
+body .engagement-none {
+ left:50%;top:max(26%,var(--eng-y) + 60px);display:grid;place-items:center;
+ translate:calc(-50% + var(--glass-avoid,0px)) -50%;
+}
+.engagement-none>span {
+ box-sizing:border-box;position:relative;display:grid;place-items:center;
+ font:400 clamp(21px,1.5vw,29px)/1.05 Georgia,"Times New Roman",serif;
+ letter-spacing:.12em;text-indent:.12em;
+ width:clamp(125px,8.7vw,184px);height:clamp(42px,4.8vh,58px);
+ /* A single path for both the tint and its rim. A CSS border here would
+    leave a straight vertical edge inside the bowed sides. */
+ color:#f3f4ec;border:0;
+ background:center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 52' preserveAspectRatio='none'%3E%3Cpath d='M6 3.9 Q80 -2.4 154 3.9 Q156.8 4.1 157.3 6.8 Q161.3 26 157.3 45.2 Q156.8 47.9 154 48.1 Q80 54.4 6 48.1 Q3.2 47.9 2.7 45.2 Q-1.3 26 2.7 6.8 Q3.2 4.1 6 3.9Z' fill='%23071423' fill-opacity='.82' stroke='%23d9e7ef' stroke-opacity='.63' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+.engagement-none.has-combat>span{color:var(--deck-gold,#f2cea0)}
+body .engagement-nav {
+ display:grid;grid-template-columns:var(--eng-key) minmax(0,1fr) var(--eng-key);
+ align-items:center;width:var(--eng-strip);max-width:calc(100vw - 14px);
+ left:50%;top:var(--eng-y);translate:-50% -50%;
+ font:400 clamp(14px,.93vw,18px)/1.35 var(--face,system-ui);
+ color:#deebf3;text-align:center;
+}
+body>.engagement-nav {
+ translate:calc(-50% + var(--glass-avoid,0px)) -50%;
+ background:radial-gradient(ellipse at center,#0716269c 10%,#09162652 53%,transparent 76%);
+}
+body>.engagement-nav[data-tight]{
+ grid-template-columns:42px 84px 42px;justify-content:center;
+ background:none;
+}
+body>.engagement-nav[data-tight] :is(.engagement-phase,button[data-step] span){display:none}
+body>.engagement-nav[data-tight] .engagement-info::before,body>.engagement-nav[data-tight] .engagement-info::after{display:none}
+body.cd .engagement-nav button[data-step] {
+ cursor:pointer;pointer-events:auto;display:flex;justify-content:center;align-items:center;
+ gap:.45em;min-height:42px;width:100%;white-space:nowrap;
+ font:inherit;letter-spacing:.025em;color:#e2ecf3;text-shadow:inherit;
+ padding:4px 2px;border-radius:0;background:none;
+ border:0;box-shadow:none;transition:color .14s;
+}
+body.cd .engagement-nav button[data-step] svg{
+ width:1.15em;height:1.15em;stroke:currentColor;stroke-width:1.5;
+ stroke-linejoin:round;fill:none;filter:drop-shadow(0 1px 2px #060f1d);
+}
+body.cd .engagement-nav button[data-step="1"]{color:var(--deck-gold,#ffe3b7)}
+body.cd .engagement-nav button[data-step]:is(:hover,:focus-visible){
+ background:radial-gradient(ellipse at center,#d5edff21,transparent 74%);
+ color:#fff2cc;text-shadow:0 0 10px #ffda9580,0 2px 3px #07101e;
+}
+body.cd .engagement-nav button:focus:not(:focus-visible){outline:none}
+body:is(.engagement-busy,.engagement-sequence) .engagement-nav {opacity:.4}
+body.cd:is(.engagement-busy,.engagement-sequence) .engagement-nav button{pointer-events:none}
+.engagement-info{
+ display:flex;justify-content:center;align-items:center;gap:.72em;
+ color:#c9dcea;white-space:nowrap;min-width:0;
+}
+.engagement-info::before,.engagement-info::after{content:'';height:1px;flex:1;background:#c6ddec6b}
+.engagement-phase{color:#bad0e0;font-size:.82em;letter-spacing:.045em}
+
+body.cd .engagement-nav .engagement-count {
+ pointer-events:auto;cursor:pointer;background:none;padding:3px 1px;min-height:35px;
+ border:none;border-radius:0;box-shadow:none;text-shadow:inherit;
+ display:flex;align-items:center;justify-content:center;gap:.42em;
+ font:400 .85em/1.65 Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;
+ color:#e2f1f9;white-space:nowrap;
+}
+body:lang(en) .engagement-info{flex-direction:column;gap:0;line-height:1.1}
+body:lang(en) .engagement-info::before,body:lang(en) .engagement-info::after{display:none}
+body:lang(en) .engagement-count{line-height:1.25}
+.engagement-count b{font-weight:500;color:var(--deck-gold)}
+body.cd .engagement-count::after{
+ content:"";width:.42em;height:.42em;margin:-.18em .2em 0 .12em;
+ border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg);
+}
+body.cd .engagement-count[aria-expanded=true]::after{transform:rotate(225deg);margin-top:.21em}
+body.cd .engagement-nav button.engagement-count:is(:hover,:focus-visible,[aria-expanded=true]){
+ border-color:transparent;border-radius:0;color:var(--deck-gold);background:radial-gradient(ellipse,#d5edff1c,transparent 76%);
+ text-shadow:0 0 8px #ffd79999,0 1px 2px #03101e;
+}
+.engagement-count i{font-style:normal;color:#9eafc3}
+
+body dialog.battle-replay{
+ --monitor:#d3c1ec;--dim-monitor:#aebac9;--edge:#b5c7db31;
+ position:fixed;inset:0;margin:0;padding:0;box-sizing:border-box;
+ width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;
+ background:none;border:0;box-shadow:none;border-radius:0;color:#e2eaf2;
+}
+body dialog.battle-replay[open]{display:grid;place-items:start center;--frame-start:calc(var(--eng-y) - 36px)}
+body:has(.battle-replay[open])>:is(.uc-card,.uc-wire,.glass-orbit,.glass-sweep){visibility:hidden}
+body dialog.battle-replay .engagement-nav{z-index:1}
+
+.battle-replay::backdrop {background:#02071370}
+.battle-replay.tuning::backdrop {background:transparent}
+.battle-replay.tuning .replay-frame{visibility:hidden;pointer-events:none}
+body dialog.battle-replay .replay-frame{
+ display:flex;flex-direction:column;gap:clamp(8px,1.35vh,15px);
+ box-sizing:border-box;position:relative;min-height:0;min-width:0;
+ width:min(1860px,94vw);margin-top:var(--frame-start);
+ height:calc(100dvh - var(--frame-start) - clamp(14px,3vh,48px));
+ padding:0 clamp(11px,1.2vw,22px) clamp(10px,1.15vw,20px);color:#e2eaf2;
+ background:linear-gradient(128deg,#101c2aef,#08121ff2 55%,#101a2aee);
+ border:1px solid #accde243;border-radius:5px;
+ box-shadow:inset 0 1px 0 #d6edff11,0 18px 70px #01050ba6;
+}
+.replay-frame::before,.replay-frame::after{
+ content:'';position:absolute;inset:-1px auto auto -1px;width:22px;height:14px;
+ border-top:1px solid #e1efffc2;border-left:1px solid #e1efffc2;pointer-events:none;
+}
+.replay-frame::after{inset:auto -1px -1px auto;rotate:180deg}
+body .replay-frame>header{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px;
+ min-height:69px;padding:0;background:transparent;border:0;border-bottom:1px solid var(--edge);min-width:0;
+}
+body .battle-replay .replay-frame h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(14px,1.05vw,18px);margin:0;flex:1;line-height:1.4;font-weight:500}
+.replay-frame h2::before{content:'遥望';display:inline-block;font-size:13px;letter-spacing:.28em;line-height:1.1;color:var(--monitor);margin-right:16px;padding-right:15px;border-right:1px solid #c4afd95e}
+.replay-frame>header button{flex:none}
+.battle-replay:has(.engagement-nav) .replay-frame h2{flex:0 1 calc(50% - var(--eng-strip)/2 - 8px);margin-right:auto}
+.battle-replay:not(:has(.engagement-nav)) .replay-frame h2{white-space:normal}
+
+.replay-frame>header details{font-size:13px;cursor:pointer}
+.replay-frame>header details[open]{position:absolute;right:68px;top:58px;z-index:4;background:#081724f7;color:#dbe7eb;
+ width:min(52vw,460px);max-height:56vh;overflow:auto;padding:10px;border:1px solid var(--edge)}
+.replay-frame>header details select{margin-top:10px;width:auto}
+@media(prefers-reduced-motion:no-preference){
+ .engagement-none:not([hidden]){animation:empty-echo .96s ease-out both}
+ body>.engagement-nav:not([hidden]){animation:eng-receive .2s ease-out}
+ .battle-replay[open]:not(.tuning) .replay-frame{animation:eng-receive .16s ease-out}
+}
+@keyframes eng-receive{from{opacity:0}to{opacity:1}}
+@keyframes empty-echo{0%{opacity:0}12%,67%{opacity:1}100%{opacity:0}}
 .replay-player{display:flex;flex:1;min-height:0;flex-direction:column;gap:10px}
 .replay-layout{display:grid;grid-template-columns:clamp(155px,15vw,236px) minmax(0,1fr) clamp(155px,15vw,236px);grid-template-rows:minmax(0,1fr);min-height:0;flex:1;gap:14px}
 .replay-layout>aside{display:grid;grid-template-rows:auto minmax(0,4fr) auto minmax(0,5fr);gap:9px;overflow:hidden;padding:0;border:0;min-width:0;min-height:0;background:transparent}
@@ -49,7 +173,7 @@ body .battle-replay .replay-unit .replay-inspect:is(:hover,:focus-visible){text-
 .replay-controls input{flex:1;min-width:95px;accent-color:var(--monitor);cursor:pointer;padding:0;border:0}
 .replay-controls select{width:auto}
 .replay-controls>span{width:5em;text-align:center;font:14px var(--numeric,monospace);color:#dfd2f1;font-variant-numeric:tabular-nums}
-.battle-replay .replay-controls :is(button,select),.battle-replay>header button{
+.battle-replay .replay-controls :is(button,select),.battle-replay .replay-frame>header button{
  background:#cbd2ff09;border:1px solid var(--edge);color:#d8ddec;min-height:34px;
  height:auto;white-space:nowrap;padding:6px 11px;font-size:14px;line-height:1.5;
 }
@@ -61,26 +185,126 @@ body .battle-replay .replay-unit .replay-inspect:is(:hover,:focus-visible){text-
  .replay-unit>svg{display:none}
  .battle-replay .replay-controls :is(button,select){font-size:12px;padding:5px 7px}
 }
-@media(max-width:720px){
- .battle-replay[open]{gap:7px}
- .battle-replay>header{padding-bottom:6px}
- .battle-replay:has(.replay-player) h2::before{padding-right:8px;margin-right:9px;letter-spacing:.08em}
+@media (max-width:1290px) {
+ body.cd{--eng-strip:316px;--eng-key:90px}
+ .engagement-info{gap:.44em}
+ .replay-layout{grid-template-columns:clamp(134px,13vw,168px) minmax(0,1fr) clamp(134px,13vw,168px);gap:10px}
+ .replay-unit{padding:6px;font-size:14px}
+ .replay-unit>svg{display:none}
+}
+@media(max-width:1060px) {
+ body.cd{--eng-strip:284px;--eng-key:82px}
+ body.cd .engagement-nav button[data-step]{font-size:13px;gap:4px}
+ body.cd .engagement-nav .engagement-count{gap:.27em}
+ .replay-frame h2::before{padding-right:7px;margin-right:8px;letter-spacing:.08em}
+ .replay-frame>header details:not([open]){max-width:calc(47vw - var(--eng-strip)/2 - 94px)}
+}
+@media(max-width:820px){
+ body.cd{--eng-strip:256px;--eng-key:73px}
+ body dialog.battle-replay .replay-frame{width:97vw;gap:6px}
+ .replay-frame>header details{font-size:11px}
  .replay-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,6fr) minmax(0,4fr)}
  .replay-map{grid-area:1/1/2/3}
  .replay-layout>aside{grid-template-rows:auto minmax(0,1fr);grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
  .replay-layout>aside>strong{font-size:11px;letter-spacing:0;padding-bottom:3px}
  .replay-roster,.replay-feed{grid-row:2}
  .replay-player>small{font-size:11px}
- .replay-controls{gap:4px}
- .replay-controls input{order:-2;flex:1 1 74%}
+ .replay-controls{gap:4px;justify-content:center}
+ .replay-controls input{order:-2;flex:1 1 calc(100% - 72px)}
  .replay-controls span{order:-1;font-size:12px}
  .replay-feed div,.replay-unit{font-size:12px;padding:3px}
  .replay-unit :is(small,span),.replay-feed b{font-size:11px}
  .battle-replay .replay-controls :is(button,select){font-size:11px;padding:4px;min-height:30px}
  .battle-replay .replay-controls button:first-child{min-width:5em}
 }
-@media(max-height:570px){
- body dialog.battle-replay[open]{height:96vh;padding:9px;gap:6px}
+@media(max-width:720px) {
+ body.cd{--eng-strip:240px;--eng-key:72px}
+ body.cd .engagement-nav .engagement-count,.engagement-phase{font-size:11px}
+ body dialog.battle-replay[open]{--eng-y:38px}
+ body .replay-frame>header{min-height:68px}
+ .replay-frame>header details:not([open]){font-size:0;min-width:20px}
+ .replay-frame>header details:not([open]) summary::before{content:'≡';font-size:18px}
+}
+@media(max-width:530px) {
+ body.cd{--eng-strip:208px;--eng-key:61px}
+ body.cd .engagement-nav button[data-step]{font-size:12px;gap:0}
+ body:lang(en) .engagement-nav button[data-step]{font-size:11px}
+ body:lang(en) .engagement-count{font-size:10px;gap:1px}
+ .engagement-info{gap:3px}
+ .engagement-info::before,.engagement-info::after{display:none}
+ body.cd .engagement-nav .engagement-count {gap:2px}
+ body dialog.battle-replay .replay-frame{padding-inline:6px}
+ .battle-replay:has(.engagement-nav) .replay-frame>header h2{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+ .replay-frame>header button{margin-left:auto}
+ .replay-frame>header details{order:-1}
+ body dialog.battle-replay .replay-frame>header button{min-height:32px;padding:5px 7px}
+}
+@media(max-height:570px) {
+ body dialog.battle-replay[open]{--eng-y:33px}
+ body dialog.battle-replay .replay-frame{gap:5px}
  .battle-replay .replay-player{gap:4px}
  .replay-player>small{font-size:11px}
 }
+
+/* The selector is tangential to the same glass. Keep the scroll plane flat
+   inside its perspective transform so every row remains a real hit target. */
+body.cd .engagement-index:not([hidden]){
+ position:fixed;z-index:35;display:flex;flex-direction:column;
+ color:var(--deck-ink,#dae9f4);font:400 clamp(14px,.93vw,17px)/1.45 var(--face,system-ui);
+ max-height:min(54dvh,440px,calc(100dvh - var(--eng-y) - 90px));
+ background:linear-gradient(105deg,#122338f7,#081624fa 48%,#091828f7);
+ box-shadow:0 13px 28px #0005,inset 0 0 0 1px #b7d7e531;
+ border-block:1px solid #b6d2e692;
+ border-radius:50% / var(--index-arc);overflow:hidden;
+ transform-origin:50% 0;transform:perspective(880px) rotateY(var(--index-yaw)) rotateX(var(--index-tilt));
+}
+body.cd:is(.cd-clean,.gaze-only)>.engagement-index{display:none!important}
+.engagement-index-head{
+ display:flex;align-items:center;gap:10px;padding:11px 16px;min-height:46px;
+ flex-shrink:0;font-size:.91em;letter-spacing:.075em;border-bottom:1px solid #a6c3d230;
+}
+.engagement-index-head b,.engagement-rows b,.engagement-rows small{
+ font:400 .96em/1.2 Consolas,"Liberation Mono",monospace;color:#a6bacb;font-variant-numeric:tabular-nums;
+}
+body.cd .engagement-index-head input:not([hidden]){
+ margin-left:auto;background:transparent;padding:4px 2px;
+ border:0;border-bottom:1px solid #aac4d559;border-radius:0;box-shadow:none;
+ width:46%;color:#eef6ff;font:inherit;letter-spacing:0;
+}
+.engagement-index-head input::placeholder{color:#9bb0bf}
+.engagement-index-head input:focus{outline:0;border-color:var(--deck-gold)}
+.engagement-rows{
+ position:relative;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#8da7ba82 transparent;
+ overscroll-behavior:contain;touch-action:pan-y;
+}
+body.cd .engagement-index .engagement-rows button{
+ display:grid;grid-template-columns:2.3em 1fr 1.55em 1fr 1.8em;gap:.2em;align-items:center;
+ color:#cad9e5;background:none;border:0;border-bottom:1px solid #b3d3eb18;
+ border-radius:0;box-shadow:none;font:inherit;text-shadow:inherit;
+ text-align:left;width:100%;min-height:42px;padding:6px 13px 6px 16px;cursor:pointer;
+}
+.engagement-rows button span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.engagement-rows button span:nth-of-type(2){text-align:right}
+.engagement-rows [data-side=ally]{color:#90daff}
+.engagement-rows [data-side=enemy]{color:#ffac79}
+.engagement-rows [data-side=neutral]{color:#f6d975}
+.engagement-rows i{text-align:center;font-style:normal;color:#95afbf}
+.engagement-rows small{text-align:right;font-size:.8em}
+body.cd .engagement-index .engagement-rows button[aria-current]{
+ box-shadow:inset 2px 0 var(--deck-gold);background:linear-gradient(90deg,#f2cea020,#f2cea00a);
+}
+.engagement-rows button[aria-current] :is(b,i){color:var(--deck-gold)}
+body.cd .engagement-index .engagement-rows button:is(:hover,:focus-visible){
+ background-color:#baddf31c;outline-offset:-2px;
+}
+.engagement-no-match{padding:18px;text-align:center;color:#b0c6d2}
+@media(prefers-reduced-motion:no-preference){
+ .engagement-index:not([hidden]){animation:eng-receive .11s ease-out}
+}
+
+body.cd dialog.battle-replay .engagement-count{border:0;padding-inline:1px;border-radius:0;background:none;box-shadow:none}
+
+body.cd .engagement-nav[data-large] .engagement-info{flex-direction:column;gap:0;line-height:1}
+body.cd .engagement-nav[data-large] .engagement-info::before,
+body.cd .engagement-nav[data-large] .engagement-info::after{display:none}
+body.cd .engagement-nav[data-large] .engagement-count{min-height:24px;line-height:1}
