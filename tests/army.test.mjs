@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {source,ship} from './fixtures.mjs';
 import {resetDatabase} from './save-test-environment.mjs';
-import {createSimulation,openSimulation} from '../tactical-map/simulation-store.js';
+import {createSimulation,openSimulation,importSimulationSave} from '../tactical-map/simulation-store.js';
 import {weapon,aircraft} from './scenarios/carrier-air-strike.mjs';
-import {ensureArmy,armyHits,nextArmyRound} from '../tactical-map/army-runtime.js';
+import {ensureArmy,armyHits,nextArmyRound,armyDetails} from '../tactical-map/army-runtime.js';
 import {groundRoute} from '../tactical-map/army-route.js';
 import {applyBrush,sampleTerrain,validateTerrain} from '../tactical-map/terrain-data.js';
 import {cargoSize,operateTransport} from '../tactical-map/transport-hold.js';
@@ -52,7 +52,7 @@ test('army layout, command transfer, morale loss and city recovery',()=>{
  scene.turn.number=4;nextArmyRound(scene);assert.equal(s.morale,80);
 });
 test('distinct symbols, forward sectors and cargo size',()=>{
- assert.equal(new Set(ARMY_TYPES.map(([type])=>armyPath({army:{type}}))).size,19);
+ assert.equal(new Set(ARMY_TYPES.map(([type])=>armyPath({army:{type}}))).size,ARMY_TYPES.length);
  const a=army();a.sizeLevel=4;a.currentHp=a.snapshot.maxHp=15;assert.equal(cargoSize(a),60);
  assert.throws(()=>readFiringArc(a,{position:'打撃'},{x:1,y:0}));
  readFiringArc(a,{position:'火力支援'},{x:1,y:0});
@@ -273,15 +273,53 @@ test('training changes actual saved attack dice',async()=>{
  const result=saved.settlementRuntime.attackRecords.flatMap(r=>r.hitReports).find(r=>r.unitId==='a');
  assert.deepEqual([result.hit.bonuses,result.hit.penalties,result.hit.cancelled],[1,1,1]);
 });
-test('all 19 army categories survive normalization, catalog, map and type-only contact rendering',async()=>{
+test('all army categories survive normalization, catalog, map and type-only contact rendering',async()=>{
  const {normalizeArmy}=await import('../js/army.js');
  const {catalogSymbol}=await import('../tactical-map/catalog-symbols.js');
  const {contactClass}=await import('../tactical-map/contact-class.js');
+ assert.equal(ARMY_TYPES.length,20);
  for(const [type,name] of ARMY_TYPES){
   const item={branch:'army',army:normalizeArmy({type})};
   const unit={branch:'army',snapshot:item};
   assert.equal(item.army.type,type);
   assert.equal(contactClass(unit),name);
-  assert.equal(catalogSymbol(item).parts[0].d,armyPath(unit));
+  const symbol=catalogSymbol(item);
+  assert.equal(symbol.label,name);
+  assert.equal(symbol.parts[0].d,armyPath(unit));
  }
+});
+test('engineers use a three-legged beam, infantry movement and normal river rules',()=>{
+ const u=army('a','ally',0,'engineer'),terrain=source().terrain;
+ terrain.heights.fill(3);
+ assert.equal(armyPath(u),'M -12 -8 L 12 -8 L 12 8 L -12 8 Z M -6 3 L -6 -3 L 6 -3 L 6 3 M 0 -3 L 0 3');
+ const cost=()=>groundRoute(terrain,u,[u,{x:30,y:0}],1);
+ assert.equal(cost(),30);
+ applyBrush(terrain,{x:15,y:0},{mode:'river',radius:5,target:0,strength:1});
+ assert.throws(cost,/渡河/);
+});
+test('engineers and legacy cruiser goals survive save import and use current localized labels',async()=>{
+ await resetDatabase();globalThis.localStorage={getItem:()=>null,setItem(){}};
+ const scene=source();scene.terrain.heights.fill(3);
+ scene.instances=[army('a','ally',0,'engineer'),army('b','enemy',60,'cruiser')];
+ scene.campaignGoals=[{action:'destroy',side:'ally',loss:false,types:['陸軍 / 騎兵戦車']}];
+ const store=await openSimulation(await createSimulation(scene,()=>({valid:true})));
+ const save=JSON.parse(await store.exportSaveJSON());
+ assert.deepEqual(save.simulation.initialScene.campaignGoals[0].types,['陸軍 / 偵察戦車']);
+ // A legacy full save retains its original deployment labels after loading.
+ save.simulation.initialScene.campaignGoals[0].types=['陸軍 / 騎兵戦車'];
+ const loaded=await openSimulation(await importSimulationSave(JSON.stringify(save)));
+ assert.match(loaded.getCampaignGoals()[0].text,/陸軍 \/ 偵察戦車/);
+ const {instances,terrain,goalRuntime}=JSON.parse(await loaded.exportSaveJSON()).simulation;
+ assert.deepEqual(goalRuntime[0].targets,['b']);
+ assert.deepEqual(instances.map(u=>u.snapshot.army.type),['engineer','cruiser']);
+ const recon=instances[1];
+ assert.equal(groundRoute(terrain,recon,[recon,{x:30,y:0}],1),60);
+ const {t,setLanguage,locale}=await import('../js/locale.js');
+ const labels=instances.map(u=>armyDetails(u)[0]);
+ try{
+  for(const [lang,expected] of [['ja',['工兵','偵察戦車']],['zh',['工兵','侦察战车']],['en',['Combat engineers','Reconnaissance tank']]]){
+   setLanguage(lang);
+   assert.deepEqual(labels.map(t),expected);
+  }
+ }finally{setLanguage(locale)}
 });

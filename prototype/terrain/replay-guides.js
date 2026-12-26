@@ -49,7 +49,8 @@ export function replayGuides(curves,framing,segments,undisclosed){
  for(const {a,b,i,shot} of curves){
   if(shot.ram||shot.skipFlash||undisclosed.has(shot.actorId)||undisclosed.has(shot.targetId))continue;
   if(shot.pendingImpact&&!(shot.large&&shot.kind==='inertial'))continue;
-  const group=[shot.kind,!!shot.large,!!shot.underwater,!!shot.reentry,!!shot.pendingImpact].join(':');
+  const group=[shot.kind,!!shot.large,!!shot.underwater,!!shot.reentry,!!shot.pendingImpact,
+    !!shot.hotRay,!!shot.railgun,shot.releaseSide||0].join(':');
   const key=[a.x,a.y,a.z,b.x,b.y,b.z,group,shot.deflection||0].join(':');
   const at=revealAt(shot);
   if(unique.has(key)&&unique.get(key).at<=at)continue;
@@ -67,7 +68,7 @@ export function replayGuides(curves,framing,segments,undisclosed){
    const count=vertices.length/3-start;
    if(count/2+budget>4000)break;
    if(shot.kind==='ray')beams.push({at,count});
-   tint.set(artColor({id:shot.kind,large:shot.large,underwater:shot.underwater}));
+   tint.set(artColor({...shot,id:shot.kind}));
    for(let step=0;step<budget;step++){
     const first=index+3*Math.round(segments*step/budget);
     const last=index+3*Math.round(segments*(step+1)/budget);

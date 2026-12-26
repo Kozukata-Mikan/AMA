@@ -325,7 +325,7 @@ export function spatialSymbol(unit) {
 }
 
 // Observations without full identification must never request a real mesh.
-import {layoutOf} from './gaze-layout.js?v=594';
+import {layoutOf} from './gaze-layout.js?v=5930r32';
 export function gazeForm(u,deck=0){
  // Only a positive identification is needed. Both the receiver and the
  // replay's redacted {visible:true} marker use this single generic body.
@@ -333,6 +333,10 @@ export function gazeForm(u,deck=0){
   ?{kind:'ballistic',length:1,layout:{plan:{branch:'ballistic'}}}:null;
  const f=baseForm(u);
  if(f)f.layout=u.gazeLayout??layoutOf(u,deck);
+ // Old combat recordings kept the building subtype in the observed snapshot
+ // only. Preserve their original fitting and parked aircraft counts.
+ if(f&&u.branch==='building'&&u.observationLevel==='identified'&&u.gazeLayout&&!u.gazeLayout.permanence)
+  f.layout={...layoutOf(u),...u.gazeLayout};
  return f;
 }
 function baseForm(u){

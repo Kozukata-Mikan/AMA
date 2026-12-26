@@ -358,5 +358,6 @@ function softwareRenderer(canvas){
  }
  return {software:true,domElement:canvas,shadowMap:{},setPixelRatio(v){dpr=Math.min(v,1)},getPixelRatio(){return dpr},
   setSize,setClimate,get weatherCount(){return atmosphere?.count??0},render,forceContextLoss(){},
-  dispose(){canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=fixed=null;points.length=0}};
+  resetReplay(){recorded.length=0;fixed=atmosphere=light=null;valid=false},
+  dispose(){recorded.length=0;canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=fixed=null;points.length=0}};
 }

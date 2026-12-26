@@ -1,12 +1,12 @@
 import {localEnvironment} from './environment-data.js?v=5918';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5924";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r35";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
 import {AIR_ATTACK_MODES,airborneUnit,airAttackModes} from './air-ground-rules.js?v=car-return-1';
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
-import { getPhaseLabel } from "./simulation-rulebook.js?v=5918";
+import { getPhaseLabel } from "./simulation-rulebook.js?v=5930r35";
 import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 
 
@@ -18,6 +18,7 @@ import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge
 
 export function mountAttackUI(store,deck={}) {
   const replay = mountBattleReplay(store);
+  deck.endReview=replay.clearOrder;
   const aside = document.querySelector("aside");
 
   if (!aside) {
@@ -885,6 +886,8 @@ function selectableGroups() {
 
   const executeBatch = button("現在の攻撃段階を一括結算",()=>settleOne());
   async function settleOne(confirmed=false){
+  if(executeBatch.disabled)return;
+  delete phaseOutput.dataset.received;
   const scene = store.getSceneSnapshot();
 
   if (!/^(order-[1-5]|pas)$/.test(scene.turn.phaseId)) {
@@ -904,7 +907,9 @@ function selectableGroups() {
     return;
   }
 
+  replay.clearOrder();
   executeBatch.disabled = true;
+  document.body.classList.add("engagement-busy");
 
   try {
     const result = await store.settleAttackPhase(scene.revision);
@@ -916,7 +921,8 @@ function selectableGroups() {
     try {
       if(result.replay){
         const empty=!result.replay.battles.length;
-        if(!empty||(!confirmed&&!deck.skipEmpty?.checked))replay.open(result.replay,scene.terrain);
+        replay.open(result.replay,scene.terrain);
+        phaseOutput.dataset.received="true";
         return {empty,revision:result.revision};
       }
       else phaseOutput.textContent += "\nリプレイを表示できませんでした。結算結果は保存済みです。";
@@ -941,6 +947,7 @@ phaseOutput.textContent =
   "今回の弾薬・被害・履歴・段階変更は保存していません。";
 
   } finally {
+    document.body.classList.remove("engagement-busy");
     executeBatch.disabled =
       !/^(order-[1-5]|pas)$/.test(
         store.getSceneSnapshot().turn.phaseId
@@ -949,6 +956,7 @@ phaseOutput.textContent =
 }
 
 const finishPhase = button("特殊段階・回合終了を処理", async () => {
+  delete phaseOutput.dataset.received;
   const scene = store.getSceneSnapshot();
   const phaseId = scene.turn.phaseId;
 

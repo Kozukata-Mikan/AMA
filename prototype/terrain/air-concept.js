@@ -7,6 +7,7 @@ export function drawAir(builder,plan){
  const {type,wing,size,active,defense,stores,pods,bay}=plan;
  const drone=type==='drone'||type==='land-drone',marine=type==='seaplane';
  const rotor=type==='rotorcraft'&&!wing,carrier=type==='carrier'||type==='drone';
+ const swept=!wing&&plan.forwardSwept;
  const n=Math.min(16,plan.engines);
  const span=wing?2.55+(size-4)*.048:rotor?.94:(carrier?1.43:1.67)+size*.044;
  const width=wing?.32:rotor?.265:.184+.014*size;
@@ -35,8 +36,13 @@ export function drawAir(builder,plan){
  }
  // Spaced wing ribs. A raised leading edge and a single colour break follow
  // the sweep. The heavy flying wing has a notched trailing edge and no tail.
+ const stripeEnd=rotor?.96:wing?.958:carrier?.90:.88;
+ // The nose is -Z. Move both edges forward outboard, keeping the root
+ // behind the cockpit. Engines, guns and hardpoints follow these same ribs.
  const ribs=wing?
   [[0,-1.14,.87,0,.142],[.42,-.25,.88,.012,.113],[.56,.024,.68,.018,.084],[.69,.278,.95,.026,.071],[.85,.556,1.02,.044,.05],[.958,.767,1.074,.074,.028],[1,.86,1.08,.084,.018]]:
+  swept?[[0,-.28,.77,0,.087],[.18,-.31,.61,.009,.076],[.41,-.47,.28,.022,.062],
+   [.72,-.73,-.21,.049,.045],[stripeEnd,-.88,-.48,.073,.033],[1,-.94,-.63,.096,.018]]:
   rotor?[[0,-.36,.11,0,.06],[.78,-.26,.04,.01,.05],[1,-.15,.03,.02,.021]]:
   carrier?[[0,-.66,.42,0,.078],[.46,-.38,.38,.012,.065],[.72,-.23,.32,.065,.046],[.90,-.129,.28,.13,.04],[1,-.04,.205,.181,.019]]:
   [[0,-.59,.37,0,.09],[.41,-.5,.36,.025,.066],[.73,-.37,.3,.045,.051],[.88,-.31,.25,.055,.042],[1,-.21,.155,.072,.02]];
@@ -52,9 +58,8 @@ export function drawAir(builder,plan){
   }
   // Split the existing wing surface at the paint breaks. Both sides remain
   // readable, including from below. No floating decals on the wing panels.
-  const stripeEnd=rotor?.96:wing?.958:carrier?.90:.88;
   const stripeStart=stripeEnd-(rotor?.075:wing?.041:.047);
-  const stations=[...ribs,at(stripeStart),...(rotor?[at(stripeEnd)]:[])].sort((a,b)=>a[0]-b[0]);
+  const stations=[...ribs,at(stripeStart),...(rotor&&!swept?[at(stripeEnd)]:[])].sort((a,b)=>a[0]-b[0]);
   const panels=stations.map(rib);
   skin(panels,(i,j)=>{
    if(!j)return 'steel';
@@ -76,6 +81,10 @@ export function drawAir(builder,plan){
    }
   }
   if(!wing){
+   if(swept&&!rotor){
+    quad([side*.09,.064,-.94],[side*.53,.081,-.69],[side*.53,.08,-.61],[side*.09,.057,-.58],'hull');
+    tri([side*.09,.064,-.94],[side*.53,.081,-.69],[side*.17,.098,-.77],'light');
+   }
    const fin=rotor?.39:carrier?.59:.705;
    quad([0,.10,.73],[side*fin,.148,1.04],[side*fin,.146,1.16],[0,.096,1.27],'hull');
    tri([0,.111,.73],[side*fin,.149,1.04],[side*fin*.56,.169,1.003],'facet');
@@ -106,9 +115,9 @@ export function drawAir(builder,plan){
   const [,lead,,y,h]=at(frac);
   const x=(i%2?-1:1)*frac*span;
   const r=wing?Math.min(.118,.745/Math.max(1,k)):mid?.145:.122;
-  const z=mid?(wing?.08:rotor?-.08:-1.32):lead-.12;
+  const z=mid?(wing?.08:rotor?-.08:swept?.32:-1.32):lead-.12;
   const cy=(mid&&wing?.221:mid&&rotor?.301:mid?0:wing?y+h+r*.42:y+.022);
-  const l=r*(wing?5.6:3.95);
+  const l=swept&&!rotor?(mid?.96:.60-frac*.7-z):r*(wing?5.6:3.95);
   shell(x,cy,[[z,r*.84,r*.83],[z+.045,r,r],[z+l*.62,r,r*.88],[z+l,r*.67,r*.59]],(j,m)=>
     !m?'ink':m===1?'light':j===1?'facet':j<3?'steel':'ink');
   shell(x,cy,[[z-.009,r*.57,r*.56],[z-.004,r*.57,r*.56]],'ink');

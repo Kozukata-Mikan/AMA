@@ -118,10 +118,41 @@ test('air-dropped loads only make wakes after crossing, for every submarine guid
  }
 });
 
-test('radar turns continuously while the computer alternates correction sides and flashes gates',()=>{
+test('radar inherits the correction legs, computer launch makes one steep turn',()=>{
  const radar=clip({kind:'radar'}),computer=clip({kind:'computer'});
- for(const u of [.28,.57,.8])assert.ok(radar.curve.getPoint(u).z>0);
- assert.deepEqual([.28,.57,.8].map(u=>Math.sign(computer.curve.getPoint(u).z)),[1,-1,1]);
+ assert.deepEqual([.28,.57,.8].map(u=>Math.sign(radar.curve.getPoint(u).z)),[1,-1,1]);
  assert.ok(radar.sample(.5).some(x=>x.mode===3&&x.p.x===90));
- assert.ok(computer.sample(.085+.615*.57).some(x=>x.mode===0&&Math.abs(x.d.z)>1));
+ assert.ok(radar.sample(.085+.615*.57).some(x=>x.mode===0&&Math.abs(x.d.z)>1));
+ const path=computer.curve;
+ assert.equal(path.getPoint(.13).x,0);
+ assert.ok(path.getPoint(.13).y>12);
+ assert.ok(path.getPoint(.23).y>path.getPoint(.5).y);
+ assert.ok(path.getPoint(.5).x>25);
+ assert.ok(computer.sample(.085+.615*.23).some(x=>x.mode===0&&Math.abs(x.d.z)>1));
+ assert.deepEqual(path.getPoint(1),computer.event.b);
+});
+test('airborne computer launch clears either wing before turning back to the contact',()=>{
+ const a=new Vector3(1,35,2),b=new Vector3(91,0,2);
+ for(const releaseSide of [-1,1]){
+  const c=replayCurve(a,b,{kind:'computer',airLaunch:true,releaseSide});
+  const p=c.getPoint(.12);
+  assert.equal(p.x,a.x);assert.equal(p.y,a.y);
+  assert.ok((p.z-a.z)*releaseSide>9);
+  assert.ok(c.getPoint(.56).x>30);
+  assert.deepEqual(c.getPoint(0),a);
+  assert.deepEqual(c.getPoint(1),b);
+ }
+});
+test('fire kick uses four bands, respects charge and never accumulates across salvos',()=>{
+ const view=()=>true;
+ const entry=(kickTier,kind='direct')=>({a:new Vector3(),b:new Vector3(1,0,0),shot:{kind,kickTier}});
+ for(const kind of ['direct','lobbed','computer','radar','ray','inertial']){
+  const t=kind==='ray'?beamStart:.04;
+  const levels=[0,1,2,3].map(tier=>cameraImpulse(t,[entry(tier,kind)],1,false,view));
+  assert.ok(levels[0]===0&&levels[1]>0&&levels[1]<levels[2]&&levels[2]<levels[3]);
+  assert.equal(cameraImpulse(t,[entry(1,kind),entry(3,kind),entry(2,kind)],1,false,view),levels[3]);
+  assert.equal(cameraImpulse(t,[entry(3,kind)],1,true,view),0);
+  assert.equal(cameraImpulse(t,[entry(3,kind)],0,false,view),0);
+ }
+ assert.equal(cameraImpulse(.04,[entry(3,'ray')],1,false,view),0);
 });

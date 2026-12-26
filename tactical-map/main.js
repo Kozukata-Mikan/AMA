@@ -27,7 +27,7 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=5930";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5930";
+import { mountEditor } from "./editor.js?v=5930r32";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";

@@ -13,7 +13,7 @@ export function paintCombat(ctx,geometry,camera,width,height){
  const total=Math.min(geometry.instanceCount,origin.count);
  if(!total)return;
  // Keep the cost bounded under dense salvos. Prefer cores to secondary flecks.
- let budget=1152;
+ let budget=1152,beamGradients=48;
  function project(v){
   v.applyMatrix4(camera.matrixWorldInverse);
   const d=camera.isPerspectiveCamera?-v.z:1;
@@ -27,24 +27,68 @@ export function paintCombat(ctx,geometry,camera,width,height){
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);
   ctx.strokeStyle=tint;ctx.lineWidth=w;ctx.globalAlpha=clamp(opacity);ctx.stroke();
  }
+ function hotBeam(x,y,X,Y,r,tint,power){
+  // Match the shader's cross-section with the gradient
+  // perpendicular to the projected beam regardless of camera roll.
+  const dx=X-x,dy=Y-y,length=Math.hypot(dx,dy);
+  if(length<.25)return;
+  const nx=-dy*r/length,ny=dx*r/length;
+  const g=ctx.createLinearGradient(x-nx,y-ny,x+nx,y+ny);
+  for(const sign of [-.5,.5]){
+   g.addColorStop(.5+sign,tint+'00');
+   g.addColorStop(.5+sign*.6,tint+'0b');
+   g.addColorStop(.5+sign*.39,tint+'19');
+   g.addColorStop(.5+sign*.29,'#ff380955');
+   g.addColorStop(.5+sign*.18,'#ff4c0d89');
+   g.addColorStop(.5+sign*.128,'#ff9c30ac');
+   g.addColorStop(.5+sign*.095,'#ffc73fcc');
+   g.addColorStop(.5+sign*.066,'#ffda7de0');
+   g.addColorStop(.5+sign*.042,'#fffffc');
+  }
+  ctx.lineCap='butt';
+  stroke(x,y,X,Y,r*2,g,power);
+  stroke(x,y,X,Y,Math.max(.7,r*.104),'#fffde8',power*.21);
+  ctx.lineCap='round';
+ }
  ctx.save();
  ctx.lineCap='round';
  for(let i=0;i<total&&budget;i++){
   const type=style.getY(i),power=style.getZ(i),r=style.getX(i);
-  if(total>1152&&i%Math.ceil(total/960)&&type!==1)continue;
+  if(total>1152&&i%Math.ceil(total/960)&&type!==1&&type!==7)continue;
   c.fromBufferAttribute(origin,i);
   const scale=project(a.copy(c));
   if(!scale)continue;
   const size=Math.min(Math.max(width,height),r*scale);
   if(size<.25)continue;
   const {x,y}=a;
-  if(type!==0&&type!==5&&type!==6&&(x<-size||x>width+size||y<-size||y>height+size))continue;
+  const segment=type===0||type>=5;
+  if(!segment&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
   const tint='#'+color.fromBufferAttribute(hue,i).getHexString();
   ctx.globalCompositeOperation=type===4?'source-over':'lighter';
-  if(type===0||type===5||type===6){
+  if(segment){
    b.fromBufferAttribute(delta,i).add(c);
-   if(!project(b))continue;
+   const endScale=project(b);
+   if(!endScale)continue;
+   if(type===7){
+    const radius=(size+Math.min(Math.max(width,height),r*endScale))*.5;
+    if(beamGradients>0&&ctx.createLinearGradient){
+     beamGradients--;
+     hotBeam(x,y,b.x,b.y,radius,tint,power);
+    }else{
+     // Keep the core and warm edge without allocating gradients for a swarm.
+     stroke(x,y,b.x,b.y,Math.max(1,radius*.56),tint,power*.36);
+     stroke(x,y,b.x,b.y,Math.max(.9,radius*.26),'#ffb93c',power*.54);
+     stroke(x,y,b.x,b.y,Math.max(.7,radius*.11),'#fffffc',power);
+    }
+    continue;
+   }
+   if(type===8){
+    stroke(x,y,b.x,b.y,Math.max(1,size*.93),tint,power*.21);
+    stroke(x,y,b.x,b.y,Math.max(.8,size*.39),tint,power*.58);
+    stroke(x,y,b.x,b.y,Math.max(.6,size*.14),'#e7ffff',power);
+    continue;
+   }
    if(type===6){
     stroke(x,y,b.x,b.y,Math.max(1,size*1.45),tint,power*.21);
     stroke(x,y,b.x,b.y,Math.max(.65,size*.42),tint,power*.54);

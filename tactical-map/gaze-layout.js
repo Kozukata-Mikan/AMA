@@ -1,4 +1,4 @@
-import {navalPlan,airPlan,armyPlan} from './gaze-plan.js';
+import {navalPlan,airPlan,armyPlan} from './gaze-plan.js?v=5930r32';
 // Only read the visible unit, never the unrestricted simulation store.
 export function deckCounts(instances){
  const counts=new Map();
@@ -51,7 +51,15 @@ export function layoutOf(u,deck=0){
  }
  const facilities=rows.filter(r=>r.support||/station|catapult|runway/.test(r.k));
  const total=re=>facilities.filter(r=>re.test(r.k)).reduce((n,r)=>n+r.n,0);
- if(b&&u.branch==='building')return {runways:cap(b.runways,3),repair:cap(total(/repair-station/),6),supply:cap(total(/supply-station/),6),control:cap(total(/damage-control/),6),city:b.cityType,deck:cap(deck,5)};
+ if(b&&u.branch==='building')return {
+  permanence:b.permanence??'temporary',
+  city:b.kind==='city'?b.cityType??'town':undefined,
+  portType:b.kind==='port'?b.portType??'cargo':undefined,
+  airportType:b.kind==='airport'?b.airportType??'runway':undefined,
+  runways:cap(b.runways,3)||1,
+  repair:cap(total(/repair-station/),6),supply:cap(total(/supply-station/),6),
+  control:cap(total(/damage-control/),6),deck:cap(deck,5)
+ };
  if(s.army&&u.branch==='army'){
   const hp=u.currentHp??s.maxHp??1;
   const sections=runtime?u.armyState?.sections:null;

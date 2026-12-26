@@ -56,6 +56,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  }
  function fold(){body.classList.add('cd-fold');syncRail();}
  function reveal(key,target){
+  if(key==='attack'||key==='progress')deck.endReview?.();
   body.classList.remove('cd-fold');
   by('tool-tab-simulation-'+key).click();
   if(target){
@@ -90,12 +91,10 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  const round=el('b','','cd-round'),steps=el('div','','cd-steps'),count=el('span','','cd-count');
  const action=button('',()=>{if(busy){stop=true;action.textContent='停止中…';return;}currentAction();},'cd-next');
  const options=el('details','','cd-options'),settings=el('div'),until=el('select');
- const skip=deck.skipEmpty=el('input');skip.type='checkbox';
- const skipLabel=el('label','空の戦闘一覧を省略');skipLabel.prepend(skip);
  const onward=el('input');onward.type='checkbox';
  const onwardLabel=el('label','交戦がなければ次の次序も処理');onwardLabel.prepend(onward);
  const run=button('指定段階まで結算',()=>sequence(true));
- settings.append(skipLabel,onwardLabel,el('small','連続結算の終点（含む）'),until,run,el('small','交戦・エラー・中断時に停止。特殊段階には進行操作を行いません。'));
+ settings.append(onwardLabel,el('small','連続結算の終点（含む）'),until,run,el('small','交戦・エラー・中断時に停止。特殊段階には進行操作を行いません。'));
  options.append(el('summary','連続 ▴'),settings);
  const nodes=STEPS.map((s,i)=>{
   const b=button(labels[i],()=>reveal(s.group==='attack'?'attack':s.group==='movement'?'movement':'progress',
@@ -105,13 +104,22 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  const recover=button('中断の処理',()=>reveal('progress',by('recoverPhase')),'cd-recover');
  footer.append(round,steps,count,recover,options,action);
  body.append(rail,footer,menu,toast,focus);
- let phase='';
+ let phase='',review=null;
+ // The settlement commits the next slot atomically. While inspecting the result,
+ // keep the dial on its numbered order. The action still names the next slot.
+ const strip=body.querySelector('.engagement-nav');
+ if(strip)listen(strip,'ama-review-order',event=>{
+  if(review===event.detail)return;
+  review=event.detail;
+  sync();
+ });
  function sync(){
   menu.hidden=true;
   const s=scene(),id=s.turn.phaseId,i=STEPS.findIndex(t=>t.id===id),ended=store.getSimulationStatus().ended;
   const combat=STEPS[i]?.group==='attack';
   round.textContent='R '+s.turn.number;
-  nodes.forEach((b,j)=>{b.classList.toggle('done',j<i);b.setAttribute('aria-current',j===i?'step':'false');});
+  const shown=review?STEPS.findIndex(step=>step.id===review):i;
+  nodes.forEach((b,j)=>{b.classList.toggle('done',j<shown);b.setAttribute('aria-current',j===shown?'step':'false');});
   const orders=combat||id==='movement'?store.getOwnPhaseOrders():null;
   count.textContent=orders===null?(id==='end'?'+30 分':''):'自軍命令 '+orders;
   recover.hidden=!store.canRecoverBlockedCommand?.();
@@ -134,7 +142,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
   if(busy||from<2||from>7||end<from||end>7)return;
   options.open=false;
   if(!confirm(labels[from]+' ～ '+labels[end]+' を全陣営分、順に結算します。各段階の結果を保存します。交戦が表示されたら停止します。未保存の計画は実行されません。'))return;
-  busy=true;action.textContent='連続停止';aside.inert=true;rail.inert=true;header.inert=true;sync();
+  busy=true;body.classList.add('engagement-sequence');action.textContent='連続停止';aside.inert=true;rail.inert=true;header.inert=true;sync();
   let rev=start.revision;
   try{
    for(let i=from;i<=end&&!stop;i++){
@@ -146,7 +154,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
     if(!explicit&&i<end&&store.getOwnPhaseOrders(STEPS[i+1].id))break;
     await new Promise(resolve=>setTimeout(resolve,150));
    }
-  }finally{busy=stop=false;aside.inert=rail.inert=header.inert=false;sync();}
+  }finally{body.classList.remove('engagement-sequence');busy=stop=false;aside.inert=rail.inert=header.inert=false;sync();}
  }
  function currentAction(){
   const id=scene().turn.phaseId;
@@ -160,6 +168,9 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  const watch=new MutationObserver(changes=>{
   for(const c of changes){
    const n=c.target;
+   // A settled attack already has its own receipt on the glass. Leave
+   // the complete text in Progress, and keep regular toasts for failures.
+   if(n===deck.phaseOutput&&n.dataset.received){toast.hidden=true;continue;}
    if(n===by('status')&&n.classList.contains('error'))continue;
    if(n===deck.movementStatus&&/移動段階でのみ|最大移動距離/.test(sourceText(n)))continue;
    if(!n.textContent&&n===deck.saveFeedback&&sourceText(toast).startsWith('未保存'))toast.hidden=true;

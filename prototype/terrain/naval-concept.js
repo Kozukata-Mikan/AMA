@@ -19,6 +19,74 @@ function fittings(rows,limit){
 const mid=(i,n)=>i-(n-1)/2;
 const supportColors={'repair-station':'steel','supply-station':'facet','damage-control-station':'white'};
 
+// A deck-flush cell bank. The individual lids are faces, not a mesh per
+// missile. Use the same cap as the large multi-tube packs below.
+function verticalCells(b,pt,block,barrels){
+ block(0,.035,0,.98,.11,.86,'hull',.92);
+ block(0,.145,0,.86,.015,.74,'ink');
+ const n=Math.min(36,barrels),cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols);
+ const w=.82/cols,l=.70/rows;
+ const lid=(x,z,y,a,c,k)=>b.quad(pt(x-a,y,z-c),pt(x+a,y,z-c),pt(x+a,y,z+c),pt(x-a,y,z+c),k);
+ for(let i=0;i<n;i++){
+  const x=mid(i%cols,cols)*w,z=mid(Math.floor(i/cols),rows)*l;
+  lid(x,z,.163,.43*w,.42*l,'light');
+  if(n<=12){
+   lid(x,z,.166,.34*w,.32*l,'facet');
+   lid(x,z-.31*l,.168,.19*w,.049*l,'steel');
+  }
+ }
+}
+
+// Sloped, enclosed launch canisters identify radar guidance even when the
+// rack has more than eight rounds. The end caps face out, not up.
+function radarRack(b,pt,block,n,cluster){
+ block(0,.11,0,.64,.28,.50,'steel',.71);
+ const cols=Math.min(4,n),w=Math.min(.24,.41/cols),r=Math.min(.133,w);
+ if(cluster||n>4){
+  // A single box with separate end caps keeps dense broadsides inexpensive.
+  const rows=Math.ceil(n/cols),midY=.43+(rows-1)*r*1.18;
+  const point=(x,y,z)=>pt(x,midY+.54*z+y,z-.54*y);
+  const ring=z=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>point(u*w*cols*1.12,v*rows*r*1.22,z));
+  b.skin([ring(-.42),ring(.40),ring(.49)],(i,j)=>!j?'light':j===2?'steel':i===2?'hull':'facet');
+  for(let i=0;i<n;i++){
+   const x=mid(i%cols,cols)*w*2.15,y=mid(Math.floor(i/cols),rows)*r*2.36;
+   const cap=(u,v)=>point(x+u*w*.76,y+v*r*.78,.496);
+   b.quad(cap(-1,-1),cap(1,-1),cap(1,1),cap(-1,1),'ink');
+  }
+  return;
+ }
+ for(let i=0;i<n;i++){
+  const x=mid(i%cols,cols)*w*2.15,y=.43+Math.floor(i/cols)*r*2.36;
+  const ring=(z,s)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>pt(x+u*w*s,y+.54*z+v*r*s,z-.54*v*r*s));
+  b.skin([ring(-.42,.90),ring(-.36,1),ring(.41,1),ring(.49,1),ring(.49,.72)],
+    (j,k)=>!k?'ink':k===1?'steel':k===2?(j===2?'hull':'facet'):'light');
+ }
+}
+
+// A low, angular mantlet and a long rectangular shroud distinguish a
+// high-penetration direct gun from a conventional round gunhouse.
+function railTurret(b,pt,block,n,cluster){
+ const ring=(y,w,back,front)=>[[-.63*w,back],[.63*w,back],[w,back+.19],
+  [.86*w,front-.12],[.61*w,front],[-.61*w,front],[-.86*w,front-.12],[-w,back+.19]]
+  .map(([u,z])=>pt(u,y,z));
+ b.skin([ring(.08,.51,-.45,.43),ring(.18,.50,-.43,.40),ring(.61,.27,-.19,.14)],
+   (i,j)=>!j?'light':j===1?'steel':i===4?'ink':i%2?'facet':'hull');
+ block(0,.61,-.064,.20,.018,.089,'glass');
+ const d=Math.min(.13,.32/n);
+ for(let i=0;i<n;i++){
+  const x=mid(i,n)*d*2.24;
+  const section=(z,w,h)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>pt(x+u*d*w,.33+.12*z+v*h,z));
+  if(cluster||n>4){
+   b.skin([section(.1,1,.103),section(1.40,.51,.052)],(j,k)=>!k?'ink':j===2?'light':'steel');
+   continue;
+  }
+  b.skin([section(.1,1,.103),section(.52,.83,.079),section(1.31,.51,.052),section(1.40,.51,.052)],
+   (j,k)=>!k?'ink':k===1?'steel':k===3?'ink':j===2?'light':'facet');
+  const rail=(a,t)=>pt(x+a*d*(.83-.32*t),.33+.12*(.52+.79*t)+.082-.027*t,.52+.79*t);
+  b.quad(rail(-.26,0),rail(.26,0),rail(.26,1),rail(-.26,1),'glass');
+ }
+}
+
 // All fittings use a local basis. +Z points toward the target. This keeps
 // the same twin mount usable on either beam or either end of a vessel.
 function fitting(b,item,x,y,z,size,dx=0,dz=-1){
@@ -60,6 +128,9 @@ function fitting(b,item,x,y,z,size,dx=0,dz=-1){
   }
   return;
  }
+ if(kind==='computer')return verticalCells(b,pt,block,barrels);
+ if(kind==='radar')return radarRack(b,pt,block,n,cluster);
+ if(item.railgun)return railTurret(b,pt,block,n,cluster);
  if(!cluster&&barrels>8){
   // Smaller multi-round launch packs retain a per-tube hatch on the roof.
   block(0,.11,0,.94,.29,.78,'facet',.90);
@@ -72,13 +143,13 @@ function fitting(b,item,x,y,z,size,dx=0,dz=-1){
   }
   return;
  }
- if(['inertial','radar','computer'].includes(kind)){
+ if(kind==='inertial'){
   block(0,.11,0,.92,.27,.68,'steel',.94);
   const slots=Math.min(8,n),cols=Math.min(4,slots);
   for(let i=0;i<slots;i++){
    const off=mid(i%cols,cols)*.81/cols,h=.36+.15*Math.floor(i/cols);
    rod([off,h,-.4],[off,h+.24,.45],.072,'light',4);
-   rod([off,h+.24,.45],[off,h+.27,.55],.074,kind==='radar'?'ink':kind==='computer'?'steel':'facet',4);
+   rod([off,h+.24,.45],[off,h+.27,.55],.074,'facet',4);
   }
   return;
  }
@@ -125,19 +196,26 @@ const lines={
 };
 const beam={combat:.63,armored:.79,carrier:.82,recon:.55,auxiliary:.88};
 function surfaceHull(b,plan,w,h){
- const {hull,size}=plan;
+ const {hull,size,modern}=plan;
  const armored=hull==='armored',aux=hull==='auxiliary',carrier=hull==='carrier';
  const widths=lines[hull];
  const sideRows=stations.map((z,i)=>{
-  const x=w*widths[i]*(i===2?1+(size-3)*.04:1);
-  const rise=carrier||aux?0:i===0?.13:i===1?.055:0;
+  const x=w*widths[i]*(i===2?1+(size-3)*.04:1)*(modern&&i===9?1.12:1);
+  const rise=carrier||aux?0:i===0?(modern?.20:.13):i===1?.055:0;
+  if(modern){
+   // Continuous chine, flared stem, flat transom and inward-canted sides.
+   const stem=i===0?.48:i===1?.27:i===2?.095:0;
+   return [[-x,h+rise,z],[x,h+rise,z],[x*1.035,h-.10,z+stem*.23],
+    [x*1.09,.092,z+stem*.78],[x*.83,.015,z+stem],[x*.6,-.15,z*.96+stem],
+    [-x*.6,-.15,z*.96+stem],[-x*.83,.015,z+stem],[-x*1.09,.092,z+stem*.78],[-x*1.035,h-.10,z+stem*.23]];
+  }
   return [[-x,h+rise,z],[x,h+rise,z],[x*.97,h-.10,z],[x*.85,.092,z],
     [x*.73,.015,z],[x*.50,-.15,z*.96],[-x*.50,-.15,z*.96],
     [-x*.73,.015,z],[-x*.85,.092,z],[-x*.97,h-.10,z]];
  });
  b.skin(sideRows,(i,j)=>{
   if(!j)return 'facet';
-  if(i===0)return 'deck';
+  if(i===0)return modern?'facet':'deck';
   if(i===1||i===9)return 'hull';
   if(i===3||i===7)return 'ink';
   if(i===2||i===8)return armored?'steel':'facet';
@@ -149,8 +227,11 @@ function surfaceHull(b,plan,w,h){
   const [x,y,z]=sideRows[i][side],[a,c,d]=sideRows[i+1][side];
   b.quad([x,y+.005,z],[a,c+.005,d],[a*.955,c+.005,d],[x*.955,y+.005,z],'hull');
   const s=side?1:-1;
-  const edge=(width,z,t)=>[width*(.85-.12*t)+s*.003,.092-.077*t,z];
-  b.quad(edge(x,z,.02),edge(a,d,.02),edge(a,d,.24),edge(x,z,.24),'facet');
+  const edge=(row,t)=>{
+   const p=row[side?3:8],q=row[side?4:7];
+   return [p[0]+(q[0]-p[0])*t+s*.003,.092-.077*t,p[2]+(q[2]-p[2])*t];
+  };
+  b.quad(edge(sideRows[i],.02),edge(sideRows[i+1],.02),edge(sideRows[i+1],.24),edge(sideRows[i],.24),'facet');
  }
  if(!carrier)for(const i of [2,3,5,6,7]){
   const [width,y,z]=sideRows[i][1],x=width*.92;
@@ -162,17 +243,17 @@ function surfaceHull(b,plan,w,h){
   const slash=(t,v)=>{
    const r=t+.056*v;
    const x=sideRows[2][side][0]*(1-r)+sideRows[3][side][0]*r;
-   return [x*(.85+.12*v)+sign*.009,.092+(h-.192)*v,stations[2]+r*(stations[3]-stations[2])];
+   return [x*(modern?1.09-.055*v:.85+.12*v)+sign*.009,.092+(h-.192)*v,stations[2]+r*(stations[3]-stations[2])];
   };
   if(plan.domain!=='land')for(const [a,c] of [[.037,.146],[.191,.235]])
    b.quad(slash(a,.05),slash(c,.05),slash(c,.98),slash(a,.98),'mark');
   // Restrained aft gun-deck ports sit against the pale top strake.
   const port=(t,v)=>{
    const x=sideRows[7][side][0]*(1-t)+sideRows[8][side][0]*t;
-   return [x*(1-.03*v)+sign*.004,h-.10*v,stations[7]+t*(stations[8]-stations[7])];
+   return [x*(1+(modern?.035:-.03)*v)+sign*.004,h-.10*v,stations[7]+t*(stations[8]-stations[7])];
   };
   for(const t of [.13,.32,.51,.70])b.quad(port(t,.28),port(t+.064,.28),port(t+.064,.64),port(t,.64),'steel');
-  if(armored){
+  if(armored&&!modern){
    const rows=[[-2.4,.74],[-1.58,.96],[1.55,.955],[2.4,.905]].map(([z,r])=>
     [[r,.12],[r+.073,.19],[r+.078,h-.14],[r,h-.11]].map(([x,y])=>[x*w*sign,y,z]));
    b.skin(rows,(i,j)=>i===2?'light':j===2?'steel':'facet');
@@ -207,10 +288,61 @@ function flightDeck(b,h,plan){
  }
  return z+.025;
 }
+// Clipped planar antenna tiles, built in the local basis of the wall.
+function arrayPanel(b,point){
+ const edge=[[-.63,-1],[.63,-1],[1,-.61],[1,.61],[.63,1],[-.63,1],[-1,.61],[-1,-.61]];
+ const ring=(r,d)=>edge.map(([u,v])=>point(u*r,v*r,d));
+ const rim=ring(1,.007),face=ring(.84,.018);
+ for(let i=0;i<8;i++)b.quad(rim[i],rim[(i+1)%8],face[(i+1)%8],face[i],'light');
+ for(let i=2;i<8;i++)b.tri(face[0],face[i-1],face[i],'steel');
+}
+function integratedBridge(b,plan,x,h,w){
+ const deck=plan.hull==='carrier',scout=plan.hull==='recon';
+ const r=deck?.242:w*.87,H=(scout?.88:.76)+plan.size*.062;
+ const ring=(y,t)=>[[-.31,-1],[.31,-1],[1,-.31],[1,.31],[.31,1],[-.31,1],[-1,.31],[-1,-.31]]
+  .map(([a,d])=>[x+a*r*t,h+y*H,-.15+d*.58*t]);
+ b.skin([ring(0,1.09),ring(.19,1.04),ring(.70,.84),ring(.75,.89),
+    ring(.83,.91),ring(.86,.94),ring(.92,.87)],
+    (i,j)=>!j?'light':j===1?'steel':j===4?'glass':j===5?'light':i%2?'hull':'facet');
+ // Narrow mullions break up the uninterrupted ribbon of bridge glazing.
+ const sill=ring(.75,.895),lintel=ring(.83,.915);
+ for(let i=0;i<8;i++){
+  const pane=(ring,t)=>ring[i].map((v,k)=>v+(ring[(i+1)%8][k]-v)*t);
+  for(const t of [.31,.67])b.quad(pane(sill,t),pane(sill,t+.048),pane(lintel,t+.048),pane(lintel,t),'steel');
+ }
+ // Four faces follow the inclined corners and remain visible from astern.
+ for(const a of sides)for(const d of sides){
+  arrayPanel(b,(u,v,offset)=>{
+   const t=.94-.077*v;
+   return [x+a*(r*(.655+.31*u)*t+offset),h+(.445+v*.195)*H,
+    -.15+d*(.58*(.655-.31*u)*t+offset)];
+  });
+ }
+ const top=h+.92*H;
+ b.box(x,top,-.15,r,.39,.49,'hull',.5);
+ b.box(x,top+.38,-.15,r*.60,.075,.25,'steel',.94);
+ b.tube([x,top+.45,-.15],[x,top+.68,-.15],.026,'ink');
+ b.box(x,top+.49,-.15,r*1.48,.026,.056,'light');
+ for(const side of sides){
+  b.box(x+side*r*.60,top+.51,-.15,.021,.11,.022,'steel');
+  b.box(x+side*r*.46,top,-.29,r*.19,.106,.093,'light',.76);
+ }
+ if(scout)b.spindle(x,top+.69,-.15,.147,.132,.151,'white');
+ // The funnel is enclosed by a sloping trunk with two black exhaust slots.
+ b.box(x,h,.484,r*1.69,.63*H,.47,'facet',.77);
+ for(const side of sides)b.box(x+side*r*.318,h+.63*H,.484,r*.45,.017,.268,'ink');
+ fittings(plan.bridge,4).forEach((m,i)=>{
+  const side=i%2?1:-1;
+  const y=h+.23,z=.05+Math.floor(i/2)*.40;
+  b.box(x+side*r*.93,y-.072,z,r*.61,.072,.35,'steel');
+  fitting(b,m,x+side*r*.99,y,z,deck?.205:.306,side,0);
+ });
+}
 function superstructure(b,plan,h,w){
  const {hull,size}=plan;
  const flat=hull==='carrier',scout=hull==='recon',supply=hull==='auxiliary',heavy=hull==='armored',sleek=hull==='combat';
  const x=flat?.793:0, z=flat?-.23:-.32;
+ if(plan.modern)return integratedBridge(b,plan,x,h,w);
  const breadth=flat?.45:supply?1.08:scout?.63:heavy?1.0:.79;
  const d=flat?.99:1;
  const H=(scout?.59:supply?.60:heavy?.85:.67)*(.82+size*.062);
@@ -286,7 +418,7 @@ function layout(b,plan,w,h){
   const lines=Math.ceil(n/cols);
   groups.forEach((m,i)=>{
    const line=Math.floor(i/cols),row=Math.min(n-line*cols,cols),col=i%cols;
-   const level=midship||tail||carrier||sub?0:.25*line;
+   const level=midship||tail||carrier||sub||m.kind==='computer'?0:(m.railgun?.32:.25)*line;
    const dz=lines===1?(front+back)*.5:front-line*(front-back)/(lines-1);
    const width=tail?w*1.29:midship?w*1.58:hull==='recon'&&sign<0?w*1.025:1.54*w;
    const size=Math.min(sub&&!carrier?w*.96/cols:Infinity,maxWidth*(hull==='combat'?.84:1),width/cols,lines===1?1:(front-back)/(lines-1)*1.07);
@@ -345,6 +477,10 @@ function zeppelin(b,plan){
  for(const side of sides)for(let i=0;i<4;i++){
   const x=side*.457,z=-2.20+i*.31;
   b.quad([x,-.27,z],[x,-.27,z+.18],[x,-.217,z+.18],[x,-.217,z],'glass');
+ }
+ if(plan.modern)for(const side of sides){
+  b.box(side*.445,-.39,.51,.072,.41,1.12,'hull',.82);
+  for(const z of [.25,.78])arrayPanel(b,(u,v,d)=>[side*(.48+d),-.185+v*.158,z+u*.195]);
  }
  for(const [rows,dir] of [[plan.fore,-1],[plan.aft,1],[plan.tail,1]]){
   const guns=fittings(rows,3);
@@ -413,6 +549,9 @@ function submarine(b,plan){
  b.skin([sail(-.04,w*.58,-.76,.79),sail(.43,w*.46,-.68,.61),
   sail(.515,w*.46,-.68,.61),sail(.58,w*.41,-.65,.56)],
   (i,j)=>!j?'steel':j===1?'facet':j===2?(i<=2||i===7?'glass':'ink'):'hull');
+ if(plan.modern)for(const side of sides)for(const z of [-.29,.12]){
+  arrayPanel(b,(u,v,d)=>[x+side*(w*(.518-.04*v)+d),deck+.21+.16*v,z+.178*u]);
+ }
  for(const z of [-.24,.021]){
   const top=deck+(z<0?1.04:.93);
   b.tube([x,deck+.55,z],[x,top,z],.034,'steel');
