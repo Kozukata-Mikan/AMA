@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/language.css">
   <link rel="stylesheet" href="./arrival.css?v=5927">
   <link rel="stylesheet" href="./style.css?v=5919">
-  <script type="module" src="./main.js?v=5930r32"></script>
+  <script type="module" src="./main.js?v=5930r41"></script>
 <link rel="stylesheet" href="./terrain-generation.css">
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
@@ -32,6 +32,8 @@
   <link rel="stylesheet" href="./station.css?v=5915">
   <link rel="stylesheet" href="./station-editor.css?v=5915">
   <link rel="stylesheet" href="./terrain-tools.css?v=5929">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./editor-display.css">
 </head>
 
 <body>
@@ -42,8 +44,15 @@
   <main class="app">
     <header class="topbar">
       <div>
-        <small>AMA</small>
-        <h1>作戦エディター</h1>
+        <div class="scene-crest">
+          <svg viewBox="-17 -1 392 107" fill="currentColor" aria-hidden="true" width="76" height="21"><path d="M0 104 50 0H54L105 104H90L47 15 5 104ZM127 104V0H130L183 85 232 0H235V104H222V25L177 104H175L132 32V104ZM253 104 303 0H307L358 104H343L300 15 258 104Z"/><path d="M-17 69H375M19 73H76M271 73H329" stroke="currentColor" stroke-width="1.6"/></svg>
+          <!-- The title screen binds its return link to this element. -->
+          <small>AMA</small>
+        </div>
+        <div class="ue-caption">
+          <h1 class="scene-title">作戦エディター</h1>
+          <div class="scene-note">自定義モード</div>
+        </div>
       </div>
 
       <div class="controls">
@@ -102,6 +111,17 @@
         <p id="unitDescription">地図上の菱形ユニットをクリックすると、詳細を確認できます。</p>
       </aside>
 
+      <div class="ue-summary">
+        <div class="ue-fleet">
+          <span class="ue-ally">味方<b></b></span>
+          <span class="ue-enemy">敵<b></b></span>
+          <span class="ue-neutral">中立<b></b></span>
+        </div>
+      </div>
+      <div class="ue-foot">
+        <div class="ue-dims"><span></span> 格</div>
+        <div class="ue-scale"><span></span><i aria-hidden="true"></i></div>
+      </div>
       <div class="hint">
         余白ドラッグ：地図移動 · ユニットドラッグ：配置 · 選択ユニット上のホイール：方位 · Shift：微調整
       </div>

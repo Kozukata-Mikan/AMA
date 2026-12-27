@@ -1,13 +1,16 @@
+import {mountAidSight} from './aid-sight.js';
+import {mountSight} from './sight.js';
+import {preparePlates} from './prepare-plates.js';
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
 import {syncStationQuality} from './station-quality.js?v=5930r3s';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
-import {mountLensRim} from './lens-rim.js?v=5930r35';
+import {mountLensRim} from './lens-rim.js?v=5930r41';
 import {mountLensPanels} from './lens-panels.js?v=5928';
 import {mountGlass} from './glass-map.js?v=5930r3s';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r35';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r41';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
@@ -15,18 +18,18 @@ import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5930r35';
+import {mountTacticalView} from './tactical-view.js?v=5930r41';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r3";
 import {mountCards} from './unit-cards.js?v=5930r3';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=5930r35';
+import {mountCommandDeck} from './command-deck.js?v=5930r41';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {cameraSample} from './camera-sampling.js';
-import {mountEngagementCamera} from './engagement-camera.js?v=5930r35';
+import {mountEngagementCamera} from './engagement-camera.js?v=5930r41';
 import {createChartPreview} from "./chart-camera-preview.js?v=5930r3";
 import {mountFormationBoard} from "./formation-board.js?v=343";
 import {mountTransportUI} from './transport-ui.js';
@@ -69,7 +72,7 @@ import {
 import { drawUnitIcon } from "./unit-icon-renderer.js?v=5930r32";
 
 import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
-import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5930r35";
+import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5930r41";
 import {
   getShipDetailLines,
   getReconConditions
@@ -83,7 +86,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r35";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r41";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -878,16 +881,7 @@ function drawMap(refreshSelection=false) {
       ringCache.set(unit.sizeLevel,ring);
       svgNode('polygon',{points:ring.join(' '),class:'focus-ring'},group);
       scale = drawUnitIcon(unit, group);
-      if(unit.observedEffects?.fire&&unit.shipState?.status!=='sunk'){
-        svgNode('path',{class:'focus-fire',d:'M-2 -2Q-4 -6 0 -9L1 -6L3 -7Q5 -1 -2 -2Z',fill:'#ffac55','pointer-events':'none'},group);
-      }
-      if(unit.observationOwn&&unit.shipState?.effects?.flooding&&unit.shipState.status!=='sunk')
-        svgNode('path',{d:'M-6 5q3 -2 6 0t6 0',stroke:'#71d4ff',fill:'none','pointer-events':'none'},group);
-      if (unit.branch === "navy" && unit.shipState?.status === "heavy" && !unit.underwater) {
-        const smoke=svgNode("g",{class:"damage-smoke","pointer-events":"none","aria-label":"大破・黒煙"},group);
-        for(let i=0;i<3;i++)svgNode("circle",{cx:i*1.5,cy:-4-i*3,r:2+i*.6,fill:"#20262a",style:"animation-delay:"+(-i*.6)+"s"},smoke);
-      }
-
+      // Fire, flooding and smoke are screen-space indicators in map-lens.
       if (unit.shipState?.status === "sunk") {
         for (const [x1, y1, x2, y2] of [
           [-8, -8, 8, 8],
@@ -1367,7 +1361,14 @@ $("colorToggle").addEventListener("click", safely(() => {
 function refresh() {
   const scene = getRenderScene();
 
-  $("title").textContent = `${scene.name} / 推演モード`;
+  const label=$('title');
+  if(label.dataset.forScene!==scene.name){
+    const parts=scene.name.split(/\s+[／/]\s+/u);
+    const place=document.createElement('span'), extra=document.createElement('small');
+    place.textContent=parts.shift();place.className='station-place';
+    extra.textContent=parts.concat('推演モード').join('　/　');
+    label.replaceChildren(place,extra);label.title=scene.name;label.dataset.forScene=scene.name;
+  }
 
   renderUnitList();
   renderEnvironment(scene);
@@ -1730,6 +1731,30 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
   registerPageDisposer(mountLensRim());
   registerPageDisposer(mountLensPanels());
+  registerPageDisposer(mountAidSight({store,svg,viewport,selectUnit,unitCards}));
+  registerPageDisposer(mountSight({store,svg,viewport,selectUnit,deck}));
+  // Recover missing catalogue views in the background, including contacts
+  // identified mid-battle. Never request geometry for an unidentified unit.
+  const prepared=new Set();
+  let disposed=false;
+  function refreshPlates(){
+    const batch=[], keys=[];
+    for(const unit of store.getSceneSnapshot().instances){
+      if(!unit.snapshot||unit.observationLevel!=='identified'||unit.projectileState)continue;
+      if(prepared.has(unit.instanceId))continue;
+      batch.push(unit);keys.push(unit.instanceId);prepared.add(unit.instanceId);
+    }
+    if(!batch.length)return;
+    preparePlates(batch,false,()=>!disposed).then(()=>{
+      if(!disposed)unitCards.refreshPlates();
+    }).catch(error=>{
+      for(const key of keys)prepared.delete(key);
+      console.warn('Catalogue preview unavailable',error);
+    });
+  }
+  const unsubscribePlates=store.subscribe(refreshPlates);
+  registerPageDisposer(()=>{disposed=true;unsubscribePlates()});
+  refreshPlates();
   if (window.amaMapStart) window.amaMapStart.ready();
   else document.documentElement.classList.remove('preparing-map');
   finishDeployment?.(true);
@@ -1755,7 +1780,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r35');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r41');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

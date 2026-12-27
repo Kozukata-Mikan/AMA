@@ -1,3 +1,5 @@
+import {t as translated} from '../js/locale.js';
+import {nameFont} from './names.js';
 import {el,btn} from './workbench.js';
 import {counterIcon} from './formation-board.js';
 import {conditionLabel,supportCompartments} from './support-condition.js';
@@ -34,10 +36,18 @@ export function accent(u){
 export function header(c,u,sim,path,coordinates,go){
  const {head,grip,root}=c,n=u.snapshot.naval??{},max=u.snapshot.maxHp,now=u.currentHp??max;
  root.style.setProperty('--state',accent(u));
- grip.textContent=c.template?'図鑑比較':path;
- grip.title=grip.textContent;grip.onclick=c.template?null:go;
+ grip.textContent=c.template?'図鑑比較':sim?path.split(' / ').at(-1):path;
+ grip.title=c.template?grip.textContent:path;grip.onclick=c.template?null:go;
  const title=el('div','','uc-title'),names=el('div');
- names.append(el('strong',u.name),el('small',[n.type,u.snapshot.name].filter(Boolean).join('  ·  ')));
+ const name=el('strong',u.name), value=v=>translated(String(v??'')).normalize('NFKC').trim();
+ name.style.setProperty('--whole-name',nameFont(value(u.name)));name.title=u.name;
+ names.append(name);const seen=new Set([value(u.name)]);
+ const description=[n.type,u.snapshot.name].filter(v=>{const label=value(v);if(!label||seen.has(label))return false;seen.add(label);return true}).join('  ·  ');
+ if(description){
+   const caption=el('small',description);caption.title=description;names.append(caption);
+ }
+ const letters=Array.from(value(u.name)).length;
+ if(letters>=3)name.dataset.fit=letters===3?'three':letters===4?'four':letters>8?'small':'medium';
  title.append(counterIcon(u),names,el('b',sim?conditionLabel(u):c.template?'図鑑':now===max?'健全':'初期損傷'));
  const life=el('div','','uc-life'),track=el('div','','uc-track');
  life.append(el('span',u.branch==='navy'?'全艦耐性':'耐性'),el('strong',now+' / '+max),track);
@@ -52,10 +62,24 @@ export function header(c,u,sim,path,coordinates,go){
  const speed=u.depth>0?n.submergedSpeedKnots??n.speedKnots:n.speedKnots;
  if(Number.isFinite(speed)){
   const factor=u.shipState?.effects?getFloodingMovementFactor(u.shipState.effects):1;
-  row.append(el('span',(factor===1?'最大速力 ':'浸水補正後 ')+Number((speed*factor).toFixed(2))+' kt'));
+  const speedLine=el('span','','uc-velocity');
+  speedLine.append(el('span',factor===1?'最大速力 ':'浸水補正後 '),el('strong',String(Number((speed*factor).toFixed(2)))),el('span',' kt','uc-kt'));row.append(speedLine);
  }
  if(!c.template)row.append(el('span',coordinates.replace(/\/\s*([\d.]+)°$/,(_,v)=>'方位 '+v.padStart(3,'0')+'°'),'uc-pos'));
  else row.append(el('span','体型 '+(u.sizeLevel??'—')));
+ const position=row.querySelector('.uc-pos');
+ if(position){
+   const parts=position.textContent.trim().split(/　+/).map(s=>s.trim()).filter(Boolean);
+   if(parts.length===4){
+    position.replaceChildren();
+    parts.forEach((str,i)=>{
+      const v=str.trim().split(/\s+/);
+      const item=el('span','',i===3?'uc-heading-data':'uc-unit-coord');
+      item.append(v.shift()+' ',el('b',v.join(' ')));position.append(item);
+      if(i<3)position.append(' ');
+    });
+   }
+ }
  head.append(row);
  if(u.armyState){const m=el('progress');m.max=u.snapshot.army.morale;m.value=u.armyState.morale;head.append('士気 '+m.value+' / '+m.max,m)}
 }

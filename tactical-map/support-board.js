@@ -1,3 +1,5 @@
+import {decorateBoard} from './station-air.js';
+import {locale} from '../js/locale.js';
 import {controlRoom} from './control-room.js?v=5927';
 import {armyDetails} from './army-runtime.js';
 import {indexSupportRoster,filterSupportRoster} from './support-roster.js?v=5928';
@@ -41,7 +43,15 @@ function partCard(part,names){
   box.style.backgroundColor=part.condition.color;
   row.append(box,part.condition.label);
   card.append(row);
-  if(part.hazards.length)card.append(el('p',part.hazards.join(' · '),'support-alert'));
+  if(part.hazards.length){
+   const list=el('p');
+   const zh={'火災':'起火','浸水':'进水','深刻な火災':'严重起火','深刻な浸水':'重度进水','火災（制御不能）':'起火（失控）','浸水（制御不能）':'进水（失控）'};
+   for(const item of part.hazards){
+    if(list.childNodes.length)list.append(' · ');
+    list.append(el('span',locale==='zh'?(zh[item]??item):item,item.includes('浸水')?'wet5':'hot5'));
+   }
+   card.append(list);
+  }
  }
  if(part.hp!=null){
   const bar=el('progress');bar.max=part.maxHp||1;bar.value=part.hp;
@@ -91,7 +101,7 @@ export function mountSupportBoard(store,sections){
  const tabButtons=['救助・損管・補給・防雷網','気泡幕・傍受・機雷・気球','電子戦・フレア','発煙・照明','輸送庫・上陸・浮橋・空挺降下'].map((label,i)=>{
   const b=button(label,()=>{tab=i;refresh();});tabs.append(b);return b;
  });
- let previousTab,taskScene,taskUnit;
+ let previousTab,taskScene,taskUnit,preset;
  function renderActions(unit,scene){
   if(previousTab!==tab){
    tabButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
@@ -102,7 +112,7 @@ export function mountSupportBoard(store,sections){
    unmount?.();unmount=null;mountedKey=key;actionBody.replaceChildren();
    if(unit){
     // Only reuse the friendly roster for the exact observed snapshot.
-    unmount=sections[tab](store,actionBody,()=>selected,snapshot=>snapshot===indexedScene?index:null);
+    unmount=sections[tab](store,actionBody,()=>selected,snapshot=>snapshot===indexedScene?index:null,preset);
     const panel=actionBody.querySelector('details');panel.open=true;panel.querySelector('summary').hidden=true;
    }
   }
@@ -206,7 +216,7 @@ export function mountSupportBoard(store,sections){
    appendRows(shown,buttons);
    if(!shown.length)roster.append(el('p','該当ユニットなし'));
   }
-  condition.replaceChildren();parts.replaceChildren();unitTitle.textContent=unit?.name??'ユニット未選択';
+  condition.replaceChildren();parts.replaceChildren();unitTitle.textContent=unit?.name??'ユニット未選択';decorateBoard(unitTitle,unit,scene);
   if(unit){
    condition.append(metric('耐性',`${unit.currentHp} / ${unit.snapshot.maxHp}`),metric('耐性損失',Math.max(0,unit.snapshot.maxHp-unit.currentHp)),metric('状態',conditionLabel(unit)));
    if(unit.shipState?.effects){const block=el('div','','support-effects');effects(block,unit.shipState.effects);condition.append(block);}
@@ -223,7 +233,15 @@ export function mountSupportBoard(store,sections){
  function updateFilter(){visibleCount=80;roster.scrollTop=0;rendered=null;refresh();}
  search.addEventListener('input',updateFilter);check.addEventListener('change',updateFilter);
  formation.addEventListener('change',updateFilter);
- open.addEventListener('deck-open',e=>{search.value='';formation.value='';check.checked=false;selected=e.detail;tab=0;showBoard();});
+ open.addEventListener('deck-open',e=>{
+  search.value='';formation.value='';check.checked=false;tab=0;
+  // Preserve the ordinary deck-open string contract. A map designation
+  // selects a task and its recipient in the same, full-featured board.
+  preset=e.detail?.providerId?e.detail:null;
+  selected=preset?.providerId??e.detail;
+  if(preset)mountedKey=null;
+  try{showBoard()}finally{preset=null}
+ });
  const unsubscribe=store.subscribe(refresh);
  dialog.addEventListener('close',()=>{if(dialog.open)return;unmount?.();unmount=null;mountedKey=null;});
  return ()=>{

@@ -228,7 +228,7 @@ launch('resume',async()=>{
   };
 });
 launch('manual',async()=>{
-  const {mountSimulationRulebook}=await import('../tactical-map/simulation-rulebook.js?v=5930r35');
+  const {mountSimulationRulebook}=await import('../tactical-map/simulation-rulebook.js?v=5930r41');
   let manual,lang;
   return ()=>{
     if(lang!==language.value){

@@ -1,3 +1,4 @@
+import {word} from './focus-words.js';
 import { formationMembers } from "./formation-layout.js?v=fleet-cohesion-6";
 export function mountFormationAttackUI(store, parent, selection = () => null) {
   const element = (tag, text = "") => {
@@ -93,10 +94,24 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
   // Only retire a preview that still belongs to this drawer. Collapsing a
   // formation after switching to individual weapons must not clear their aim.
   let ownsPreview = false;
+  let sightDraft = false;
+  panel.prefillSight = (row, ref) => {
+    kind.value = ref.kind;
+    sync();
+    actor.value = row.id;
+    target.value = ref.id;
+    if (!actor.value || !target.value || save.disabled) {
+      sync();
+      throw Error(word("当前编队或目标不可用"));
+    }
+    sightDraft = true;
+    panel.open = true;
+    output.textContent = word("未保存 · 可射击 ") + row.ids.length + " / " + row.total + word(" 艘");
+  };
   const noteAim = ({detail}) => { ownsPreview = detail?.source === "formation"; };
   document.addEventListener("glass-aim", noteAim);
   function preview() {
-    if (save.disabled || !panel.open || kind.value !== "unit") {
+    if (sightDraft || save.disabled || !panel.open || kind.value !== "unit") {
       if (ownsPreview) document.dispatchEvent(new CustomEvent("glass-aim", {detail:{id:"", actor:""}}));
       return;
     }
@@ -113,10 +128,13 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
       source:"formation", id:target.value
     }}));
   }
+  for (const control of [actor, kind, target])
+    control.addEventListener("change", () => { sightDraft = false; });
   kind.addEventListener("change", sync);
   for (const control of [actor, kind, target]) control.addEventListener("change", preview);
   panel.addEventListener("toggle", preview);
   save.addEventListener("click", async () => {
+    sightDraft = false;
     save.disabled = true;
     try {
       const result = await store.saveFormationAttack(
@@ -126,7 +144,10 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
         },
         store.getSceneSnapshot().revision,
       );
-      output.textContent = result.message;
+      output.textContent = document.documentElement.lang.startsWith("zh") &&
+        Number.isInteger(result.planned) && Number.isInteger(result.skipped)
+        ? "已登记 " + result.planned + " 组编队攻击，" + result.skipped + " 组未登记。将在对应次序统一结算。"
+        : result.message;
     } catch (error) {
       output.textContent = error.message;
     } finally {
@@ -134,6 +155,7 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
     }
   });
   const selectFormation = (event) => {
+    sightDraft = false;
     if ([...actor.options].some((option) => option.value === event.detail))
       actor.value = event.detail;
     else {
@@ -145,7 +167,7 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
     preview();
   };
   document.addEventListener("formation-select", selectFormation);
-  const rosterChanged = () => {sync();preview()};
+  const rosterChanged = () => {sightDraft=false;sync();preview()};
   document.addEventListener("roster-selection-change",rosterChanged);
   const unsubscribe = store.subscribe(sync);
   sync();

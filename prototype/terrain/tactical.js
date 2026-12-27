@@ -1,3 +1,5 @@
+export {makePlates} from './bake-raster.js';
+import {chartDamage} from '../../tactical-map/gaze-damage.js';
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {createRenderer,softwareProfile} from './software-3d.js';
 import {framePacer,profiles,qualitySettings,visibleChart,windowCache,sampleGrid} from './quality.js';
@@ -175,7 +177,7 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
  configure();
  function terrain(grid,colored=true,source=grid,key='grid'){
   const buffers=cache.get(source,JSON.stringify([profile.name,key,colored]),profile.terrainSlots,()=>
-   chartGrid(sampleGrid(grid,profile.terrain),colored,new T.Color()).map((data,i)=>{
+   chartGrid(sampleGrid(typeof grid==='function'?grid():grid,profile.terrain),colored,new T.Color()).map((data,i)=>{
     const geom=new T.BufferGeometry();
     geom.setAttribute('position',new T.BufferAttribute(data.position,3));
     geom.setIndex(new T.BufferAttribute(data.indices,1));
@@ -242,11 +244,11 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
 function visualWeather(weather){
  return weather?.showEffects===false?{...weather,base:'clear',fronts:[]}:skyConditions(weather);
 }
-function atmosphereFrame(base,sky,weather,center,span,camera,light,seconds){
+function atmosphereFrame(base,sky,weather,center,span,camera,light,seconds,detached=false){
  const time=light.motion?seconds:0;
  base.world.tick(light,time);
  camera.updateMatrixWorld();
- base.stars.paint(light,camera,time,base.canvas.width,base.canvas.height,base.canvas.dataset.quality);
+ if(!detached)base.stars.paint(light,camera,time,base.canvas.width,base.canvas.height,base.canvas.dataset.quality);
  base.renderer.setClimate?.(weather,center,span,time,light);
  sky.paint(time,center,span,camera,light);
 }
@@ -255,13 +257,15 @@ function reportLight(canvas,weather,light){
   weather:light.weather,wind:light.wind,solar:light.solar.join(',')});
 }
 
-export function chart(host,forceCPU=false){
+export function chart(host,forceCPU=false,mini=false){
  const base=stage(host,forceCPU),{scene,renderer,canvas,ground,ocean}=base;
- const hud=receiverHud(host);
+ // The card displays the scene canvas and supplies its own HUD. Creating a
+ // second HUD would rasterise hidden text and overwrite the main exit button.
+ const hud=mini?null:receiverHud(host);
  const camera=new T.OrthographicCamera(-1,1,1,-1,.1,100000);
  const point=new T.Vector3(),markers=unitLayer(scene,[]),sky=atmosphere(scene);
  let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false;
- let lastDamage=-Infinity,mixed=false,steady=false;
+ let lastDamage=-Infinity,mixed=false,steady=false,damageDensity=1;
  const pacing=framePacer();
  function suspend(){cancelAnimationFrame(frame);frame=0}
  function tick(now){
@@ -270,15 +274,15 @@ export function chart(host,forceCPU=false){
  }
  function paint(now,still=false){
   frame=0;
-  atmosphereFrame(base,sky,data,focus,span,camera,light,now/1000);
+  atmosphereFrame(base,sky,data,focus,span,camera,light,now/1000,mini);
   markers.animate(now*.001);
   if(fx&&(mixed||now-lastDamage>=1000/profile.farHz)){
    lastDamage=now;
-   fx.begin(profile.density,profile.puffs);
+   fx.begin(damageDensity,profile.puffs);
    for(const u of damage){
     if(fx.full)break;
     const time=u.far?Math.floor(now*profile.farHz/1000)/profile.farHz:now/1000;
-    fx.damage(u.point,u.size,time,u.heavy,u.fire,u.air?u.heading??0:null);
+    chartDamage(fx,u,time,damageDensity);
    }
    fx.finish();
   }
@@ -291,7 +295,7 @@ export function chart(host,forceCPU=false){
   profile=base.configure(quality);
   data=visualWeather(weather);sky.configure(data,profile.weather);
   focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
-  light=base.world.set(data,center,span,crt,motion,profile.name);
+  light=base.world.set(data,center,span,mini?0:crt,motion,profile.name);
   reportLight(canvas,data,light);
   markers.lighting(data?.period,light.cover,light,data);
   scene.fog.density=0; // orthographic camera uses a fixed large offset
@@ -312,11 +316,11 @@ export function chart(host,forceCPU=false){
   const {visible,detailed,medium,wrecks,culled}=visibleChart(observed,{basis,center,width,height,vertical,zoom},profile);
   // Resolve from the observed military sign to geometry only after the camera lowers.
   if(reveal<.42)for(const u of visible){u.form=null;u.lod='far'}
-  hud.start(width,height,weather,center,profile.labels);
-  if(reveal>.8)for(const u of visible){
+  hud?.start(width,height,weather,center,profile.labels);
+  if(hud&&reveal>.8)for(const u of visible){
     hud.caption(width/2+u.px,height/2+u.py,u.name,u.side,Math.min(height*.26,Math.max(14,u.extent*.68+6)));
   }
-  hud.finish();
+  hud?.finish();
   markers.configure(visible,profile.shadow,observed);markers.begin();
   damage=[];lastDamage=-Infinity;
   visible.forEach((u,i)=>{
@@ -326,11 +330,20 @@ export function chart(host,forceCPU=false){
   });
   markers.finish();
   mixed=damage.some(u=>!u.far);
-  if(!fx&&damage.length)fx=effects(scene,profiles.high.puffs);
-  Object.assign(canvas.dataset,{fieldModels:markers.models,units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length});
+  // Spread the fixed particle budget across visible incidents. At most two
+  // rounded-up batches per incident, so reserve two slots before scaling.
+  const cost=damage.reduce((n,u)=>n+(u.form?.ship&&!u.far&&u.extent>=16?
+   (u.heavy?16:10)+(u.fire?25:0):(u.heavy?5:0)+(u.fire?9:0)),0);
+  damageDensity=Math.max(.01,Math.min(profile.density,(profile.puffs-damage.length*2)/Math.max(1,cost)));
+  if(!fx&&damage.length){
+   const group=new T.Group();group.userData.chartDamage=true;scene.add(group);
+   fx=effects(group,renderer.software?profile.puffs:mini?profiles.standard.puffs:profiles.high.puffs);
+  }
+  Object.assign(canvas.dataset,{fieldModels:markers.models,units:observed.length,visibleUnits:visible.length,detailed,medium,culled,wrecks,smoke:damage.filter(u=>u.heavy).length,fires:damage.filter(u=>u.fire).length,flooding:visible.filter(u=>u.flood).length});
   // A flash outside the focus and moving auroral light still affect the sea.
   const volatile=id=>id==='aurora'||id==='thunderstorm';
-  steady=!markers.moving&&!damage.length&&!volatile(data?.base)&&!data?.fronts?.some(f=>volatile(f.weather));
+  const stable=!markers.moving&&!volatile(data?.base)&&!data?.fronts?.some(f=>volatile(f.weather));
+  steady=stable&&(!damage.length||renderer.software&&'incident');
   animating=motion&&(!renderer.software&&ocean.visible||markers.moving||damage.length>0||sky.active()||
    renderer.software&&(light.weather!=='clear'||data?.fronts?.length>0));
   suspend();
@@ -338,7 +351,7 @@ export function chart(host,forceCPU=false){
   pacing.reset(frameRate,now);
   paint(now);
  }
- return {update,suspend,dispose(){hud.dispose();sky.dispose();animating=false;suspend();markers.dispose();fx?.dispose();base.dispose()}};
+ return {update,suspend,dispose(){hud?.dispose();sky.dispose();animating=false;suspend();markers.dispose();fx?.dispose();base.dispose()}};
 }
 
 export function play(view,grid,units,shots,weather,crt=true,quality='standard',forceCPU=false,strength=.7,pool){

@@ -14,7 +14,7 @@ function clip(shot,gain=1){
  function sample(t,reduced=false){
   fx.paint([event],t,1,()=>true,reduced);
   return Array.from({length:fx.count},(_,i)=>({
-   mode:style.getY(i),power:style.getZ(i),tint:new Color().fromBufferAttribute(hue,i).getHex(),
+   mode:style.getY(i),radius:style.getX(i),power:style.getZ(i),tint:new Color().fromBufferAttribute(hue,i).getHex(),
    p:new Vector3().fromBufferAttribute(origin,i),
    // Billboard modes leave the directional slot unused when a buffer is recycled.
    d:[1,2,4].includes(style.getY(i))?null:new Vector3().fromBufferAttribute(delta,i)
@@ -22,6 +22,38 @@ function clip(shot,gain=1){
  }
  return {geometry,event,sample};
 }
+
+test('a short burst has three small heads on the original path and exactly one recorded impact',()=>{
+ for(const kind of ['direct','lobbed','radar','computer'])for(const underwater of [false,true]){
+  const shot={kind,underwater,kickTier:0,hits:1,airLaunch:kind==='computer',releaseSide:-1};
+  const plain=clip(shot),burst=clip({...shot,burst3:true});
+  const cores=frame=>frame.filter(p=>p.mode===1);
+  const frame=burst.sample(.39),triple=cores(frame);
+  assert.equal(triple.length,3);
+  assert.ok(triple.every(v=>v.radius<cores(plain.sample(.39))[0].radius));
+  assert.ok(triple[0].p.distanceTo(triple[1].p)>1&&triple[1].p.distanceTo(triple[2].p)>1);
+  assert.equal(cores(burst.sample(.69)).length,1);
+  // Small impacts can use smaller fire pockets. They must still light the
+  // single recorded endpoint just once, without tripling particle batches.
+  const arrival=burst.sample(.708),ordinary=plain.sample(.708);
+  assert.deepEqual(cores(arrival).map(v=>v.p),cores(ordinary).map(v=>v.p));
+  assert.ok(arrival.length<=ordinary.length);
+  assert.deepEqual(burst.sample(.39),frame);
+  assert.deepEqual(burst.sample(.39,true).map(p=>p.mode),[1,1,1]);
+  assert.deepEqual(clip({...shot,burst3:true,skipFlash:true}).sample(.39),clip({...shot,skipFlash:true}).sample(.39));
+ }
+});
+
+test('short bursts split launch light into three seekable pulses and share the original batch budget',()=>{
+ const shot={kind:'direct',kickTier:0,burst3:true,hits:0};
+ const {sample,event}=clip(shot);
+ const flash=t=>sample(t).some(p=>p.mode===1&&Math.abs(p.p.x-event.a.x)<1e-4);
+ assert.deepEqual([.069,.104,.112,.149,.156,.193].map(flash),[true,false,true,false,true,false]);
+ const root=new Group(),profile={...profiles.low,trails:9},fx=attackEffects(root,profile,3);
+ fx.paint([event,event,event],.4,1,()=>true,false);
+ assert.equal(fx.count,9);
+ for(let i=0;i<9;i++)assert.equal(root.children[0].geometry.attributes.style.getY(i),1);
+});
 
 const hot={kind:'ray',hotRay:true,hits:1},rail={kind:'direct',railgun:true,hits:1};
 test('hot ray charges locally, spans both endpoints at release and cools in amber',()=>{

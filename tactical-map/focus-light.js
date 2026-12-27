@@ -193,17 +193,17 @@ export function lightLayer(world,paths,project){
          }
        }
        // Directional ricochet, water plume, or a fan of hot fragments.
-       const count=miss?26:deflect?27:48;
+       const count=miss?26:deflect?21:28;
        for(let j=0;j<count;j++){
-         const n=seed+j,q=noise(n),life=.26+q*.58,beta=age/life;
+         const n=seed+j,q=noise(n),life=splash?.26+q*.58:.23+q*.38,beta=age/life;
          if(beta>=1)continue;
          const cone=noise(n+71)-.5;
          const a=splash?-PI/2+cone*1.36:deflect?direction-.82+cone*1.27:direction+cone*tau;
          const speed=(20+99*noise(n+96))*mag;
          const dx=cos(a)*speed,dy=sin(a)*speed*(splash?1.05:.83);
          const pt=r=>{
-           const travel=1-Math.exp(-r*2.5);
-           return [p[0]+dx*travel,p[1]+dy*travel+(splash?57:32)*r*r*mag];
+           const travel=splash?1-Math.exp(-r*2.5):r*(1.31-.31*r);
+           return [p[0]+dx*travel,p[1]+dy*travel+(splash?57:3)*r*r*mag];
          };
          const tip=pt(beta),origin=pt(Math.max(0,beta-.04-.14*(1-beta)));
          const tone=j%3===0?'#f5fbff':splash||cold?'#81deff':j%2?heat:'#ffbc6e';
@@ -255,28 +255,30 @@ export function lightLayer(world,paths,project){
      }
      if(age<.31)continue;
      const run=age-.32;
-     const copies=run>.973?0:rich&&lob&&!wet&&!soft?3:1;
+     // Fit the same three visual projectiles into a single chart event.
+     const triple=e.burst3&&!ray&&!kind.large&&!e.ram&&!e.reentry;
+     const copies=run>.973?0:triple||rich&&lob&&!wet&&!soft?3:1;
      for(let j=0;j<copies;j++){
-       const raw=(run-j*.026)/.88;
+       const raw=triple?(run-j*.078)/.724:(run-j*.026)/.88;
        if(raw<0||raw>1.035)continue;
        const progress=sat(raw),f=kind.id==='inertial'?progress**1.55:radar?progress**1.22:progress;
        function pt(q){
          const u=sat(q),n=Math.min(31,Math.floor(u*32)),l=u*32-n;
          const p=screen({x:points[n].x*(1-l)+points[n+1].x*l,y:points[n].y*(1-l)+points[n+1].y*l});
          p[0]+=(end[0]-target[0])*u**3;
-         p[1]+=(end[1]-target[1])*u**3-j*9*sin(PI*u);
+         p[1]+=(end[1]-target[1])*u**3-(triple?0:j*9*sin(PI*u));
          return p;
        }
-       const tail=wet?.48:lob?.32:kind.id==='direct'?.105:kind.large?.56:.35;
+       const tail=triple?.047:wet?.48:lob?.32:kind.id==='direct'?.105:kind.large?.56:.35;
        const lead=ray?1:f,back=ray?0:Math.max(0,f-tail),p=pt(lead),q=pt(back);
        const strength=(ray?sat((raw-.70)*15)*sat((1.035-raw)*9):1)*(j?.72:1);
        if(!strength)continue;
-       const samples=Array.from({length:rich?30:6},(_,n)=>pt(back+(lead-back)*n/(rich?29:5)));
+       const samples=Array.from({length:rich&&!triple?30:6},(_,n)=>pt(back+(lead-back)*n/(rich&&!triple?29:5)));
        const grad=color=>{
          if(ray||Math.hypot(q[0]-p[0],q[1]-p[1])<1)return color;
          const g=c.createLinearGradient(...q,...p);g.addColorStop(0,color+'00');g.addColorStop(.65,color+'88');g.addColorStop(1,color);return g
        };
-       const g=grad(col),width=kind.large?1.6:ray?1.3:1;
+       const g=grad(col),width=triple?.48:kind.large?1.6:ray?1.3:1;
        if(rich&&gain){path(samples,g,18*width,.16*strength*gain);path(samples,g,7*width,.43*strength*gain)}
        path(samples,g,2.5*width,.87*strength);path(samples,grad('#f6ffff'),1.05*width,strength);
        if(!rich||!gain)continue;
@@ -290,13 +292,13 @@ export function lightLayer(world,paths,project){
        }
        halo(p,32*width,col,.86*light);halo(p,7*width,'#ffffff',light*1.6);
        halo(p,29*width,col,.77*light,.055);
-       for(let h=0;h<16&&!ray&&!soft;h++){
+       for(let h=0;h<(triple?3:16)&&!ray&&!soft;h++){
          const r=(noise(seed+h)+f*3)%1,sub=pt(lead-r*(lead-back));
          sub[0]+=(noise(88+h)-.5)*r*13;sub[1]+=(noise(67+h)-.5)*r*20;
          if(wet)ring(sub,.35+noise(h)*1.2,1,col,(1-r)*.8*light);
          else path([sub,[sub[0]+2,sub[1]-.7]],col,.9,(1-r)*.9*light);
        }
-       if(kind.id==='computer')for(const step of [.25,.5,.75])if(step>f)ring(pt(step),3,1,col,.88*gain);
+       if(kind.id==='computer'&&!j)for(const step of [.25,.5,.75])if(step>f)ring(pt(step),3,1,col,.88*gain);
      }
      if(age>=1.2&&!e.pendingImpact){
        const key=e.blast?'blast:'+end.join(',')+':'+e.blast.radius:cell(end,miss?'miss':wet?'water':e.cue==='shatter'||e.cue==='equipment'?'deflect':'hit');

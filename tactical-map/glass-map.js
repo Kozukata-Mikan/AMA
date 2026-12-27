@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 let g,bend=1;
 const rad=Math.PI/180,clip=(x,a,b)=>Math.min(b,Math.max(a,x));
 const fg='#e1ecef',dim='#a6bac9',gold='#f1cea0',blue='#8edbff',amber='#ff9e61',yellow='#ffdd71';
-const sans='"Yu Gothic UI","Hiragino Sans","Noto Sans CJK JP",sans-serif',mincho='"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif',mono='Consolas,"SFMono-Regular","Liberation Mono",monospace';
+const sans='"Yu Gothic UI","Hiragino Sans","Noto Sans CJK JP",sans-serif',mincho='"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif',mono='"AMA Dial",Consolas,"SFMono-Regular","Liberation Mono",monospace';
 function path(points,c,w=1,a=1,fill=false){
  g.save();g.globalAlpha*=a;g.beginPath();g.moveTo(...points[0]);for(const p of points.slice(1))g.lineTo(...p);
  if(fill){g.fillStyle=c;g.fill()}else{g.strokeStyle=c;g.lineWidth=w;g.stroke()}g.restore()
@@ -92,7 +92,8 @@ function north(dx,dy,lean){
   g.save();g.translate(x,y);g.rotate(ang);
   const hi=dir%15===0;
   ln(0,0,0,hi?-14:dir%5===0?-9:-4,hi?gold:fg,hi?1.8:1,hi?.8:.44);
-  if(hi)num(dir%360===0?'N':(dir===270?'W':fmt(dir).slice(0,3)),0,-26,14,i===0?gold:dim,'center',.87,.9);
+  if(i===0){box(-27,-36,54,20,'#071725',.93);ln(-18,-15,18,-15,gold,1,.5)}
+  if(hi)num(dir%360===0?'N':(dir===270?'W':fmt(dir).slice(0,i===0?4:3)),0,-26,i===0?17:14,i===0?gold:dim,'center',i===0?1:.9,i===0?1.1:.65);
   g.restore()
  }
  path([[794,57],[800,51],[806,57]],gold,1.5);
@@ -144,9 +145,11 @@ function makeOrbit(root){
  const rotor=document.createElement('canvas');rotor.className='glass-rotor';
  plane.append(rotor);root.append(plane);
  let travel,signature='';
- function hide(){plane.hidden=true;travel?.cancel();travel=null}
+ function hide(){if(!plane.hidden)plane.hidden=true;travel?.cancel();travel=null}
  function paint(pt,r,kind,tone,spin){
-  plane.hidden=false;plane.dataset.kind=kind;
+  if(plane.hidden)plane.hidden=false;
+  if(plane.dataset.kind!==kind)plane.dataset.kind=kind;
+  r=Math.round(r*2)/2;
   const size=Math.ceil(2*(r+16)),key=[r,tone,qualityTier()].join(':');
   if(signature!==key){
    signature=key;
@@ -321,14 +324,14 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   if(sway.moving){if(low)wait=setTimeout(queue,18);else queue()}
   const lean=sway.x*gain,lift=sway.y*gain;
   if(dirty||paused){frame(pt,lean,lift);dirty=false;paused=false}
-  if(!pt){dial.hidden=true;orbit.hide();return}
+  if(!pt){if(!dial.hidden)dial.hidden=true;orbit.hide();return}
   const unit=pt.node.chartUnit;
   const known=unit?.observationLevel==='identified';
   const friend=known&&unit.observationOwn;
   const hostile=known&&!friend&&(unit.side==='enemy'||unit.side==='ally');
   const aimVisible=hostile&&rings.checked;
   orbit.paint(pt,radius,friend?'friend':hostile?'enemy':'contact',color,motion&&spins.checked);
-  dial.hidden=!aimVisible;
+  if(dial.hidden===aimVisible)dial.hidden=!aimVisible;
   if(!aimVisible)return;
   const t=motion?clip((now-started)/265,0,1):1;
   const spread=(1-t)**3;

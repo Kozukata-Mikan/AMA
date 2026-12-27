@@ -1,3 +1,4 @@
+import {followCatalog} from './prepare-plates.js';
 import {t as localized,locale as uiLanguage} from '../js/locale.js';
 import {ARMY_TRAITS,traits,trainingNames} from '../js/army-training.js';
 import {STARS,normalizeSpecial} from '../js/special.js';
@@ -753,7 +754,7 @@ export function mountCatalogEditor({
       if(!dialog.open||!host.isConnected)return;
       try{
         const [{createCatalogPreview},{gazeForm}]=await Promise.all([
-          import('./catalog-preview.js?v=5930r35'),import('./unit-icon-renderer.js?v=5930r32')
+          import('./catalog-preview.js?v=5930r41'),import('./unit-icon-renderer.js?v=5930r32')
         ]);
         if(!dialog.open||!host.isConnected)return;
         preview??=createCatalogPreview();
@@ -1669,6 +1670,7 @@ export function mountCatalogEditor({
   dialog.append(shell);
   document.body.append(dialog);
 
+  const stopPlates=followCatalog(store);
   const unsubscribe = store.subscribe(() => {
     catalogData = null;
     onChanged();
@@ -1713,6 +1715,7 @@ export function mountCatalogEditor({
     },
     destroy() {
       disposePreview();
+      stopPlates();
       unsubscribe();
       dialog.remove();
       openButton.remove();

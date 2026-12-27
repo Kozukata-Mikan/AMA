@@ -1,6 +1,6 @@
 import {editWeather} from './weather-editor.js?v=5918';
 import {
-  WEATHER_GROUPS, environmentTimeLabel,
+  WEATHER_GROUPS,
   normalizeEnvironment,
   getTimePeriod,
   getWeatherInfo
@@ -187,17 +187,17 @@ export function mountEnvironmentEditor({
     const period = getTimePeriod(environment.time);
     const weather = getWeatherInfo(environment.weather,environment.time);
 
-    timeLine.textContent =
-      `${environmentTimeLabel(environment)} · ${period.label}`;
+    timeLine.replaceChildren(node('small','DAY '+String(environment.day).padStart(2,'0')),node('span',environment.time));
 
     weatherText.textContent =
-      `${weather.levelLabel} · ${weather.label}`;
+      `${weather.label}　/　${period.label}`;
 
     badge.style.setProperty(
       "--weather-color",
       weather.color
     );
 
+    badge.title = weather.levelLabel;
     badge.dataset.weatherLevel = weather.level;
     badge.dataset.timePeriod = period.id;
   }

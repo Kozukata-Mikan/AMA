@@ -1,3 +1,4 @@
+import { sightCandidates } from './sight.js';
 import {normalizeGoals,startGoals,evaluateGoals,goalSummary,validateGoals} from './campaign-goals.js';
 import {resultLosses} from './result-losses.js';
 import {initializeSpecialShip} from '../js/special.js';
@@ -1585,6 +1586,8 @@ mountEquipmentRepairPanel(container, rescuerId) {
         issues: []
       };
     },
+
+    getSightCandidates(ref) { return sightCandidates(state, api, ref); },
 
     getAttackGroupReport(instanceId) {
       const unit = state.instances.find(

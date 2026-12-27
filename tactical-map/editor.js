@@ -1,3 +1,5 @@
+import {identityPanel} from "./editor-display.js";
+import {t} from "../js/locale.js";
 import {specialRange,specialZ,setSpecialZ} from '../js/special.js';
 import {mountSimulationSaveUI,enterSimulation} from './simulation-save-ui.js?v=5930';
 import {beginDeployment,abortDeployment} from './orbit-transition.js?v=5926c';
@@ -220,6 +222,32 @@ export function mountEditor({
   fileInput.hidden = true;
   fileInput.setAttribute("aria-label", "作戦データのファイル");
 
+  const exportScene = safely(async () => {
+    await waitForTerrain();
+    // 本地保存失败时仍允许导出内存中的有效场景。
+    try {
+      await store.updateView(getView());
+    } catch (error) {
+      console.warn("表示位置を保存できませんでした。確定済みの作戦をバックアップします。", error);
+    }
+
+    const blob = new Blob(
+      [store.exportScene()],
+      { type: "application/json;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = node("a");
+    link.href = url;
+    link.download = t("作戦データ.json");
+    document.body.append(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    message("作戦データを書き出しました。");
+  });
+
   sceneActions.append(
     button("作戦名を保存", safely(async () => {
       await store.renameScene(sceneName.value);
@@ -229,31 +257,7 @@ export function mountEditor({
       await store.updateView(getView());
       message("地図の表示位置を保存しました。");
     })),
-    button("JSON 書き出し", safely(async () => {
-      await waitForTerrain();
-      // 本地保存失败时仍允许导出内存中的有效场景。
-      try {
-        await store.updateView(getView());
-      } catch (error) {
-        console.warn("表示位置を保存できませんでした。確定済みの作戦をバックアップします。", error);
-      }
-
-      const blob = new Blob(
-        [store.exportScene()],
-        { type: "application/json;charset=utf-8" }
-      );
-
-      const url = URL.createObjectURL(blob);
-      const link = node("a");
-      link.href = url;
-      link.download = "作戦データ.json";
-      document.body.append(link);
-      link.click();
-      link.remove();
-
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      message("作戦データを書き出しました。");
-    })),
+    button("JSON 書き出し", exportScene),
     button("JSON 読み込み", () => {
       fileInput.value = "";
       fileInput.click();
@@ -747,11 +751,8 @@ introSection.append(
     }
 
 
-    const identity = node("p", "", "editor-note");
-    identity.append(itemTitle(base.name), ` · ${getBranchName(unit.branch)}\n` +
-      `識別番号：${unit.instanceId}\n基礎最大耐性：${base.maxHp}`);
-    form.append(identity);
-
+    form.classList.add("unit-edit");
+    form.append(identityPanel(unit, base, getBranchName(unit.branch)));
     if (unit.branch === "building") form.append(node("p", buildingDetailLines(unit).join("\n"), "editor-note"));
 
     const name = field(form, "表示名", input(unit.name));
@@ -773,7 +774,13 @@ introSection.append(
       "所属編隊",
       select(groupOptions(), unit.groupId ?? "")
     );
-          let overallFlagship;
+    for (const control of [name, side, faction, group]) {
+      control.parentNode.classList.add("ue-half");
+    }
+    name.parentNode.classList.add("ue-name");
+    const grid = node("div", "", "editor-grid");
+    form.append(grid);
+    let overallFlagship;
     let formationFlagship;
     let formationEmblem;
 
@@ -818,11 +825,11 @@ introSection.append(
       });
 
       syncFlagshipControls();
+      const flag = node("details");
+      flag.append(node("summary", "旗艦と徽章"), overallFlagship.parentNode,
+        formationFlagship.parentNode, formationEmblem.parentNode, flagshipNote);
+      form.append(flag);
     }
-
-
-    const grid = node("div", "", "editor-grid");
-    form.append(grid);
 
     const x = field(grid, "X 座標", input(unit.x, "number"));
     const y = field(grid, "Y 座標", input(unit.y, "number"));
@@ -905,6 +912,7 @@ introSection.append(
     if(refreshAviation)field(form,'図鑑の最新航空支援設備を反映して保存',refreshAviation);
     if(readAviation)form.append(node('p','図鑑で機位・整備区・滑走路などを追加した場合は、上の項目を選択すると配置済み個体にも反映できます。武器・最大耐性は変更しません。','editor-note'));
     const actions = node("div", "", "editor-actions");
+    actions.classList.add("ue-actions");
     const save = node("button", "設定を保存");
     save.type = "submit";
 
@@ -1279,6 +1287,7 @@ introSection.append(
   );
 
   return {
+    exportScene,
     pendingSlot: libraryController.pending,
     editAmmo: catalogController.editAmmo,
     select(instanceId) {

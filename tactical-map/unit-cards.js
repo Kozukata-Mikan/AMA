@@ -1,3 +1,5 @@
+import {closeCard,changePage} from './station-air.js';
+import {addOptics} from './card-optics.js';
 import {t as localized} from '../js/locale.js';
 import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';
@@ -100,7 +102,11 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  document.body.append(link);
  const inks={ally:'#8edbff',enemy:'#ff9e61',neutral:'#ffdd71'};
  const ink=u=>(valid(u)&&inks[u.side])||'#c1d0de';
- const visible=id=>svg.querySelector('.unit[data-instance-id="'+CSS.escape(id)+'"]');
+ let lastNode;
+ function visible(id){
+  if(lastNode?.isConnected&&lastNode.dataset.instanceId===id)return lastNode;
+  return lastNode=svg.querySelector('.unit[data-instance-id="'+CSS.escape(id)+'"]');
+ }
  let frame=0,explicit='',observed='',previous='';
  const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches||(sim&&document.querySelector('#effectStrength')?.value==='0');
  function announce(id){
@@ -121,20 +127,36 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  function connect(points){
   const [a,b,c,d]=points;
   const line=d?'M'+a+' C'+b+' '+c+' '+d:'M'+a+' L'+b;
-  leader.setAttribute('d',line);link.style.display='block';
+  if(leader.getAttribute('d')!==line)leader.setAttribute('d',line);
+  connected=true;
  }
+ // Read projected positions before touching SVG display. Avoid discarding
+ // the trace and forcing synchronous layout on every pointer movement.
+ let connected=false;
  function place(){
-  frame=0;link.style.display='none';
+  frame=0;connected=false;
+  followSelection();
+  const display=connected?'block':'none';
+  if(link.style.display!==display)link.style.display=display;
+ }
+ function followSelection(){
   if(mini)mini.style.visibility='hidden';
   const selected=sim?current:mini.dataset.id;
+  if(sim&&document.body.matches('.cd-clean,.gaze-only,.sight-active,.aid-active'))return;
   if(!selected||mini?.hidden||(sim&&!cards.size))return;
+  if(sim){
+   let active=false;
+   for(const card of cards)if(card.id===selected){active=true;break}
+   if(!active)return;
+  }
   const icon=visible(selected),matrix=icon?.getScreenCTM();
   if(!matrix||!icon.getClientRects().length||icon.style.opacity==='0'||icon.classList.contains('ml-locked'))return;
   const {e:x,f:y}=matrix;
   const top=sim?document.querySelector('body>header')?.getBoundingClientRect().bottom||56:56;
   const bottom=sim?document.querySelector('.cd-footer')?.getBoundingClientRect().top||innerHeight-65:innerHeight-6;
   if(x<0||x>innerWidth||y<top||y>bottom)return;
-  const boxes=[...cards].map(c=>({id:c.id,b:c.root.getBoundingClientRect()}));
+  const boxes=[];
+  for(const c of cards){const b=c.root.getBoundingClientRect();if(b.width&&b.height)boxes.push({id:c.id,b})}
   if(boxes.some(({b})=>x>b.left&&x<b.right&&y>b.top&&y<b.bottom))return;
   const matching=boxes.find(v=>v.id===selected)?.b;
   const within=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -221,7 +243,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   c.root.style.top=Math.max(0,Math.min(innerHeight-box.height,box.top))+'px';
  }
  listen(window,'resize',()=>{for(const c of cards)clamp(c);brief()});
- function remove(c){c.resize.disconnect();c.root.remove();cards.delete(c);anchor()}
+ function remove(c){c.optics?.dispose();c.resize.disconnect();c.root.remove();cards.delete(c);anchor()}
  function show(id,template){
   if(template&&sim||!template&&!valid(unit(id)))return;
   const match=[...cards].find(c=>id&&c.id===id);
@@ -236,8 +258,15 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   const grip=c.grip=el('button');grip.type='button';handle.append(el('span','⠿'),grip);
   if(!template)handle.append(btn('‹',()=>step(-1)),btn('›',()=>step(1)));
-  handle.append(lock,btn('×',()=>remove(c)));
-  root.append(handle,head,tabs,body,foot);document.body.append(root);
+  handle.append(lock,btn('×',()=>closeCard(c,remove)));
+  root.append(handle,head,tabs,body,foot);
+  if(sim&&!template){
+   const more=[...handle.children].slice(2);
+   c.optics=addOptics(c,handle,store,height,reduced);
+   handle.append(...more);
+   root.dataset.cardId=id;
+  }
+  document.body.append(root);
   root.style.left=Math.max(4,innerWidth-(root.offsetWidth+12)*(cards.size%Math.max(1,Math.floor(innerWidth/(root.offsetWidth+12)))+1)-cards.size*4)+'px';
   root.style.top=72+cards.size%4*8+'px';root.style.zIndex=++top;
   if(sim&&id){
@@ -249,7 +278,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    if(x>rect.left-65&&x<rect.right+65&&y>rect.top-55&&y<rect.bottom+55&&x>root.offsetWidth+160)root.style.left=Math.min(124,x-root.offsetWidth-55)+'px';
   }
   cards.add(c);c.resize.observe(root);
-  shimmer(root);
+  if(!sim)shimmer(root);
   root.onpointerdown=e=>{
    root.style.zIndex=++top;
    if(sim&&c.id&&c.id!==current&&!e.target.closest('button')&&!unit(c.id)?.aviationStored)select(c.id);
@@ -295,8 +324,12 @@ export function mountCards(store,{svg,select,locate,height,deck}){
     if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'})}
   }));
   anchor();
+  if(c.optics){
+   c.root.dataset.cardId=c.id;
+   c.optics.refresh(u,s,own,!own&&u.side!==getObservationSide(s)&&u.side!=='neutral'&&['ally','enemy'].includes(u.side));
+  }
   if(!labels.includes(c.tab))c.tab='概要';
-  tabs.replaceChildren(...labels.map(v=>{const b=btn(v,()=>{c.tab=v;body.scrollTop=0;render(c)});b.setAttribute('aria-pressed',String(c.tab===v));return b}));
+  tabs.replaceChildren(...labels.map(v=>{const b=btn(v,()=>{if(c.tab!==v){c.tab=v;body.scrollTop=0;render(c);if(sim)changePage(body)}});b.setAttribute('aria-pressed',String(c.tab===v));return b}));
   body.replaceChildren();
   const add=text=>body.append(el('div',text,'uc-line'));
   const equipment=new Map((u.snapshot.equipmentSnapshots??[]).map(t=>[t.id,t]));
@@ -325,7 +358,13 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    for(const line of basic(u,s,sim)){
     const match=/^([^：　]{1,12})[：　](.+)$/.exec(line);
     if(match&&match[2].length<18&&(!sim||match[1].length<=8)){
-     const cell=el('div');cell.append(el('small',match[1]),el('strong',match[2]));stats.append(cell);
+     const cell=el('div'),value=el('strong',match[2]);
+     if(!/^(なし|無し|无|未設定|—|0|正常)$/.test(match[2].trim())){
+       if(match[1]==='火災')cell.dataset.hazard='fire';
+       if(match[1]==='浸水')cell.dataset.hazard='flood';
+     }
+     if(/^[+−-]?[0-9.]+$/.test(match[2]))cell.className='uc-numeric';
+     cell.append(el('small',match[1]),value);stats.append(cell);
     }else add(line);
    }
    if(u.aircraftState){const a=u.aircraftState,h=unit(a.hostId??a.sortieHomeId);
@@ -377,5 +416,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   for(const c of cards)render(c);
   if(find.open)list();
  });
- return {select(id){focus(id,!!id&&explicit===id)},show,destroy(){unsubscribe();abort.abort();observer.disconnect();clearTimeout(timer);link.remove();cancelAnimationFrame(frame);for(const c of cards)remove(c);find.remove();mini?.remove();entry.remove()}};
+ return {select(id){focus(id,!!id&&explicit===id)},show,
+  refreshPlates(){for(const card of cards)card.optics?.refreshPrint()},
+  destroy(){unsubscribe();abort.abort();observer.disconnect();clearTimeout(timer);link.remove();cancelAnimationFrame(frame);for(const c of cards)remove(c);find.remove();mini?.remove();entry.remove()}};
 }

@@ -1,3 +1,5 @@
+import {nameFont} from './names.js';
+import {readHarm,drawHarm} from './map-harm.js';
 import {lensProjection} from './lens-projection.js?v=5930r3';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
@@ -146,7 +148,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
    const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
    const flagged=p.flags&&members.some(m=>m.isOverallFlagship||m.isFormationFlagship);
-   const row={node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?status(members):'',state,tags,flagged,shown:node.style.display!=='none'};
+   const row={node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?(sim?readHarm(members):status(members)):'',state,tags,flagged,shown:node.style.display!=='none'};
    byNode.set(node,row);trackSelection(row);
    result.push(row);
   }
@@ -196,8 +198,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   add(g,'rect',{x:-16,y:-16,width:32,height:32,rx:6,fill:active?'#1f5459':'#102b3f',stroke:'currentColor'});
   const icon=counterIcon(u);for(const [k,v]of Object.entries({x:-13,y:-13,width:26,height:26}))icon.setAttribute(k,v);g.append(icon);
   drawFlags(g,members,p,-24);
-  const alarm=p.status?status(members):'';
-  if(alarm)add(g,'text',{x:-18,y:-14,class:'ml-alert'},alarm);
+  const alarm=p.status?(sim?readHarm(members):status(members)):'';
+  if(alarm&&!sim)add(g,'text',{x:-18,y:-14,class:'ml-alert'},alarm);
   if(p.count)add(g,'text',{x:12,y:19,class:'ml-number'},members.length);
   if(!rep.locked){
    g.style.pointerEvents='all';
@@ -212,7 +214,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    g.onkeydown=e=>{if(e.key==='Enter')pick(group,u)};
    g.oncontextmenu=e=>context(e,pile);
   }
-  return {g,x,y,priority:active?5:2,label:p.groupNames?group.name:'',pile};
+  return {g,x,y,alarm,priority:active?5:2,label:p.groupNames?group.name:'',pile};
  }
  function marker(r,scale){
   const {u,x,y}=r;
@@ -250,10 +252,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(p.coords||detail)extra.push('Z '+round(z));
   }
   if(tags.length)extra.push(...tags);
-  const name=members.length>1?(r.path[0]?.name??u.name)+(p.count?' ×'+members.length:''):u.name;
-  const sub=level>=2&&p.groupNames&&members.length===1?r.path[0]?.name:'';
-  const label=[p.names?name:'',sub].filter(Boolean).join(' · ');
-  return {name,sub,label,level,extra:extra.filter(Boolean).join('　')};
+  // A formation marker carries its own name. An individual contact does not
+  // inherit any part of the chain even with both label options enabled.
+  const formation=members.length>1&&r.path[0];
+  const name=formation?formation.name+(p.count?' ×'+members.length:''):u.name;
+  const label=(formation?p.groupNames:p.names)?name:'';
+  return {name,label,level,extra:extra.filter(Boolean).join('　')};
  }
  function single(r,scale,level){
   const {node,u,x,y,members,alarm,state}=r;
@@ -262,9 +266,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   if(focus&&!selectedRows.has(r))add(g=marker(r,scale),'circle',{r:20,class:'ml-ring'});
   const stroke={moderate:'#ffcd69',heavy:'#ff705c',sinking:'#c3c8cb'}[state];
   if(p.status&&stroke)add(g??=marker(r,scale),'circle',{r:15,fill:'none',stroke,'stroke-width':2,'stroke-dasharray':state==='sinking'?'4 3':'none'});
-  if(alarm)add(g??=marker(r,scale),'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
+  if(alarm&&sim)g??=marker(r,scale);
+  else if(alarm)add(g??=marker(r,scale),'text',{x:-15,y:-11,'text-anchor':'end',class:'ml-alert'},alarm);
   if(r.flagged)drawFlags(g??=marker(r,scale),members,p,-20);
-  const {name,sub,label,extra}=r.caption?.level===level?r.caption:(r.caption=caption(r,level));
+  const {name,label,extra}=r.caption?.level===level?r.caption:(r.caption=caption(r,level));
   // Only known contacts may supply a short code, bearing, or card action.
   if(sim&&(opticalId===u.instanceId||sightActor===u.instanceId)&&!r.locked&&u.observationLevel==='identified'){
    if(sightActor===u.instanceId&&opticalId!==sightActor){
@@ -273,14 +278,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const type=u.snapshot?.naval?.type||({army:'陸軍',building:'施設',air:'航空機',special:'特殊'})[u.branch]||'';
    const course=Number.isFinite(u.heading)?String(((Math.round(u.heading)%360)+360)%360).padStart(3,'0')+'°':'';
    const subtitle=[type,course].filter(Boolean).join('　');
-   return {g,row:r,node,x,y,priority:10,label:p.names?name:sub,extra:p.names?subtitle:'',inspect:u.instanceId};
+   return {g,row:r,node,x,y,alarm,priority:10,label,extra:label?subtitle:'',inspect:u.instanceId};
   }
-  return {g,row:r,node,x,y,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra};
+  return {g,row:r,node,x,y,alarm,priority:focus?6:alarm?4:u.isOverallFlagship||u.isFormationFlagship?3:r.lost?0:1,label,extra};
  }
  function selectedPosition(row,w,h,index,scale,mat){
-  const {x,y,node}=row;
-  const box=node.querySelector('.unit-icon')?.getBoundingClientRect();
-  const rad=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
+  const {x,y,inspectRadius:rad}=row;
   const d=Math.ceil(rad+18),hi=-Math.round(.64*rad)-28;
   const right=d,left=-w-d;
   const px=x*scale,py=y*scale;
@@ -327,6 +330,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
   }
   const index=labelIndex(taken),labels=[];
+  // Read once before adding any hazard glyphs or text. The label and
+  // damage strip share the same radius, including after a scale change.
+  for(const item of items)if(item.inspect){
+   const box=item.node.querySelector('.unit-icon')?.getBoundingClientRect();
+   item.inspectRadius=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
+  }
+  if(sim)for(const item of items)if(item.alarm)drawHarm(item,scale,index);
   function showName(r){
    if(!r?.tip)return;
    r.tip='';r.node.onpointerenter=r.node.onpointerleave=null;
@@ -357,6 +367,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const {label,extra,inspect}=item;
    const g=item.g??=marker(item.row,scale);
    const text=add(g,'text',{class:inspect?'ml-name orbit-name':'ml-name'},label||extra);
+   if(inspect&&label)text.style.setProperty('--whole-name',nameFont(window.amaTranslate?.(label)??label));
    if(extra&&label)add(text,'tspan',{x:0,dy:inspect?22:16,class:'ml-sub'},extra);
    return text;
   }
@@ -366,6 +377,18 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const {item:{inspect,label,extra,row},text}=entry;
    entry.w=Math.ceil(text.getBBox().width)+(inspect?31:12);
    if(row&&entry.w>(inspect?31:12))row[inspect?'inspectMetric':'metric']={typography,label,extra,inspect,w:entry.w};
+  }
+  // Keep nearby names clear of the selected contact's compass and flag.
+  if(sim)for(const item of items)if(item.inspect){
+   const r=item.inspectRadius;
+   index.push({a:item.x*scale-r-3,b:item.y*scale-r-9,w:2*r+6,h:2*r+15});
+  }
+  // The curved control rail stays fixed as the map moves. Reserve this
+  // space after the reusable dry test, so panning releases blocked labels.
+  if(sim&&!document.body.matches('.cd-clean,.gaze-only')){
+   const folded=document.body.classList.contains('cd-fold');
+   const x=folded?innerWidth*.047:0;
+   index.push({a:x-matrix.e,b:innerHeight*.204-matrix.f,w:folded?innerWidth*.085:85,h:innerHeight*.569});
   }
   for(const {item,text:measured,w,h,room,plain} of labels){
    const {x,y,label,extra,priority,pile}=item;
@@ -484,6 +507,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   if(side!==s.controls?.observationSide){side=s.controls?.observationSide;close()}
   const {matrix,bounds}=projection.read(stationaryFrame?.()),scale=matrix?.a||view.scale;
+  if(sim&&scale>0){
+   const fs=(12/scale).toFixed(3)+'px';
+   if(units.style.getPropertyValue('--ama-alt-size')!==fs)units.style.setProperty('--ama-alt-size',fs);
+  }
   overlay.replaceChildren();
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(refresh){

@@ -4,6 +4,7 @@ import * as T from 'three';
 // and mutable combat state. Aircraft and naval hulls retain their outlines.
 export function silhouetteKind(kind,plan){
  if(plan?.branch==='army'&&plan.type==='marine')return 'amphibian';
+ if(plan?.stealth)return plan.wing?'stealth-flying-wing':kind==='rotor'?'stealth-rotor':'stealth-wing';
  if(plan?.wing)return 'flying-wing';
  if(plan?.forwardSwept)return kind==='rotor'?'forward-rotor':'forward-wing';
  return plan?.modern?'modern-'+kind:kind;
@@ -86,6 +87,20 @@ export function formGeometry(kind,far=false){
  }else if(kind.startsWith('star')){
   tier(ring(2*Number(kind.slice(4)),1.8,true),0,.16,.95,.85);
   if(!far)tier(ring(4,.65),.17,.78,.08,1);
+ }else if(kind==='stealth-flying-wing'){
+  tier([[0,-1.31],[2.53,.88],[2.53,1.08],[2.18,.77],[1.9,.92],[1.45,.59],[1.09,.86],[.57,.52],
+   [0,.81],[-.57,.52],[-1.09,.86],[-1.45,.59],[-1.9,.92],[-2.18,.77],[-2.53,1.08],[-2.53,.88]],.01,.13,1,.87);
+  if(!far)for(const side of [-1,1])block(side*.46,-.05,.12,.49,.12,.069,.77);
+ }else if(kind==='stealth-wing'||kind==='stealth-rotor'){
+  const rotor=kind==='stealth-rotor',span=rotor?.94:1.33;
+  tier([[0,rotor?-1.2:-1.44],[.28,-.22],[0,rotor?1.53:1.23],[-.28,-.22]],-.065,.205,1,.86);
+  for(const s of [-1,1]){
+   tier([[s*.13,rotor?-.44:-.94],[s*span,rotor?.05:.4],[s*span,rotor?.24:.64],[s*.13,rotor?.13:.56]],0,.075,1,.81);
+   tri([s*.12,.08,.53],[s*.42,.47,1.15],[s*.14,.08,1.08],.64);
+   if(rotor)tri([0,.46,-.2],[s*1.54,.46,-.1],[0,.46,0],.97);
+   else tri([0,.07,.55],[s*.67,.12,1.17],[0,.07,1.22],.86);
+  }
+  if(!far)block(0,-.47,.119,.29,.128,.12,.93);
  }else if(kind==='flying-wing'){
   tier([[0,-1.35],[2.14,.77],[2.03,1.06],[.71,.51],[.49,.84],[0,.68],[-.49,.84],[-.71,.51],[-2.03,1.06],[-2.14,.77]],.02,.14,1,.94);
   if(!far)for(const side of [-1,1])block(side*.57,-.09,.16,.48,.15,.16,.82);

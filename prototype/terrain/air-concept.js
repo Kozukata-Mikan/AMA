@@ -7,10 +7,10 @@ export function drawAir(builder,plan){
  const {type,wing,size,active,defense,stores,pods,bay}=plan;
  const drone=type==='drone'||type==='land-drone',marine=type==='seaplane';
  const rotor=type==='rotorcraft'&&!wing,carrier=type==='carrier'||type==='drone';
- const swept=!wing&&plan.forwardSwept;
+ const stealth=!!plan.stealth,swept=!wing&&!stealth&&plan.forwardSwept;
  const n=Math.min(16,plan.engines);
- const span=wing?2.55+(size-4)*.048:rotor?.94:(carrier?1.43:1.67)+size*.044;
- const width=wing?.32:rotor?.265:.184+.014*size;
+ const span=wing?2.55+(size-4)*.048:rotor?.94:stealth?1.25+size*.034:(carrier?1.43:1.67)+size*.044;
+ const width=wing?.32:rotor?.265:stealth?.302:.184+.014*size;
  // Stations [fore/aft coordinate, half beam, half height, vertical offset].
  function shell(x,y,sections,color){
   skin(sections.map(([z,w,h,dy=0])=>[
@@ -21,6 +21,10 @@ export function drawAir(builder,plan){
  const paint=(i,j)=>!j?'steel':i<=2?'hull':i===4?'steel':'facet';
  if(wing){
   shell(0,0,[[-1.32,.026,.035],[-.92,.225,.132],[-.45,.36,.208],[.24,.32,.18],[.69,.15,.083],[.95,.019,.026]],paint);
+ }else if(stealth&&rotor){
+  shell(0,0,[[-1.19,.034,.046],[-.66,.334,.23],[-.17,.287,.303],[.39,.232,.236],[.68,.124,.136,.072],[1.54,.044,.09,.19]],paint);
+ }else if(stealth){
+  shell(0,0,[[-1.44,.011,.018],[-1,.146,.109],[-.61,.234,.168],[-.19,width,.198],[.49,.268,.135],[.96,.197,.103],[1.21,.132,.062]],paint);
  }else if(rotor){
   shell(0,0,[[-1.18,.08,.08],[-.85,.29,.25],[-.24,.31,.31],[.28,.27,.27],[.65,.098,.114,.07],[1.54,.051,.08,.19]],paint);
  }else{
@@ -39,10 +43,18 @@ export function drawAir(builder,plan){
  const stripeEnd=rotor?.96:wing?.958:carrier?.90:.88;
  // The nose is -Z. Move both edges forward outboard, keeping the root
  // behind the cockpit. Engines, guns and hardpoints follow these same ribs.
- const ribs=wing?
+ // S-grade airframes keep the heavy wing or rotor, but use faceted chines,
+ // clipped tips and a cranked trailing edge instead of conventional wings.
+ const ribs=stealth&&wing?
+  [[0,-1.23,.81,0,.142],[.23,-.74,.52,.01,.12],[.43,-.32,.87,.024,.094],[.58,.004,.59,.035,.072],
+   [.76,.38,.92,.042,.058],[.86,.59,.78,.051,.043],[.958,.8,.98,.06,.028],[1,.89,1.07,.063,.018]]:
+  wing?
   [[0,-1.14,.87,0,.142],[.42,-.25,.88,.012,.113],[.56,.024,.68,.018,.084],[.69,.278,.95,.026,.071],[.85,.556,1.02,.044,.05],[.958,.767,1.074,.074,.028],[1,.86,1.08,.084,.018]]:
   swept?[[0,-.28,.77,0,.087],[.18,-.31,.61,.009,.076],[.41,-.47,.28,.022,.062],
    [.72,-.73,-.21,.049,.045],[stripeEnd,-.88,-.48,.073,.033],[1,-.94,-.63,.096,.018]]:
+  stealth&&rotor?[[0,-.47,.19,0,.084],[.39,-.28,.14,.01,.062],[1,.052,.24,.05,.022]]:
+  stealth?[[0,-1.03,.79,0,.13],[.22,-.78,.61,.016,.105],[.38,-.49,.40,.026,.068],
+   [.62,-.145,.548,.023,.047],[stripeEnd,.23,.706,.02,.03],[1,.405,.612,.013,.014]]:
   rotor?[[0,-.36,.11,0,.06],[.78,-.26,.04,.01,.05],[1,-.15,.03,.02,.021]]:
   carrier?[[0,-.66,.42,0,.078],[.46,-.38,.38,.012,.065],[.72,-.23,.32,.065,.046],[.90,-.129,.28,.13,.04],[1,-.04,.205,.181,.019]]:
   [[0,-.59,.37,0,.09],[.41,-.5,.36,.025,.066],[.73,-.37,.3,.045,.051],[.88,-.31,.25,.055,.042],[1,-.21,.155,.072,.02]];
@@ -66,6 +78,7 @@ export function drawAir(builder,plan){
    const r=stations[j][0];
    if(r>stripeStart&&r<=stripeEnd)return 'mark';
    if(r>stripeEnd&&i===0)return 'light';
+   if(stealth)return ['facet','steel','hull','steel','facet','steel','facet'][i];
    return ['light','hull','hull','facet','facet','steel','steel'][i];
   });
   if(!rotor){
@@ -80,7 +93,14 @@ export function drawAir(builder,plan){
     quad(edge(a,0),edge(b,0),edge(b,.055),edge(a,.055),'steel');
    }
   }
-  if(!wing){
+  if(stealth&&!wing&&!rotor){
+   // A pair of short, swept stabilators set behind the diamond wing.
+   const a=[side*.114,.06,.614],b=[side*.671,.079,1.057],c=[side*.589,.071,1.319],d=[side*.112,.065,1.136];
+   tri(a,b,d,'facet');tri(b,c,d,'steel');
+   const lip=[side*.29,-.047,-.734],chine=[side*.39,.055,-.41];
+   quad([side*.063,.022,-1.21],lip,chine,[side*.09,.034,-.61],'facet');
+   quad(lip,[side*.398,.06,-.443],[side*.33,-.099,-.4],[side*.148,-.11,-.629],'ink');
+  }else if(!wing){
    if(swept&&!rotor){
     quad([side*.09,.064,-.94],[side*.53,.081,-.69],[side*.53,.08,-.61],[side*.09,.057,-.58],'hull');
     tri([side*.09,.064,-.94],[side*.53,.081,-.69],[side*.17,.098,-.77],'light');
@@ -96,7 +116,17 @@ export function drawAir(builder,plan){
    tube([x,-.39,.23],[x*.74,0,.13],.03,'steel');
   }
  }
- if(!wing){
+ if(stealth&&!wing){
+  // The twin canted fins emerge from the shoulders, leaving the centreline
+  // clear for the engine. A rotorcraft keeps its raised tail boom.
+  for(const side of both){
+   const fin=(h,d)=>[side*((rotor?.031:.181)+h*.63),(rotor?.223:.076)+h,d+(rotor?.34:0)];
+   const a=fin(.337,.884),b=fin(.337,1.14);
+   tri(fin(0,.34),a,b,'steel');
+   tri(fin(0,.34),b,fin(0,1.041),'facet');
+   quad(a,fin(.382,.958),fin(.382,1.153),b,'mark');
+  }
+ }else if(!wing){
   const z=rotor?1.69:1.31,y=rotor?.19:.077;
   const x=carrier?.11:.014;
   for(const side of carrier?both:[1]){
@@ -111,6 +141,20 @@ export function drawAir(builder,plan){
  // separate nacelles without modelling fan blades or internal machinery.
  for(let i=0;i<n;i++){
   const k=Math.floor(n/2),mid=(n%2===1&&i===n-1);
+  if(stealth){
+   // Recess the engines in the wing root. A thin, flattened exit replaces
+   // the exposed nacelle, one for each engine including an odd centre unit.
+   const r=mid?0:(wing?.136:rotor?.235:.195)+(i>>1)*(wing?.072:rotor?.285:.183);
+   const [,f,b,y,h]=at(r),x=(i%2?-1:1)*r*span;
+   const w=mid?.139:wing?.087:rotor?.115:.114;
+   const cy=mid?(wing?.153:rotor?.245:.033):y+h*.71;
+   const fore=mid?(rotor?-.37:wing?-.12:.11):f+(b-f)*.124;
+   const aft=mid?(wing?.875:rotor?.513:1.294):b+(wing?.036:rotor?.174:r<.24?.541:.138);
+   shell(x,cy,[[fore,w*.84,w*.48],[fore+.074,w,w*.8],[aft-.138,w*.86,w*.58],[aft,w*.80,w*.32]],
+    (j,m)=>!m?'ink':m===1?'facet':j===1?'steel':'facet');
+   box(x,cy-w*.11,aft+.002,w*1.27,w*.22,.01,'tip');
+   continue;
+  }
   const frac=mid?0:(wing?.18:.246)+(i>>1)*(wing?.51:.37)/Math.max(1,k-1);
   const [,lead,,y,h]=at(frac);
   const x=(i%2?-1:1)*frac*span;

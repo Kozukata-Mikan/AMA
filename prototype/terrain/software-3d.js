@@ -191,12 +191,19 @@ function softwareRenderer(canvas){
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
   if(valid&&!fixed.vp.equals(vp))valid=false;
   frustum.setFromProjectionMatrix(vp);
-  const terrain=[],models=[],lines=[],flares=[];
+  const terrain=[],models=[],lines=[],flares=[],animated=[];
+  // Only the chart sends this hint; the replay keeps its own invalidation rules.
+  // Preserve water and shadow masks plus the depth of opaque hulls. Smoke
+  // and fire then test against the same depth as in a full geometry pass.
+  const cache=cacheForFrame(still);
+  const incident=!!cache&&still==='incident';
+  if(cache&&cache.incident!==incident){valid=false;cache.incident=incident}
   scene.traverseVisible(o=>{
    if(o.isLineSegments)lines.push(o);
    if(!o.isMesh)return;
    const g=o.geometry;
-   if(o.userData.surface)terrain.push(o);
+   if(incident&&o.parent?.userData.chartDamage)animated.push(o);
+   else if(o.userData.surface)terrain.push(o);
    else if(g.isInstancedBufferGeometry&&g.attributes.style&&g.attributes.origin)flares.push(g);
    else if(!o.material.isShaderMaterial)models.push(o);
   });
@@ -301,10 +308,10 @@ function softwareRenderer(canvas){
    atmosphere?.waves(image.data,mask,w,h,vp,noise);
    seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);
   }
-  const cache=cacheForFrame(still);
   if(cache&&still==='replay'&&!sameModels(models))valid=false;
   if(cache&&valid){
    rgba.set(cache.color);
+   if(incident)depth.set(cache.hulls);
    surface(cache.water);
    atmosphere?.prepare(cache.terrain,w,h,vp,camera);
   }else{
@@ -326,11 +333,13 @@ function softwareRenderer(canvas){
     for(let i=0;i<depth.length;i++){
      if(depth[i]!==2||cache.terrain[i]!==cache.water[i])cache.water[i]=2;
     }
+    if(incident)(cache.hulls??=new Float32Array(depth.length)).set(depth);
     cache.vp.copy(vp);cache.color.set(rgba);
     valid=true;
     surface(cache.water);
    }
   }
+  for(const o of animated)draw(o);
   ctx.putImageData(image,0,0);
   atmosphere?.draw(ctx,w,h);
   if(cache&&still==='replay'&&lines.length){

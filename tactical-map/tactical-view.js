@@ -3,7 +3,7 @@ import {deckCounts} from './gaze-layout.js?v=5930r32';
 import {weatherScene} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
-import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5930r32';
+import {observedModel} from './gaze-observation.js';
 import {receiverCamera,frameReceiver} from './receiver-camera.js';
 
 // The receiver takes an observed snapshot. Its lens never calls the map's
@@ -44,15 +44,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    if(!known&&!['classified','shadow'].includes(u.observationLevel))continue;
    const z=known?unitHeight(u,terrain):0;
    if(!Number.isFinite(z))continue;
-   const fx=known&&(u.shipState?.effects??u.observedEffects);
-   items.push({id:u.instanceId,x:u.x,y:u.y,z,heading:known?u.heading:0,
-    name:u.observationLevel==='shadow'?'未識別':u.name,
-    observationLevel:u.observationLevel,side:known?u.side:'unknown',
-    form:known&&models?gazeForm(u,decks.get(u.instanceId)):null,
-    symbol:known?spatialSymbol(u):{shadow:true},
-    air:known&&u.branch==='air',
-    heavy:known&&(u.shipState?.status==='heavy'||u.aircraftState?.status==='heavy')&&!u.underwater,
-    fire:!!fx?.fire,flood:!!fx?.flooding,wreck:known&&u.shipState?.status==='sunk'});
+   items.push(observedModel(u,z,decks,models));
   }
  }
  function render(){
@@ -142,7 +134,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    panel.showModal();
    for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
    transition(true);
-   const engine=await import('./tactical-gl.js?v=5930r35');
+   const engine=await import('./tactical-gl.js?v=5930r41');
    if(closed||serial!==id)return;
    start(engine,gazeCompatibility());dirty=false;
    const begin=performance.now();

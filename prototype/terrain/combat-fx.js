@@ -96,8 +96,10 @@ const fragmentShader=`
      float f=.55*noise(coord)+.32*noise(coord*2.25)+.13*noise(coord*5.);
      float edge=r+.72*(f-.5);
      if(mode==2.){
-       amp=(1.-smoothstep(.04,.64,edge))+.18*exp(-r*4.);
-       c=mix(c,vec3(1.,.91,.65),.88*(1.-smoothstep(-.12,.32,edge)));
+       // Broken hot edge and small incandescent pockets, in the same quad.
+       edge+=.21*(f-.5);
+       amp=(1.-smoothstep(.18,.67,edge))*(.72+.28*f)+.14*exp(-r*4.);
+       c=mix(c,vec3(1.,.89,.56),.84*(1.-smoothstep(.02,.34,edge)));
      }else{
        amp=(1.-smoothstep(.1,.77,edge))*(.55+.45*f);
        // Cooler skylight catches the rolling upper edges of the plume.
@@ -122,6 +124,11 @@ export {flightProgress};
 const palettes={direct:0xff751a,lobbed:0xff9e38,inertial:0xffb24d,ray:0xab88ff,radar:0xff5934,computer:0x3aeebd};
 const hotRay=shot=>shot.hotRay===true&&shot.kind==='ray'&&!shot.skipFlash&&!shot.underwater;
 const railgun=shot=>shot.railgun===true&&shot.kind==='direct'&&!shot.skipFlash&&!shot.underwater;
+const shortBurst=shot=>shot.burst3===true&&!shot.skipFlash&&!shot.large&&!shot.ram&&!shot.reentry&&
+ (shot.kind==='direct'||shot.kind==='lobbed'||shot.kind==='radar'||shot.kind==='computer');
+// About 78 ms between pulses at the default playback rate. The final round
+// arrives at exactly the recorded impact, including on the staggered clock.
+const spacing=.044,burstSpeed=.615/(.615-2*spacing);
 export function attackEffects(root,profile,shots,gain=1){
  const capacity=Math.max(1,Math.min(profile.trails,shots*164));
  const geometry=new T.InstancedBufferGeometry();
@@ -145,7 +152,7 @@ export function attackEffects(root,profile,shots,gain=1){
  const color=new T.Color(),up=new T.Vector3(0,1,0),axis=new T.Vector3(),side=new T.Vector3();
  const p=new T.Vector3(),q=new T.Vector3(),head=new T.Vector3();
  const slope=new T.Vector3(.23,.91,.34).normalize();
- const launches=new Set(),railLaunches=new Set(),impacts=new Map();
+ const launches=new Set(),railLaunches=new Set(),burstLaunches=new Set(),impacts=new Map();
  let n=0,end=capacity,attenuation=1;
  // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke,
  // Modes 5 and above also carry endpoints: shaft, wake, hot beam, arc.
@@ -190,6 +197,18 @@ export function attackEffects(root,profile,shots,gain=1){
     p.copy(q);
    }
   }
+ }
+ function burstFlash(c,t,s,tint,water){
+  const dt=t-.065;
+  if(dt<0||dt>=3*spacing||c.shot.underwater&&c.a.y>0)return;
+  const age=(dt%spacing)/spacing,light=1-clamp(age*1.26)**2;
+  if(!light||c.curve.getPoint(.025,axis).sub(c.a).lengthSq()<1e-9)return;
+  axis.normalize();
+  head.copy(c.a);
+  if(!water)head.y+=s*.28;
+  p.copy(head).addScaledVector(axis,s*(1.3+age*1.28));
+  emit(1,head,null,s*(water?1.4:2.3),tint,(water?.47:1.27)*light);
+  emit(water?6:5,head,p,s*.54,water?0x89cfda:tint,light);
  }
  function launch(c,t,s,tint,water){
   const {a,curve,i,shot}=c;
@@ -362,6 +381,33 @@ export function attackEffects(root,profile,shots,gain=1){
   }
   if(!reduced&&shot.kind==='radar')emit(3,head,up,s*(.5+2*(f*4%1)),0x86dae5,.25*(1-f*4%1),i);
  }
+ // Three compact heads on a single observed curve. Do not duplicate journal
+ // events, hit effects, damage, guides, smoke systems or camera impulses.
+ function burstTrail(c,t,s,tint,reduced){
+  const {shot,curve}=c;
+  const guided=shot.kind==='radar'||shot.kind==='computer';
+  const limit=end;
+  for(let j=0;j<3&&n<limit;j++){
+   const local=.085+(t-.085-j*spacing)*burstSpeed;
+   if(local<=.085)break;
+   if(local>=.7)continue;
+   const f=flightProgress(local,shot);
+   const wet=shot.underwater&&f>=(curve.entry||0)&&f<=(curve.exit??1);
+   const cold=shot.underwater,base=cold?0x96deeb:tint;
+   curve.getPoint(f,head);
+   end=limit;
+   emit(1,head,null,s*(cold?.72:1.05),base,reduced?.29:cold?.68:1.33);
+   // Leave a head for each following round when many units fire at once.
+   end=limit-(2-j);
+   if(!reduced&&n<end){
+    const length=Math.min(f,wet?.054:guided?.035:.029);
+    curve.getPoint(f-length,p);
+    emit(cold?6:0,head,p,s*(wet?.22:.32),base,cold?.61:1.28);
+    if(!cold)emit(5,head,p,s*.24,guided?tint:0xffe6b4,.94);
+   }
+  }
+  end=limit;
+ }
  function trail(c,f,s,tint,reduced){
   if(f<=0)return;
   const {shot,curve,i}=c;
@@ -465,9 +511,9 @@ export function attackEffects(root,profile,shots,gain=1){
    axis.normalize();side.crossVectors(axis,up).normalize();
    for(let j=0;j<15&&n<end;j++){
     const f=clamp(age/(.24+.36*((j*31)%17)/17));
-    const d=(2+4*(j%7)/7)*burstFront(age)*s;
+    const d=(3+5*(j%7)/7)*(.63*burstFront(age)+.37*f)*s;
     p.copy(b).addScaledVector(axis,-d).addScaledVector(side,d*.57*Math.cos(j*7));
-    p.y+=s*(.3+(1.5+1.2*Math.sin(j*11))*burstFront(age)-1.4*f*f);
+    p.y+=s*(.3+(1.5+1.2*Math.sin(j*11))*burstFront(age)-.29*f*f);
     q.copy(b).lerp(p,.24+.66*f);
     emit(5,q,p,s*(j%3?.22:.44),cold?0x83eeff:j%3?0xffc670:0xd5f4ff,(1-f)*1.3);
    }
@@ -487,10 +533,14 @@ export function attackEffects(root,profile,shots,gain=1){
    }
   }
   // The shock shell for an area event is drawn at its actual radius by wave.js.
-  if(hit)emit(1,b,null,s*(5+7*front+age*2),hue,1.93*flash);
+  if(hit){
+   const snap=clamp(1-age/.16);
+   // Keep exactly one core per contact, even during a staggered salvo.
+   emit(1,b,null,s*(5+7*front+age*2),hue,flash*(1.26+snap*1.26));
+  }
   if(!shot.blast){
-   emit(3,b,up,s*(hit?front*8+age*4:.42+Math.sqrt(age)*7.2),hue,.62*remain*remain,i);
-   if(hit)emit(3,b,slope,s*(front*5.6+age*5.1),cold?0xceffff:0xffd799,.55*remain**3,i+.38);
+   emit(3,b,up,s*(hit?front*8+age*4:.42+Math.sqrt(age)*7.2),hue,(hit?.54*clamp(1-age/.48)**2:.62*remain*remain),i);
+   if(hit)emit(3,b,slope,s*(front*5.6+age*5.1),cold?0xceffff:0xffd799,.48*clamp(1-age/.36)**2,i+.38);
   }
   if(hit){
    const limit=Math.min(Math.ceil((inertial?94:water?39:cold?83:65)*profile.density),Math.floor((end-n)*.65));
@@ -501,14 +551,20 @@ export function attackEffects(root,profile,shots,gain=1){
     emit(5,p,q,s*r*(inertial?1.25:1),dye,power*(inertial?1.22:1));
    });
   }
-  if(hit&&!cold&&!hot){
-   const radius=s*(.55+front*2.1+age*1.7);
+  if(hit&&!cold&&!hot&&age<.77){
+   // Delayed, unequal pockets of burning gas. The lower pocket dies first,
+   // then the hotter upper rolls open into the existing smoke plume.
+   const scale=s*(shortBurst(shot)?.74:inertial?1.28:1);
    for(let j=0;j<8&&n<end;j++){
-    const theta=i+j*2.39996;
-    p.copy(b);p.x+=radius*Math.cos(theta)*.65;p.z+=radius*Math.sin(theta)*.63;
-    p.y+=s*(.41+age*(1+j*.63));
-    const heat=clamp(1.2-age*1.7-j*.027);
-    emit(2,p,null,radius*(.88+.38*Math.sin(theta*4.9)),j%3?0xff6321:hue,heat*.73,i+j+age*1.3);
+    const theta=i*1.61+j*2.39996,h=.5+.5*Math.sin(theta*4.9);
+    const u=(age-(j%4)*.023)/(.4+.29*h);
+    if(u<=0||u>=1)continue;
+    const swell=1-Math.exp(-7*u),lift=scale*swell;
+    const ring=(1.15+2.9*h)*lift;
+    p.set(b.x+ring*Math.cos(theta),b.y+lift*(.31+u*(3.2+4.6*h)),b.z+ring*Math.sin(theta));
+    const heat=(1-u*u)*(1-.38*u);
+    emit(2,p,null,scale*(1.38+2.59*swell+.92*u)*(1.16-.48*h),
+     u>.56?0xe33b0c:j%3?0xff5713:0xffae3d,heat*(j%2?.67:.88),i+j+u*.63);
    }
   }
   // Tight, cool jets rise at the exact observed near-miss point.
@@ -523,24 +579,27 @@ export function attackEffects(root,profile,shots,gain=1){
   }
   // Ballistic debris has an analytic velocity, drag and gravity. Misses throw
   // up a narrower, cooler water column or dust instead of a damage flash.
-  const count=Math.ceil((hit?40:14)*profile.density);
+  const count=Math.ceil((hit?27:14)*profile.density);
   for(let j=0;j<count&&n<end;j++){
    const angle=i*1.84+j*2.39996,k=.5+.5*Math.sin(j*93.1+i);
-   const travel=(spray?3.3:hit?14.2:4.2)*(.41+.85*k)*s;
+   const glowing=hit&&!spray;
+   const life=.32+.43*k;
+   if(glowing&&age>=life)continue;
+   const travel=(spray?3.3:hit?17.2:4.2)*(.41+.85*k)*s;
    const speed=(spray?11.7:hit?8.1:3.4)*s*(.47+.55*Math.cos(j*4.14+i));
-   const dt=Math.min(age,.018+.094*k);
-   const gravity=(water?1.1:spray?9.6:6.3)*s;
+   const dt=Math.min(age,glowing?.022+.034*k:.018+.094*k);
+   const gravity=(water?1.1:spray?9.6:glowing?1.12:6.3)*s;
    const place=(v,a)=>{
-    const d=travel*(inertial?1.28*(1-Math.exp(-4.6*Math.max(0,a))):a*(1-.31*a));
+    const d=travel*(inertial?.93*(1-Math.exp(-4.6*a))+.49*a:glowing?a*(1-.13*a):a*(1-.31*a));
     v.set(b.x+d*Math.cos(angle),b.y+speed*a-gravity*a*a,b.z+d*Math.sin(angle));
    };
    place(p,age);place(q,Math.max(0,age-dt));
    if(spray&&!water&&p.y<0)continue;
-   emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,remain*(spray?.61:1.63));
+   emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,glowing?1.37*(1-(age/life)**2):remain*(spray?.61:1.63));
   }
  }
  function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0){
-  n=0;launches.clear();railLaunches.clear();impacts.clear();
+  n=0;launches.clear();railLaunches.clear();burstLaunches.clear();impacts.clear();
   let lanes=0,weight=0;
   // Reserve the core of each live shot. Recycle capacity from cooling
   // impacts for the first shock front and the new muzzle flashes.
@@ -571,7 +630,7 @@ export function attackEffects(root,profile,shots,gain=1){
    const stacked=c.overlap??1;
    const waterLight=t>=.7&&water?.41:1;
    attenuation=waterLight*stacked;
-   const rail=railgun(shot);
+   const rail=railgun(shot),burst=t<.7&&shortBurst(shot);
    const tint=water?0x34dcff:hotRay(shot)?0xff5215:rail?0x59cfff:
      shot.large?0xff6227:palettes[shot.kind]??0xff922d;
    // Tighten the halo only where many events share a screen area.
@@ -584,16 +643,22 @@ export function attackEffects(root,profile,shots,gain=1){
    // Reserve a projectile for every visible lane before spending detail.
    end=Math.min(capacity,start+per);
    // One hull may fire both conventional and electromagnetic mounts.
-   const fired=rail?railLaunches:launches;
+   const fired=burst?burstLaunches:rail?railLaunches:launches;
    if(!reduced&&t<.64&&!shot.skipFlash&&shot.kind!=='ray'&&(shot.timing||!fired.has(a))&&visible(a,9*s)){
     fired.add(a);
     const budget=end;
-    end=start+Math.floor(per*.18);if(!shot.timing||shot.timing.mass||shot.slot===0&&shot.kind==="lobbed")muzzleSmoke(c,t,s,water);
-    end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s*(shot.timing&&!shot.timing.mass?(shot.slot>0?.56:.87):1),tint,water);
+    if(burst){
+     end=f===0?budget:budget-3;
+     burstFlash(c,t,s,tint,water);
+    }else{
+     end=start+Math.floor(per*.18);if(!shot.timing||shot.timing.mass||shot.slot===0&&shot.kind==="lobbed")muzzleSmoke(c,t,s,water);
+     end=f===0?budget:Math.min(budget-1,start+Math.floor(per*.44));launch(c,t,s*(shot.timing&&!shot.timing.mass?(shot.slot>0?.56:.87):1),tint,water);
+    }
     end=budget;
    }
    if(t<.7){
     if(shot.kind==='ray')beam(c,t,s,tint,reduced);
+    else if(burst)burstTrail(c,t,s,tint,reduced);
     else trail(c,f,s,tint,reduced);
     continue;
    }

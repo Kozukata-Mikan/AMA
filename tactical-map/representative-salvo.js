@@ -14,7 +14,7 @@ function surfaceShip(u) {
 // Journal events carry guidance labels. The renderer has already resolved kind.
 export function salvoKey(shot) {
   const kind = shot.kind ?? getGuidanceKind(shot.guidance)?.id;
-  return JSON.stringify([shot.actorId, shot.targetId, kind, shot.weapon,shot.kickTier]);
+  return JSON.stringify([shot.actorId, shot.targetId, kind, shot.weapon,shot.kickTier,!!shot.burst3]);
 }
 
 function canGroup(s, ships) {

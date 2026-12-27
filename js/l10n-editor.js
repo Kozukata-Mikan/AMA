@@ -1,5 +1,13 @@
 // [Japanese source, Simplified Chinese, English]. {} marks an interpolated value.
 export default [
+  ["自定義モード", "自定义模式", "Scenario editor"],
+  ["作戦を書き出す ↗", "导出作战 ↗", "Export ↗"],
+  ["現在の作戦を JSON ファイルに保存", "保存当前作战为 JSON 文件", "Save the current operation as a JSON file"],
+  ["旗艦と徽章", "旗舰与徽章", "Flagships & insignia"],
+  ["側面図", "侧视", "Side view"],
+  ["上面図", "俯视", "Top view"],
+  ["斜視図", "斜视", "Oblique view"],
+  ["図鑑の視点を切り替える", "点击切换图鉴视角", "Switch catalogue view"],
   ["{}は空欄にできません。", "{}不能为空。", "{} cannot be blank."],
   ["{}は有効な数値で指定してください。", "请为{}输入有效数值。", "Enter a valid number for {}."],
   ["作戦編集", "作战编辑", "Edit operation"],

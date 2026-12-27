@@ -114,6 +114,10 @@ export function paintCombat(ctx,geometry,camera,width,height){
     starting=false;
    }
    ctx.globalAlpha=clamp(power*.72);ctx.strokeStyle=tint;ctx.lineWidth=Math.max(.65,size*.028);ctx.stroke();
+  }else if(type===2&&ctx.drawImage&&style.getW(i)!==0){
+   // Reuse the procedural noise stamp in additive mode. Large lobes retain
+   // their irregular rims instead of dissolving into identical white discs.
+   paintWisp(ctx,x,y,size,color.getHex(),power,style.getW(i));
   }else if(type===4&&ctx.drawImage){
    paintWisp(ctx,x,y,size,color.getHex(),power,style.getW(i));
   }else{

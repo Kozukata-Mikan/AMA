@@ -1,3 +1,4 @@
+import {firstPaint,animating,changePage} from './station-air.js';
 // Project live controls, not a bitmap. The browser handles focus, hit testing,
 // selection and scrolling in the same coordinate system as the painted panel.
 import {panelTint} from './panel-tint.js?v=5928';
@@ -76,6 +77,10 @@ export function mountLensPanels(){
  root.addEventListener('toggle',e=>{
   // Closed <details> may keep a cached content box and skip resize on reopen.
   if(e.target.matches('.cd-options,.cd-more,dialog'))schedule();
+  if(e.target.open&&e.target.matches('.tool-sidebar details,.uc-body details')){
+   const first=e.target.querySelector(':scope>summary + *');
+   if(first&&first.getBoundingClientRect().height>0)changePage(first);
+  }
  },opts);
  let ticket=0;
  function schedule(){if(!ticket)ticket=requestAnimationFrame(layout)}
@@ -103,6 +108,7 @@ export function mountLensPanels(){
     if(poses.has(el))plans.push([el,null]);
     continue;
    }
+   if(animating(el))continue;
    const rect=el.getBoundingClientRect();
    const left=Math.round(rect.left),top=Math.round(rect.top);
    const key=[width,height,left,top,innerWidth,innerHeight,k].join(',');
@@ -123,7 +129,10 @@ export function mountLensPanels(){
  const sizes=new ResizeObserver(entries=>{
   const visible=entries.filter(entry=>tracked.has(entry.target));
   project(visible.map(entry=>entry.target));
-  for(const entry of visible)tint(entry);
+  for(const entry of visible){
+   tint(entry);
+   firstPaint(entry.target,entry.contentRect.width>0&&entry.contentRect.height>0,schedule);
+  }
  });
  // Follow the position of draggable cards and context menus only. Do not
  // observe map mutations or rerun layout on the simulation's animation clock.
@@ -144,7 +153,7 @@ export function mountLensPanels(){
  const additions=new MutationObserver(records=>{
   for(const record of records){
    for(const el of record.removedNodes)if(tracked.delete(el)){
-    sizes.unobserve(el);moving.delete(el);clear(el);
+    firstPaint(el,false);sizes.unobserve(el);moving.delete(el);clear(el);
    }
    for(const el of record.addedNodes)if(el.matches?.(panels))watch(el);
   }

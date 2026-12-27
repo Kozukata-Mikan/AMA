@@ -16,9 +16,13 @@ export function sheetTransform(start,end,origin){
 export function focusGutter(rect){
   return .4*Math.max(rect.width,rect.height);
 }
-export function zoomBoundary({scale,x,y},width,height,clipped,gutter=Infinity){
+export function zoomBoundary({scale,x,y},width,height,clipped,gutter=Infinity,whole=false){
   // Limit magnification and never reveal clipped markers past the lens gutter.
-  if(scale>1.52||scale<.66)return true;
+  // A complete resident chart can coast through a short reversal. Keep the
+  // original exposure limit for clipped maps, grids and all editing tools.
+  // Retain the established positive zoom threshold. Enlarging past it
+  // postpones the full-resolution handoff and blurs the unit labels.
+  if(scale>1.52||scale<(whole && !clipped ? .58 : .66))return true;
   const limit=clipped?Math.min(132,gutter):gutter;
   return Math.max(x,y,(1-scale)*width-x,(1-scale)*height-y)>limit*scale;
 }
@@ -77,7 +81,7 @@ export function wheelCamera({svg,plane,view,min,max,commit,rebase,layout,sample,
     const mix=k=>shown[k]+(target[k]-shown[k])*amount;
     shown=amount===1?target:{scale:mix('scale'),x:mix('x'),y:mix('y')};
     let sheet=sheetTransform(base,shown,origin);
-    const outside=s=>zoomBoundary(s,rect.width,rect.height,svg.chartClipped,focusGutter(rect));
+    const outside=s=>zoomBoundary(s,rect.width,rect.height,svg.chartClipped,focusGutter(rect),compact?.());
     if(outside(sheet)){
       // Letterboxing stays fixed. Update culling, without remeasuring
       // the plane or rebuilding terrain between ticks of the same gesture.
