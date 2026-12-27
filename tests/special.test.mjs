@@ -82,13 +82,28 @@ test('special flight capability alone grants no maneuver dice, 0R is valid, unde
  p.snapshot.special=normalizeSpecial({flight:true,maneuverability:'0R'});assert.ok(specialDuel(p));
  p.underwater=true;assert.ok(!specialDuel(p));
 });
-test('map scale of army and air uses the same size curve, hidden contacts stay anonymous',async()=>{
+test('land counters alone use a compressed scale starting at the original size',async()=>{
  const {spatialSymbol}=await import('../tactical-map/unit-icon-renderer.js');
- for(const branch of ['air','army'])for(let level=1;level<=5;level++){
-  const u={branch,sizeLevel:level,snapshot:{}};
-  assert.equal(spatialSymbol(u).mapScale,0.275*(1+(level-1)*.5)/6);
+ const scale=(branch,sizeLevel)=>spatialSymbol({branch,sizeLevel,snapshot:{}}).mapScale;
+ const army=[1,1.22,1.42,1.60,1.76];
+ for(let level=1;level<=5;level++){
+  const normal=0.275*(1+(level-1)*.5)/6;
+  assert.equal(scale('air',level),normal);
+  assert.equal(spatialSymbol({...special(),sizeLevel:level}).mapScale,normal);
+  assert.equal(scale('army',level),0.275*army[level-1]/6);
  }
- assert.deepEqual(spatialSymbol({...special(),observationLevel:'shadow'}),{shadow:true});
+ assert.equal(scale('army',1),scale('air',1));
+ // For the same silhouette, size 3 covers about twice the area of size 1.
+ assert.ok(Math.abs((scale('army',3)/scale('army',1))**2-2)<.03);
+});
+test('hidden contacts reveal neither silhouette nor size',async()=>{
+ const {spatialSymbol,gazeForm}=await import('../tactical-map/unit-icon-renderer.js');
+ for(const observationLevel of ['shadow','classified']){
+  for(const u of [special(),{branch:'army',sizeLevel:5,snapshot:{}},{branch:'air',sizeLevel:3,snapshot:{}}]){
+   assert.deepEqual(spatialSymbol({...u,observationLevel}),{shadow:true});
+   assert.equal(gazeForm({...u,observationLevel}),null);
+  }
+ }
 });
 test('flying and diving autonomous special units can complete all orders and reload',async()=>{
  for(const z of [5,-3]){

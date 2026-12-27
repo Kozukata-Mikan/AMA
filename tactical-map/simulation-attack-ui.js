@@ -1,12 +1,13 @@
+import {word} from './focus-words.js';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r35";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r41";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
 import {AIR_ATTACK_MODES,airborneUnit,airAttackModes} from './air-ground-rules.js?v=car-return-1';
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
-import { getPhaseLabel } from "./simulation-rulebook.js?v=5930r35";
+import { getPhaseLabel } from "./simulation-rulebook.js?v=5930r41";
 import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge-1";
 
 
@@ -650,7 +651,7 @@ function selectableGroups() {
     renderReport();
   });
 
-  function applyCommonTarget() {
+  function applyCommonTarget(silent = false) {
     if (!target.value) return;
     let applied=0;
     for (const group of selectedGroups()) {
@@ -668,7 +669,7 @@ function selectableGroups() {
     const rest=selectedGroups().length-applied;
     saveFeedback.textContent=applied ? "未保存 · "+applied+"組に割り当て済み"+(rest?"　個別指定が必要 "+rest+"組":"") :
       (rest?"各組の目標を個別に指定してください。":"先に装備組を選択してください。");
-    if(applied)showGlassAim(target.value);
+    if(applied && silent !== true)showGlassAim(target.value);
     target.value="";
   }
 
@@ -1172,14 +1173,22 @@ finishPhase.textContent = scene.turn.phaseId === "end"
   target.addEventListener("change", applyCommonTarget);
 
   Object.assign(deck,{settleOne,saveFeedback,actor,phaseOutput,executeBatch,finishPhase,
-    aim(unit,victim,point){
+    aim(unit,victim,point,sight){
+      if(sight && actor.value===unit.instanceId && selectedGroups().length &&
+         !confirm(word("要用本次目标和可射击的装备替换当前未保存的选择吗？")))return;
       if(actor.value!==unit.instanceId){
         if(selectedGroups().length&&!confirm("攻撃元を変更し、保存前の装備選択を解除しますか？"))return;
         if(!fleetPicker.select(unit.instanceId))throw Error("攻撃元を選択できません。");
         actor.dispatchEvent(new Event("change"));
       }
       if(!victim&&!point)return;
-      if(!selectedGroups().length){
+      if(sight){
+        // Keep this as a draft. Only the existing save action commits orders.
+        selectedGroupIds.clear();
+        for(const id of sight.groupIds)selectedGroupIds.add(id);
+        attackMethod.value=sight.method||"";
+        followFormationAttack.checked=false;
+      }else if(!selectedGroups().length){
         if(victim)selectAll.click();
         else for(const group of selectableGroups()){
           if(!group.issues.length&&rangeScope(group))selectedGroupIds.add(group.groupId);
@@ -1188,7 +1197,7 @@ finishPhase.textContent = scene.turn.phaseId === "end"
       if(victim){
         target.value=victim.instanceId;
         if(!target.value)throw Error("この目標は現在指定できません。");
-        applyCommonTarget();
+        applyCommonTarget(!!sight);
       }else{
         let count=0;
         const available=store.getRangeAttackTargetOptions(unit.instanceId);

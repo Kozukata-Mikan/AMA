@@ -19,6 +19,14 @@ test('every penetration step has one firing band, exactly C-- starts a railgun',
  assert.equal(penetrationTier('S--'),3);
 });
 
+test('three-round cue requires explicit zero penetration and one of the four stated guidance families',()=>{
+ for(const guidance of ['抛射','拋射','平射','雷达','レーダー','数控','数控誘導','抛射（水下）','雷达(水下)']){
+  for(const penetration of [0,'0',' 0 '])assert.deepEqual(weaponAppearance({guidance,penetration}),{kickTier:0,burst3:true});
+  for(const penetration of [null,false,'',undefined,'?','F--','U'])assert.ok(!weaponAppearance({guidance,penetration}).burst3);
+ }
+ for(const guidance of ['射线','射線','慣性','惯性（大型）','',undefined])assert.ok(!weaponAppearance({guidance,penetration:'0'}).burst3);
+});
+
 test('hot rays follow the set numeric power independently of hits and penetration',()=>{
  for(const guidance of ['射线','射線']){
   for(const powerRule of [10,'10','10.5','威力：10','11（設備）'])
@@ -45,10 +53,13 @@ test('only disclosed fire receives presentation cues and no raw power or grade i
  assert.ok(!('powerRule' in ray||'penetration' in ray));
  shooter.snapshot.equipmentSnapshots[0].guidance='平射';
  assert.ok(event().railgun);
+ shooter.snapshot.equipmentSnapshots[0].penetration='0';
+ assert.equal(event().burst3,true);
+ assert.equal(event().hits,0);
  for(const level of ['classified','shadow']){
   shooter.observationLevel=level;
   const anonymous=event();
-  assert.ok(!('hotRay' in anonymous||'kickTier' in anonymous||'railgun' in anonymous));
+  assert.ok(!('hotRay' in anonymous||'kickTier' in anonymous||'railgun' in anonymous||'burst3' in anonymous));
   assert.equal(anonymous.weapon,'未識別兵装');
  }
 });

@@ -1,0 +1,24 @@
+body.aid-active :is(.engagement-nav,.cd-toast){display:none!important}
+.aid-dock.sight-dock{
+ --sight-accent:#93f6db;
+ grid-template-columns:minmax(0,auto) auto auto auto;
+}
+.aid-dock .sight-target{color:#a6e4ff}
+.aid-dock .sight-modes{display:flex}
+.aid-dock .sight-mode[aria-pressed=true]{background:linear-gradient(to top,#76ffdb17,transparent 88%)}
+.aid-dock .sight-pick{color:#cbeeff}
+.aid-dock .sight-number{white-space:nowrap}
+.aid-ranges ellipse{
+ fill:#48debb12;stroke:#91f8d9;stroke-width:1.4;
+ vector-effect:non-scaling-stroke;
+}
+.aid-ranges ellipse.aid-distant{fill:none;stroke:#9bb9cb;stroke-dasharray:4 4}
+.aid-ranges ~ #unitLayer .unit-support-circle{opacity:.24}
+@media(prefers-reduced-motion:no-preference){
+ .aid-ranges{animation:aid-range-in .3s ease-out}
+ @keyframes aid-range-in{from{opacity:0}}
+}
+@media(max-width:760px){
+ .aid-dock.sight-dock{font-size:12px}
+ .aid-dock button{padding-inline:.45em}
+}

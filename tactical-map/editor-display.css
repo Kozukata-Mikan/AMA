@@ -1,0 +1,125 @@
+body.ui-custom{
+ --station-sans:var(--ama-ui);--station-print:var(--ama-name);--station-serif:var(--ama-name);--station-title:var(--ama-name);--station-num:var(--ama-data);--station-gold:#f5d499;
+ --station-surface:linear-gradient(115deg,#112a40ea,#081929ef 63%,#071323e0);--station-line:#a2c4d62b;--station-blur:blur(3px);
+ --ed-gap:clamp(11px,1.65vw,28px);font-family:var(--ama-ui);font-variant-numeric:tabular-nums
+}
+body.ui-custom .app .topbar{min-height:68px;flex:none;flex-wrap:nowrap;background:linear-gradient(113deg,#0a1b2e,#061322 62%,#0a1c2e);padding-inline:var(--ed-gap);box-shadow:0 3px 12px #01051228}
+body.ui-custom .app .topbar>div:first-child:has(.scene-crest){display:flex;align-items:center;gap:16px;min-width:0}
+.scene-crest{position:relative;display:flex;align-items:center;height:27px;flex:none;letter-spacing:.05em;color:#d2e6f1;padding:3px 16px 3px 0;border-right:1px solid #c2dcec59}
+.ue-caption{min-width:0}
+body.ui-custom .topbar .scene-title{display:block;font-size:18px;font-weight:600;line-height:1.45;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:22vw}
+.scene-note{font-size:12px;letter-spacing:.11em;color:#9ab5c8;margin-top:1px}
+body.ui-custom .topbar .controls {flex:0 0 auto;flex-wrap:nowrap}
+body.ui-custom .topbar .wb-tools{flex-wrap:nowrap}
+body.ui-custom .topbar .controls :is(button,summary){padding-inline:clamp(6px,.59vw,11px)}
+body.ui-custom .topbar .controls .ue-persist{color:var(--station-gold);border-left:1px solid #b1cee33b;margin-left:5px}
+body.ui-custom #editor{inset:var(--ed-gap) auto auto var(--ed-gap);width:min(clamp(366px,30vw,452px),93vw);padding:0 clamp(14px,1.25vw,20px) 12px;border:1px solid #aecad02b;border-top-color:#b7d6df6e;border-radius:3px 9px 9px 3px;background:var(--station-surface);box-shadow:0 14px 40px #03101b34;scrollbar-gutter:stable;scrollbar-width:thin;animation:editorInLeft .32s cubic-bezier(.16,.8,.21,1)}
+body.ui-custom #editor .tool-navigation{padding-top:10px;background:linear-gradient(120deg,#132e44,#0a1c2e);z-index:4}
+body.ui-custom #editor .tool-tabs button{font:500 14px/1.5 var(--ama-ui);color:#c1d6e4;padding-block:9px;letter-spacing:.07em}
+body.ui-custom #editor .tool-tabs button[aria-selected=true]{font-weight:600;color:var(--station-gold)}
+body.ui-custom #editor .editor-status:not(.error){margin:6px 0;color:#93b0c6}
+body.ui-custom #editor .editor-disclosure>summary{font:500 14px/1.5 var(--ama-ui);color:#bdcfe0;padding:9px 6px}
+body.ui-custom #editor .editor-disclosure[open]>summary{font:600 16px/1.6 var(--ama-name);letter-spacing:.08em;color:var(--station-gold);padding-left:12px;background:linear-gradient(90deg,#ecbc7412,transparent);box-shadow:inset 2px 0 var(--station-gold)}
+body.ui-custom #editor .editor-disclosure[open]>.editor-disclosure-body,body.ui-custom #editor .tool-pane:not([hidden]),body.ui-custom .assembly-right:not([hidden]),body.ui-custom dialog[open]{animation:editorSurface .21s ease-out}
+body.ui-custom #editor .unit-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 15px;margin:0}
+body.ui-custom #editor .unit-edit>*{grid-column:1/-1;margin:0}
+body.ui-custom #editor .unit-edit>.ue-half{grid-column:auto}
+body.ui-custom #editor .unit-edit .editor-grid{grid-template-columns:repeat(3,minmax(0,1fr));display:grid;gap:10px;padding-block:7px 3px}
+body.ui-custom #editor .unit-edit label{display:grid;gap:4px;margin:0}
+body.ui-custom #editor .unit-edit label:has(input[type="checkbox"]){display:flex}
+body.ui-custom #editor .unit-edit :is(input,select){min-height:31px;padding:5px 8px;font-size:14px;background:#94d7ff0a;border-color:#92cce450}
+body.ui-custom #editor .unit-edit :is(input,select):hover{border-color:#f0d4a6}
+body.ui-custom #editor .unit-edit .editor-grid :is(input,select){font:600 16px/1.35 var(--ama-data);background:linear-gradient(to top,#abe1ff0d,transparent);color:#eef8ff}
+body.ui-custom #editor .unit-edit .editor-grid label:nth-child(3) input{color:var(--station-gold)}
+.ue-hero{display:grid;grid-template-columns:minmax(0,1fr) 46%;align-items:center;column-gap:8px;row-gap:3px;--side:#91daff;border-bottom:1px solid #b9dcef30;padding-bottom:10px}
+.ue-hero[data-side=enemy]{--side:#ffaa76}.ue-hero[data-side=neutral]{--side:#ffe478}
+.ue-title{min-width:0}.ue-call,.ue-sub,.ue-id{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ue-call{font-size:clamp(23px,1.82vw,30px);font-weight:650;letter-spacing:.1em;color:var(--side);line-height:1.35}
+.ue-sub{font:500 13px/1.75 var(--ama-data);color:#c2d6e3}
+body.ui-custom #editor button.ue-print{height:71px;padding:0;position:relative;background:radial-gradient(ellipse,#71c4fa0a,transparent);border:0}
+.ue-print:before{content:"";inset:7% 0;margin:auto;aspect-ratio:1;border:1px solid #87c9ed28;border-radius:50%;position:absolute}
+.ue-print:after{content:"";position:absolute;inset:auto 0 5px;height:3px;border-bottom:1px solid #84c6ef27;background:repeating-linear-gradient(90deg,#a6d4e841 0 1px,transparent 1px 8px)}
+.ue-print img{width:100%;height:95%;object-fit:contain;position:relative;transition:filter .2s}
+.ue-print:hover img{filter:brightness(1.25)}
+.ue-info{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12px;color:#a3becf;align-items:baseline}
+.ue-info b{font:600 18px/1.3 var(--ama-readout);color:#e3f4ff}
+.ue-max{white-space:nowrap}.ue-id{min-width:0}
+body.ui-custom #editor .unit-edit .ue-actions{display:flex;grid-column:1/-1;gap:5px;position:sticky;bottom:-12px;margin-bottom:-5px;padding:5px 0;background:#091b2d;box-shadow:0 -5px 12px #06152045;z-index:2}
+body.ui-custom #editor .unit-edit .ue-actions button{padding:6px 3px}
+body.ui-custom #editor .ue-actions button:first-child{background:#e3b8741a;color:var(--station-gold);border-color:#fad29078}
+body.ui-custom .workspace>.map-panel {background:radial-gradient(ellipse at 58% 54%,#14314a,#081827 69%,#05121f)}
+body.ui-custom #map{background:transparent}
+body.ui-custom #map .unit .altitude-label{font:500 var(--e-alt,4px) var(--ama-data);stroke-width:.8px}
+body.ui-custom #map .ml-name{font-weight:600;font-size:14px;letter-spacing:0}
+body.ui-custom #map .ml-overlay rect{fill:#071a2a;fill-opacity:.55}
+body.ui-custom .map-panel .map-environment-badge{top:27px!important;bottom:auto!important;right:2.65vw!important;font:14px/1.55 var(--ama-ui)!important;letter-spacing:.055em;text-align:right;text-shadow:0 1px 5px #051120;background:radial-gradient(ellipse,#061422d4,transparent 75%);padding:9px 16px;margin:-9px -16px!important}
+body.ui-custom .map-panel .environment-time{display:flex;align-items:center;column-gap:18px;font:500 15px/1.65 var(--ama-data);letter-spacing:.04em}
+body.ui-custom .map-panel .environment-weather{pointer-events:auto;justify-content:end;color:#bbcbd8;font-size:13px}
+body.ui-custom .map-panel .hint{inset:auto auto 13px 48%;position:absolute;white-space:normal;max-width:calc(50% - 148px);text-align:center;transform:translateX(-20%);padding:8px 20px;border:0;border-radius:0;color:#bdd0df;text-shadow:0 1px 3px #021022;background:linear-gradient(90deg,transparent,#071725d9 8% 92%,transparent);letter-spacing:.03em;font:12px/1.6 var(--ama-ui);pointer-events:none}
+.ue-summary,.ue-foot{position:absolute;right:2.65vw;pointer-events:none;text-shadow:0 1px 5px #031421;color:#b6cbdc}
+.ue-summary{bottom:88px;font:13px var(--ama-ui)}
+.ue-fleet{display:flex;gap:19px}
+.ue-fleet b{display:block;font:600 19px/1.7 var(--ama-readout);letter-spacing:.055em}
+.ue-ally{color:#8fdcff}.ue-enemy{color:#ffaa76}.ue-neutral{color:#ffe481}
+.ue-foot{bottom:24px;text-align:right;font:12px var(--ama-data);display:grid;justify-items:end;gap:9px}
+.ue-scale{display:flex;gap:12px;align-items:baseline}
+.ue-scale i{display:block;border-bottom:1px solid #bcd7e6b5;border-right:1px solid #bcd7e6b5;background:repeating-linear-gradient(90deg,#bcd7e6b5 0 1px,transparent 1px 20%);height:6px}
+.ue-dims{font-size:13px}
+body.ui-custom .uc-mini{background:#0b2032dd;border-radius:4px;border-width:1px;font:13px/1.6 var(--ama-data);box-shadow:0 4px 12px #02091536}
+body.ui-custom .uc-mini .uc-mini-name,body.ui-custom .uc-card .uc-title strong{font-family:var(--ama-name)}
+body.ui-custom .uc-card{font-family:var(--ama-ui);background:var(--station-surface)}
+body.ui-custom .uc-card :is(.uc-data,.uc-stats strong,.uc-life strong){font-family:var(--ama-data)}
+body.ui-custom .assembly-pane .assembly-grid button{border-radius:3px}
+body.ui-custom dialog[open]::backdrop{background:#020d1c73}
+@keyframes editorInLeft{from{transform:perspective(1800px) rotateY(5deg) translateX(-20px);opacity:.2}}
+@keyframes editorSurface{from{opacity:.2;transform:translateY(-5px)}}
+@media(max-width:1300px){body.ui-custom .topbar .controls :is(button,summary){padding-inline:5px;font-size:13px}body.ui-custom .topbar .scene-title{font-size:16px;max-width:19vw}.ue-summary,.ue-foot{right:16px}}
+@media(max-height:743px){body.ui-custom #editor .editor-disclosure>summary{padding-block:5px}body.ui-custom #editor button.ue-print{height:55px}body.ui-custom #editor .unit-edit{row-gap:7px}body.ui-custom .app .topbar{min-height:58px}}
+@media(prefers-reduced-motion: reduce){body.ui-custom *{animation:none!important;transition:none!important}}
+body.ui-custom #editor .ue-print:before{height:86%;width:auto;left:50%;right:auto;transform:translateX(-50%)}
+body.ui-custom .environment-time span{font:600 24px/1.35 var(--ama-readout);letter-spacing:.05em}
+body.ui-custom .map-panel .environment-weather:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--weather-color)}
+body.ui-custom .map-boundary{vector-effect:non-scaling-stroke;stroke-width:1.35;opacity:.57}
+body.ui-custom .contour{opacity:.68}
+body.ui-custom .ue-info{font-family:var(--ama-data)}
+body.ui-custom .ue-info b,body.ui-custom .ue-fleet b,body.ui-custom .map-panel .environment-time span {font-kerning:none}
+body.ui-custom .assembly-pane,body.ui-custom #editor{border-inline:1px solid #a3cde626}
+body.ui-custom:has(.assembly-active) :is(.ue-summary,.ue-foot,.map-environment-badge){visibility:hidden}
+body.ui-custom .app:has(.assembly-active) .hint{left:50%;transform:translateX(-50%)}
+body.ui-custom:has(#map.dragging) #editor{backdrop-filter:none;background:#091e30ee}
+
+/* Keep the host's home link over the AMA logotype, including after switching languages. */
+body.ui-custom .topbar .scene-crest small {position:absolute;inset:-8px 12px -8px 0;font-size:0}
+body.ui-custom .topbar .scene-crest a {width:100%;height:100%}
+body.ui-custom .scene-crest:has(a:is(:hover,:focus-visible)) {color:var(--station-gold)}
+body.ui-custom .ue-hero:not(:has(.ue-print)) .ue-title {grid-column:1/-1}
+body.ui-custom .map-panel:has(#map:is(.dragging,.unit-deploying)) .hint {opacity:.35}
+body.ui-custom:has(.wb-tray:not([hidden])) :is(.ue-summary,.ue-foot) {visibility:hidden}
+body.ui-custom .topbar .scene-note {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ui-custom .scene-crest svg {pointer-events:none}
+body.ui-custom .ue-scale span {white-space:nowrap}
+body.ui-custom:lang(en) #editor .tool-tabs button {font-size:12px;padding:4px 1px;letter-spacing:0}
+body.ui-custom:lang(en) #editor .tool-tabs {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1300px){
+ body.ui-custom .map-panel .hint{left:46%;max-width:calc(51% - 180px)}
+ body.ui-custom .ue-fleet{gap:12px}
+}
+@media(max-width:1100px){
+ body.ui-custom .topbar .controls :is(button,summary){padding-inline:4px;font-size:12px}
+ body.ui-custom .app .topbar{flex-wrap:wrap;gap:2px;padding-inline:8px}
+ body.ui-custom .app .topbar > div:first-child:has(.scene-crest){gap:9px}
+ body.ui-custom .map-panel .hint{left:39%;font-size:11px;transform:none;bottom:8px}
+ body.ui-custom .topbar .controls{flex:1 1 100%;flex-wrap:wrap}
+ body.ui-custom .topbar .wb-tools{flex-wrap:wrap}
+ body.ui-custom .topbar .ue-caption{display:flex;align-items:center;gap:15px}
+ body.ui-custom .topbar .scene-title{max-width:47vw}
+ body.ui-custom .topbar .scene-note{margin:0}
+}
+@media(max-width:960px){
+ body.ui-custom .map-panel .hint{left:390px;max-width:calc(100% - 575px)}
+}
+@media(max-width:760px){
+ body.ui-custom .map-panel .hint{display:none}
+ body.ui-custom .ue-foot{bottom:15px}
+ body.ui-custom #editor .unit-edit .editor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

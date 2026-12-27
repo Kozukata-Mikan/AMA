@@ -1,0 +1,16 @@
+/* Symbols keep their size in the map lens and are readable over land,
+   sea, the compass rose and independently moving tactical overlays. */
+body.cd #map .ml-overlay .ml-harm{color:#ffe19c}
+body.cd #map .ml-overlay .ml-harm[data-effect=fire]{color:#ff9962}
+body.cd #map .ml-overlay .ml-harm[data-effect=flooding]{color:#77ddff}
+body.cd #map .ml-overlay .ml-harm[data-effect=disorder]{color:#fbd576}
+body.cd #map .ml-overlay .ml-harm[data-effect=smoke]{color:#a6b7c9}
+body.cd #map .ml-overlay .ml-harm :is(path,text){
+ fill:currentColor;stroke:#06101fe8;stroke-width:2.5px;
+ stroke-linejoin:round;paint-order:stroke fill;
+}
+body.cd #map .ml-overlay .ml-harm text{
+ font:700 11.5px/1 Consolas,"Liberation Mono",monospace;
+ font-variant-numeric:tabular-nums;letter-spacing:0;
+}
+body.cd #map .ml-overlay .ml-harm[data-level="4"] text{fill:#ff9981}

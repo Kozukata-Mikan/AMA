@@ -15,7 +15,8 @@ import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { drawBuildingIcon, buildingPlacement } from "./building-runtime.js?v=facility-rules-1";
 import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2";
-import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
+import { getUnitScale } from "./unit-icon-renderer.js?v=5930r32";
+import { navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
@@ -27,7 +28,8 @@ import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=5930";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5930r32";
+import { mountEditor } from "./editor.js?v=5930r41";
+import { mountEditorDisplay } from "./editor-display.js";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { projectMap } from "./map-display.js?v=5918";
 import { getFlagshipDisplayName } from "./flagship-display.js?v=343";
@@ -57,6 +59,7 @@ let terrainColorVisible = false;
 let axesLayer = null;
 
 let editorController = null;
+let editorDisplay = null;
 let deploymentController = null;
 let deploymentPreviewLayer = null;
 
@@ -398,12 +401,6 @@ let unitGroups = [];
 // ===== 图标规则配置 =====
 // 后续调整尺寸与航空机角度，优先修改这里。
 const UNIT_ICON_RULES = {
- 
-  displayScale: NAVAL_ICON_SCALE,
-
-  
-  scales: [1, 1.5, 2, 2.5, 3],
-
   airAngles: [15, 30, 90, 120, 150],
 
   
@@ -423,27 +420,6 @@ function getSizeLevel(value) {
 
   return Math.max(1, Math.min(5, Math.round(number)));
 }
-
-function getIconScale(sizeLevel) {
-  const level = getSizeLevel(sizeLevel);
-
-  return (
-    UNIT_ICON_RULES.displayScale *
-    UNIT_ICON_RULES.scales[level - 1]
-  );
-}
-
-// 海军不使用等级整体放大。
-// 它的长度变化由舰船形状函数单独处理。
-function getUnitScale(unit) {
-  if (unit.branch === "building") return 1;
-  if (unit.branch === "navy"&&!unit.snapshot?.special) {
-    return NAVAL_ICON_SCALE;
-  }
-
-  return getIconScale(unit.sizeLevel);
-}
-
 
 // 图标的原始前方是屏幕上方。
 // 将地图朝向转换为屏幕上的旋转角度。
@@ -1027,6 +1003,7 @@ const zoomCamera = wheelCamera({svg,plane:document.getElementById('cameraPlane')
 window.addEventListener('pagehide',event=>{if(!event.persisted)zoomCamera.dispose()});
 
 function updateView() {
+  editorDisplay?.syncScale();
   zoomCamera.cancel();
   scheduleTerrainView();
   viewport.setAttribute(
@@ -1686,11 +1663,13 @@ async function startEditor() {
     const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select,editAmmo:editorController.editAmmo});
     cards=mountCards(store,{svg,select,locate:u=>focus([u]),height:u=>getUnitSpatialState(u).height});
     const disposeLens=mountLens({store,svg,viewport,view,cards,height:u=>getUnitSpatialState(u).height,project,updateView});
+    editorDisplay = mountEditorDisplay({store, svg, view, exportScene:editorController.exportScene});
     svg.addEventListener('pointerdown',()=>svg.querySelectorAll('.wb-highlight').forEach(n=>n.classList.remove('wb-highlight')));
     window.addEventListener("pagehide", async event => {
       if (event.persisted) return;
 
       if (terrainViewFrame !== null) cancelAnimationFrame(terrainViewFrame);
+      editorDisplay?.destroy();
       deploymentController?.destroy();
       disposeLens();disposeWorkbench();cards.destroy();assembly.destroy();
       await terrainController?.destroy();

@@ -1,0 +1,199 @@
+/* Shared reading order for the left command glass and its instrument rooms.
+   Pose, aperture, entry and exit are owned by the existing lens projector. */
+body.ui-simulation.cd.glass-deck :is(.tool-sidebar,dialog:is(.aviation-board,.formation-board,.formation-dialog,.fleet-status-dialog,.simulation-save-dialog,.ama-goals,.sim-rulebook,.wb-dialog,#battleReportDialog)){
+ --station-sans:var(--ama-data);
+ --station-print:var(--ama-name);
+ --station-num:var(--ama-data);
+ --station-title:var(--ama-name);
+ --station-serif:var(--ama-name);
+ --station-muted:#abc2d2;
+ --station-accent:#92d9fa;
+ --station-line:#afdcf526;
+ --station-ink:#e4eff6;
+ --station-heading-features:normal;
+ --console-hot:#ffb383;
+ --console-wet:#92d9fa;
+ font-family:var(--ama-data);
+ font-variant-numeric:tabular-nums lining-nums;
+ font-kerning:normal;
+}
+body.ui-simulation.cd.glass-deck .workspace>aside.tool-sidebar {
+ --station-size:clamp(14px,1vw,16px);
+ --station-pad:clamp(17px,1.42vw,24px);
+ --station-gap:clamp(9px,1.25vh,14px);
+ scrollbar-color:#a0c0d65e transparent;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-navigation {
+ background:linear-gradient(107deg,#152e43f7,#0a1929fb 84%);
+ box-shadow:inset 0 -1px #aed8f119, inset 0 1px #deeeff2e;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search {
+ min-height:clamp(54px,7.5vh,69px);
+ padding-block:10px;
+ gap:10px;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search .station-title {
+ font-size:clamp(23px,1.8vw,30px);
+ font-weight:600;
+ letter-spacing:.12em;
+ color:#eff8fc;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search .station-title:before {
+ left:-.29em; top:.18em;
+ height:.94em;
+ background:linear-gradient(#e5c28b6e,#f4d8a9 50%,#e5c28b6e);
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search>input {
+ font-size:13px;
+ flex:1 1 40%;
+ max-width:55%;
+ padding-left:.35em;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search>input::placeholder {color:#a6bdcd}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search>input:focus {color:#f3f7fa}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-pane {font-family:var(--ama-data)}
+body.ui-simulation.cd.glass-deck .tool-sidebar .tool-pane>details>summary {
+ font:600 clamp(17px,1.22vw,20px)/1.48 var(--ama-name);
+ letter-spacing:.045em;
+ padding-block:14px 12px;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar details details>summary {
+ font:550 clamp(14px,1.02vw,16px)/1.55 var(--ama-data);
+ letter-spacing:.035em;
+ padding-block:11px;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar details[open]>summary {
+ color:#f1cd96;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend {
+ background:linear-gradient(110deg,#96dbff0b,transparent 80%);
+ padding-inline:9px 6px;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend>summary {
+ font:500 clamp(14px,1vw,16px)/1.5 var(--ama-ui);
+ letter-spacing:.045em;
+ color:#cfe2ee;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend p {margin:0 0 10px}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend p>div {
+ font:500 clamp(13.5px,.98vw,15.5px)/1.74 var(--ama-data);
+ font-variant-numeric:tabular-nums;letter-spacing:.005em;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend p>div::first-letter {font-size:.7em;vertical-align:.15em}
+body.ui-simulation.cd.glass-deck .tool-sidebar .weapon-coverage-legend small {
+ color:#abc2d2;display:block;line-height:1.65;
+ margin-top:4px;font-size:clamp(12.5px,.91vw,14px)
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar :is(p,small,.note,label,label>span) {
+ font-family:var(--ama-data);
+ font-size:clamp(13px,.92vw,14.5px);
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .workflow-section>p.note {
+ margin:0 0 12px;
+ color:#b1c8d9;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar label>span {
+ color:#a9c2d5;
+ font-weight:400;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar :is(input:not([type=radio],[type=checkbox],[type=color],[type=range]),button,select,textarea) {
+ font-family:var(--ama-data);
+ font-variant-numeric:tabular-nums;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar :is(select,input[type=number],input[type=text]) {
+ color:#e6f1f9;
+ background-color:#a8dcff08;
+ box-shadow:inset 0 -1px #a0cae453;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar :is(select,input[type=number],input[type=text]):enabled:is(:hover,:focus) {
+ background-color:#90c4f510;
+ box-shadow:inset 0 -1px #96d4edb3;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .attack-desk h4 {
+ font:600 clamp(15px,1.06vw,17px)/1.56 var(--ama-name);
+ letter-spacing:.035em;
+ margin:14px 0 7px;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .attack-desk h4:before {display:none}
+body.ui-simulation.cd.glass-deck .tool-sidebar .attack-origin #attackActor {color:#9adafe}
+body.ui-simulation.cd.glass-deck .tool-sidebar .attack-weapon-card-heading strong {
+ font-family:var(--ama-ui);
+ font-weight:600;
+}
+body.ui-simulation.cd.glass-deck .tool-sidebar .attack-desk>.attack-save {
+ font-family:var(--ama-name);
+ letter-spacing:.055em;
+}
+body.ui-simulation.cd.glass-deck dialog.aviation-board :is(h3,h4),
+body.ui-simulation.cd.glass-deck dialog.aviation-board .aviation-board-head h2 {
+ font-family:var(--ama-name);
+ letter-spacing:.055em;
+ font-weight:600;
+}
+body.ui-simulation.cd.glass-deck dialog.aviation-board .aviation-board-head h2 {
+ font-size:clamp(23px,1.77vw,29px);
+ color:#eff6fb;
+ letter-spacing:.1em;
+}
+body.ui-simulation.cd.glass-deck dialog.aviation-board .aviation-board-head>span {
+ font-size:14px;
+ font-family:var(--ama-data);
+ color:#eec892;
+}
+body.ui-simulation.cd.glass-deck dialog.aviation-board :is(.aviation-board-stats,.support-metric) strong {
+ font:600 clamp(18px,1.42vw,24px)/1.35 var(--ama-data);
+ font-variant-numeric:tabular-nums;
+ color:#e4f2f9;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-stats>div:nth-child(2) strong{color:var(--station-gold)}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-stats>div:nth-child(3) strong,
+body.ui-simulation.cd.glass-deck dialog.support-board .support-effects>p.support-alert:first-child,
+body.ui-simulation.cd.glass-deck dialog.support-board .hot5 {color:var(--console-hot)}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-stats>div:nth-child(4) strong,
+body.ui-simulation.cd.glass-deck dialog.support-board .support-effects>p.support-alert:nth-child(2),
+body.ui-simulation.cd.glass-deck dialog.support-board .wet5 {color:var(--console-wet)}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-effects>p.support-alert {font-size:15px;font-weight:600}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-effects>p>small {font-weight:400;color:#aec5d4;margin-top:3px}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-roster button {
+ display:flex;flex-wrap:wrap;gap:4px 7px;align-items:baseline;
+ justify-content:space-between;padding:9px 8px;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-roster button strong {
+ font:600 clamp(16px,1.2vw,19px)/1.48 var(--ama-name);letter-spacing:.055em;
+ min-width:0;overflow-wrap:anywhere;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-roster button small {
+ line-height:1.55;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-roster button small:last-of-type {
+ flex:1 0 100%;max-width:none;text-align:left;
+ color:#9eb7c9;text-wrap:balance;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-roster button small:first-of-type {
+ text-align:left;
+ font-size:clamp(12px,.92vw,13px);
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-part header strong {
+ font:600 clamp(15px,1.12vw,18px)/1.55 var(--ama-ui);
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-condition {
+ background:linear-gradient(113deg,#98dfff0c,transparent 82%);
+ padding:12px 9px 8px;
+}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-column:nth-child(2)>h3 {letter-spacing:.08em;color:var(--station-gold)}
+body.ui-simulation.cd.glass-deck dialog.support-board .support-column>.support-tabs button {line-height:1.62;font-size:14px;padding-block:7px}
+@media(prefers-reduced-motion:no-preference){
+ body.ui-simulation.cd.glass-deck .tool-sidebar details>summary:after {transition:transform 160ms ease-out}
+ body.ui-simulation.cd.glass-deck :is(.tool-sidebar,dialog.aviation-board) :is(summary,select,button,input) {
+  transition:background-color 140ms ease,color 140ms ease,box-shadow 140ms ease;
+ }
+ body.ui-simulation.cd.glass-deck .tool-sidebar details[open]>summary+.note {
+  animation:console-disclose-05 .17s ease-out
+ }
+ @keyframes console-disclose-05 {from{opacity:.3;translate:0 -3px}to{opacity:1;translate:0 0}}
+}
+@media(max-height:740px) {
+ body.ui-simulation.cd.glass-deck .tool-sidebar details details>summary {padding-block:8px}
+ body.ui-simulation.cd.glass-deck .tool-sidebar .tool-pane>details>summary{padding-block:11px 9px}
+ body.ui-simulation.cd.glass-deck .tool-sidebar .tool-search{min-height:49px;padding-block:8px}
+}

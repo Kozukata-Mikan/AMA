@@ -39,6 +39,11 @@ const UNIT_ICON_RULES = {
   
   scales: [1, 1.5, 2, 2.5, 3],
 
+  // A land counter is a projected square (engineer: 3:2 rectangle).
+  // Keep the smallest token as the baseline. Only the tactical glyphs
+  // change size; unit strength, ground footprint and meshes are unchanged.
+  armyScales: [1, 1.22, 1.42, 1.60, 1.76],
+
   airAngles: [15, 30, 90, 120, 150],
 
   
@@ -72,6 +77,8 @@ function getIconScale(sizeLevel) {
 // 它的长度变化由舰船形状函数单独处理。
 function getUnitScale(unit) {
   if (unit.branch === "building") return 1;
+  if (unit.branch === "army"&&!unit.snapshot?.special)
+    return UNIT_ICON_RULES.displayScale*UNIT_ICON_RULES.armyScales[getSizeLevel(unit.sizeLevel)-1];
   if (unit.branch === "navy"&&!unit.snapshot?.special) {
     return NAVAL_ICON_SCALE;
   }

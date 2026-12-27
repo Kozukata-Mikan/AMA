@@ -1,6 +1,6 @@
-import {mountEngagementDock} from './engagement-dock.js?v=5930r35';
-import {mountEngagementIndex} from './engagement-index.js?v=5930r35';
-import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r35';
+import {mountEngagementDock} from './engagement-dock.js?v=5930r41';
+import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
+import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r41';
 import {residueTail} from './combat-residue.js';
 import {advanceReplay} from './replay-clock.js?v=5924';
 import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './visual-settings.js?v=5920';
@@ -13,7 +13,7 @@ import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5930r32';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5924';
 import {counterIcon} from './formation-board.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
-import {getPhaseLabel} from './simulation-rulebook.js?v=5930r35';
+import {getPhaseLabel} from './simulation-rulebook.js?v=5930r41';
 import {sampleTerrain} from './terrain-data.js';
 import {navalHeight,navalKind} from './naval-kind.js?v=catalog-layout-2';
 
@@ -26,10 +26,10 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r35');
+const renderer=()=>import('./tactical-gl.js?v=5930r41');
 
 export function mountBattleReplay(store){
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r35',import.meta.url);document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r41',import.meta.url);document.head.append(style);
   const dialog=node('dialog');dialog.className='battle-replay';dialog.setAttribute('aria-label','戦闘リプレイ');
   const title=node('h2'),content=node('div'),header=node('header'),panel=node('section');
   panel.className='replay-frame';

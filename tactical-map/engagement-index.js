@@ -1,4 +1,4 @@
-import {glassOffset} from './engagement-dock.js?v=5930r35';
+import {glassOffset} from './engagement-dock.js?v=5930r41';
 
 const number=n=>String(n).padStart(2,'0');
 const norm=s=>s.normalize('NFKC').toLowerCase();

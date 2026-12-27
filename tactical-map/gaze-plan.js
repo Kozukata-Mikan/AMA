@@ -114,6 +114,9 @@ export function airPlan(u,equipment){
  const wing=size>=4||engines>4;
  const plan={type,size,engines,wing,active,defense,pods,stores,bay,payload,remaining};
  const agility=String(a.maneuverability??'').trim().match(/^(\d+(?:\.\d+)?)\s*R$/i);
- if(!wing&&agility&&Number(agility[1])>=5)plan.forwardSwept=true;
+ // The aircraft catalogue stores detection difficulty in the common naval
+ // grade field. A temporary ECM modifier must never change the silhouette.
+ if(/^S$/i.test(String(s.naval?.detection??'').trim()))plan.stealth=true;
+ else if(!wing&&agility&&Number(agility[1])>=5)plan.forwardSwept=true;
  return plan;
 }

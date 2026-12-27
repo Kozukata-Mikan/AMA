@@ -1,0 +1,100 @@
+.sight-mark,.aid-mark{
+  color:#ffda91;cursor:pointer;outline:none;
+}
+.aid-mark{color:#94ffda}
+:is(.sight-mark,.aid-mark) .sight-glint{
+  fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
+}
+:is(.sight-mark,.aid-mark) .sight-badge{
+  fill:currentColor;stroke:#152134;stroke-width:1.7;paint-order:stroke;
+}
+:is(.sight-mark,.aid-mark):is(:hover,:focus-visible){
+  color:#fff3d9;
+}
+:is(.sight-mark,.aid-mark):is(:hover,:focus-visible) .sight-glint{
+  stroke-width:2.6;animation:none;filter:drop-shadow(0 0 3px currentColor);
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(.sight-mark,.aid-mark) .sight-glint {animation:sight-breathe 1.9s ease-in-out infinite}
+  @keyframes sight-breathe {
+    0%,100%{opacity:1;transform:scale(1)}
+    52%{opacity:.66;transform:scale(1.085)}
+  }
+}
+
+body.sight-active .engagement-nav,body.sight-active .cd-toast,
+.sight-dock[hidden],.sight-list[hidden]{display:none!important}
+.sight-dock{
+  position:fixed;z-index:28;left:50%;transform:translateX(-50%);top:clamp(110px,14vh,168px);
+  width:max-content;max-width:94vw;display:grid;
+  grid-template-columns:minmax(0,auto) auto auto auto auto;align-items:center;
+  color:#e5eff8;font:500 clamp(14px,1vw,19px)/1.4 system-ui,sans-serif;
+  --sight-accent:#ffda99;
+  padding:.28em 1.15em;
+  background:linear-gradient(90deg,transparent,#0b1929e8 8%,#0d1c2df2 52%,#0b1929e8 92%,transparent);
+}
+.sight-dock::before,.sight-dock::after{
+  content:'';position:absolute;left:0;right:0;height:10px;pointer-events:none;
+  border-radius:50%;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);
+}
+.sight-dock::before {top:-4px;border-top:1px solid #a0bdd857}
+.sight-dock::after {bottom:-4px;border-bottom:1px solid #a0bdd857}
+.sight-dock button{
+  font:inherit;line-height:1.6;white-space:nowrap;background:transparent;border:none;
+  border-radius:0;color:#d0deeb;padding:.35em .74em;min-width:0;cursor:pointer;
+}
+.sight-dock .sight-target{
+  color:#ffac78;max-width:min(15em,30vw);text-overflow:ellipsis;overflow:hidden;
+}
+.sight-dock button:disabled{opacity:1;cursor:default}
+.sight-dock .sight-mode:disabled{opacity:.4}
+.sight-dock .sight-mode[aria-pressed=true]{
+  color:var(--sight-accent);
+  background:linear-gradient(to top,#ffd79217,transparent 88%);
+  box-shadow:inset 0 -1px var(--sight-accent);
+}
+.sight-dock .sight-count{border-left:1px solid #7290ae42}
+.sight-dock .sight-count{font-variant-numeric:tabular-nums;margin-left:.45em;color:var(--sight-accent)}
+.sight-dock .sight-close{font-size:1.22em;line-height:1;color:#bbcbde}
+.sight-dock button:is(:hover,:focus-visible):enabled{
+  background:#aecfed15;color:#fff4db;
+}
+.sight-dock .sight-tip{
+  position:absolute;top:calc(100% + .65em);left:50%;transform:translateX(-50%);
+  color:#c1d1e0;white-space:nowrap;font-size:.9em;text-shadow:0 1px 3px #000,0 1px 5px #000;
+}
+.sight-dock .sight-list{
+  display:grid;position:absolute;top:calc(100% + .5em);width:min(100%,23em);right:0;
+  max-height:44vh;overflow-y:auto;scrollbar-width:thin;padding:.25em .85em;
+  background:linear-gradient(115deg,#15283ef7,#081625f7);border:1px solid #b2c3d232;
+  border-radius:4px;box-shadow:0 15px 46px #02081752;
+  transform:perspective(54em) rotateX(-4deg);transform-origin:center top;
+}
+.sight-dock .sight-pick{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:1.5em;padding:.8em .55em;color:#8ad6ff;
+}
+.sight-dock .sight-pick+.sight-pick{border-top:1px solid #a8c8d822}
+.sight-dock .sight-number{color:var(--sight-accent);font-variant-numeric:tabular-nums;font-size:.93em}
+@media(max-height:740px){.sight-dock{top:98px}}
+@media(prefers-reduced-motion:no-preference){
+  .sight-dock{animation:sight-in .25s ease-out}
+  .sight-list{animation:sight-unfold .23s ease-out}
+  @keyframes sight-in{from{opacity:0;transform:translate(-50%,-5px) scale(.975)}}
+  @keyframes sight-unfold{from{opacity:0;transform:perspective(54em) rotateX(-17deg) scaleY(.93)}}
+}
+
+/* A second, unclosed card can sit exactly over the firing side. Fold the
+   obstructing layer temporarily, keeping its current tab, pin and camera. */
+body:is(.sight-active,.aid-active,.sight-draft)
+ > .uc-card:is([data-lens-panel=left],[data-lens-panel=center]){
+  pointer-events:none;visibility:hidden;opacity:0;
+}
+body.sight-draft:has(>.uc-current:not([data-lens-panel=right]))>.uc-wire{
+  visibility:hidden;
+}
+@media(prefers-reduced-motion:no-preference){
+  body > .uc-card:is([data-lens-panel=left],[data-lens-panel=center]) {
+    transition:visibility .16s,opacity .16s ease-out;
+  }
+}

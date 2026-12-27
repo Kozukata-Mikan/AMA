@@ -1,17 +1,25 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R3.5 · Windows x64
+## AMA 5.9.30 Beta R4.1 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R3.1、R3.2、R3.3、R3.4 的 Windows x64 完整版，可直接跨版更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R3.1、R3.2、R3.3、R3.4、R3.5 的 Windows x64 完整版，可直接跨版更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，标题应为 5.9.30 Beta R3.5。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，标题应为 5.9.30 Beta R4.1。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-更新用 ZIP は Windows x64 版の Beta R3.1～R3.4 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
-To update a Windows x64 installation of Beta R3.1–R3.4, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+更新用 ZIP は Windows x64 版の Beta R3.1～R3.5 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
+To update a Windows x64 installation of Beta R3.1–R3.5, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+
+### R4.1 更新
+
+- 专注模式保留球面面板和紫色「遥望 3D」。舰名只列一次，读数采用等宽数字。起火为橙色，进水为蓝色。自定义模式沿用同一套字形与读数层级。
+- 点单位卡中的剪影可切换图鉴视图。剪影取自图鉴模型，创建时在后台生成，旧存档首次使用时补齐。点「遥望」查看当时可见的单位和损伤，再点「资料」返回。
+- 指定敌方目标可查看能攻击的我方单位或编队，选择友方支援对象可查看支援范围与可用单位。候选标记不会自动下达命令。
+- 探测难度为 S 的航空机采用隐形切面。飞翼、旋翼保留构型，其他 S 级机优先采用隐形构型。
+- 穿深为 0 的抛射、平射、雷达和数控武器改用小弹体短促三连射。命中时快速扩散的火花逐段熄灭，热焰和烟气随后上升。仅改变表现，不改变耗弹、伤害和战斗判定。
 
 专注模式的 None 和金色 hit 共用单层弧形边框。切换交战时，运镜按距离和缩放幅度调整到约 0.9–1.6 秒，靠近目标时减速。
 新增工兵，沿用步兵通行规则。两栖步兵在遥望和图鉴中使用船型履带战车。原骑兵战车改名为侦察战车，保留既有战役目标与单位编号。

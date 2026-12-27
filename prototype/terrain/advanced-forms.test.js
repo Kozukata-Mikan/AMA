@@ -109,6 +109,34 @@ test('5R moves the actual wingtips forward, retaining flying-wing priority and l
  }
 });
 
+test('S detection gets a faceted plan across LODs without changing agility, stores or the heavy wing',()=>{
+ for(const detection of ['A','S',' s ','S+','U','',undefined]){
+  const u=plane('6R');u.snapshot.naval={detection,airRecon:'S'};
+  const {plan}=check(u),stealth=detection==='S'||detection===' s ';
+  assert.equal(!!plan.stealth,stealth);
+  assert.equal(!!plan.forwardSwept,!stealth);
+  assert.equal(u.snapshot.aircraft.maneuverability,'6R');
+  for(const observationLevel of ['classified','shadow'])assert.equal(gazeForm({...u,observationLevel}),null);
+ }
+ for(const [type,engines,size,shape] of [
+  ['land',2,3,'stealth-wing'],['rotorcraft',2,2,'stealth-rotor'],['carrier',1,2,'stealth-wing'],
+  ['seaplane',1,2,'stealth-wing'],['drone',5,3,'stealth-flying-wing'],['land-drone',1,4,'stealth-flying-wing']
+ ]){
+  const u=plane('2R',engines,size,type);
+  u.snapshot.mounts=[{equipmentId:'gun',position:'主動武器',count:2},{equipmentId:'w',position:'掛載',count:2}];
+  u.snapshot.equipmentSnapshots=[{id:'gun',barrelCount:2},{id:'w',guidance:'雷达'}];
+  const plain=check(u);u.snapshot.naval={detection:'S'};
+  const {plan,model}=check(u);
+  assert.deepEqual(plan,{...plain.plan,stealth:true});
+  assert.notDeepEqual(model.positions,plain.model.positions);
+  assert.equal(silhouetteKind(gazeForm(u).kind,plan),shape);
+  for(const far of [true,false]){
+   const g=formGeometry(shape,far),p=g.attributes.position;
+   assert.ok(p.count>0&&p.count/3<=(far?16:190)&&p.array.every(Number.isFinite));g.dispose();
+  }
+ }
+});
+
 test('variant LODs have compact, separate instance groups for identified contacts only',()=>{
  const units=[plane('5R'),plane('4R'),plane('9R',6),ship(),ship('平射','C--',1,'B')];
  for(const u of units)for(const observationLevel of ['classified','shadow']){

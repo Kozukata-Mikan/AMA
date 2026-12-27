@@ -1,3 +1,4 @@
+import {railChange,changePage} from './station-air.js';
 import {sourceText} from '../js/locale-dom.js';
 import {STEPS} from './simulation-workflow-ui.js';
 import {pickProjectedTerrainPoint} from './terrain-picking.js';
@@ -54,11 +55,12 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
    if(b.getAttribute('aria-pressed')!==value)b.setAttribute('aria-pressed',value);
   }
  }
- function fold(){body.classList.add('cd-fold');syncRail();}
+ function fold(){railChange(aside,true);syncRail();}
  function reveal(key,target){
   if(key==='attack'||key==='progress')deck.endReview?.();
-  body.classList.remove('cd-fold');
+  const opened=railChange(aside,false);
   by('tool-tab-simulation-'+key).click();
+  if(!opened)changePage(by('tool-pane-simulation-'+key));
   if(target){
    for(let n=target;n&&n!==aside;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
    target.scrollIntoView({block:'center',behavior:'instant'});
@@ -99,6 +101,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  const nodes=STEPS.map((s,i)=>{
   const b=button(labels[i],()=>reveal(s.group==='attack'?'attack':s.group==='movement'?'movement':'progress',
    s.group==='attack'?deck.actor:aside.querySelector('[data-stage="'+s.group+'"]')));
+  if(/^次序[1-5]$/.test(labels[i]))b.replaceChildren(el('span','次序'),el('b',labels[i].at(-1),'phase-number'));
   b.title=s.label+'の操作を表示';steps.append(b);return b;
  });
  const recover=button('中断の処理',()=>reveal('progress',by('recoverPhase')),'cd-recover');
@@ -135,6 +138,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
  }
  function selection(){
   const u=scene().instances.find(v=>v.instanceId===selected());
+  hint.classList.toggle('many',!!roster.selected.size);
   hint.textContent=roster.selected.size?'選択 '+roster.selected.size+' 部隊':u?.name??'';
  }
  async function sequence(explicit){
