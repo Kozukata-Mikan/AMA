@@ -72,6 +72,12 @@ export function receiverHud(view,replay=false){
  }
  view.append(layer);
  const occupied=[];
+ // During playback a stationary camera often produces the same captions
+ // for many frames. Compare the ordered, pixel-snapped sprites themselves,
+ // so reverse seeks, changed priorities and new glyphs invalidate exactly.
+ // A live chart draws its leaders immediately and keeps its original path.
+ const stamps=[];
+ let cursor=0,changed=false;
  let w,h,total,limit,attempts,mobile;
  function glyph(text,tint,size=15,scale=1,block=false){
   const key=[text,tint,size,scale,block].join('|');
@@ -83,11 +89,19 @@ export function receiverHud(view,replay=false){
   }
   return g;
  }
- function put(g,x,y){ctx.drawImage(g.sprite,Math.round(x)-10,Math.round(y)-10)}
+ function put(g,x,y){
+  x=Math.round(x)-10;y=Math.round(y)-10;
+  if(!replay){ctx.drawImage(g.sprite,x,y);return}
+  const last=stamps[cursor++]??={};
+  if(last.sprite===g.sprite&&last.x===x&&last.y===y)return;
+  changed=true;last.sprite=g.sprite;last.x=x;last.y=y;
+ }
  function start(width,height,weather,center,budget){
   w=width;h=height;limit=budget;attempts=budget*2;total=0;mobile=w<670||h<410;
-  if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
-  else ctx.clearRect(0,0,w,h);
+  cursor=0;
+  changed=layer.width!==w||layer.height!==h;
+  if(changed){layer.width=w;layer.height=h}
+  else if(!replay)ctx.clearRect(0,0,w,h);
   occupied.length=0;
   if(!replay)occupied.push([w-181,0,w,Math.max(70,h*.05+48)]);
   if(!weather?.time||w<235||h<135)return;
@@ -133,7 +147,15 @@ export function receiverHud(view,replay=false){
    put(g,u,v);total++;break;
   }
  }
- function finish(){layer.dataset.labels=String(total)}
+ function finish(){
+  if(replay&&(changed||cursor!==stamps.length)){
+   stamps.length=cursor;
+   ctx.clearRect(0,0,w,h);
+   for(const s of stamps)ctx.drawImage(s.sprite,s.x,s.y);
+  }
+  const count=String(total);
+  if(layer.dataset.labels!==count)layer.dataset.labels=count;
+ }
  return {start,caption,finish,dispose(){cache.clear();layer.remove()}};
 }
 

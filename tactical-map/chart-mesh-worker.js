@@ -1,3 +1,4 @@
+import {unpackChartSamples} from './terrain-render-grid.js?v=5930r44';
 import {chartPaths} from './simulation-cartography.js?v=5930r3';
 import {setVerticalExaggeration} from './relief-display.js';
 import {meshResolution,meshTiles} from './chart-mesh.js';
@@ -30,7 +31,7 @@ self.onmessage=async ({data})=>{
       tiles=meshTiles(data.region);
     } else {
       setVerticalExaggeration(data.relief);
-      const {bounds,paths}=data.chart ?? chartPaths({contourInterval:data.interval},data.grid,{colored:data.colored});
+      const {bounds,paths}=data.chart ?? chartPaths({contourInterval:data.interval},unpackChartSamples(data.samples),{colored:data.colored});
       lines=paths.filter(p=>p.class!=='chart-face');
       mesh=paths.filter(p=>p.class==='chart-face').map(p=>({
         fill:p.fill,stroke:Number(p['stroke-width']),shape:new Path2D(p.d)

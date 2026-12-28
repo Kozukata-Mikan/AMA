@@ -1,15 +1,16 @@
 import '../js/locale-dom.js';
+import {commitCounters,sameFields,editorAppearance} from './chart-refresh.js?v=5930r44';
 import {wheelCamera} from './chart-gesture.js';
-import {consumeArrival,showArrival} from './arrival.js?v=5926c';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r44';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
-import {mountLens} from "./map-lens.js?v=5921";
+import {mountLens} from "./map-lens.js?v=5930r44";
 import {mountWorkbench} from './workbench.js?v=5930';
-import {mountCards} from './unit-cards.js?v=5930r43';
+import {mountCards} from './unit-cards.js?v=5930r44';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
-import {drawEditorSurfaces} from './terrain-surfaces.js';
+import {drawEditorSurfaces} from './terrain-surfaces.js?v=5930r44';
 import {mountAssemblyBoard} from "./assembly-board.js?v=5919";
 import {ROTORCRAFT_PATH} from './catalog-symbols.js?v=visual-support-bridge-1';
 import {hasAircraftTemplate} from './aircraft-runtime.js?v=electronic-ballistic-1';
@@ -23,12 +24,12 @@ import {drawFormationViews,compactFormationIcon,formationMembers} from "./format
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
 import { pickProjectedTerrainPoint } from "./terrain-picking.js?v=5929";
-import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js";
+import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js?v=5930r44";
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=5930";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
 import { createBattleStore } from "../js/battle-state.js?v=5919";
-import { mountEditor } from "./editor.js?v=5930r41";
+import { mountEditor } from "./editor.js?v=5930r44";
 import { mountEditorDisplay } from "./editor-display.js";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
 import { projectMap } from "./map-display.js?v=5918";
@@ -47,7 +48,7 @@ import {
   getDisplayUnits,
   makeClusterProxy,
   getDeploymentUpdates
-} from "./cluster-engine.js?v=aviation-operations-1";
+} from "./cluster-engine.js?v=5930r44";
 
 
 import { mountTerrainEditor } from "./terrain-editor.js?v=5929";
@@ -293,6 +294,7 @@ function drawGrid() {
 let terrainPreview = null;
 let renderedTerrainWindow = "";
 let renderedTerrainSource = null;
+let lastEditorGrid;
 let terrainViewFrame = null;
 
 function scheduleTerrainView() {
@@ -339,7 +341,8 @@ function drawTerrain(force = true, markersOnly = false) {
     (renderedTerrainSource === terrain || renderedTerrainSource === surface);
   renderedTerrainSource = surface;
   renderedTerrainWindow = key;
-  const grid = makeTerrainRenderGrid(surface, window);
+  const grid = makeTerrainRenderGrid(surface, window, lastEditorGrid);
+  lastEditorGrid = Object.isFrozen(surface) ? {terrain:surface,window,grid} : null;
   // Water and road stamps do not alter any contour or unit geometry.
   // Swap just the fill group while dragging, leaving the contours intact.
   const fills=createSVG("g",{"class":"editor-surfaces"});
@@ -351,27 +354,31 @@ function drawTerrain(force = true, markersOnly = false) {
   }
   layers.terrain.replaceChildren(fills);
 
-  const contours = new Map();
-  for (let row = 0; row < grid.length - 1; row++) {
-    for (let col = 0; col < grid[row].length - 1; col++) {
-      const a = grid[row][col], b = grid[row][col+1];
-      const c = grid[row+1][col+1], d = grid[row+1][col];
-      for (const triangle of [[a,b,c], [a,c,d]]) {
-        const lo = Math.min(...triangle.map(v => v.z));
-        const hi = Math.max(...triangle.map(v => v.z));
-        const applicable = [];
-        if (lo < 0 && hi >= 0) applicable.push(0);
-        for (let level = Math.max(surface.contourInterval,
-          (Math.floor(lo / surface.contourInterval) + 1) * surface.contourInterval);
-          level <= hi; level += surface.contourInterval) applicable.push(level);
-        for (const level of applicable) {
-          const path = contourTriangle(triangle, level);
-          if (path) {
-            if (!contours.has(level)) contours.set(level, []);
-            contours.get(level).push(path);
-          }
-        }
-      }
+  const contours = new Map(), interval = surface.contourInterval;
+  function appendContour(triangle, level) {
+    const path = contourTriangle(triangle, level);
+    if (!path) return;
+    if (!contours.has(level)) contours.set(level, []);
+    contours.get(level).push(path);
+  }
+  function trace(a,b,c) {
+    const hi = Math.max(a.z,b.z,c.z);
+    if (hi < 0) return;
+    const lo = Math.min(a.z,b.z,c.z);
+    const first = Math.max(interval,(Math.floor(lo / interval) + 1) * interval);
+    // Most terrain triangles do not cross any level. Avoid allocations
+    // for all of them, including submerged triangles under the waterline.
+    if (lo >= 0 && first > hi) return;
+    const triangle = [a,b,c];
+    if (lo < 0) appendContour(triangle,0);
+    for (let level=first; level<=hi; level+=interval) appendContour(triangle,level);
+  }
+  for (let row=0; row+1<grid.length; row++) {
+    const top=grid[row], bottom=grid[row+1];
+    for (let col=0; col+1<top.length; col++) {
+      const a=top[col], b=top[col+1], c=bottom[col+1], d=bottom[col];
+      trace(a,b,c);
+      trace(a,c,d);
     }
   }
   for (const [level, paths] of [...contours].sort((a,b) => a[0]-b[0])) {
@@ -765,7 +772,7 @@ function getUnitSpatialState(unit) {
   }
 }
 
-function drawInvalidUnit(unit, reason) {
+function drawInvalidUnit(unit, reason, pending) {
   // 未配置单位只显示在列表。越界单位同样不画到地图范围外。
   if (unit.x == null || unit.y == null) return;
 
@@ -774,14 +781,21 @@ function drawInvalidUnit(unit, reason) {
 
   const position = project(unit.x, unit.y, sample.surface);
 
+  const name = getFlagshipDisplayName(unit);
+  const key = ['invalid', position.x, position.y, name, reason];
+  const old = previousMarkers.get(unit.instanceId);
+  if (old && sameFields(old.appearance, key)) {
+    indexMark(unit, old);
+    return old;
+  }
   const group = createSVG("g", {
     class: "unit invalid-unit",
     "data-instance-id": unit.instanceId,
     transform: `translate(${position.x} ${position.y})`,
     tabindex: "0",
     role: "button",
-  "aria-label": `${getFlagshipDisplayName(unit)}：${reason}`
-  }, layers.units);
+  "aria-label": `${name}：${reason}`
+  }, pending);
   indexMark(unit, group);
 
   createSVG("path", {
@@ -794,7 +808,7 @@ function drawInvalidUnit(unit, reason) {
     y: 4
   }, group);
 
-  label.textContent = `${getFlagshipDisplayName(unit)} ⚠`;
+  label.textContent = `${name} ⚠`;
 
 
 
@@ -808,23 +822,35 @@ function drawInvalidUnit(unit, reason) {
     class: "hit-area"
   }, group);
 
-  group.addEventListener("click", () => selectUnit(unit, group));
-
-  group.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      selectUnit(unit, group);
-    }
-  });
+  group.appearance = key;
+  bindMarker(group);
+  return group;
 }
 
+function pickMarker(event) {
+  if (event.type === "keydown") {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+  }
+  const marker = event.currentTarget;
+  selectUnit(marker.chartUnit, marker);
+}
+function bindMarker(marker) {
+  marker.addEventListener("click", pickMarker);
+  marker.addEventListener("keydown", pickMarker);
+}
 
+let previousMarkers = new Map();
 function drawUnits() {
-  // 方便以后重新绘制，避免出现重复单位。
+  const selected = activeMark?.chartUnit?.instanceId;
   selectionMarks.clear();
-  activeMark = undefined;
-  layers.units.replaceChildren();
-  const compactIds=drawFormationViews(layers.units,{instances:units,groups:unitGroups},project);
+  const next = new Map(), pending = document.createDocumentFragment();
+  const backdrop = document.createDocumentFragment();
+  const compactIds = drawFormationViews(backdrop, {instances:units,groups:unitGroups}, project);
+  const layer = layers.units;
+  while (layer.firstChild && !layer.firstChild.chartUnit) layer.firstChild.remove();
+  if (backdrop.firstChild) layer.insertBefore(backdrop,layer.firstChild);
+  const exaggeration = getVerticalExaggeration();
 
   const displayUnits = getDisplayUnits(
     units,
@@ -836,15 +862,23 @@ function drawUnits() {
   layers.units.classList.toggle("dense-fleet", displayUnits.length >= 256);
   for (const unit of displayUnits) {
 
-   const spatial = getUnitSpatialState(unit);
-
-if (!spatial.valid) {
-  drawInvalidUnit(unit, spatial.reason);
-  continue;
-}
-
-
-const position = project(unit.x, unit.y, spatial.height);
+    const spatial = getUnitSpatialState(unit);
+    const id = unit.instanceId;
+    if (!spatial.valid) {
+      const marker = drawInvalidUnit(unit, spatial.reason, pending);
+      if (marker) next.set(id, marker);
+      continue;
+    }
+    const name = getFlagshipDisplayName(unit);
+    const key = editorAppearance(unit, spatial.height, name, compactIds.has(id), exaggeration);
+    const old = previousMarkers.get(id);
+    if (old && sameFields(old.appearance, key)) {
+      // Pointer and keyboard handlers read the new snapshot from the marker.
+      indexMark(unit, old);
+      next.set(id, old);
+      continue;
+    }
+    const position = project(unit.x, unit.y, spatial.height);
 
     const labelHeight = unit.labelHeight ?? 65;
 
@@ -854,8 +888,8 @@ const position = project(unit.x, unit.y, spatial.height);
       transform: `translate(${position.x} ${position.y})`,
       tabindex: "0",
       role: "button",
-      "aria-label": getFlagshipDisplayName(unit)
-    }, layers.units);
+      "aria-label": name
+    }, pending);
 
     // 航空机：画出到海平面的高度参考线。
 // 这条线与单位名称的定位线是两回事。
@@ -914,7 +948,7 @@ if (unit.branch === "air") {
     }, group);
 
    label.setAttribute("class","ship-name");
-    label.textContent = getFlagshipDisplayName(unit);
+    label.textContent = name;
     indexMark(unit, group);
     group.rosterMembers=(unit.clusterMembers??[unit]).map(m=>m.instanceId);
 
@@ -928,20 +962,16 @@ if (unit.branch === "air") {
       class: "hit-area"
     }, group);
 
-    group.addEventListener("click", () => {
-      selectUnit(unit, group);
-    });
-
-    // 支持键盘选择。
-    group.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        selectUnit(unit, group);
-      }
-    });
+    group.appearance = key;
+    next.set(id, group);
+    bindMarker(group);
   }
+  commitCounters(layer, previousMarkers, next);
+  previousMarkers = next;
+  showSelectedMark(selectionMarks.get(selected));
+  // Ownership, groups or status may have changed without any DOM mutation.
+  svg.dispatchEvent(new Event("chartunitsupdated"));
 }
-
 
 let routeElement = null;
 
@@ -1569,10 +1599,9 @@ async function startEditor() {
       const updates = getDeploymentUpdates(candidate);
       const members = candidate.clusterMembers;
 
-      for (const update of updates) {
-        const original = members.find(
-          member => member.instanceId === update.instanceId
-        );
+      // getDeploymentUpdates preserves cluster member order.
+      for (const [i, update] of updates.entries()) {
+        const original = members[i];
 
         const spatial = getUnitSpatialState({
           ...original,

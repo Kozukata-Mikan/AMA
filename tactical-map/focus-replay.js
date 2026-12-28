@@ -1,4 +1,4 @@
-import {lightLayer} from './focus-light.js?v=594';
+import {lightLayer} from './focus-light.js?v=5930r44';
 import {flightPoint} from './guidance-art.js';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {drawUnitIcon} from './unit-icon-renderer.js?v=5922';

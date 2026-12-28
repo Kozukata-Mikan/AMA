@@ -45,3 +45,35 @@ export function commitCounters(layer,previous,next){
 export function unchangedRows(before,after){
   return !!before&&before.length===after.length&&after.every((r,i)=>sameFields(r,before[i]));
 }
+
+// Editor markers have no fog-of-war or combat overlays. Keep their key
+// separate so a simulation contact can never use the editor's rules.
+export function editorAppearance(u,height,name,compact,exaggeration){
+  if(compact || u.clusterMembers || u.snapshot?.special ||
+     !['navy','army','air'].includes(u.branch)) return null;
+  return [u.instanceId,u.side,u.branch,name,u.x,u.y,height,exaggeration,
+    u.labelHeight,u.sizeLevel,u.filled,u.underwater,u.heading,
+    u.snapshot?.naval?.iconType??u.naval?.iconType,
+    u.snapshot?.army?.type??u.army?.type,u.snapshot?.aircraft?.type];
+}
+
+// Names are taken strictly from the current observer's roster. Walk each
+// member's ancestors in scene order instead of scanning all units per group.
+export function groupRosterRows(scene, displayName) {
+  if(!scene.groups.length)return [];
+  const groups=new Map(scene.groups.map(g=>[g.id,{parent:g.parentId,names:[],seen:null}]));
+  for(const unit of scene.instances){
+    let node=groups.get(unit.groupId);
+    if(!node)continue;
+    const name=displayName(unit);
+    while(node && node.seen!==unit){
+      node.seen=unit;
+      node.names.push(name);
+      node=groups.get(node.parent);
+    }
+  }
+  return scene.groups.map(g=>{
+    const names=groups.get(g.id).names;
+    return [g.id,g.name,g.kind,names.length,names.join('\n')];
+  });
+}

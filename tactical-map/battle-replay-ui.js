@@ -1,17 +1,17 @@
 import {mountEngagementDock} from './engagement-dock.js?v=5930r41';
 import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
 import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r41';
-import {residueTail} from './combat-residue.js';
+import {residueTail} from './combat-residue.js?v=5930r44';
 import {advanceReplay} from './replay-clock.js?v=5924';
 import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5918';
-import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
+import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=5930r44';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
 import {replayShots} from './battle-replay-data.js?v=5930r32';
 import {planSalvo} from './representative-salvo.js?v=5930r32';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5930r32';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5924';
-import {counterIcon} from './formation-board.js';
+import {counterIcon} from './formation-board.js?v=5930r44';
 import {getGuidanceKind} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {getPhaseLabel} from './simulation-rulebook.js?v=5930r41';
 import {sampleTerrain} from './terrain-data.js';
@@ -26,7 +26,31 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r42');
+const renderer=()=>import('./tactical-gl.js?v=5930r44');
+
+// Advance only across newly reached impact thresholds. The sorted copy
+// never changes the order of the observed entries on either side.
+export function replayRoster(cards,damageAt,apply){
+  const order=damageAt?cards.map(card=>({card,at:damageAt.get(card.u.instanceId)??.7}))
+    .sort((a,b)=>a.at-b.at):null;
+  let cursor=0,initialized=false,previous;
+  return (after,clock)=>{
+    if(!order){
+      if(previous!==after)for(const card of cards)apply(card,after);
+      previous=after;return;
+    }
+    if(!initialized){
+      for(const item of order){
+        const reached=item.at<=clock;
+        if(reached)cursor++;
+        apply(item.card,reached);
+      }
+      initialized=true;return;
+    }
+    while(cursor&&order[cursor-1].at>clock)apply(order[--cursor].card,false);
+    while(cursor<order.length&&order[cursor].at<=clock)apply(order[cursor++].card,true);
+  };
+}
 
 export function mountBattleReplay(store){
   const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r41',import.meta.url);document.head.append(style);
@@ -340,23 +364,16 @@ export function mountBattleReplay(store){
 
     // The roster is a before/after snapshot. Thousands of text nodes need
     // updating only when crossing the impact threshold (in either direction).
-    let applied;
-    function showDamage(after,clock){
-      if(!mass&&applied===after)return;
-      applied=after;
-      for(const card of cards){
+    function applyDamage(card,settled){
         const {u,hp}=card;
-        const settled=mass?clock>=(damageAt.get(u.instanceId)??.7):after;
-        if(card.applied===settled)continue;
-        card.applied=settled;
-        if(['shadow','classified'].includes(u.observationLevel)){hp.textContent='';continue}
+        if(['shadow','classified'].includes(u.observationLevel))return;
         const value=settled?u.afterHp:u.beforeHp;
         const health=Number.isFinite(value)?'耐性 '+value:'耐性 未確認';
         const damage=settled&&u.status?(navalLossLabel(u,u.status)??{intact:'健全',operational:'健全',light:'小破',rebuilding:'再建中',sunk:'沈没',destroyed:'撃破',impacted:'着弾',heavy:'大破',moderate:'中破',sinking:'沈没寸前'}[u.status]??u.status):'';
         const text=damage?health+' · '+damage:health;
         if(hp.textContent!==text)hp.textContent=text;
-      }
     }
+    const showDamage=replayRoster(cards,mass?damageAt:null,applyDamage);
     function paint(){
       const t=Math.min(1,elapsed/mainMs);
       const position=String(Math.round(t*1000));

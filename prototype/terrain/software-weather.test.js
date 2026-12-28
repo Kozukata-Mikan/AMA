@@ -65,10 +65,10 @@ test('CPU whitecaps use inverse camera projection and keep clear water and alpha
  const data={width:400,height:400,fronts:[{x:-60,y:0,radius:35,bearing:38,weather:'typhoon'}]};
  const level=new T.Vector3().project(cam).z;
  depth.fill(level);
- function draw(time,motion=true){
+ function draw(time,motion=true,covered){
   field.set(data,center,span,time,{...lighting(data,center,time),motion},'standard');
   const bytes=new Uint8ClampedArray(4*w*h);
-  field.waves(bytes,depth,w,h,vp,noise);
+  field.waves(bytes,depth,w,h,vp,noise,covered);
   return bytes;
  }
  const first=draw(0);
@@ -79,6 +79,10 @@ test('CPU whitecaps use inverse camera projection and keep clear water and alpha
  }
  assert.notDeepEqual(first,draw(1));
  assert.deepEqual(first,draw(1,false));
+ // A column of occluders affects only its pixels, not adjacent foam.
+ const covered=Uint8Array.from(depth,(_,i)=>+(i%w%3===0));
+ const clipped=draw(0,true,covered);
+ assert.deepEqual(clipped,first.map((byte,i)=>covered[i>>2]?0:byte));
  depth.fill(2);
  assert.ok(draw(1).every(n=>!n));
 });
@@ -110,4 +114,37 @@ test('stationary receiver reuses only its own opaque pass, keeping live weather 
  assert.ok(paint(1,false).every(v=>v===0));
  assert.ok(paint(2,true).every(v=>v===0));
  renderer.dispose();land.geometry.dispose();land.material.dispose();
+});
+
+test('duel cache survives a transient kick, but never masks a model, camera or opacity change',t=>{
+ const saved=globalThis.document;
+ globalThis.document={createElement:canvas};
+ t.after(()=>{if(saved)globalThis.document=saved;else delete globalThis.document});
+ const renderer=createRenderer({},true),scene=new T.Scene();
+ const cam=new T.PerspectiveCamera(42,1.6,.1,500);
+ cam.position.z=90;cam.updateMatrixWorld();
+ const model=new T.Mesh(new T.PlaneGeometry(27,30),new T.MeshBasicMaterial({color:0xfee985}));
+ scene.add(model);
+ const ctx=renderer.domElement.getContext('2d');
+ renderer.setSize(160,100);
+ const frame=(mode='duel')=>{renderer.render(scene,cam,mode);return ctx.pixels.slice()};
+ const original=frame(false);
+ assert.deepEqual(frame(),original);
+ const matrices=model.geometry.attributes.position;
+ let reads=0;
+ Object.defineProperty(model.geometry.attributes,'position',{get(){reads++;return matrices}});
+ assert.deepEqual(frame(),original);assert.equal(reads,0);
+ cam.projectionMatrix.elements[8]=.15;
+ assert.notDeepEqual(frame(),original);assert.ok(reads>0);
+ cam.projectionMatrix.elements[8]=0;reads=0;
+ assert.deepEqual(frame(),original);assert.equal(reads,0);
+ model.position.x+=10;
+ const moved=frame();assert.notDeepEqual(moved,original);assert.deepEqual(frame(false),moved);
+ frame();model.material.opacity=.3;
+ const faded=frame();assert.notDeepEqual(faded,moved);assert.deepEqual(frame(false),faded);
+ frame();cam.position.z=140;cam.updateMatrixWorld();
+ const resized=frame();assert.notDeepEqual(resized,faded);assert.deepEqual(frame(false),resized);
+ renderer.resetReplay();scene.remove(model);
+ assert.ok(frame().every(n=>n===0));
+ renderer.dispose();model.geometry.dispose();model.material.dispose();
 });

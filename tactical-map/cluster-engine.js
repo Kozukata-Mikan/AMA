@@ -134,12 +134,18 @@ export function getActiveClusters(
 ) {
   const result = [];
 
+  let membersByGroup;
   for (const group of groups) {
     if (group.kind !== "cluster") continue;
-
-    const members = instances.filter(
-      unit => unit.groupId === group.id
-    );
+    if (!membersByGroup) {
+      membersByGroup = new Map();
+      for (const unit of instances) {
+        const id = unit.groupId;
+        if (!membersByGroup.has(id)) membersByGroup.set(id, []);
+        membersByGroup.get(id).push(unit);
+      }
+    }
+    const members = membersByGroup.get(group.id) ?? [];
 
     const assessment = assessCluster(
       members,

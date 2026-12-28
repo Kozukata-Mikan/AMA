@@ -91,7 +91,23 @@ export function drawEditorSurfaces({layer, terrain, grid, colored}) {
     }
   }
 
+  // Adjacent dry triangles share vertices. Keep at most two rows of
+  // projected coordinates, scoped to this draw and its camera settings.
+  function projected(v) {
+    const p=projectDisplayPoint(v.x,v.y,v.z);
+    p.text=Math.round(p.x*1000)/1000+','+Math.round(p.y*1000)/1000;
+    return p;
+  }
+  function dryFace(batch,a,b,c) {
+    // Same winding calculation and summation order as addPolygon.
+    const area=(c.x*a.y-c.y*a.x)+(a.x*b.y-a.y*b.x)+(b.x*c.y-b.y*c.x);
+    batch.push(area<0 ? 'M'+c.text+'L'+b.text+'L'+a.text+'Z'
+                     : 'M'+a.text+'L'+b.text+'L'+c.text+'Z');
+  }
+  let below;
   for (let r = 0; r < grid.length-1; r++) {
+    let above=below;
+    below=undefined;
     const top = grid[r], bottom = grid[r+1];
     for (let col = 0; col < top.length-1; col++) {
       const a = top[col], b = top[col+1], c = bottom[col+1], d = bottom[col];
@@ -116,6 +132,17 @@ export function drawEditorSurfaces({layer, terrain, grid, colored}) {
       const coastal = Math.min(a.z,b.z,c.z,d.z) <= 0;
       const ma = marker(a,coastal), mb = marker(b,coastal);
       const mc = marker(c,coastal), md = marker(d,coastal);
+      if (!coastal && ma===mb && ma===mc && ma===md) {
+        if (colored || ma) {
+          above??=[];below??=[];
+          const pa=above[col]??=projected(a), pb=above[col+1]??=projected(b);
+          const pc=below[col+1]??=projected(c), pd=below[col]??=projected(d);
+          const batch=ma===RIVER ? river : land;
+          dryFace(batch,pa,pb,pc);
+          dryFace(batch,pc,pd,pa);
+        }
+        continue;
+      }
       triangle(a,b,c,ma,mb,mc);
       triangle(c,d,a,mc,md,ma);
     }

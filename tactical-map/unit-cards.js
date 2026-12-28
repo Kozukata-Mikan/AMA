@@ -1,5 +1,5 @@
 import {closeCard,changePage} from './station-air.js';
-import {addOptics} from './card-optics.js?v=5930r42';
+import {addOptics} from './card-optics.js?v=5930r44';
 import {t as localized} from '../js/locale.js';
 import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';
@@ -135,12 +135,15 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  let connected=false;
  function place(){
   frame=0;connected=false;
-  followSelection();
+  const showMini=followSelection();
+  if(mini){
+   const visibility=showMini?'visible':'hidden';
+   if(mini.style.visibility!==visibility)mini.style.visibility=visibility;
+  }
   const display=connected?'block':'none';
   if(link.style.display!==display)link.style.display=display;
  }
  function followSelection(){
-  if(mini)mini.style.visibility='hidden';
   const selected=sim?current:mini.dataset.id;
   if(sim&&document.body.matches('.cd-clean,.gaze-only,.sight-active,.aid-active'))return;
   if(!selected||mini?.hidden||(sim&&!cards.size))return;
@@ -182,8 +185,8 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   const candidates=[[left,y+r+29],[left,y-h-r-27],[x-w-r-36,y-h/2],[x+r+36,y-h/2]];
   for(const [l,t] of candidates){
    if(t<top+4||l<0||l+w>innerWidth||t+h>bottom-4||boxes.some(({b})=>l<b.right&&l+w>b.left&&t<b.bottom&&t+h>b.top))continue;
-   mini.style.left=l+'px';mini.style.top=t+'px';mini.style.visibility='visible';
-   route({left:l,top:t,right:l+w,bottom:t+h});return;
+   mini.style.left=l+'px';mini.style.top=t+'px';
+   route({left:l,top:t,right:l+w,bottom:t+h});return true;
   }
  }
  function brief(){
@@ -235,13 +238,15 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  listen(svg,'pointerout',()=>{clearTimeout(timer);if(hover){hover='';brief()}});
  listen(svg,'dblclick',e=>{const id=iconId(e);if(id&&valid(unit(id))){e.preventDefault();if(current!==id)select(id);show(id)}});
  listen(document,'ama-template',e=>show(null,e.detail));
- function clamp(c){
+ function clamp(c,left,top){
   anchor();
   // The lens projects the card within its layout bounds. Never feed the
   // projected size back into the pointer coordinates during drag or resize.
   const box=sim?{width:c.root.offsetWidth,height:c.root.offsetHeight,left:c.root.offsetLeft,top:c.root.offsetTop}:c.root.getBoundingClientRect();
-  c.root.style.left=Math.max(0,Math.min(innerWidth-box.width,box.left))+'px';
-  c.root.style.top=Math.max(0,Math.min(innerHeight-box.height,box.top))+'px';
+  // Measure once before either position write. Reading layout after
+  // assigning raw drag coordinates forces a second reflow per event.
+  c.root.style.left=Math.max(0,Math.min(innerWidth-box.width,left??box.left))+'px';
+  c.root.style.top=Math.max(0,Math.min(innerHeight-box.height,top??box.top))+'px';
  }
  listen(window,'resize',()=>{for(const c of cards)clamp(c);brief()});
  function remove(c){c.optics?.dispose();c.resize.disconnect();c.root.remove();cards.delete(c);anchor()}
@@ -291,7 +296,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    handle.onpointermove=m=>{
     if(Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<4)return;
     if(e.target===grip)handle.setPointerCapture(m.pointerId);
-    root.style.left=m.clientX-x+'px';root.style.top=m.clientY-y+'px';clamp(c)};
+    clamp(c,m.clientX-x,m.clientY-y)};
   };
   handle.onlostpointercapture=e=>{if(!handle.hasPointerCapture(e.pointerId))handle.onpointermove=null};
   render(c);

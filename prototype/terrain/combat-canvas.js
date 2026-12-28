@@ -64,8 +64,14 @@ export function paintCombat(ctx,geometry,camera,width,height){
   const segment=type===0||type>=5&&type<=8;
   if(!segment&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
-  const tint='#'+color.fromBufferAttribute(hue,i).getHexString();
+  color.fromBufferAttribute(hue,i);
   ctx.globalCompositeOperation=type===4?'source-over':'lighter';
+  if(ctx.drawImage&&(type===4||type===2&&style.getW(i)!==0)){
+   // A smoke or plasma stamp only needs its packed tint. Avoid converting
+   // every channel twice and allocating an unused CSS string.
+   paintWisp(ctx,x,y,size,color.getHex(),power,style.getW(i));continue;
+  }
+  const tint='#'+color.getHexString();
   if(type===10){
    const gradient=ctx.createRadialGradient(x,y,0,x,y,size);
    gradient.addColorStop(0,'#fff1b8');gradient.addColorStop(.16,tint+'bb');
@@ -121,12 +127,6 @@ export function paintCombat(ctx,geometry,camera,width,height){
     starting=false;
    }
    ctx.globalAlpha=clamp(power*.72);ctx.strokeStyle=tint;ctx.lineWidth=Math.max(.65,size*.028);ctx.stroke();
-  }else if(type===2&&ctx.drawImage&&style.getW(i)!==0){
-   // Reuse the procedural noise stamp in additive mode. Large lobes retain
-   // their irregular rims instead of dissolving into identical white discs.
-   paintWisp(ctx,x,y,size,color.getHex(),power,style.getW(i));
-  }else if(type===4&&ctx.drawImage){
-   paintWisp(ctx,x,y,size,color.getHex(),power,style.getW(i));
   }else{
    const smoke=type===4,flare=type===1;
    const g=ctx.createRadialGradient(x,y,0,x,y,size);

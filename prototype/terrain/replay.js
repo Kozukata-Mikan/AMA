@@ -216,12 +216,13 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   let kick=0;
   const frustumMatrix=new T.Matrix4(),vp=new T.Matrix4(),sphere=new T.Sphere(),frustum=new T.Frustum();
   const projected=new T.Vector3(),active=[];
+  let tileWidth,tileHeight;
   const candidates=[];
   const project={
     point:new T.Vector3(),
     tile(p){
       projected.copy(p).applyMatrix4(vp);
-      return Math.floor((1+projected.x)*view.clientWidth/112)+4096*Math.floor((1-projected.y)*view.clientHeight/112);
+      return Math.floor((1+projected.x)*tileWidth/112)+4096*Math.floor((1-projected.y)*tileHeight/112);
     }
   };
   let hud;
@@ -392,7 +393,10 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       if(wide&&t>=.7&&c.sharedImpact&&visible(c.sharedImpact.b,0))continue;
       active.push(c);
     }
-    if(mass)crowd(active,project,density);
+    if(mass){
+      tileWidth=view.clientWidth;tileHeight=view.clientHeight;
+      crowd(active,project,density);
+    }
     bursts.paint(active,t,scale,visible,reduced,tail,density);
     kick=cameraImpulse(t,active,gain,reduced,visible);
     // Only already visible launches and confirmed hits can light the water.

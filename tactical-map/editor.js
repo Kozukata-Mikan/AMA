@@ -12,7 +12,7 @@ import { getBranchName } from "../js/data-store.js?v=visual-support-bridge-1";
 import { MAX_SCENE_FILE_BYTES } from "../js/save-limits.js";
 import { createSimulation } from "./simulation-store.js?v=5926";
 import { mountSceneLibrary } from "./scene-library.js?v=5930";
-import { assessCluster } from "./cluster-engine.js?v=aviation-operations-1";
+import { assessCluster } from "./cluster-engine.js?v=5930r44";
 import { mountCatalogEditor } from "./catalog-editor.js?v=5930r32";
 import { FACTION_OPTIONS,getFactionName} from "../js/faction-data.js";
 import { createCampaignIntroEditor } from "./campaign-intro.js";
@@ -1245,8 +1245,10 @@ introSection.append(
       const status = `${getBranchName(unit.branch)} · ${getFactionName(unit.faction)}` +
         ` · 体型 ${unit.sizeLevel} · 耐性 ${unit.currentHp}` +
         ` · ${state.valid ? "配置済み" : state.reason}`;
-      if (row.title.textContent !== title) row.title.textContent = title;
-      if (row.status.textContent !== status) row.status.textContent = status;
+      // The locale observer may already have translated the visible text.
+      // Compare source strings to keep unchanged rows and their text nodes.
+      if (row.lastTitle !== title) row.title.textContent = row.lastTitle = title;
+      if (row.lastStatus !== status) row.status.textContent = row.lastStatus = status;
       if (cursor !== row.item) unitList.insertBefore(row.item, cursor);
       cursor = row.item.nextElementSibling;
       nextRows.set(id, row);

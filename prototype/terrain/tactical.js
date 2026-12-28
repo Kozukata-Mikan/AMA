@@ -366,8 +366,10 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
  const animated=id=>id==='aurora'||id==='thunderstorm';
- const cacheBase=renderer.software&&shots.some(s=>s.timing?.mass)&&!animated(data?.base)&&
-   !data?.fronts?.some(f=>animated(f.weather))?'replay':false;
+ // A single volley and a fleet engagement share the same invalidation
+ // checks. Keep the original per-frame pass for changing sky illumination.
+ const cacheBase=renderer.software&&!animated(data?.base)&&
+   !data?.fronts?.some(f=>animated(f.weather))?(shots.some(s=>s.timing?.mass)?'replay':'duel'):false;
  const sky=atmosphere(scene);sky.configure(data,profile.weather);
  const guide=new T.GridHelper(1000,100,0x5899ad,0x4a8799);
  guide.visible=false;guide.position.set(units[0].x,.05,units[0].y);scene.add(guide);
@@ -391,7 +393,8 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
    atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
    replay.draw(()=>base.render(camera,units.length<=profile.medium,cacheBase));replay.names();
    if(canvas.style.visibility)canvas.style.visibility='';
-   canvas.dataset.particles=sky.count+(renderer.weatherCount??0);
+   const count=String(sky.count+(renderer.weatherCount??0));
+   if(canvas.dataset.particles!==count)canvas.dataset.particles=count;
   });
  }
  function moved(){dirty=true;schedule()}

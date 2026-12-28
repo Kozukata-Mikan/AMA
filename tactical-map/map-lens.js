@@ -1,3 +1,4 @@
+import {opacityChange,placeCaptions} from './lens-updates.js?v=5930r44';
 import {nameFont} from './names.js';
 import {readHarm,drawHarm} from './map-harm.js';
 import {lensProjection} from './lens-projection.js?v=5930r3';
@@ -5,9 +6,9 @@ import {localEnvironment} from './environment-data.js?v=5918';
 import {el,btn} from './workbench.js';
 import {unprojectDisplayPoint} from './relief-display.js';
 import {levels,mountLayers} from './map-layers.js';
-import {panWindow,mapLevel,subtype,formations,aggregate,pilePositions,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5920';
+import {panWindow,mapLevel,subtype,formations,aggregate,pilePositions,category,inBand,labelIndex,placeLabel} from './map-levels.js?v=5930r44';
 import {formationCard} from './formation-card.js';
-import {counterIcon,counterState} from './formation-board.js';
+import {counterIcon,counterState} from './formation-board.js?v=5930r44';
 import {getFlagshipMarks} from './flagship-display.js?v=343';
 import {getReconConditions} from './ship-runtime.js?v=5918';
 import {reconRange} from './recon-range.js';
@@ -45,7 +46,9 @@ const round=n=>Math.round(n*10)/10;
 export function mountLens({store,svg,viewport,view,cards,height,project,updateView,roster,selectUnit,stationaryFrame}){
  const units=svg.querySelector('#unitLayer'),sim=!!roster;
  let lastClick,drag,pending,selection,previous,side,lastScale,rows=[],picked=new Set(),lastPicked;
- const schedule=()=>{if(!pending)pending=requestAnimationFrame(render)};
+ let redraw=false;
+ const queue=()=>{if(!pending)pending=requestAnimationFrame(render)};
+ const schedule=()=>{redraw=true;queue()};
  let opticalId='',sightActor='',actorId='',draft=null,measureBox;
  const attackActor=sim&&document.getElementById('attackActor');
  function changeActor(){
@@ -82,8 +85,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  svg.addEventListener('chartunitsupdated',unitsUpdated);
  window.addEventListener('scroll',projection.invalidate,true);
  window.addEventListener('resize',projection.invalidate);
- const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;schedule()});
- const overlay=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
+ const {p,tag,destroy}=mountLayers(sim,()=>{filterChanged=true;queue()});
+ let lastFilters;
+ const markerRows=new WeakMap();
+ // Draft marks and newly measured text precede the already measured
+ // captions in the original paint order. Keep that stable tail attached.
+ const plane=add(viewport,'g',{class:'ml-overlay','pointer-events':'none'});
+ const overlay=add(plane,'g');
  const card=formationCard({cards,roster,zoom,close,selectUnit});
  const menu=el('div','','ml-menu');menu.hidden=true;document.body.append(menu);
  function dismiss(e){if(!menu.contains(e.target))menu.hidden=true}
@@ -132,14 +140,15 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    byNode.delete(r.node);
    if(r.tip)r.node.onpointerenter=r.node.onpointerleave=null;
   }
-  const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s),result=[];
+  const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s,byId),result=[];
   for(const node of units.querySelectorAll('.unit[data-instance-id]')){
    const u=byId.get(node.dataset.instanceId);
    if(!u||u.x==null||u.aviationStored||!node.transform.baseVal.length)continue;
    const members=(node.rosterMembers??[u.instanceId]).map(id=>byId.get(id)).filter(Boolean);
    const state=counterState(u),lost=state==='lost',k=lost?'lost':category(u),z=height(u,s);
-   const opacity=p[subtype(u)]===false?0:p[k]*(inBand(u,z,p)?1:p.fade/100)/100;
-   const locked=!!p[k+'Lock']||!inBand(u,z,p);
+   const inside=inBand(u,z,p);
+   const opacity=p[subtype(u)]===false?0:p[k]*(inside?1:p.fade/100)/100;
+   const locked=!!p[k+'Lock']||!inside;
    node.classList.toggle('ml-locked',locked);
    node.style.opacity=opacity===1?'':String(opacity);
    if(!opacity)node.style.display='none';
@@ -148,7 +157,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const {e:x,f:y}=node.transform.baseVal.getItem(0).matrix;
    const tags=[...node.querySelectorAll('.ship-name tspan')].map(t=>t.firstChild?.textContent).filter(Boolean);
    const flagged=p.flags&&members.some(m=>m.isOverallFlagship||m.isFormationFlagship);
-   const row={node,u,members,x,y,z,path:path(u),lost,locked,opacity,alarm:p.status?(sim?readHarm(members):status(members)):'',state,tags,flagged,shown:node.style.display!=='none'};
+   const row={node,u,members,x,y,z,kind:k,inside,path:path(u),lost,locked,opacity,alarm:p.status?(sim?readHarm(members):status(members)):'',state,tags,flagged,shown:node.style.display!=='none'};
    byNode.set(node,row);trackSelection(row);
    result.push(row);
   }
@@ -164,8 +173,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const point=ev=>unprojectDisplayPoint(new DOMPoint(ev.clientX,ev.clientY).matrixTransform(viewport.getScreenCTM().inverse()));
   const start=point(e),g=e.currentTarget;
   const id=e.pointerId;g.setPointerCapture(id);
-  const guide=add(overlay,'line',{x1:pile.x,y1:pile.y,x2:pile.x,y2:pile.y,stroke:'#85e5df','stroke-width':2,'vector-effect':'non-scaling-stroke'});
-  const info=add(overlay,'text',{class:'ml-guide'});
+  const guide=add(plane,'line',{x1:pile.x,y1:pile.y,x2:pile.x,y2:pile.y,stroke:'#85e5df','stroke-width':2,'vector-effect':'non-scaling-stroke'});
+  const info=add(plane,'text',{class:'ml-guide'});
   drag={id};
   let delta;
   g.onpointermove=m=>{
@@ -192,6 +201,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  function pileMark(pile,scale){
   const {rep,group,x,y}=pile,u=rep.u,members=pile.rows.flatMap(r=>r.members);
   const g=add(overlay,'g',{class:'ml-pile',transform:'translate('+x+' '+y+') scale('+1/scale+')',color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side],opacity:rep.opacity,role:'button',tabindex:rep.locked?-1:0,'aria-label':group.name,'data-group':group.id});
+  markerRows.set(g,rep);
   const active=pile.rows.some(matching);
   if(active||members.some(m=>picked.has(m.instanceId)))add(g,'circle',{r:24,class:'ml-ring'});
   if(members.length>1)add(g,'rect',{x:-12,y:-20,width:32,height:32,rx:6,fill:'#112e40',stroke:'currentColor'});
@@ -216,9 +226,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   return {g,x,y,alarm,priority:active?5:2,label:p.groupNames?group.name:'',pile};
  }
- function marker(r,scale){
+ function marker(r,scale,root=overlay){
   const {u,x,y}=r;
-  return add(overlay,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
+  const g=add(root,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
+  markerRows.set(g,r);return g;
  }
  function hiddenName(item,scale){
   const {row:r,node,label,extra}=item;
@@ -232,7 +243,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   let host;
   node.onpointerenter=()=>{
    host?.remove();
-   host=marker(r,r.scale);
+   host=marker(r,r.scale,plane);
    add(host,'text',{x:15,y:-16,class:'ml-tip'},r.tip).style.display='block';
   };
   node.onpointerleave=()=>{host?.remove();host=null};
@@ -316,7 +327,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  // cross a perspective switch. Reattach in fresh priority/collision order.
  let plainCaptions=new Map();
  function captions(items,scale,matrix){
-  const lastCaptions=plainCaptions;
+  const lastCaptions=plainCaptions,front=new Set();
   plainCaptions=new Map();
   // The dry slot test only depends on icon geometry and static caption
   // height. Selection can change priority and reserve different label slots
@@ -330,13 +341,23 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    taken.push({a:b.left-matrix.e-12,b:b.top-matrix.f,w:b.width+12,h:b.height});
   }
   const index=labelIndex(taken),labels=[];
-  // Read once before adding any hazard glyphs or text. The label and
-  // damage strip share the same radius, including after a scale change.
-  for(const item of items)if(item.inspect){
-   const box=item.node.querySelector('.unit-icon')?.getBoundingClientRect();
-   item.inspectRadius=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
+  // A badge needs the selected radius before placement. For an undamaged
+  // target defer this read to the same layout pass as the new glyphs.
+  function measureRadius(item){
+   // A chart translation or a change of selection does not rescale the
+   // icon. Never sample into the cache during a temporary CSS zoom.
+   const stable=!svg.parentElement.style.transform,metric=item.row.radius;
+   if(stable&&metric?.scale===scale&&metric.typography===typography)item.inspectRadius=metric.value;
+   else{
+    const box=item.node.querySelector('.unit-icon')?.getBoundingClientRect();
+    item.inspectRadius=box?Math.max(33,Math.min(108,Math.max(box.width*.615,box.height*.64)+6)):34;
+    if(stable&&box?.width)item.row.radius={scale,typography,value:item.inspectRadius};
+   }
   }
-  if(sim)for(const item of items)if(item.alarm)drawHarm(item,scale,index);
+  if(sim){
+   for(const item of items)if(item.inspect&&item.alarm)measureRadius(item);
+   for(const item of items)if(item.alarm)drawHarm(item,scale,index);
+  }
   function showName(r){
    if(!r?.tip)return;
    r.tip='';r.node.onpointerenter=r.node.onpointerleave=null;
@@ -380,6 +401,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   // Keep nearby names clear of the selected contact's compass and flag.
   if(sim)for(const item of items)if(item.inspect){
+   if(!item.alarm)measureRadius(item);
    const r=item.inspectRadius;
    index.push({a:item.x*scale-r-3,b:item.y*scale-r-9,w:2*r+6,h:2*r+15});
   }
@@ -405,12 +427,14 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
     const prior=lastCaptions.get(item.row);
     if(prior&&prior.scale===scale&&prior.dx===dx&&prior.dy===dy&&
        prior.w===w&&prior.h===h&&prior.label===label&&prior.extra===extra){
-     overlay.append(prior.g);
+     front.add(prior.g);
      plainCaptions.set(item.row,prior);
      continue;
     }
    }
+   const newGroup=!item.g;
    const text=measured??makeText(item),g=item.g;
+   if(newGroup)front.add(g);
    if(plain)plainCaptions.set(item.row,{g,scale,dx,dy,w,h,label,extra});
    const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
    if(item.node&&!item.node.classList.contains('ml-locked')){
@@ -439,6 +463,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const line=add(g,'path',{d:'M0 0L'+(dx>0?dx:dx+w)+' '+(dy+h/2),stroke:'currentColor','stroke-opacity':.45});
    g.prepend(line);
   }
+  placeCaptions(plane,overlay,front);
  }
  const terrainVisibility={road:'path[stroke="#f4c478"]',coast:'.chart-coast,.chart-coast-halo',contour:'.chart-contour',river:'.chart-river'};
  function layers(s,scale,refresh){
@@ -497,9 +522,35 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    add(overlay,'polygon',{points:points.join(' '),fill:'#62ceff12',stroke:'#85e0f1','stroke-dasharray':'6 5','vector-effect':'non-scaling-stroke'});
   }
  }
+ // Positive opacity edits keep the slice of visible rows, piles,
+ // hit targets, label collisions and measured text intact. Crossing
+ // zero or changing another filter still goes through full validation.
+ function tint(terrainOnly){
+  if(lastFilters.terrain!==p.terrain){
+   for(const n of svg.querySelectorAll('#terrainLayer,#terrainOverviewLayer,#gridLayer'))n.style.opacity=p.terrain/100;
+  }
+  if(!terrainOnly){
+   for(const row of rows){
+    const value=p[row.kind]*(row.inside?1:p.fade/100)/100;
+    if(row.opacity===value)continue;
+    row.opacity=value;row.node.style.opacity=value===1?'':String(value);
+   }
+   for(const group of [plane,overlay])for(const n of group.children){
+    const row=markerRows.get(n);
+    if(row&&n.getAttribute('opacity')!==String(row.opacity))n.setAttribute('opacity',row.opacity);
+   }
+  }
+ }
  function render(){
   pending=null;if(drag)return;lastScale=view.scale;
   const s=store.getSceneSnapshot(),level=mapLevel(view.scale,p.level);
+  if(filterChanged){
+   const edit=!redraw&&!unitsChanged&&!ordersChanged&&previous===s&&opacityChange(lastFilters,p);
+   if(edit)tint(edit==='terrain');
+   lastFilters={...p};
+   if(edit){filterChanged=false;return}
+  }
+  redraw=false;
   if(tag.textContent!==levels[level])tag.textContent=levels[level];
   if(previous!==s){
    menu.hidden=true;
@@ -511,8 +562,13 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const fs=(12/scale).toFixed(3)+'px';
    if(units.style.getPropertyValue('--ama-alt-size')!==fs)units.style.setProperty('--ama-alt-size',fs);
   }
-  overlay.replaceChildren();
   const refresh=unitsChanged||previous!==s||filterChanged;
+  if(!lastFilters)lastFilters={...p};
+  if(refresh||scale!==lastLayoutScale||level!==lastLevel){
+   plainCaptions.clear();
+   if(plane.childElementCount>1)plane.replaceChildren(overlay);
+  }
+  overlay.replaceChildren();
   if(refresh){
    unitsChanged=false;
    rows=readRows(s);
@@ -554,9 +610,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   if(refresh||lastLevel!==level){
    lastLevel=level;
    arrangement=aggregate(rows,level);
-   for(const old of overview){
-    const id=old.dataset.formationId;
-    old.classList.toggle('ml-off',!p.formation||level<2||!rows.some(r=>r.path.some(g=>g.id===id)));
+   if(overview.length){
+    const groups=new Set();
+    if(p.formation&&level>=2)for(const row of rows)for(const g of row.path)groups.add(g.id);
+    for(const old of overview)old.classList.toggle('ml-off',!groups.has(old.dataset.formationId));
    }
   }
   const {singles,piles}=arrangement;
@@ -643,5 +700,5 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   delete svg.chartClipped;
   terrainObserver.disconnect();
   document.fonts?.removeEventListener('loadingdone',remeasure);
-  document.removeEventListener('ama-lock',changeLock);menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();overlay.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
+  document.removeEventListener('ama-lock',changeLock);menu.remove();document.removeEventListener('pointerdown',dismiss,true);document.removeEventListener('keydown',escape);obs.disconnect();resize.disconnect();cancelAnimationFrame(pending);destroy();plane.remove();card.panel.remove();svg.classList.remove('ml-enabled');svg.removeEventListener('pointerdown',clear,true);document.removeEventListener('roster-selection-change',schedule)};
 }
