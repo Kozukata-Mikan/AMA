@@ -59,8 +59,11 @@ export function firstPaint(n,shown,project){
 }
 export function animating(n){return moving.get(n)?.playState==='running'}
 export function closeCard(c,remove){
- if(reduced()||!c.optics)return remove(c);
- const n=c.root;n.style.pointerEvents='none';
+ if(reduced())return remove(c);
+ const n=c.root;c.closing=true;n.style.pointerEvents='none';
+ // An editor card measures its live bounds for drag and resize. Fade it
+ // in place so a transform cannot feed a different box back to the editor.
+ if(!c.optics)return play(n,[{opacity:1},{opacity:0}],138,'ease-in',()=>remove(c));
  play(n,[{opacity:1,translate:'0 0'},{opacity:0,translate:(n.dataset.lensPanel==='left'?'-':'')+'22px 0',scale:'.95 .98'}],138,'ease-in',()=>remove(c));
 }
 export function decorateBoard(title,u,scene){

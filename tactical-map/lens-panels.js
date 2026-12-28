@@ -125,12 +125,14 @@ export function mountLensPanels(){
  }
  // Apply curvature before the first paint of the opened panel. Transforms
  // and corner radii don't resize its observed layout box.
- const tint=panelTint();
+ // The glass deck derives its colour in CSS. Skip the legacy blue texture
+ // and all of its resize writes when the deck is mounted.
+ const tint=root.classList.contains('glass-deck')?null:panelTint();
  const sizes=new ResizeObserver(entries=>{
   const visible=entries.filter(entry=>tracked.has(entry.target));
   project(visible.map(entry=>entry.target));
   for(const entry of visible){
-   tint(entry);
+   tint?.(entry);
    firstPaint(entry.target,entry.contentRect.width>0&&entry.contentRect.height>0,schedule);
   }
  });
@@ -164,7 +166,7 @@ export function mountLensPanels(){
  return ()=>{
   abort.abort();cancelAnimationFrame(ticket);sizes.disconnect();moves.disconnect();additions.disconnect();
   window.removeEventListener('resize',schedule);curve.removeEventListener('input',schedule);
-  tint.dispose?.();
+  tint?.dispose?.();
   tracked.forEach(el=>{clear(el);el.style.removeProperty('--tint-size')});
  };
 }

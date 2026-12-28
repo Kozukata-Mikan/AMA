@@ -1,17 +1,27 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.2 · Windows x64
+## AMA 5.9.30 Beta R4.3 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.1 的 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.2 的 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.2。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.3。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-更新用 ZIP は Windows x64 版の Beta R4.1 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
-To update a Windows x64 installation of Beta R4.1, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+Windows x64 版の Beta R4.2 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.3 と表示されることを確認してください。
+
+To update Beta R4.2 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.3.
+
+### R4.3 更新
+
+- 专注模式和自定义模式的弹窗改用无框半透明玻璃。功能面板呈暖白色，单位卡按阵营着色。专注模式保留弧面侧栏和展开动画。
+- 拖动地图时，玻璃后的画面暂时变清晰，松手后恢复磨砂效果。按钮操作、推演规则和存档位置保持不变。
+
+推演モードと作戦エディターのパネルを、縁取りのない半透明のガラス調に変更しました。操作パネルには温かみのある白を、ユニットカードには各陣営の色を使っています。地図をドラッグしている間はパネルの背景が鮮明になり、指を離すと再びぼかしがかかります。操作方法、戦闘判定、セーブデータの保存先は従来どおりです。
+
+The simulation and operation editor now use borderless, translucent panels. Controls sit on warm white glass, and unit cards take on their faction’s color. The map behind the panels clears while you drag it and softens again on release. Controls, simulation rules and the save location are unchanged.
 
 ### R4.2 更新
 
@@ -36,7 +46,7 @@ GitHub 的 Code → Download ZIP 下载源码。运行 Actions 中的 AMA Window
 After the terrain build, produce both Windows archives from the same application files. Use one `--verify-base` per supported previous ZIP to check for stale files and binary mismatches before distributing an update.
 
 ```sh
-python prototype/desktop/package.py electron.zip AMA-Windows-x64.zip --update-output AMA-Windows-Update.zip --verify-base AMA-5.9.30-R3.1-Windows-x64.zip
+python prototype/desktop/package.py electron.zip AMA-5.9.30-R4.3-Windows-x64.zip --update-output AMA-5.9.30-R4.3-Windows-Update.zip --verify-base AMA-5.9.30-R4.2-Windows-x64.zip
 ```
 
 ## AMA 5.9.30 Beta R3.4

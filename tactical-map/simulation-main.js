@@ -8,7 +8,7 @@ import {syncStationQuality} from './station-quality.js?v=5930r3s';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r41';
-import {mountLensPanels} from './lens-panels.js?v=5928';
+import {mountLensPanels} from './lens-panels.js?v=5930r43';
 import {mountGlass} from './glass-map.js?v=5930r42';
 import {consumeArrival,showArrival} from './arrival.js?v=5930r42';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
@@ -21,7 +21,7 @@ import {mountForecast} from './weather-map.js?v=5918';
 import {mountTacticalView} from './tactical-view.js?v=5930r42';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r3";
-import {mountCards} from './unit-cards.js?v=5930r42';
+import {mountCards} from './unit-cards.js?v=5930r43';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r41';
 import {armyDetails} from './army-runtime.js';
@@ -1780,7 +1780,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r42');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r43');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

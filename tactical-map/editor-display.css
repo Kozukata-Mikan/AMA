@@ -86,7 +86,6 @@ body.ui-custom .ue-info b,body.ui-custom .ue-fleet b,body.ui-custom .map-panel .
 body.ui-custom .assembly-pane,body.ui-custom #editor{border-inline:1px solid #a3cde626}
 body.ui-custom:has(.assembly-active) :is(.ue-summary,.ue-foot,.map-environment-badge){visibility:hidden}
 body.ui-custom .app:has(.assembly-active) .hint{left:50%;transform:translateX(-50%)}
-body.ui-custom:has(#map.dragging) #editor{backdrop-filter:none;background:#091e30ee}
 
 /* Keep the host's home link over the AMA logotype, including after switching languages. */
 body.ui-custom .topbar .scene-crest small {position:absolute;inset:-8px 12px -8px 0;font-size:0}
