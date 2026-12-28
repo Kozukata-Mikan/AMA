@@ -1,6 +1,6 @@
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
-import {preparePlates} from './prepare-plates.js';
+import {preparePlates} from './prepare-plates.js?v=5930r42';
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
@@ -9,8 +9,8 @@ syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r41';
 import {mountLensPanels} from './lens-panels.js?v=5928';
-import {mountGlass} from './glass-map.js?v=5930r3s';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r41';
+import {mountGlass} from './glass-map.js?v=5930r42';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r42';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
@@ -18,10 +18,10 @@ import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5930r41';
+import {mountTacticalView} from './tactical-view.js?v=5930r42';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r3";
-import {mountCards} from './unit-cards.js?v=5930r3';
+import {mountCards} from './unit-cards.js?v=5930r42';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r41';
 import {armyDetails} from './army-runtime.js';
@@ -43,7 +43,7 @@ import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=5928';
+import {mountAviationUI} from './aviation-ui.js?v=5930r42';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
@@ -86,7 +86,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r41";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r42";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -1780,7 +1780,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r41');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r42');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

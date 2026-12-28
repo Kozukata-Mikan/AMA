@@ -59,14 +59,20 @@ test('same endpoint re-ignites after the first flash while remaining lanes stay 
   const jets=get(i=>origin.getZ(i)>7&&origin.getZ(i)<9,5).length;
   return {hot,flying,jets,hash:Array.from(origin.array.slice(0,fx.count*3))};
  }
+ assert.equal(frame(1079).hot,0);assert.equal(frame(1080).hot,1);
  const first=frame(1100);
  assert.equal(first.hot,1);assert.equal(first.flying,4);
+ // The heavy 02 core fades over 0.26 × 1.07 seconds after contact.
  const mid=frame(1320);
- assert.equal(mid.hot,0);assert.equal(mid.flying,3);assert.ok(mid.jets>0);
+ assert.equal(mid.hot,1);assert.equal(mid.flying,3);assert.ok(mid.jets>0);
+ const gap=frame(1380);
+ assert.equal(gap.hot,0);assert.equal(gap.flying,3);assert.ok(gap.jets>0);
+ assert.equal(frame(1658).hot,0);assert.equal(frame(1659).hot,1);
  const next=frame(1680);
  assert.equal(next.hot,1);assert.equal(next.flying,1);
  assert.equal(frame(1980).flying,0);
  assert.ok(frame(2650).hash.length>0);
  assert.equal(frame(5050).hash.length,0);
+ assert.deepEqual(frame(1380),gap);
  assert.deepEqual(frame(1320),mid);
 });

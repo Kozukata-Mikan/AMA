@@ -24,12 +24,29 @@ test('muzzle, in-flight core, white-hot hit and smoke have separate seekable lif
  const flight=draw(.4);
  assert.ok(flight.includes(0)&&flight.includes(1));
  const impact=draw(.735);
- for(const style of [0,1,2,3,4])assert.ok(impact.includes(style));
+ for(const style of [1,2,3,4,5,10])assert.ok(impact.includes(style));
+ assert.ok(!impact.includes(0));
  const first=geometry.attributes.origin.array.slice(0,impact.length*3);
  assert.ok(draw(.95).includes(4));
  assert.deepEqual(draw(1),[]);
  assert.deepEqual(draw(.735),impact);
  assert.deepEqual(geometry.attributes.origin.array.slice(0,impact.length*3),first);
+});
+
+test('02 embers stay on confirmed warm hits; mini bursts use fewer, smaller strokes',()=>{
+ for(const kind of ['direct','radar','lobbed']){
+  const normal=fixture({kind}),mini=fixture({kind,burst3:true});
+  const a=normal.draw(.752),b=mini.draw(.752);
+  assert.ok(a.includes(10)&&b.includes(10));
+  assert.ok(a.filter(m=>m===5).length>b.filter(m=>m===5).length);
+  assert.ok(normal.geometry.attributes.style.getX(a.indexOf(5))>mini.geometry.attributes.style.getX(b.indexOf(5)));
+  assert.deepEqual(normal.draw(.752,true),[1]);
+ }
+ for(const shot of [
+  {hits:0},{underwater:true},{large:true},{ram:true},{blast:{radius:6}},
+  {cue:'shatter'},{cue:'equipment'},{pendingImpact:true},
+  {kind:'ray'},{kind:'computer'},{kind:'inertial'}
+ ])assert.ok(!fixture(shot).draw(.752).includes(10));
 });
 
 test('bubbles never ignite, misses do not show a hot core, hidden launches and pending impacts are quiet',()=>{
@@ -130,7 +147,8 @@ test('an impact has depth, distinct lance widths and two thin fronts, then separ
   }]);
  }
  const early=shafts(.704);
- const peak=shafts(.73);
+ const mid=shafts(.73),peak=shafts(.752);
+ assert.ok(early.length>0&&early.length<mid.length&&mid.length<peak.length);
  assert.equal(peak.length,Math.ceil(profiles.low.density*65));
  const largest=xs=>Math.max(...xs.map(s=>Math.hypot(s.x,s.y,s.z)));
  assert.ok(largest(peak)>2*largest(early));
@@ -142,9 +160,11 @@ test('an impact has depth, distinct lance widths and two thin fronts, then separ
  const flecks=shafts(.88);
  assert.ok(flecks.length&&largest(flecks)<largest(peak)*.5);
  assert.ok(Math.max(...flecks.map(f=>f.root))>Math.max(...peak.map(f=>f.root)));
- assert.ok(shafts(.96).length>0);
- assert.deepEqual(shafts(.98),[]);
- assert.deepEqual(shafts(.73),peak);
+ assert.deepEqual(shafts(.96),[]);
+ assert.ok(draw(.96).includes(10));
+ const smoke=draw(.98);
+ assert.ok(smoke.length&&smoke.every(m=>m===4));
+ assert.deepEqual(shafts(.752),peak);
 });
 
 test('the guide selects ice or amber, but no guide can ignite submerged shots',()=>{

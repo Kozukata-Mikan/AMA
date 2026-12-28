@@ -47,9 +47,15 @@ test('a late volley retains its muzzle, white core, shock, fragments and plume t
  }
  assert.equal(sample(1940).length,0);
  assert.ok(sample(2100).length>0);
+ // 02 retires the flight segment at contact. Outward shafts precede the
+ // detached sparks, leaving only the plume on the extended replay clock.
+ assert.ok(sample(2890).includes(0));
  const hit=sample(2950);
- for(const mode of [0,1,3,5])assert.ok(hit.includes(mode),'effect mode '+mode);
- assert.ok(sample(4150).includes(4));
+ for(const mode of [1,2,3,4,5])assert.ok(hit.includes(mode),'effect mode '+mode);
+ assert.ok(!hit.includes(0)&&!hit.includes(10));
+ assert.ok(sample(3030).includes(10));
+ assert.deepEqual([...new Set(sample(4150))],[4]);
+ assert.deepEqual(sample(5550),[]);
  assert.deepEqual(sample(2950),hit);
  assert.equal(sample(1940).length,0);
  replay.dispose();

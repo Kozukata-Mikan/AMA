@@ -35,7 +35,8 @@ export function accent(u){
 }
 export function header(c,u,sim,path,coordinates,go){
  const {head,grip,root}=c,n=u.snapshot.naval??{},max=u.snapshot.maxHp,now=u.currentHp??max;
- root.style.setProperty('--state',accent(u));
+ const state=accent(u);
+ root.style.setProperty('--state',state==='#ffd179'?'var(--condition-warm,#ffd179)':state);
  grip.textContent=c.template?'図鑑比較':sim?path.split(' / ').at(-1):path;
  grip.title=c.template?grip.textContent:path;grip.onclick=c.template?null:go;
  const title=el('div','','uc-title'),names=el('div');
