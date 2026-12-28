@@ -64,20 +64,28 @@ function edgeScale(s,dx,dy,lean){
  // The HUD and its controls follow the lens independently of map coordinates.
 
   g.save();g.translate(800+dx,450+dy);g.scale(s,1);g.globalAlpha=.79*Math.min(1,bend*1.55);
-  let edge=y=>769-y*y*.00045*bend*(1+s*lean*.24);
-  const P=(Y,m=0)=>[edge(Y)+m,Y];
-  for(let [a,b] of [[-301,-254],[-235,-127],[-116,-19],[19,116],[127,235],[254,301]]){
-   let points=[];for(let i=a;i<=b;i+=2)points.push(P(i));
-   path(points,dim,1.2,.60);
+  const edge=y=>769-y*y*.00045*bend*(1+s*lean*.24);
+  // Each subpath is separated by a gap. Batch the matching strokes,
+  // retaining the exact sampling, weights, positions and alpha.
+  const alpha=g.globalAlpha;
+  g.beginPath();
+  for(const [a,b] of [[-301,-254],[-235,-127],[-116,-19],[19,116],[127,235],[254,301]]){
+   g.moveTo(edge(a),a);
+   for(let y=a+2;y<=b;y+=2)g.lineTo(edge(y),y);
   }
-  for(let i=-300;i<=300;i+=10){
-   let Y=i,v=Math.abs(i);
-   if(i===0||v===240)continue;
-   let w=i%60===0?18:i%30===0?9:4;
-   path([P(Y,3),P(Y,-w)],i%60===0?gold:fg,i%60===0?1.8:1,i%60===0?.9:.56)
+  g.strokeStyle=dim;g.lineWidth=1.2;g.globalAlpha=alpha*.60;g.stroke();
+  for(const major of [false,true]){
+   g.beginPath();
+   for(let y=-300;y<=300;y+=10){
+    if(y===0||Math.abs(y)===240||(y%60===0)!==major)continue;
+    const x=edge(y),w=major?18:y%30===0?9:4;
+    g.moveTo(x+3,y);g.lineTo(x-w,y);
+   }
+   g.strokeStyle=major?gold:fg;g.lineWidth=major?1.8:1;g.globalAlpha=alpha*(major?.9:.56);g.stroke();
   }
+  g.globalAlpha=alpha;
   for(let Y of [-240,0,240]){
-   g.save();g.translate(...P(Y));g.rotate(Y*.0009*bend*(1+s*lean*.24));
+   g.save();g.translate(edge(Y),Y);g.rotate(Y*.0009*bend*(1+s*lean*.24));
    indexKite(3,0,32,.95);
    g.restore()
   }
@@ -255,7 +263,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  let active='',actor='',color='',started=-3000,ticket=0,wait=0,dpr=1,u=1,sz=0,radius=38;
  let dirty=true,low=false,paused=false,ringPending=false;
  const sway=glassMotion();
- let lastFrame=0,panPointer=null;
+ let lastFrame=0,panPointer=null,lastEdges,lastAim;
  let level=intensity();
  const strength=()=>rm.matches ? 0 : Math.min(1.15,level/.7)*bend;
  // The command deck owns pointer capture. Follow only an actual map drag,
@@ -295,7 +303,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   low=qualityTier()==='low';
   dpr=Math.min(devicePixelRatio,low?1:1.75);
   u=clip(Math.min(innerWidth/1600,innerHeight/900),.64,1.45);
-  sizePanes();tapeDirty=true;
+  sizePanes();lastEdges=lastAim=null;tapeDirty=true;
   sz=Math.ceil(862*u);
   dial.width=dial.height=Math.ceil(sz*dpr);
   dial.style.width=dial.style.height=sz+'px';
@@ -359,7 +367,16 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   ringPending=false;
   const pt=faces();
   const lean=sway.x*gain,lift=sway.y*gain;
-  if(dirty||paused){frame(pt,lean,lift);dirty=false;paused=false}
+  if(dirty||paused){
+   // Layer refreshes and unrelated marker changes may leave both side
+   // scales exactly where they were. Their canvas pixels remain valid.
+   if(paused||!lastEdges||lastEdges.x!==pt?.x||lastEdges.y!==pt?.y||lastEdges.color!==color||
+      lastEdges.lean!==lean||lastEdges.lift!==lift||lastEdges.bend!==bend){
+    frame(pt,lean,lift);
+    lastEdges={x:pt?.x,y:pt?.y,color,lean,lift,bend};
+   }
+   dirty=false;paused=false;
+  }
   if(!pt){if(!dial.hidden)dial.hidden=true;orbit.hide();return}
   const unit=pt.node.chartUnit;
   const known=unit?.observationLevel==='identified';
@@ -373,11 +390,17 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   const spread=(1-t)**3;
 
   dial.style.transform='translate3d('+(pt.x-sz/2)+'px,'+(pt.y-sz/2)+'px,0)';
+  // Reposition a settled sight without repainting its large bitmap when
+  // only the vertical position changes. The independently rotating ring
+  // was already updated above. Never skip the entrance animation.
+  const tilt=clip((pt.x/innerWidth-.5)*2,-1,1)*bend;
+  if(!spread&&lastAim&&lastAim.tilt===tilt&&lastAim.lean===lean&&lastAim.lift===lift&&
+    lastAim.actor===actor&&lastAim.radius===radius&&lastAim.color===color)return;
+  lastAim=spread?null:{tilt,lean,lift,actor,radius,color};
   g=dial.getContext('2d');
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,dial.width,dial.height);
   g.setTransform(dpr,0,0,dpr,dial.width*.5,dial.height*.5);
   g.save();
-  const tilt=clip((pt.x/innerWidth-.5)*2,-1,1)*bend;
   const mag=u*(.94+.20*spread);
   g.transform(mag*(1-.12*tilt*tilt),mag*.024*lift,-mag*(.064*tilt+.027*lean),mag*(1-.045*lift*lift),0,0);
   g.globalAlpha=actor ? .90 : .80+.08*spread;
@@ -421,7 +444,13 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   concealed=next;
  });
  for(const [el,attrs] of [[viewport,['transform']],[root,['class']],[svg,['class','style']],[svg.parentElement,['style']]])viewWatch.observe(el,{attributes:true,attributeFilter:attrs});
- const unitWatch=new MutationObserver(()=>{if(active)dirtyView()});
+ // Layer opacity edits touch a large number of independent symbols.
+ // Only mutations affecting the target or its ancestors can move its HUD.
+ const unitWatch=new MutationObserver(records=>{
+  if(!active)return;
+  const node=targets.get(active);
+  if(!node?.isConnected||records.some(({target:n})=>node.contains(n)||n.contains(node)))dirtyView();
+ });
  unitWatch.observe($('#unitLayer'),{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','transform']});
  on(svg,'layerspainted',()=>{if(active)dirtyView()});
  on(deck?.actor,'change',()=>{

@@ -48,7 +48,7 @@ export function softwareWeather(){
   const r2=((point.x-z.x)**2+(point.z-z.y)**2)/(z.radius*z.radius);
   return 1-T.MathUtils.smoothstep(r2,.47,1);
  }
- function waves(bytes,depth,w,h,vp,fieldNoise){
+ function waves(bytes,depth,w,h,vp,fieldNoise,covered){
   if(!field.fields.length)return;
   inverse.copy(vp).invert();
   const m=vp.elements;
@@ -68,6 +68,7 @@ export function softwareWeather(){
    for(let j=0;j<2+z.wind*fieldNoise[k+5]/34;j++){
     const u=x+Math.round(j*sx/len),v=y+Math.round(j*sy/len);
     if(u<0||u>=w||v<0||v>=h||depth[v*w+u]===2)break;
+    if(covered?.[v*w+u])continue;
     const b=(v*w+u)*4;
     bytes[b]+=value*.7;bytes[b+1]+=value*.91;bytes[b+2]+=value;
    }

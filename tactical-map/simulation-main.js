@@ -1,16 +1,16 @@
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
-import {preparePlates} from './prepare-plates.js?v=5930r42';
+import {preparePlates} from './prepare-plates.js?v=5930r44';
 import '../js/locale-dom.js';
-import {counterAppearance,sameFields,commitCounters,unchangedRows} from './chart-refresh.js';
+import {counterAppearance,sameFields,commitCounters,unchangedRows,groupRosterRows} from './chart-refresh.js?v=5930r44';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
 import {syncStationQuality} from './station-quality.js?v=5930r3s';
 syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r41';
 import {mountLensPanels} from './lens-panels.js?v=5930r43';
-import {mountGlass} from './glass-map.js?v=5930r42';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r42';
+import {mountGlass} from './glass-map.js?v=5930r44';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r44';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
@@ -18,10 +18,10 @@ import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5918';
-import {mountTacticalView} from './tactical-view.js?v=5930r42';
+import {mountTacticalView} from './tactical-view.js?v=5930r44';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5930r3";
-import {mountCards} from './unit-cards.js?v=5930r43';
+import {mountLens} from "./map-lens.js?v=5930r44";
+import {mountCards} from './unit-cards.js?v=5930r44';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r41';
 import {armyDetails} from './army-runtime.js';
@@ -30,14 +30,14 @@ import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {cameraSample} from './camera-sampling.js';
 import {mountEngagementCamera} from './engagement-camera.js?v=5930r41';
-import {createChartPreview} from "./chart-camera-preview.js?v=5930r3";
-import {mountFormationBoard} from "./formation-board.js?v=343";
+import {createChartPreview} from "./chart-camera-preview.js?v=5930r44";
+import {mountFormationBoard} from "./formation-board.js?v=5930r44";
 import {mountTransportUI} from './transport-ui.js';
 import {mountSupportBoard} from './support-board.js?v=5928';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5926c';
-import {mountFleetStatusUI} from './fleet-status-ui.js?v=field-support-1';
+import {mountFleetStatusUI} from './fleet-status-ui.js?v=5930r44';
 import {environmentTimeLabel} from './environment-data.js?v=5918';
 import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-1';
 import {drawFlightMissions} from './flight-mission-display.js';
@@ -50,11 +50,11 @@ import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
-import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5915";
+import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5930r44";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration} from './relief-display.js';
-import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js";
+import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js?v=5930r44";
 import { terrainMaximumHeight } from "./terrain-data.js";
 import { applySceneLighting, drawDistanceGrid } from "./simulation-scene-display.js?v=day-catalog-pas-1";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
@@ -71,7 +71,7 @@ import {
 
 import { drawUnitIcon } from "./unit-icon-renderer.js?v=5930r32";
 
-import { getDisplayUnits } from "./cluster-engine.js?v=aviation-operations-1";
+import { getDisplayUnits } from "./cluster-engine.js?v=5930r44";
 import {mountSimulationRulebook, getPhaseLabel} from "./simulation-rulebook.js?v=5930r41";
 import {
   getShipDetailLines,
@@ -86,7 +86,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r42";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r44";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -103,8 +103,7 @@ import {
 
 import {
   openBenchmarkSimulation,
-  openSimulation,
-  resolveEntity
+  openSimulation
 } from "./simulation-store.js?v=5930r32";
 
 import {
@@ -579,7 +578,7 @@ function selectUnit(id,coverage=null) {
   }
 
 
-    $("unitInfo").textContent = [
+  let info = [
     getFlagshipDisplayName(unit),
     `色陣営：${getFactionName(unit.faction)}`,
     `作戦関係：${SIDE_LABELS[unit.side] ?? "不明"}`,
@@ -593,14 +592,14 @@ function selectUnit(id,coverage=null) {
 
   
   if (unit.branch === "navy") {
-    $("unitInfo").textContent +=
+    info +=
       "\n\n【艦船性能・推演状態】\n" +
       getShipDetailLines(unit, scene.environment).join("\n");
   }
 
-  if(hasAircraftTemplate(unit))$("unitInfo").textContent+="\n\n【航空機性能・状態】\n"+aircraftDetailLines(unit, scene.turn.number).join("\n");
-  if(unit.armyState)$("unitInfo").textContent+="\n\n"+armyDetails(unit).join("\n");
-  if (unit.branch === "building") $("unitInfo").textContent += "\n\n" + buildingDetailLines(unit).join("\n");
+  if(hasAircraftTemplate(unit))info +="\n\n【航空機性能・状態】\n"+aircraftDetailLines(unit, scene.turn.number).join("\n");
+  if(unit.armyState)info +="\n\n"+armyDetails(unit).join("\n");
+  if (unit.branch === "building") info += "\n\n" + buildingDetailLines(unit).join("\n");
 
   const combatLines = getOwnCombatDetailLines(
     unit,
@@ -608,16 +607,17 @@ function selectUnit(id,coverage=null) {
   );
 
   if (combatLines.length) {
-    $("unitInfo").textContent +=
+    info +=
       "\n\n" + combatLines.join("\n");
   }
 
    const weaponProfileLines = getWeaponProfileDetailLines(unit);
 
   if (weaponProfileLines.length) {
-    $("unitInfo").textContent +=
+    info +=
       "\n\n" + weaponProfileLines.join("\n");
   }
+  $("unitInfo").textContent = info;
 }
 
 const coverageLegend=document.createElement('details');coverageLegend.open=true;coverageLegend.className='weapon-coverage-legend';coverageLegend.dataset.toolCategory='units';const coverageTitle=document.createElement('summary');coverageTitle.textContent='選択ユニットの武器射界';const coverageList=document.createElement('p');coverageLegend.append(coverageTitle,coverageList);document.querySelector('aside').append(coverageLegend);
@@ -625,10 +625,13 @@ function renderWeaponCoverage(){
  if(!store)return;const {records,issues}=drawWeaponCoverage($('unitLayer'),getRenderScene(),project,coverageSelection);coverageLegend.hidden=!records.length&&!issues.length;coverageList.replaceChildren();
  // Fade the origin of the rays, never the actual limits of a sector.
  // Large formations keep the batched overlay; no filter is applied per unit.
- if(coverageSelection?.kind==='unit'&&records.length){
+ if(coverageSelection?.kind==='unit'&&records.some(r=>r.half<180&&r.range>0)){
   const layer=$('unitLayer').querySelector('.weapon-coverage-overlay');
   const defs=svgNode('defs',{},layer);
-  const scale=layer.getScreenCTM()?.a||1;
+  // Read the cached root matrix before touching newly added geometry.
+  // During a composited gesture the real screen matrix also includes zoom.
+  const scale=layout.valid&&!plane.style.transform&&!tacticalCamera()
+    ? layout.read().matrix.a*view.scale : layer.getScreenCTM()?.a||1;
   const gradients=new Map();
   const polygons=layer.querySelectorAll('polygon');
   records.forEach((r,i)=>{
@@ -1048,16 +1051,15 @@ const draftTargetPicker = createFleetUnitSelector($("target"), {
 $("target").parentElement.querySelector("span").textContent = "目標側の単艦";
 $("target").parentElement.before(draftTargetPicker.field);
 
-function refillEntities(id) {
-  const scene = getRenderScene();
+function refillEntities(scene) {
   $("unitInfo").textContent = "";
   if (!scene.instances.some(unit => unit.instanceId === selectedId)) {
     selectedId = "";unitCards?.select("");
     clearSelectedUnitPanels();
   }
-  const actor = id === "attacker";
-  (actor ? draftActorPicker : draftTargetPicker).sync(scene, scene.instances.filter(unit =>
-    (!actor || unit.side === scene.controls.observationSide) && unit.observationLevel === "identified"));
+  const identified = scene.instances.filter(u=>u.observationLevel==="identified");
+  draftActorPicker.sync(scene,identified.filter(u=>u.side===scene.controls.observationSide));
+  draftTargetPicker.sync(scene,identified);
 }
 
 
@@ -1127,40 +1129,37 @@ function renderHistory(scene) {
   }
 }
 
+let groupRows;
 function renderGroups(scene) {
+  const rows=groupRosterRows(scene,getFlagshipDisplayName);
+  if(unchangedRows(groupRows,rows))return;
   const fragment=document.createDocumentFragment();
-  appendRoster(fragment,scene.groups,group=>{
+  appendRoster(fragment,rows,([id,groupName,kind,count,text])=>{
     const card = node("details");
-    let members=[];
-    try {
-      members=resolveEntity(scene,{kind:'group',id:group.id}).members;
-    } catch {
-      // An empty group has no selectable members.
-    }
     card.append(node('summary',
-      `${group.name} / ${group.kind==='cluster'?'集群':'編隊'} / ${members.length} 個体`));
-    if(members.length){
-      const names=node('p',members.map(getFlagshipDisplayName).join('\n'));
+      `${groupName} / ${kind==='cluster'?'集群':'編隊'} / ${count} 個体`));
+    if(count){
+      const names=node('p',text);
       names.className='note';
       card.append(names);
     }else card.append(node('p','メンバーなし'));
 
     card.append(
       button("名称変更", async () => {
-        const name = prompt("編隊名", group.name);
+        const name = prompt("編隊名", groupName);
 
         if (name === null) return;
 
-        await store.renameGroup(group.id, name);
+        await store.renameGroup(id, name);
         show("編隊名を変更しました。");
       }),
 
       button("編隊を解除", async () => {
         if (!confirm(
-          `「${group.name}」を解除しますか？個体は削除されません。`
+          `「${groupName}」を解除しますか？個体は削除されません。`
         )) return;
 
-        await store.dissolveGroup(group.id);
+        await store.dissolveGroup(id);
         show("編隊を解除しました。個体は保持されています。");
       })
     );
@@ -1168,6 +1167,7 @@ function renderGroups(scene) {
     return card;
   },43);
   $("groups").replaceChildren(fragment);
+  groupRows=rows;
 }
 
 let listRows,memberRows;
@@ -1375,8 +1375,7 @@ function refresh() {
 
   renderMembers(scene);
 
-  refillEntities("attacker");
-  refillEntities("target");
+  refillEntities(scene);
 
   invalidatePreview();
   renderGroups(scene);
@@ -1780,7 +1779,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r43');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r44');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

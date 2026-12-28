@@ -6,7 +6,7 @@ import {gazeCompatibility,receiverStrength,intensity} from './visual-settings.js
 import {weatherScene} from './weather-map.js?v=5918';
 import {deckCounts} from './gaze-layout.js?v=5930r32';
 import {observedModel} from './gaze-observation.js';
-import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=595';
+import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=5930r44';
 import {getVerticalExaggeration} from './relief-display.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -131,7 +131,7 @@ export function watchUnit(element,{store,id,height}){
   frame=0;
   if(!visible())return;
   if(!engine){
-   if(!loading){loading=true;import('./tactical-gl.js?v=5930r42').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
+   if(!loading){loading=true;import('./tactical-gl.js?v=5930r44').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
    return;
   }
   try{

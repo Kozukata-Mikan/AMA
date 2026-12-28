@@ -79,7 +79,7 @@ function packed(color,alpha){
 // Sparse compatibility highlights. Draw after the ocean, before land and units,
 // so the existing depth clear value doubles as the ocean mask. Cost is bounded
 // independently of map area. Only touch RGB, preserving submerged transparency.
-export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample){
+export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample,covered){
  const count=Math.min(2048,Math.floor(w*h/350));
  const halfWidth=Math.min(w*.34,h*.58);
  for(let i=0;i<count;i++){
@@ -94,7 +94,7 @@ export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample){
   const shine=ripple*power*(1-.9*(zone?.cover??0))*falloff*falloff*(1-.79*y/h)*(.17+.83*sparkle*sparkle);
   for(let j=Math.max(0,x),end=Math.min(w,x+1+sparkle*5);j<end;j++){
    const n=y*w+j;
-   if(depth[n]===2)continue;
+   if(depth[n]===2||covered?.[n])continue;
    bytes[n*4]+=shine*tint.r;
    bytes[n*4+1]+=shine*tint.g;
    bytes[n*4+2]+=shine*tint.b;
@@ -189,14 +189,21 @@ function softwareRenderer(canvas){
   if(!image)return;
   scene.updateMatrixWorld();camera.updateMatrixWorld();
   vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-  if(valid&&!fixed.vp.equals(vp))valid=false;
+  // A short projection kick in a duel is immediately followed by the
+  // original view. Draw that transient frame directly, without allocating
+  // or filling a depth cache for a projection that will never repeat.
+  const projection=camera.projectionMatrix.elements;
+  const transient=still==='duel'&&(projection[8]||projection[9]);
+  if(valid&&!transient&&!fixed.vp.equals(vp))valid=false;
   frustum.setFromProjectionMatrix(vp);
   const terrain=[],models=[],lines=[],flares=[],animated=[];
   // Only the chart sends this hint; the replay keeps its own invalidation rules.
   // Preserve water and shadow masks plus the depth of opaque hulls. Smoke
   // and fire then test against the same depth as in a full geometry pass.
-  const cache=cacheForFrame(still);
+  const cache=transient?null:cacheForFrame(still);
   const incident=!!cache&&still==='incident';
+  const duel=!!cache&&still==='duel';
+  if(cache&&cache.duel!==duel){valid=false;cache.duel=duel}
   if(cache&&cache.incident!==incident){valid=false;cache.incident=incident}
   scene.traverseVisible(o=>{
    if(o.isLineSegments)lines.push(o);
@@ -298,21 +305,21 @@ function softwareRenderer(canvas){
     }
    }
   }
-  function surface(mask){
+  function surface(mask,covered){
    if(!sea?.windField||sea.alpha.value<=0)return;
    const bearing=v.copy(sea.solar.value).transformDirection(camera.matrixWorldInverse);
    const lunar=light?.weather==='full-moon';
    const lane=w*(lunar?moonLane(light.solar,camera):.5+Math.max(-.47,Math.min(.47,.285*bearing.x/Math.max(.46,-bearing.z))));
    const power=lunar?225:186*(1-.58*(light?.night??0))*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
    const noise=sea.windField.value.image.data;
-   atmosphere?.waves(image.data,mask,w,h,vp,noise);
-   seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample);
+   atmosphere?.waves(image.data,mask,w,h,vp,noise,covered);
+   seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample,covered);
   }
-  if(cache&&still==='replay'&&!sameModels(models))valid=false;
+  if(cache&&(still==='replay'||still==='duel')&&!sameModels(models))valid=false;
   if(cache&&valid){
    rgba.set(cache.color);
    if(incident)depth.set(cache.hulls);
-   surface(cache.water);
+   surface(cache.water,duel?cache.covered:null);
    atmosphere?.prepare(cache.terrain,w,h,vp,camera);
   }else{
    if(sea){
@@ -330,18 +337,28 @@ function softwareRenderer(canvas){
    depth.fill(2);for(const o of models)draw(o);
    if(cache){
     // Do not let animated foam paint over land, hulls or submerged signs.
-    for(let i=0;i<depth.length;i++){
-     if(depth[i]!==2||cache.terrain[i]!==cache.water[i])cache.water[i]=2;
+    if(duel){
+     // A direct duel paints waves before the opaque pass. Preserve the
+     // original water depths for wind sampling, clipping only the final
+     // pixels so whitecaps can continue past a hull or a narrow island.
+     const covered=cache.covered??=new Uint8Array(depth.length);
+     for(let i=0;i<depth.length;i++)covered[i]=depth[i]!==2||cache.terrain[i]!==cache.water[i];
+    }else{
+     for(let i=0;i<depth.length;i++){
+      if(depth[i]!==2||cache.terrain[i]!==cache.water[i])cache.water[i]=2;
+     }
     }
     if(incident)(cache.hulls??=new Float32Array(depth.length)).set(depth);
     cache.vp.copy(vp);cache.color.set(rgba);
     valid=true;
-    surface(cache.water);
+    surface(cache.water,duel?cache.covered:null);
    }
   }
   for(const o of animated)draw(o);
   ctx.putImageData(image,0,0);
   atmosphere?.draw(ctx,w,h);
+  // Small engagements keep direct strokes to preserve their original
+  // subpixel guide edges. Dense salvos already use a separate line layer.
   if(cache&&still==='replay'&&lines.length){
    // The guide spans are immutable. World projection, timed beam reveals,
    // zoom, visibility and inspection alpha are part of the raster key.

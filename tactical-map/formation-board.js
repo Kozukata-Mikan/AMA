@@ -30,6 +30,48 @@ function effects(u){
   return [(fx?.fire||u.observedEffects?.fire||u.buildingState?.slots?.some(s=>s.effects?.fire))&&"🔥",
     fx?.flooding&&"💧"].filter(Boolean).join("");
 }
+// A member can appear as a tile, in a stack and in several parent headings.
+// Keep all representations in sync, including ones in a collapsed branch.
+export function rosterChecks(selected){
+  const byMember=new Map();
+  function paint(check){
+    check.input.checked=check.count>0&&check.count===check.total;
+    check.input.indeterminate=check.count>0&&check.count<check.total;
+  }
+  function track(input,members){
+    const check={input,count:0,total:members.length};
+    for(const {instanceId:id} of members){
+      if(!byMember.has(id))byMember.set(id,[]);
+      byMember.get(id).push(check);
+      if(selected.has(id))check.count++;
+    }
+    paint(check);
+  }
+  function change(ids,value,dirty){
+    for(const id of ids){
+      if(selected.has(id)===value)continue;
+      if(value)selected.add(id);else selected.delete(id);
+      for(const check of byMember.get(id)??[]){
+        check.count+=value?1:-1;
+        dirty.add(check);
+      }
+    }
+  }
+  return {track,reset(){byMember.clear()},
+    set(ids,value){
+      const dirty=new Set();
+      change(ids,value,dirty);
+      dirty.forEach(paint);
+    },
+    replace(ids){
+      const dirty=new Set();
+      change(selected,false,dirty);
+      change(ids,true,dirty);
+      dirty.forEach(paint);
+    }
+  };
+}
+
 export function mountFormationBoard(store,{inspect,highlight}){
   const selected=new Set(),expanded=new Set(),folded=new Set();
   const trigger=el("button","編隊管制");trigger.id="openFormationBoard";document.querySelector(".toolbar").append(trigger);
@@ -48,20 +90,25 @@ export function mountFormationBoard(store,{inspect,highlight}){
   const clear=el("button","選択解除"),cancel=el("button","選択分の移動計画を取消");
   bar.append(clear,cancel);body.className="fb-tree";detail.className="fb-detail";
   dialog.append(header,bar,status,detail,body);document.body.append(dialog);
-  let observer,focus="",receipt="";
+  const checks=rosterChecks(selected);
+  let observer,focus="",receipt="",renderedScene,renderedFaction,renderedKind;
+  let showDetail;
+  function showStatus(scene){
+    status.textContent="選択 "+selected.size+"　"+(receipt||"地図で選択中の算子をドラッグして一括移動");
+    cancel.disabled=scene.turn.phaseId!=="movement"||!selected.size;
+  }
   function setReceipt(text){receipt=text;render();}
   async function run(action){try{await action();}catch(error){setReceipt(error.message);}}
   side.onchange=()=>run(()=>store.setObservationSide(side.value));
-  function resetFilter(){selected.clear();focus="";receipt="";highlight(selected);render();}
+  function resetFilter(){checks.replace([]);focus="";receipt="";highlight(selected);render();}
   faction.onchange=kind.onchange=clear.onclick=resetFilter;
   function toggle(members,value){
-    for(const u of members)value?selected.add(u.instanceId):selected.delete(u.instanceId);
+    checks.set(members.map(u=>u.instanceId),value);
     highlight(selected);render();
   }
   function check(members,name){
     const input=el("input");input.type="checkbox";input.setAttribute("aria-label",name+"を選択");
-    const count=members.filter(u=>selected.has(u.instanceId)).length;
-    input.checked=count>0&&count===members.length;input.indeterminate=count>0&&!input.checked;
+    checks.track(input,members);
     input.onchange=()=>toggle(members,input.checked);return input;
   }
   function tile(u,stack){
@@ -74,7 +121,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
     if(stack)btn.append(el("b","×"+members.length));
     if(state==="lost")btn.append(Object.assign(el("strong","×"),{className:"fb-cross"}));
     const marks=el("i",["🔥","💧"].filter(sign=>members.some(m=>effects(m).includes(sign))).join(""));btn.append(marks);
-    btn.onclick=()=>{if(stack){expanded.has(stack.id)?expanded.delete(stack.id):expanded.add(stack.id);}else{focus=u.instanceId;inspect(u);}render();};
+    btn.onclick=()=>{if(stack)stack.toggle();else{focus=u.instanceId;inspect(u);showDetail?.()}};
     tile.append(btn,check(members,name));if(!stack&&u.observationOwn){
       tile.draggable=true;tile.ondragstart=e=>e.dataTransfer.setData("application/x-ama-unit",u.instanceId);
     }return tile;
@@ -86,7 +133,17 @@ export function mountFormationBoard(store,{inspect,highlight}){
   function render(){
     const scene=store.getSceneSnapshot(),current=scene.controls.observationSide;
     if(observer!==current){selected.clear();expanded.clear();folded.clear();focus="";receipt="";observer=current;highlight(selected);}
+    // The store reuses one immutable observed snapshot until a commit.
+    // A filter or a new snapshot invalidates the entire view, including
+    // detached tiles, so stale contacts never survive a side change.
+    if(renderedScene && (renderedScene!==scene||renderedFaction!==faction.value||renderedKind!==kind.value)){
+      renderedScene=null;showDetail=null;checks.reset();body.replaceChildren();
+      detail.textContent="";
+    }
     if(!dialog.open)return;
+    showStatus(scene);
+    if(renderedScene===scene){showDetail();return}
+    renderedScene=scene;renderedFaction=faction.value;renderedKind=kind.value;
     side.value=current;side.disabled=scene.controls.enemyAutonomy;
     const all=scene.instances.concat(store.getRosterLosses()),byId=new Map(all.map(u=>[u.instanceId,u]));
     const units=all.filter(u=>{
@@ -94,6 +151,7 @@ export function mountFormationBoard(store,{inspect,highlight}){
       if(u.branch==="navy"&&k==="air")k="airship";
       return (faction.value==="*"||u.faction===faction.value)&&(kind.value==="*"||kind.value===k);
     });
+    body.classList.toggle("large-roster",units.length>=256);
     const groups=new Map(scene.groups.map(g=>[g.id,g])),nodes=new Map(),roots=[];
     function node(id){if(!nodes.has(id))nodes.set(id,{id,units:[],members:[],children:[]});return nodes.get(id);}
     const parentHints=new Map();
@@ -117,32 +175,64 @@ export function mountFormationBoard(store,{inspect,highlight}){
     }
     for(const n of nodes.values())link(n,new Set());
     if(!nodes.has(""))roots.push(node(""));
-    body.replaceChildren();
     function collect(n){n.members=n.units.concat(n.children.flatMap(collect));return n.members;}
     roots.forEach(collect);
     function branch(n){
       const g=groups.get(n.id),section=el("section"),heading=el("div"),grid=el("div");
       section.className="fb-branch";grid.className="fb-grid";heading.className="fb-heading";
 
-      const name=g?.name??"編隊なし";const fold=el("button",folded.has(n.id)?"▸":"▾");
-      fold.setAttribute("aria-label",name+"を開閉");fold.setAttribute("aria-expanded",String(!folded.has(n.id)));
-      fold.onclick=()=>{if(folded.has(n.id))folded.delete(n.id);else folded.add(n.id);render();};
+      const name=g?.name??"編隊なし",fold=el("button");
+      fold.setAttribute("aria-label",name+"を開閉");
       heading.append(fold,check(n.members,name),el("strong",name),el("small",String(n.members.length)));
       section.append(heading);if(!g?.observationForeign)drop(section,g?.kind==="squadron"?{formationId:g.formationId}:n.id||null);
-      if(folded.has(n.id))return section;
-      section.append(grid);
-      if(g?.kind==="cluster"&&n.units.length){
-        grid.append(tile(n.units[0],{id:g.id,name,members:n.units}));
-        if(expanded.has(g.id)){const pop=el("div");pop.className="fb-members";for(const u of n.units)pop.append(tile(u));section.append(pop);}
-      }else for(const u of n.units)grid.append(tile(u));
-      section.append(...n.children.map(branch));return section;
+      // Build the branch lazily. Folding detaches only its own children and
+      // keeps all sibling DOM, keyboard focus and drag handlers untouched.
+      let children;
+      function paintBranch(){
+        const closed=folded.has(n.id);
+        fold.textContent=closed?"▸":"▾";
+        fold.setAttribute("aria-expanded",String(!closed));
+        if(closed){
+          if(children)while(heading.nextSibling)children.append(heading.nextSibling);
+          return;
+        }
+        if(!children){
+          children=document.createDocumentFragment();
+          children.append(grid);
+          if(g?.kind==="cluster"&&n.units.length){
+            let pop;
+            function paintStack(){
+              if(!expanded.has(g.id)){pop?.remove();return}
+              if(!pop){
+                pop=el("div");pop.className="fb-members";
+                for(const u of n.units)pop.append(tile(u));
+              }
+              grid.after(pop);
+            }
+            function toggle(){
+              if(expanded.has(g.id))expanded.delete(g.id);else expanded.add(g.id);
+              paintStack();
+            }
+            grid.append(tile(n.units[0],{name,members:n.units,toggle}));
+            paintStack();
+          }else for(const u of n.units)grid.append(tile(u));
+          for(const child of n.children)children.append(branch(child));
+        }
+        section.append(children);
+      }
+      fold.onclick=()=>{
+        if(folded.has(n.id))folded.delete(n.id);else folded.add(n.id);
+        paintBranch();
+      };
+      paintBranch();
+      return section;
     }
     body.append(...roots.map(branch));
-    status.textContent="選択 "+selected.size+"　"+(receipt||"地図で選択中の算子をドラッグして一括移動");
-    cancel.disabled=scene.turn.phaseId!=="movement"||!selected.size;
-    const u=byId.get(focus);detail.hidden=!u;
-    if(u)detail.textContent=[u.name,navalLossLabel(u)??labels[counterState(u)],"耐性 "+(u.currentHp??"？")+" / "+(u.snapshot?.maxHp??"？"),effects(u),u.aircraftState?.mission,gLabel(u.groupId),Number.isFinite(u.x)?"X "+u.x+"　Y "+u.y:""].filter(Boolean).join("　");
-    function gLabel(id){return groups.get(id)?.name;}
+    showDetail=()=>{
+      const u=byId.get(focus);detail.hidden=!u;
+      if(u)detail.textContent=[u.name,navalLossLabel(u)??labels[counterState(u)],"耐性 "+(u.currentHp??"？")+" / "+(u.snapshot?.maxHp??"？"),effects(u),u.aircraftState?.mission,groups.get(u.groupId)?.name,Number.isFinite(u.x)?"X "+u.x+"　Y "+u.y:""].filter(Boolean).join("　");
+    };
+    showDetail();
   }
   async function command(delta){
     const result=await store.commandSelection([...selected],delta);
@@ -150,5 +240,5 @@ export function mountFormationBoard(store,{inspect,highlight}){
   }
   cancel.onclick=()=>run(()=>command(null));trigger.onclick=()=>{dialog.showModal();render();};
   const unsub=store.subscribe(render);render();
-  return {selected,command,pick(units){selected.clear();for(const u of units)selected.add(u.instanceId);highlight(selected);render()},dispose(){unsub();dialog.remove();trigger.remove();}};
+  return {selected,command,pick(units){checks.replace(Array.from(units,u=>u.instanceId));highlight(selected);render()},dispose(){unsub();dialog.remove();trigger.remove();}};
 }

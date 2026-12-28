@@ -2,8 +2,7 @@ export function mapLevel(scale,lock='auto'){
  return lock==='auto'?(scale<.4?0:scale<1.2?1:scale<4?2:3):Number(lock);
 }
 export const category=u=>u.snapshot?.special?'special':u.branch;
-export function formations(scene){
- const byId=new Map(scene.instances.map(u=>[u.instanceId,u]));
+export function formations(scene,byId=new Map(scene.instances.map(u=>[u.instanceId,u]))){
  const groups=new Map(scene.groups.map(g=>[g.id,g]));
  return u=>{
   if(['shadow','classified'].includes(u.observationLevel)||u.branch==='building')return [];
@@ -20,10 +19,37 @@ export function formations(scene){
   return path;
  };
 }
+// A few separated detachments are cheaper to scan directly. For larger
+// formations index just their original anchors. The first matching anchor
+// in input order wins, even if another bucket is closer.
+function detachmentIndex(cells,range){
+ const bins=new Map(),span=range*2;
+ function add(i){
+  const {x,y}=cells[i].first.u,key=Math.floor(x/span)*1048576+Math.floor(y/span);
+  const list=bins.get(key);
+  if(list)list.push(i);else bins.set(key,[i]);
+ }
+ for(let i=0;i<cells.length;i++)add(i);
+ function find(u){
+  const x=Math.floor(u.x/span),y=Math.floor(u.y/span);
+  let best=cells.length;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+   const list=bins.get((x+dx)*1048576+(y+dy));
+   if(!list)continue;
+   for(const i of list){
+    if(i>=best)break;
+    const at=cells[i].first.u;
+    if(Math.hypot(at.x-u.x,at.y-u.y)<=range){best=i;break}
+   }
+  }
+  return cells[best];
+ }
+ return {add,find};
+}
 // Keep outlying detachments separate, including aircraft of the same wing.
 export function aggregate(rows,level){
  if(level>1)return {singles:rows,piles:[]};
- const singles=[],groups=new Map();
+ const singles=[],groups=new Map(),indices=new Map(),range=level===0?250:100;
  const teams=level===0?aggregate(rows,1).piles.map(c=>c.rows):rows.map(r=>[r]);
  if(level===0)singles.push(...rows.filter(r=>!r.path.length||r.lost));
  for(const team of teams){
@@ -33,8 +59,16 @@ export function aggregate(rows,level){
   const key=JSON.stringify([g.id,u.side,category(u),row.locked]);
   if(!groups.has(key))groups.set(key,[]);
   const cells=groups.get(key);
-  let cell=cells.find(c=>Math.hypot(c.first.u.x-u.x,c.first.u.y-u.y)<=(level===0?250:100));
-  if(!cell){cell={first:row,group:g,rows:[]};cells.push(cell)}
+  let index=indices.get(cells);
+  if(!index&&cells.length>=24){
+   index=detachmentIndex(cells,range);
+   indices.set(cells,index);
+  }
+  let cell=index?index.find(u):cells.find(c=>Math.hypot(c.first.u.x-u.x,c.first.u.y-u.y)<=range);
+  if(!cell){
+   cell={first:row,group:g,rows:[]};cells.push(cell);
+   index?.add(cells.length-1);
+  }
   cell.rows.push(...team);
  }
  return {singles,piles:[...groups.values()].flat().map(c=>{

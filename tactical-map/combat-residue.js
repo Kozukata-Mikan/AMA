@@ -60,13 +60,12 @@ export function residue(kind,age,seed,budget,emit){
 // The non-WebGL paths use the same limited palette of procedural sprites.
 // Retain one small, shaded turbulence field per tint instead of allocating a
 // new gradient or running noise over every screen pixel on each replay frame.
-const wisps=new Map();
-function makeWisp(tint){
- const canvas=document.createElement('canvas');
- const edge=64;
- canvas.width=canvas.height=edge;
- const ctx=canvas.getContext('2d');
- const image=ctx.createImageData(edge,edge),rgba=image.data;
+const wisps=new Map(),edge=64;
+let turbulence;
+// The seeded shape does not depend on the shot or the tint. Compute it
+// once; keep full precision until the final write into the clamped pixels.
+function wispField(){
+ const field=new Float64Array(edge*edge*3);
  const hash=(x,y)=>{
   let v=Math.imul(x+71,374761393)+Math.imul(y+13,668265263);
   v=Math.imul(v^(v>>>13),1274126177);
@@ -82,11 +81,23 @@ function makeWisp(tint){
   const f=.54*haze(u*3,v*3)+.28*haze(u*6,v*6)+.18*haze(u*13,v*13);
   const alpha=(1-smooth((r-.15+.78*(f-.5))/.7))*(1-smooth((r-.85)/.15));
   const shade=.7+.54*f,light=47*smooth((.12-v)*1.44)*smooth(r*2.1)*f*1.8;
-  const at=(j*edge+i)*4;
+  const at=(j*edge+i)*3;
+  field[at]=shade;field[at+1]=light;field[at+2]=255*alpha*(.57+f*.52);
+ }
+ return field;
+}
+function makeWisp(tint){
+ const canvas=document.createElement('canvas');
+ canvas.width=canvas.height=edge;
+ const ctx=canvas.getContext('2d');
+ const image=ctx.createImageData(edge,edge),rgba=image.data;
+ const field=turbulence??=wispField();
+ for(let at=0,i=0;at<rgba.length;at+=4,i+=3){
+  const shade=field[i],light=field[i+1];
   rgba[at]=(tint>>16)*shade+light;
   rgba[at+1]=(tint>>8&255)*shade+light;
   rgba[at+2]=(tint&255)*shade+light;
-  rgba[at+3]=255*alpha*(.57+f*.52);
+  rgba[at+3]=field[i+2];
  }
  ctx.putImageData(image,0,0);
  return canvas;

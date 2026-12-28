@@ -1,5 +1,33 @@
 import {word} from './focus-words.js';
 import { formationMembers } from "./formation-layout.js?v=fleet-cohesion-6";
+// The observed scene is immutable. Walk each eligible group path once,
+// preserving the same ordering as filtering scene.groups / scene.instances.
+export function formationChoices(scene) {
+  const groups = new Map(scene.groups.map(g => [g.id, g]));
+  const own = new Set(), hostile = new Set(), units = [];
+  function includeAncestors(id, result) {
+    while (groups.has(id) && !result.has(id)) {
+      result.add(id);
+      id = groups.get(id).parentId;
+    }
+  }
+  for (const unit of scene.instances) {
+    if (unit.branch !== "navy") continue;
+    if (unit.observationOwn) includeAncestors(unit.groupId, own);
+    if (unit.side !== scene.controls.observationSide &&
+        unit.observationLevel === "identified" && unit.shipState?.status !== "sunk") {
+      includeAncestors(unit.groupId, hostile);
+      units.push([unit.name, unit.instanceId]);
+    }
+  }
+  const actors = [], targets = [];
+  for (const group of scene.groups) {
+    if (own.has(group.id) && !group.observationForeign) actors.push([group.name, group.id]);
+    if (hostile.has(group.id)) targets.push([group.name, group.id]);
+  }
+  return {actors, units, targets};
+}
+
 export function mountFormationAttackUI(store, parent, selection = () => null) {
   const element = (tag, text = "") => {
     const node = document.createElement(tag);
@@ -40,51 +68,40 @@ export function mountFormationAttackUI(store, parent, selection = () => null) {
     output,
   );
   parent.append(panel);
-  function fill(select, options) {
+  let observed, choices, actorChoices = [], targetChoices = [];
+  let rosterOption, rosterSize = 0;
+  function fill(select, options, previous) {
+    if (previous === options || (options.length === previous.length &&
+        options.every(([label, id], i) => previous[i][0] === label && previous[i][1] === id))) return;
     const old = select.value;
-    select.replaceChildren();
-    for (const [name, id] of options) select.append(new Option(name, id));
-    if ([...select.options].some((option) => option.value === old))
-      select.value = old;
+    const fragment = document.createDocumentFragment();
+    for (const [name, id] of options) fragment.append(new Option(name, id));
+    select.replaceChildren(fragment);
+    if (options.some(([, id]) => id === old)) select.value = old;
   }
   function sync() {
-    const scene = store.getSceneSnapshot(),
-      side = scene.controls.observationSide;
-    fill(
-      actor,
-      scene.groups
-        .filter(
-          (group) =>
-            !group.observationForeign &&
-            formationMembers(scene, group.id).some(
-              (unit) => unit.observationOwn && unit.branch === "navy",
-            ),
-        )
-        .map((group) => [group.name, group.id]),
-    );
-    if (selection()?.size) {
-      actor.add(new Option("管制盤の選択 ("+selection().size+")","@roster"),0);
-      actor.value="@roster";
+    const scene = store.getSceneSnapshot();
+    if (scene !== observed) {
+      observed = scene;
+      choices = formationChoices(scene);
     }
-    const targets = scene.instances.filter(
-      (unit) =>
-        unit.side !== side &&
-        unit.observationLevel === "identified" &&
-        unit.branch === "navy" &&
-        unit.shipState?.status !== "sunk",
-    );
-    fill(
-      target,
-      kind.value === "unit"
-        ? targets.map((unit) => [unit.name, unit.instanceId])
-        : scene.groups
-            .filter((group) =>
-              formationMembers(scene, group.id).some((unit) =>
-                targets.includes(unit),
-              ),
-            )
-            .map((group) => [group.name, group.id]),
-    );
+    fill(actor, choices.actors, actorChoices);
+    actorChoices = choices.actors;
+    // Selecting one ship only changes the roster option. Do not recreate
+    // all the targets and actor options for every checkbox click.
+    const size = selection()?.size ?? 0;
+    if (size) {
+      rosterOption ??= new Option("", "@roster");
+      if (rosterSize !== size) rosterOption.textContent = "管制盤の選択 (" + size + ")";
+      if (!rosterOption.parentNode) actor.add(rosterOption, 0);
+      actor.value = "@roster";
+    } else {
+      rosterOption?.remove();
+    }
+    rosterSize = size;
+    const targets = kind.value === "unit" ? choices.units : choices.targets;
+    fill(target, targets, targetChoices);
+    targetChoices = targets;
     save.disabled =
       !actor.value ||
       !target.value ||

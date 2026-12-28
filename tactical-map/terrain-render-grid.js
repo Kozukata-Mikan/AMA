@@ -1,5 +1,5 @@
 import {unprojectDisplayPoint} from './relief-display.js';
-import { gridPosition, readTerrainVertex, terrainMaximumHeight } from './terrain-data.js';
+import { readTerrainVertex, terrainMaximumHeight } from './terrain-data.js';
 
 // 仅供显示：原始地形不重采样保存，规则继续读取terrain-data的完整网格。
 export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 1, unproject = unprojectDisplayPoint) {
@@ -38,11 +38,63 @@ export function terrainRenderWindow(terrain, view, box, maxCells = 128, chunk = 
   return { cols, rows, key: `${cols[0]}:${cols.at(-1)}:${cols[1]-cols[0]}:${rows[0]}:${rows.at(-1)}:${rows[1]-rows[0]}` };
 }
 
-export function makeTerrainRenderGrid(terrain, window = terrainRenderWindow(terrain)) {
-  return window.rows.map(row => window.cols.map(col => {
-    const vertex = readTerrainVertex(terrain, col, row);
-    const z = vertex[0];
-    return { ...gridPosition(terrain, col, row), z, col, row,
-      road:z>0&&!!(vertex[1]&4),kind: z <= 0 ? vertex[2] ? 'shallow' : 'sea' : (vertex[1]&1) ? 'river' : 'land' };
-  }));
+// Keep the same operation order as gridPosition, including the final short
+// interval at a clipped edge. One object per point, no temporary positions.
+function renderPoint(x,y,col,row,z,flags,shoal) {
+  return {x,y,z,col,row,road:z>0&&!!(flags&4),
+    kind:z<=0 ? shoal?'shallow':'sea' : (flags&1)?'river':'land'};
+}
+const position = (i,extent,count) => -extent/2 + i*extent/(count-1);
+
+export function makeTerrainRenderGrid(terrain, window = terrainRenderWindow(terrain), previous) {
+  const {cols,rows} = window;
+  const xs = cols.map(c=>position(c,terrain.width,terrain.cols));
+  // One retained window, only for the exact same immutable terrain revision.
+  const reuse = previous?.terrain===terrain && Object.isFrozen(terrain);
+  const oldCols = reuse && new Map(previous.window.cols.map((c,i)=>[c,i]));
+  const oldRows = reuse && new Map(previous.window.rows.map((r,i)=>[r,i]));
+  const lookup = reuse && cols.map(c=>oldCols.get(c));
+  return rows.map(row => {
+    const y = position(row,terrain.height,terrain.rows);
+    const old = reuse && previous.grid[oldRows.get(row)];
+    return cols.map((col,i) => {
+      const hit = old && old[lookup[i]];
+      if (hit) return hit;
+      const v = readTerrainVertex(terrain,col,row);
+      return renderPoint(xs[i],y,col,row,v[0],v[1],v[2]);
+    });
+  });
+}
+
+// For a moving chart, send only the sampled heights and marker bits to the
+// worker. Float64 preserves the exact height and shoreline decisions. The
+// buffers belong to this job, never to the scene or to an in-progress edit.
+export function chartSampleBuffer(terrain, area) {
+  const n = area.rows.length * area.cols.length;
+  return {width:terrain.width,height:terrain.height,nx:terrain.cols,ny:terrain.rows,
+    cols:area.cols,rows:area.rows,heights:new Float64Array(n),markers:new Uint8Array(n)};
+}
+
+export function sampleChartRows(terrain,buffer,from,to) {
+  const {cols,rows,heights,markers}=buffer;
+  let k=from*cols.length;
+  for(let r=from;r<to;r++){
+    for(const col of cols){
+      const v=readTerrainVertex(terrain,col,rows[r]);
+      heights[k]=v[0];
+      markers[k++]=(v[1]&5)|(v[2]?2:0);
+    }
+  }
+}
+
+export function unpackChartSamples({width,height,nx,ny,cols,rows,heights,markers}) {
+  const xs=cols.map(c=>position(c,width,nx));
+  let k=0;
+  return rows.map(row=>{
+    const y=position(row,height,ny);
+    return cols.map((col,i)=>{
+      const flags=markers[k];
+      return renderPoint(xs[i],y,col,row,heights[k++],flags,flags&2);
+    });
+  });
 }

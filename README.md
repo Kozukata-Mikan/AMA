@@ -1,18 +1,28 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.3 · Windows x64
+## AMA 5.9.30 Beta R4.4 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.2 的 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.3 的 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.3。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.4。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.2 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.3 と表示されることを確認してください。
+Windows x64 版の Beta R4.3 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.4 と表示されることを確認してください。
 
-To update Beta R4.2 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.3.
+To update Beta R4.3 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.4.
+
+### R4.4 更新
+
+- 优化大地图平移和缩放。自定义模式复用视野重叠区域的地形和未变化的单位图标。推演模式减少视野刷新时的地形数据传输。
+- 改善密集编队的地图标注、编队管制多选、图层调整和部队状态列表的响应速度。
+- 减少遥望与战斗回放中的重复绘制。保留 02 爆炸时序、无框玻璃和拖动动效。推演规则与存档格式保持不变。
+
+広いマップの移動と拡大・縮小、多数のユニットを含む編隊の選択や表示を軽くしました。望遠表示と戦闘リプレイで重複する描画を削減しました。爆発のタイミング、パネルの表示効果、戦闘判定、セーブデータの形式は従来どおりです。
+
+Large maps reuse terrain samples during panning and zooming. The editor keeps unchanged unit symbols, and the formation board updates only affected selections. The 3D viewer and battle replay skip redundant drawing. Explosion timing, glass effects, simulation rules and save formats are unchanged.
 
 ### R4.3 更新
 

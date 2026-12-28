@@ -1,6 +1,6 @@
 import {paintChartPaths} from './simulation-cartography.js?v=5930r3';
 import {chartRegion,detailRegion} from './chart-mesh.js';
-import {makeTerrainRenderGrid} from './terrain-render-grid.js';
+import {chartSampleBuffer,sampleChartRows} from './terrain-render-grid.js?v=5930r44';
 import {cameraSample} from './camera-sampling.js';
 export {meshResolution} from './chart-mesh.js';
 
@@ -86,7 +86,7 @@ export function createChartPreview(holder, source, svg, view) {
     if(disabled)return false;
     if(worker)return true;
     try {
-      worker=new Worker(new URL('./chart-mesh-worker.js',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./chart-mesh-worker.js?v=5930r44',import.meta.url),{type:'module'});
       worker.onmessage=receive;
       worker.onerror=e=>{e.preventDefault();fail()};
       worker.onmessageerror=fail;
@@ -97,7 +97,10 @@ export function createChartPreview(holder, source, svg, view) {
     if(active){queued=job;return}
     active={...job,id:++serial,dpr:window.devicePixelRatio||1,token};
     timeout=setTimeout(fail,12000);
-    try {worker.postMessage(active)} catch {fail()}
+    const samples=active.samples;
+    try {
+      worker.postMessage(active,samples?[samples.heights.buffer,samples.markers.buffer]:[]);
+    } catch {fail()}
   }
   async function receive({data}) {
     if(data.id!==active?.id)return;
@@ -189,17 +192,19 @@ export function createChartPreview(holder, source, svg, view) {
     // Only a camera move can keep the old region visible during preparation.
     // Sample a few rows per idle slice, never serialize the entire save.
     source.classList.add('chart-pending');
-    const grid=[];
+    const samples=chartSampleBuffer(terrain,area);
+    let row=0;
     function sample(deadline) {
       const start=performance.now();
-      while(grid.length<area.rows.length) {
-        const rows=area.rows.slice(grid.length,grid.length+6);
-        grid.push(...makeTerrainRenderGrid(terrain,{cols:area.cols,rows}));
+      while(row<area.rows.length) {
+        const end=Math.min(row+6,area.rows.length);
+        sampleChartRows(terrain,samples,row,end);
+        row=end;
         if(performance.now()-start>=3||deadline?.timeRemaining()<1)break;
       }
       cameraSample('meshSample',performance.now()-start);
-      if(grid.length<area.rows.length)later(sample);
-      else submit({...job,grid});
+      if(row<area.rows.length)later(sample);
+      else submit({...job,samples});
     }
     later(sample);
   }
