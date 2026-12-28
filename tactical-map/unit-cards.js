@@ -117,7 +117,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   document.dispatchEvent(new CustomEvent('ama-lock',{detail}));
  }
  function shimmer(root){
-  if(!sim||!root?.isConnected||reduced())return;
+  if(!root?.isConnected||reduced())return;
   root.getAnimations().filter(a=>a.id==='unit-enter').forEach(a=>a.cancel());
   root.animate([{opacity:.18},{opacity:1}],{id:'unit-enter',duration:175,easing:'ease-out'});
  }
@@ -212,8 +212,9 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   if(!change)return;
   announce(id);
   const open=[...cards].find(c=>c.id===id);
-  if(open&&sim)open.root.style.zIndex=++top;
-  if(open)shimmer(open.root);
+  // Editor store updates can refocus the same unit on every edit. Only
+  // explicit show() calls should replay its entrance in that workspace.
+  if(open&&sim&&!open.closing){open.root.style.zIndex=++top;shimmer(open.root)}
  }
  const observer=new MutationObserver(()=>{
   // A camera-only change cannot expose a leader when there is no open card.
@@ -246,7 +247,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  function remove(c){c.optics?.dispose();c.resize.disconnect();c.root.remove();cards.delete(c);anchor()}
  function show(id,template){
   if(template&&sim||!template&&!valid(unit(id)))return;
-  const match=[...cards].find(c=>id&&c.id===id);
+  const match=[...cards].find(c=>id&&c.id===id&&!c.closing);
   if(match){match.root.style.zIndex=++top;shimmer(match.root);anchor();return}
   const root=el('aside','','uc-card'),handle=el('div','','uc-handle'),body=el('div','','uc-body'),head=el('div','','uc-head'),tabs=el('nav');
   const foot=el('div','','uc-foot');
@@ -329,7 +330,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    c.optics.refresh(u,s,own,!own&&u.side!==getObservationSide(s)&&u.side!=='neutral'&&['ally','enemy'].includes(u.side));
   }
   if(!labels.includes(c.tab))c.tab='概要';
-  tabs.replaceChildren(...labels.map(v=>{const b=btn(v,()=>{if(c.tab!==v){c.tab=v;body.scrollTop=0;render(c);if(sim)changePage(body)}});b.setAttribute('aria-pressed',String(c.tab===v));return b}));
+  tabs.replaceChildren(...labels.map(v=>{const b=btn(v,()=>{if(c.tab!==v){c.tab=v;body.scrollTop=0;render(c);changePage(body)}});b.setAttribute('aria-pressed',String(c.tab===v));return b}));
   body.replaceChildren();
   const add=text=>body.append(el('div',text,'uc-line'));
   const equipment=new Map((u.snapshot.equipmentSnapshots??[]).map(t=>[t.id,t]));

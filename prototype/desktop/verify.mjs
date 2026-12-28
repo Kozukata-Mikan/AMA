@@ -41,6 +41,35 @@ async function start() {
   await page.waitForFunction(()=>document.readyState==='complete' && typeof document.querySelector('#manual')?.onclick==='function');
   return { browser, page };
 }
+// Check the exact camera states used by the two renderers without
+// changing the saved scene or assuming a particular map scale.
+async function checkGlass(page, panel, camera, moving) {
+  const result = await page.$eval(panel, (el, selector, state) => {
+    const surface = getComputedStyle(el);
+    const target = document.querySelector(selector);
+    const before = surface.backdropFilter;
+    const ink = surface.getPropertyValue("--pigment").trim();
+    const tone = surface.getPropertyValue("--tone").trim();
+    const active = target.classList.contains(state);
+    let during;
+    try {
+      target.classList.add(state);
+      during = surface.backdropFilter;
+    } finally {
+      target.classList.toggle(state, active);
+    }
+    return {before, during, after:surface.backdropFilter, ink, tone,
+      border:surface.borderTopWidth, clip:surface.clipPath,
+      reduced:matchMedia("(prefers-reduced-transparency: reduce)").matches ||
+        document.documentElement.dataset.stationQuality==="low"};
+  }, camera, moving);
+  assert.equal(result.border, "0px");
+  assert.equal(result.clip, "none");
+  assert.equal(result.ink, result.tone || "#fff2dbd6");
+  if (!result.reduced) assert.match(result.before, /^blur\(/);
+  assert.equal(result.during, "none");
+  assert.equal(result.after, result.before);
+}
 async function checkDesktopSettings(page) {
   const open = async () => {
     await page.click("#openSettings");
@@ -52,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.2");
+  assert.equal(build, "R4.3");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -102,6 +131,7 @@ try {
   await page.goto('ama://game/tactical-map/');
   await page.waitForSelector('#editor button');
   await page.waitForSelector('.wb-tools',{visible:true});
+  await checkGlass(page, "#editor", "#map", "dragging");
   await page.click('.map-view-settings summary');
   await page.waitForSelector('.ml-panel',{visible:true});
   await page.select('[data-layer="level"]','1');
@@ -179,6 +209,7 @@ try {
   assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
   await page.$eval('.unit[data-instance-id="a"]',node=>node.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
   await page.waitForSelector('.uc-card .uc-pos',{visible:true});
+  await checkGlass(page, ".uc-card.uc-current", "#cameraPlane", "in-flight");
   assert.match(await page.$eval('.uc-pos',n=>n.textContent),/X 1.*Y 0.*Z 0/);
   await page.waitForSelector(".uc-foot button",{visible:true});
   assert.ok(await page.$$eval(".uc-track i", bars=>bars.length>0));

@@ -5,7 +5,7 @@ import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5921";
 import {mountWorkbench} from './workbench.js?v=5930';
-import {mountCards} from './unit-cards.js?v=5920';
+import {mountCards} from './unit-cards.js?v=5930r43';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';

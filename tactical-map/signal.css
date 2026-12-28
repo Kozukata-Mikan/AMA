@@ -25,33 +25,7 @@
 #signal-root body.glass-deck:not(.gaze-only) #unitLayer .unit text.formation-flagship-mark{fill:var(--ivory)}
 #signal-root body.glass-deck:not(.gaze-only) #map .uc-expand:focus-visible rect{stroke:var(--ivory)}
 
-/* The moving glass owns these properties. Changing its projection must not
-   invalidate the nested equipment lists. The polygon cuts eight gaps between
-   the border strokes and the four corners, following the native lens radius. */
-@property --bowL {syntax:"*";inherits:false}
-@property --bowR {syntax:"*";inherits:false}
-@property --bowY {syntax:"*";inherits:false}
-#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,aside.uc-card,.ml-card,.ml-menu,.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:is(.wb-dialog,.formation-board,.formation-dialog,.fleet-status-dialog,.simulation-save-dialog,.sim-rulebook,.ama-goals,#battleReportDialog,.aviation-board,.support-board)){
- --bowL:0px;--bowR:0px;--bowY:0px;--notch:4px;
- --edge-tone:#fff2dbd6;
- border:3px solid var(--edge-tone)!important;
- border-image:none!important;
- clip-path:polygon(evenodd,0 0,
-    100% 0,100% 100%,0 100%,0 0,
-    calc(var(--bowL) + 4px) 0px,calc(var(--bowL) + 10px) 0px,calc(var(--bowL) + 10px) calc(var(--notch) + var(--bowY)),calc(var(--bowL) + 4px) calc(var(--notch) + var(--bowY)),calc(var(--bowL) + 4px) 0px,0 0,
-    0px calc(var(--bowY) + 4px),calc(var(--bowL) + var(--notch)) calc(var(--bowY) + 4px),calc(var(--bowL) + var(--notch)) calc(var(--bowY) + 10px),0px calc(var(--bowY) + 10px),0px calc(var(--bowY) + 4px),0 0,
-    calc(var(--bowL) + 4px) calc(100% - 0px),calc(var(--bowL) + 10px) calc(100% - 0px),calc(var(--bowL) + 10px) calc(100% - calc(var(--notch) + var(--bowY))),calc(var(--bowL) + 4px) calc(100% - calc(var(--notch) + var(--bowY))),calc(var(--bowL) + 4px) calc(100% - 0px),0 0,
-    0px calc(100% - calc(var(--bowY) + 4px)),calc(var(--bowL) + var(--notch)) calc(100% - calc(var(--bowY) + 4px)),calc(var(--bowL) + var(--notch)) calc(100% - calc(var(--bowY) + 10px)),0px calc(100% - calc(var(--bowY) + 10px)),0px calc(100% - calc(var(--bowY) + 4px)),0 0,
-    calc(100% - calc(var(--bowR) + 4px)) 0px,calc(100% - calc(var(--bowR) + 10px)) 0px,calc(100% - calc(var(--bowR) + 10px)) calc(var(--notch) + var(--bowY)),calc(100% - calc(var(--bowR) + 4px)) calc(var(--notch) + var(--bowY)),calc(100% - calc(var(--bowR) + 4px)) 0px,0 0,
-    calc(100% - 0px) calc(var(--bowY) + 4px),calc(100% - calc(var(--bowR) + var(--notch))) calc(var(--bowY) + 4px),calc(100% - calc(var(--bowR) + var(--notch))) calc(var(--bowY) + 10px),calc(100% - 0px) calc(var(--bowY) + 10px),calc(100% - 0px) calc(var(--bowY) + 4px),0 0,
-    calc(100% - calc(var(--bowR) + 4px)) calc(100% - 0px),calc(100% - calc(var(--bowR) + 10px)) calc(100% - 0px),calc(100% - calc(var(--bowR) + 10px)) calc(100% - calc(var(--notch) + var(--bowY))),calc(100% - calc(var(--bowR) + 4px)) calc(100% - calc(var(--notch) + var(--bowY))),calc(100% - calc(var(--bowR) + 4px)) calc(100% - 0px),0 0,
-    calc(100% - 0px) calc(100% - calc(var(--bowY) + 4px)),calc(100% - calc(var(--bowR) + var(--notch))) calc(100% - calc(var(--bowY) + 4px)),calc(100% - calc(var(--bowR) + var(--notch))) calc(100% - calc(var(--bowY) + 10px)),calc(100% - 0px) calc(100% - calc(var(--bowY) + 10px)),calc(100% - 0px) calc(100% - calc(var(--bowY) + 4px)),0 0);
-}
-#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=left]{--bowL:var(--panel-bow,9px)}
-#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=right]{--bowR:var(--panel-bow,9px)}
-#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=center]{--bowY:min(10px,var(--panel-bow,9px))}
-#signal-root body.glass-deck:not(.gaze-only) aside.uc-card{--brass:var(--ivory);--edge-tone:color-mix(in srgb,var(--tone,#bce3ff) 80%,transparent)}
-#signal-root body.glass-deck:not(.gaze-only) aside.uc-card.uc-current{--edge-tone:var(--tone)}
+#signal-root body.glass-deck:not(.gaze-only) aside.uc-card{--brass:var(--ivory)}
 /* Instrument lettering. No text processing or bitmap canvases for the document.
    Notes, messages, descriptive paragraphs and tooltips keep the regular face. */
 #signal-root body.glass-deck:not(.gaze-only) :is(#environmentBadge .wx-clock,#environmentBadge .wx-day,

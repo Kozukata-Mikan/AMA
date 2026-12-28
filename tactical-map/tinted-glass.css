@@ -1,0 +1,118 @@
+/* Use the former frame ink in the glass itself. Curvature, animation,
+   scroll position and interactive states stay with their original owners. */
+#signal-root body.ui-custom{--ivory:#fff2db}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)) aside.uc-card{
+ --pigment:color-mix(in srgb,var(--tone,#bce3ff) 80%,transparent);
+}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)) :is(aside.uc-card.uc-current,.uc-mini){--pigment:var(--tone,#bce3ff)}
+
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only))
+ :where(.workspace>aside.tool-sidebar,aside.uc-card,.ml-card,.ml-menu,.ml-panel,.cd-menu,
+  .cd-more>div,.cd-options>div,#wxForecast,.cd-toast,.map-view-settings-content,
+  .editor-panel,.assembly-pane,.wb-tray,.uc-mini,
+  dialog:is(.wb-dialog,.formation-board,.formation-dialog,.fleet-status-dialog,.simulation-save-dialog,
+   .sim-rulebook,.ama-goals,#battleReportDialog,.aviation-board,.support-board,.assembly-confirm,.catalog-dialog)) {
+ --pigment:#fff2dbd6;
+ --veil:color-mix(in srgb,var(--pigment) 18%,transparent);
+ --faint:color-mix(in srgb,var(--pigment) 6%,transparent);
+ --middle:color-mix(in srgb,var(--pigment) 11%,transparent);
+ --shine:color-mix(in srgb,var(--pigment) 25%,transparent);
+ --surface-light:color-mix(in srgb,var(--pigment) 20%,#0e1012b8);
+ --surface-mid:color-mix(in srgb,var(--pigment) 11%,#090b0dbe);
+ --surface-low:color-mix(in srgb,var(--pigment) 7%,#06090cb8);
+ --header-shade:color-mix(in srgb,var(--pigment) 16%,#0c0e11fc);
+ --station-line:color-mix(in srgb,var(--pigment) 22%,transparent);
+ --station-muted:color-mix(in srgb,var(--pigment) 32%,#c0c7cd);
+ --station-ink:#f2f2ee;
+ --sink:color-mix(in srgb,var(--pigment) 7%,#070a0ee6);
+ --glaze:
+   radial-gradient(ellipse 106% 62% at 0% -6%,var(--veil),transparent 86%),
+   linear-gradient(124deg,transparent 17%,color-mix(in srgb,var(--pigment) 3%,transparent) 26%,transparent 27.2%,transparent 71%,var(--faint) 100%),
+   linear-gradient(154deg,var(--surface-light),var(--surface-mid) 45%,var(--surface-low) 87%,var(--surface-mid));
+ border:0!important;border-image:none!important;
+ clip-path:none!important;
+ background:var(--glaze),var(--glass-bed,transparent)!important;
+ backdrop-filter:var(--station-blur);
+ box-shadow:0 15px 42px -13px #02040870,0 4px 16px -6px #02040836!important;
+ scrollbar-color:color-mix(in srgb,var(--pigment) 34%,transparent) transparent;
+ text-shadow:0 1px 3px #05070b91;
+}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)) aside.uc-card{
+ --surface-light:color-mix(in srgb,var(--pigment) 24%,#080c11b9);
+ --surface-mid:color-mix(in srgb,var(--pigment) 15%,#04090ebd);
+ --surface-low:color-mix(in srgb,var(--pigment) 9%,#04080db8);
+ --mut:color-mix(in srgb,var(--pigment) 32%,#c0c6cf);
+ --edge:color-mix(in srgb,var(--pigment) 17%,transparent);
+ --glaze:radial-gradient(ellipse 100% 60% at 100% -8%,var(--veil),transparent 91%),
+  linear-gradient(62deg,transparent 60%,color-mix(in srgb,var(--pigment) 3%,transparent) 76%,transparent 76.8%),
+  linear-gradient(213deg,var(--surface-light),var(--surface-mid) 43%,var(--surface-low) 85%,var(--surface-mid));
+}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)) :is(.tool-sidebar .tool-navigation,.aviation-board .aviation-board-head,#editor .tool-navigation,#editor .ue-actions) {
+ background:linear-gradient(108deg,var(--middle),transparent 80%),linear-gradient(var(--header-shade),var(--header-shade)),#121419!important;
+ box-shadow:inset 0 -1px var(--veil)!important;
+ border:0!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) .tool-sidebar .tool-search .station-title::before{background:none!important}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only))
+ :is(.tool-sidebar,#editor,.assembly-pane,.wb-tray,dialog:is(.support-board,.aviation-board,.wb-dialog,.formation-dialog,.assembly-confirm,.catalog-dialog))
+  :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea){
+ background-color:var(--sink)!important;
+ background-image:none!important;
+ box-shadow:inset 0 -1px color-mix(in srgb,var(--pigment) 48%,transparent)!important;
+ border-color:var(--veil)!important;
+}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only))
+ :is(.tool-sidebar,#editor,.assembly-pane,.wb-tray,dialog:is(.support-board,.aviation-board,.wb-dialog,.formation-dialog,.assembly-confirm,.catalog-dialog))
+  :is(input,select,textarea):focus-visible{outline:1px solid var(--ivory)!important}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) .tool-sidebar :is(.note,.info,#members label,.tool-search label){color:#cbd0d1}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) .tool-sidebar #groups details > button + button {margin-left:6px}
+#signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)) aside.uc-card :is(nav button:not([aria-pressed=true]),.uc-foot button:first-child):enabled:not(:hover) {
+ background:linear-gradient(135deg,var(--veil),var(--faint)),var(--sink)!important;
+ box-shadow:inset 0 0 0 1px var(--shine)!important;
+}
+/* Retain the catalogue model's own lighting and the colour-coded selection. */
+#signal-root body.ui-custom .catalog-dialog :is(.catalog-header,.catalog-categories,.catalog-list-count,.catalog-edit-guide,.catalog-save-actions){
+ background:var(--header-shade);border-color:var(--station-line);
+}
+#signal-root body.ui-custom .catalog-dialog :is(.catalog-list,.catalog-deployment,.catalog-section){
+ background:#04060945;border-color:var(--station-line);
+}
+#signal-root body.ui-custom .catalog-dialog :is(.catalog-body,.catalog-entry,.catalog-stat-cards>div){border-color:var(--station-line)}
+/* The editor has its own card layout. Keep the damage and command colours
+   while taking the neutral controls and the data grid off their old blue fill. */
+#signal-root body.ui-custom :is(.uc-mini-name,.uc-card .uc-title strong){color:var(--tone)}
+#signal-root body.ui-custom .uc-card .uc-title svg{
+ background:var(--faint);color:var(--tone);border-radius:3px;
+}
+#signal-root body.ui-custom .uc-card :is(.uc-handle button,.uc-parts button:not(.uc-hot,.uc-broken)){
+ background:var(--sink);border-color:var(--edge);color:var(--station-ink);
+}
+#signal-root body.ui-custom .uc-card :is(.uc-handle,.uc-parts,nav) button:enabled:hover{
+ background:var(--veil);color:white;
+}
+#signal-root body.ui-custom .uc-card :is(nav button[aria-pressed=true],.uc-parts button[aria-pressed=true],.uc-body details[open]>summary){
+ background:var(--middle);box-shadow:inset 0 -2px var(--tone);color:var(--station-ink);
+}
+#signal-root body.ui-custom .uc-card .uc-stats{background:none;gap:0 16px}
+#signal-root body.ui-custom .uc-card .uc-stats>div{
+ background:none;border-bottom:1px solid var(--edge);padding-inline:0;
+}
+#signal-root body.ui-custom .uc-card .uc-stats strong{font-size:1.18em;color:var(--station-ink)}
+/* Release the backdrop while the camera is moving. The cached pan, the
+   SVG fallback and the editor each expose their own movement state. */
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only):has(#cameraPlane.in-flight,#map.camera-moving)
+ :is(.tool-sidebar,.uc-card,.ml-card,.ml-panel,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,.cd-toast,.map-view-settings-content),
+#signal-root body.ui-custom:has(#map.dragging,#cameraPlane.in-flight)
+ :is(#editor,.assembly-pane,.wb-tray,.uc-card,.uc-mini,.map-view-settings-content,#wxForecast){
+ backdrop-filter:none;
+}
+
+/* Opaque underlay for both workspaces, including the editor's local blur override. */
+#signal-root[data-station-quality=low] body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)){
+ --glass-bed:#07090d;--station-blur:none;
+}
+@media(prefers-reduced-transparency:reduce){
+ #signal-root body:is(.ui-custom,.ui-simulation.cd.glass-deck:not(.gaze-only)){
+  --glass-bed:#07090d;--station-blur:none;
+ }
+}
