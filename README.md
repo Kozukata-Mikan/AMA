@@ -1,17 +1,24 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.1 · Windows x64
+## AMA 5.9.30 Beta R4.2 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R3.1、R3.2、R3.3、R3.4、R3.5 的 Windows x64 完整版，可直接跨版更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.1 的 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，标题应为 5.9.30 Beta R4.1。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.2。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-更新用 ZIP は Windows x64 版の Beta R3.1～R3.5 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
-To update a Windows x64 installation of Beta R3.1–R3.5, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+更新用 ZIP は Windows x64 版の Beta R4.1 に対応しています。AMA を終了後、ZIP 内の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーします。従来どおり AMA.exe から起動してください。
+To update a Windows x64 installation of Beta R4.1, quit AMA and copy the contents of the update's AMA folder into the folder containing AMA.exe. Replace matching files, then open the same AMA.exe.
+
+### R4.2 更新
+
+- 在专注模式拖动地图时，顶部方位刻度滚动，中央指针指示视野移动的方向。地图向左拖，视野就向右移动。松开后保留最后的读数，地图投影和单位朝向不变。
+- 主地图的常驻控件保留透明背景。表盘刻度、DAY 和时钟采用像素字，天气、阶段与菜单使用原有字体。
+- 弧面侧栏与功能面板用暖白色断角边框，单位卡边框沿用阵营色。短读数和操作项采用像素字，长说明保留原字体。
+- 遥望回放采用新版命中特效。命中时先出现亮闪和向外飞散的火花，火光回落后余烟逐渐散去。耗弹、伤害与战斗判定保持不变。
 
 ### R4.1 更新
 

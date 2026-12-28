@@ -1,5 +1,5 @@
 import {closeCard,changePage} from './station-air.js';
-import {addOptics} from './card-optics.js';
+import {addOptics} from './card-optics.js?v=5930r42';
 import {t as localized} from '../js/locale.js';
 import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';
@@ -8,7 +8,7 @@ import {firingArcDefinition} from './weapon-firing-arc.js';
 import {airshipCeiling,navalKind} from './naval-kind.js?v=catalog-layout-2';
 import {el,btn} from './workbench.js';
 import {conditionLabel,equipmentStatus} from './support-condition.js';
-import {header,damage,groupLabel,accent,hazardCount} from './card-layout.js';
+import {header,damage,groupLabel,accent,hazardCount} from './card-layout.js?v=5930r42';
 import {supportCapacity} from './support-equipment.js?v=visual-support-bridge-1';
 import {buildAviationDeck} from './aviation-deck.js?v=visual-support-bridge-1';
 import {getShipDetailLines,readShipProfile} from './ship-runtime.js?v=recon-226';

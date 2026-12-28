@@ -45,3 +45,24 @@ class OverlayTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     write_update(self.full, self.patch, [self.base])
                 self.assertFalse(self.patch.exists())
+
+    def test_unzip_onto_previous_release(self):
+        # Repeat the user's extraction flow, including a new binary asset.
+        font = "AMA/resources/app/web/tactical-map/signal.woff2"
+        self.files[font] = b"wOF2\x00\xff"
+        self.save(self.full, self.files)
+        self.save(self.base, {**self.old, "AMA/resources/app/preload.cjs": b"old build"})
+        write_update(self.full, self.patch, [self.base])
+        root = self.base.parent / "installed"
+        for archive in (self.base, self.patch):
+            with ZipFile(archive) as z:
+                z.extractall(root)
+        installed = {p.relative_to(root).as_posix(): p.read_bytes()
+                     for p in root.rglob("*") if p.is_file()}
+        self.assertEqual(installed, self.files)
+
+    def test_rejects_ambiguous_windows_paths(self):
+        self.save(self.base, {**self.old, "AMA/resources/app/web/Index.HTML": b"duplicate"})
+        with self.assertRaisesRegex(ValueError, "Duplicate Windows paths"):
+            write_update(self.full, self.patch, [self.base])
+        self.assertFalse(self.patch.exists())

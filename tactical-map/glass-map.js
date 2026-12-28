@@ -1,10 +1,11 @@
+import {panCompass,wrapDegrees} from './pan-compass.js';
 import {glassMotion} from './glass-motion.js';
 import {intensity,qualityTier} from './visual-settings.js?v=5930r3s';
 const $=s=>document.querySelector(s);
 let g,bend=1;
 const rad=Math.PI/180,clip=(x,a,b)=>Math.min(b,Math.max(a,x));
-const fg='#e1ecef',dim='#a6bac9',gold='#f1cea0',blue='#8edbff',amber='#ff9e61',yellow='#ffdd71';
-const sans='"Yu Gothic UI","Hiragino Sans","Noto Sans CJK JP",sans-serif',mincho='"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif',mono='"AMA Dial",Consolas,"SFMono-Regular","Liberation Mono",monospace';
+const fg='#e1ecef',dim='#a6bac9',gold='#fff2db',blue='#8edbff',amber='#ff9e61',yellow='#ffdd71';
+const sans='"Yu Gothic UI","Hiragino Sans","Noto Sans CJK JP",sans-serif',mincho='"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif',mono='"AMA Signal","AMA Dial",Consolas,"SFMono-Regular","Liberation Mono",monospace';
 function path(points,c,w=1,a=1,fill=false){
  g.save();g.globalAlpha*=a;g.beginPath();g.moveTo(...points[0]);for(const p of points.slice(1))g.lineTo(...p);
  if(fill){g.fillStyle=c;g.fill()}else{g.strokeStyle=c;g.lineWidth=w;g.stroke()}g.restore()
@@ -62,18 +63,18 @@ function indexKite(radius,deg,length,alpha){
 function edgeScale(s,dx,dy,lean){
  // The HUD and its controls follow the lens independently of map coordinates.
 
-  g.save();g.translate(800+dx,450+dy);g.scale(s,1);g.globalAlpha=.56*Math.min(1,bend*1.55);
+  g.save();g.translate(800+dx,450+dy);g.scale(s,1);g.globalAlpha=.79*Math.min(1,bend*1.55);
   let edge=y=>769-y*y*.00045*bend*(1+s*lean*.24);
   const P=(Y,m=0)=>[edge(Y)+m,Y];
   for(let [a,b] of [[-301,-254],[-235,-127],[-116,-19],[19,116],[127,235],[254,301]]){
    let points=[];for(let i=a;i<=b;i+=2)points.push(P(i));
-   path(points,dim,1,.46);
+   path(points,dim,1.2,.60);
   }
   for(let i=-300;i<=300;i+=10){
    let Y=i,v=Math.abs(i);
    if(i===0||v===240)continue;
    let w=i%60===0?18:i%30===0?9:4;
-   path([P(Y,3),P(Y,-w)],i%60===0?gold:fg,i%60===0?1.8:1,i%60===0?.8:.45)
+   path([P(Y,3),P(Y,-w)],i%60===0?gold:fg,i%60===0?1.8:1,i%60===0?.9:.56)
   }
   for(let Y of [-240,0,240]){
    g.save();g.translate(...P(Y));g.rotate(Y*.0009*bend*(1+s*lean*.24));
@@ -82,20 +83,34 @@ function edgeScale(s,dx,dy,lean){
   }
   g.restore()
 }
-function north(dx,dy,lean){
- // The view looks toward NW: +X east, -Y north in this projection.
- const N=31;
- const X=i=>800+i*10.9+dx*.66, Y=i=>45+24*(i/N)**2*bend+dy*.37+lean*9*i/N;
- for(let i=-N;i<=N;i++){
-  let dir=i+315,x=X(i),y=Y(i);if(Math.abs(x-800)>482)continue;
-  const ang=(Y(i+1)-Y(i-1))/21.8;
-  g.save();g.translate(x,y);g.rotate(ang);
-  const hi=dir%15===0;
-  ln(0,0,0,hi?-14:dir%5===0?-9:-4,hi?gold:fg,hi?1.8:1,hi?.8:.44);
-  if(i===0){box(-27,-36,54,20,'#071725',.93);ln(-18,-15,18,-15,gold,1,.5)}
-  if(hi)num(dir%360===0?'N':(dir===270?'W':fmt(dir).slice(0,i===0?4:3)),0,-26,i===0?17:14,i===0?gold:dim,'center',i===0?1:.9,i===0?1.1:.65);
-  g.restore()
+// Only ticks and their labels move. The centre readout and caret share a
+// fixed origin even when the other instruments respond to the glass spring.
+function north(heading){
+ const reach=31,dx=10.9,curve=24*bend/(reach*reach);
+ const first=Math.ceil(heading-reach);
+ g.lineCap='butt';
+ for(let batch=0;batch<2;batch++){
+  g.beginPath();
+  for(let mark=first;mark<=heading+reach;mark++){
+   const major=mark%15===0;
+   if(major!==!!batch)continue;
+   const i=mark-heading,x=800+i*dx,y=45+curve*i*i,deg=wrapDegrees(mark);
+   const h=major?14:mark%5===0?9:4;
+   const tilt=2*curve*i/dx;
+   g.moveTo(x,y);g.lineTo(x+h*tilt,y-h);
+   if(!major||Math.abs(i)<4)continue;
+   const fade=Math.min(1,(Math.abs(i)-4)/2,(reach-Math.abs(i))/2);
+   g.save();g.translate(x,y);g.rotate(Math.atan(tilt));
+   num(deg===0?'N':deg===270?'W':String(deg).padStart(3,'0'),0,-26,14,dim,'center',.94*fade,.65);
+   g.restore();
+  }
+  g.globalAlpha=batch?.88:.62;
+  g.strokeStyle=batch?gold:fg;g.lineWidth=batch?1.8:1;g.stroke();
+  g.globalAlpha=1;
  }
+ g.save();g.shadowColor='#010914';g.shadowBlur=3;g.shadowOffsetY=1;
+ num(fmt(heading),800,19,17,gold,'center',1,1.1);
+ g.restore();
  path([[794,57],[800,51],[806,57]],gold,1.5);
 }
 function instrument(roll){
@@ -104,14 +119,14 @@ function instrument(roll){
  g.rotate(roll*rad);
  for(let s of [0,180]){
    for(let [u,v,w,op] of [[-64,-49,.9,.45],[-42,-8,1.3,.6],[8,42,1.3,.6],[49,68,1,.45],[72,86,.8,.27]]){
-    arc(0,0,r,u+s,v+s,'#e7b683',w,op);
-    if(w>1)arc(0,0,r-4,u+s,v+s,'#d59d6b',1,.29)
+    arc(0,0,r,u+s,v+s,gold,w*1.14,op*1.14);
+    if(w>1)arc(0,0,r-4,u+s,v+s,gold,1,.29)
    }
-   for(let [u,v] of [[-37,-6],[6,37]])arc(0,0,r-13,s+u,s+v,'#df965c',8,.105);
+   for(let [u,v] of [[-37,-6],[6,37]])arc(0,0,r-13,s+u,s+v,gold,8,.105);
    for(let i=-65;i<=65;i+=5){
     if(i%45===0)continue;
     const major=i%15===0;
-    tick(r+3,r-(major?18:5),s+i,major?gold:'#c1cedc',major?2:1,major?.62:.48)
+    tick(r+3,r-(major?18:5),s+i,major?gold:'#c1cedc',major?2:1,major?.79:.57)
    }
    for(let m of [-45,0,45]){
     indexKite(r+3,m+s,34,.96);
@@ -122,7 +137,7 @@ function instrument(roll){
    }
  }
  for(let i of [90,270]){
-    arc(0,0,r,i-18,i+18,gold,1,.32);
+    arc(0,0,r,i-18,i+18,gold,1.18,.53);
     tick(r+4,r-22,i,gold,1.6,.77)
  }
  for(let s of [-1,1]){
@@ -210,6 +225,22 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
      pane.projection=[w/1600,0,0,h/900,-left,-top];
    }
  }
+ const compass=panCompass();
+ const tape=panes.find(p=>!p.side);
+ let compassTime=0,tapeDirty=true;
+ // Keep the original three cropped surfaces. The top strip never remeasures
+ // unit geometry or clears the side scales while the heading settles.
+ function paintTape(now,motion){
+  if(!compass.moving&&!tapeDirty)return;
+  if(compass.moving)compass.advance(compassTime?now-compassTime:16,motion);
+  compassTime=compass.moving?now:0;
+  tapeDirty=false;
+  if(innerWidth<970||innerHeight<=600)return;
+  const {ctx,canvas,projection}=tape;
+  g=ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
+  g.setTransform(...projection);g.translate(0,74*900/innerHeight-9);
+  north(compass.heading);
+ }
  const orbit=makeOrbit(root);
  const read=(k,d)=>{try{return localStorage.getItem('ama.optics.'+k)??d}catch{return d}};
  const save=(k,v)=>{try{localStorage.setItem('ama.optics.'+k,v)}catch{}};
@@ -222,16 +253,22 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  curve.value=read('curve','100');spins.checked=read('spin','on')==='on';rings.checked=read('rings','on')==='on';
  bend=+curve.value/100;
  let active='',actor='',color='',started=-3000,ticket=0,wait=0,dpr=1,u=1,sz=0,radius=38;
- let dirty=true,low=false,paused=false;
+ let dirty=true,low=false,paused=false,ringPending=false;
  const sway=glassMotion();
  let lastFrame=0,panPointer=null;
- const strength=()=>rm.matches ? 0 : Math.min(1.15,intensity()/.7)*bend;
+ let level=intensity();
+ const strength=()=>rm.matches ? 0 : Math.min(1.15,level/.7)*bend;
  // The command deck owns pointer capture. Follow only an actual map drag,
  // including large battles that translate the cached SVG between redraws.
  on(svg,'pointermove',event=>{
    const drag=getDrag();
-   if(!drag||event.pointerId!==drag.id||!strength())return;
-   panPointer=drag.id;
+   if(!drag||event.pointerId!==drag.id||concealed)return;
+   if(panPointer!==drag.id){
+     compass.start(drag.clientX,drag.clientY);
+     panPointer=drag.id;
+   }
+   compass.drag(event.clientX,event.clientY);
+   if(!strength()){if(compass.moving)queue();return}
    sway.pan((event.clientX-drag.clientX)/innerWidth,(event.clientY-drag.clientY)/innerHeight);
    queue();
  });
@@ -258,7 +295,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   low=qualityTier()==='low';
   dpr=Math.min(devicePixelRatio,low?1:1.75);
   u=clip(Math.min(innerWidth/1600,innerHeight/900),.64,1.45);
-  sizePanes();
+  sizePanes();tapeDirty=true;
   sz=Math.ceil(862*u);
   dial.width=dial.height=Math.ceil(sz*dpr);
   dial.style.width=dial.style.height=sz+'px';
@@ -287,15 +324,10 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   const dx=clip(gazeX*7.8*bend-21*lean,-24,24);
   const dy=clip(gazeY*9*bend-22*lift,-32,32);
   for(const {ctx,projection,side,canvas} of panes){
+    if(!side)continue;
     g=ctx;
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
     g.setTransform(...projection);
-    if(!side){
-      if(innerWidth>=970&&innerHeight>600){
-        g.save();g.translate(0,85*900/innerHeight-37);north(dx,dy,lean);g.restore();
-      }
-      continue;
-    }
     edgeScale(side,dx,dy,lean);
     if(pt){
       const hh=clip(900*pt.y/innerHeight-450,-262,262);
@@ -311,17 +343,21 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  function draw(now){
   ticket=0;
   if(document.hidden||root.matches('.gaze-only,.cd-clean')){
-    sway.reset();panPointer=null;lastFrame=0;paused=true;dial.hidden=true;orbit.hide();return
+    sway.reset();panPointer=null;lastFrame=0;compassTime=0;paused=true;dial.hidden=true;orbit.hide();return
   }
-  const pt=faces(),motion=!rm.matches&&intensity()>0;
+  const motion=!rm.matches&&level>0;
+  paintTape(now,motion);
   const gain=strength();
-  if(!gain){sway.reset();panPointer=null;dirty=true}
+  if(!gain&&sway.moving){sway.reset();dirty=true}
   if(sway.moving){
    sway.advance(lastFrame ? now-lastFrame : 16);
    dirty=true;
   }
   lastFrame=sway.moving ? now : 0;
-  if(sway.moving){if(low)wait=setTimeout(queue,18);else queue()}
+  if(sway.moving||compass.moving){if(low)wait=setTimeout(queue,18);else queue()}
+  if(!dirty&&!paused&&!ringPending)return;
+  ringPending=false;
+  const pt=faces();
   const lean=sway.x*gain,lift=sway.y*gain;
   if(dirty||paused){frame(pt,lean,lift);dirty=false;paused=false}
   if(!pt){if(!dial.hidden)dial.hidden=true;orbit.hide();return}
@@ -344,11 +380,12 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   const tilt=clip((pt.x/innerWidth-.5)*2,-1,1)*bend;
   const mag=u*(.94+.20*spread);
   g.transform(mag*(1-.12*tilt*tilt),mag*.024*lift,-mag*(.064*tilt+.027*lean),mag*(1-.045*lift*lift),0,0);
-  g.globalAlpha=actor ? .91 : .62+.14*spread;
+  g.globalAlpha=actor ? .90 : .80+.08*spread;
   instrument(-3+tilt*8+lean*6.8);
   g.restore();
   marks(0,0,radius*1.69+24*spread,radius*1.31+16*spread,8+3*spread,color,.92,1.7);
-  if(t<1&&!sway.moving){if(low)wait=setTimeout(queue,22);else queue()}
+  ringPending=t<1;
+  if(ringPending&&!sway.moving&&!compass.moving){if(low)wait=setTimeout(queue,22);else queue()}
  }
  on(document,'ama-lock',e=>aim(e.detail.id));
  on(document,'glass-aim',e=>{
@@ -361,14 +398,18 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   // Keep the original commanding actor for subsequent right-click orders.
   unitCards.select(id);aim(id,source)
  });
- on(curve,'input',()=>{save('curve',curve.value);bend=+curve.value/100;dirty=true;queue()});
+ on(curve,'input',()=>{save('curve',curve.value);bend=+curve.value/100;tapeDirty=dirty=true;queue()});
  on(spins,'change',()=>{save('spin',spins.checked?'on':'off');aim(active,actor)});
- on(rings,'change',()=>{save('rings',rings.checked?'on':'off');queue()});
- on($('#effectStrength'),'input',queue);on(rm,'change',queue);
- on(window,'storage',event=>{if(event.key===null||event.key==='ama.quality')resize()});
- on(window,'pageshow',event=>{if(event.persisted)resize()});
- on(window,'resize',resize);on(document,'visibilitychange',queue);
  const dirtyView=()=>{dirty=true;queue()};
+ on(rings,'change',()=>{save('rings',rings.checked?'on':'off');dirtyView()});
+ on($('#effectStrength'),'input',e=>{level=+e.target.value/100;dirtyView()});
+ on(rm,'change',dirtyView);
+ on(window,'storage',event=>{
+   if(event.key===null||event.key==='ama.intensity'){level=intensity();dirtyView()}
+   if(event.key===null||event.key==='ama.quality')resize()
+ });
+ on(window,'pageshow',event=>{if(event.persisted){level=intensity();resize()}});
+ on(window,'resize',resize);on(document,'visibilitychange',dirtyView);
  // Folding a command pane only clips the left scale in CSS. Repainting
  // the full horizon (and remeasuring the target) is unnecessary there.
  let concealed=root.matches('.gaze-only,.cd-clean');
@@ -391,6 +432,9 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   if(e.key!=='Escape'||!active||!root.matches('.cd-fold:not(.cd-clean,.gaze-only)')||document.querySelector('dialog[open],.cd-menu:not([hidden]),.ml-panel:not([hidden]),details.cd-more[open],.cd-options[open]'))return;
   selectUnit('');
  },{capture:true});
+ document.fonts?.load('17px "AMA Signal"','0123456789°NW').then(()=>{
+   if(!stop.signal.aborted){tapeDirty=true;queue()}
+ }).catch(()=>{}); // The system dial font remains a valid fallback.
  const unlisten=store.subscribe(()=>{actor='';targets.clear();dirtyView()});
  resize();
  return ()=>{stop.abort();viewWatch.disconnect();unitWatch.disconnect();unlisten?.();cancelAnimationFrame(ticket);clearTimeout(wait);orbit.destroy();for(let h of [lens,rim,dial,settings])h?.remove()}

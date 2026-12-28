@@ -1,0 +1,228 @@
+/* Focus mode only. Keep the game palette for contacts, actions and damage. */
+#signal-root body.glass-deck:not(.gaze-only) {
+ --ivory:#fff2db;--station-gold:var(--ivory);--deck-gold:var(--ivory);--pilot-gold:var(--ivory);--condition-warm:var(--ivory);
+ --pixels:"AMA Signal",var(--ama-data);--pool:#88e0ff;
+ --key-ink:#091c2b;
+ --digi-size:clamp(15px,1.11vw,17px);
+}
+/* Keep shared styles unchanged in the editor, custom mode and the observation view. */
+#signal-root body.glass-deck:not(.gaze-only) .cd-steps button[aria-current=step] .phase-number,
+#signal-root body.glass-deck:not(.gaze-only) .cd-next:enabled:hover,
+#signal-root body.glass-deck:not(.gaze-only) .attack-aim-target b,
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title .uc-print:is(:hover,[aria-pressed=true]),
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-vision :is(button.plate-toggle,.print-source button[aria-pressed=true]),
+#signal-root body.glass-deck:not(.gaze-only) :is(.fleet-status-badge.attention,.fleet-status-flag,.ama-goals .goals-gold,.sim-rulebook .sim-rulebook-notice,
+ .simulation-save-dialog [role=status],.wb-dialog button.wb-note,.ml-summary .ml-leader,.ml-list button[data-state=moderate] span),
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar details>summary:hover,
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar details>summary:hover:after,
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-head>span,
+#signal-root body.glass-deck:not(.gaze-only) .sight-mark:not(:hover,:focus-visible){color:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) .sight-dock:not(.aid-dock){--sight-accent:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar .tool-search:after{background:linear-gradient(90deg,transparent,#fff2db9e 12%,#bce1fb4f 29%,transparent)}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-head:after{background:linear-gradient(90deg,#fff2dbe6,transparent)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-vision .print-source button[aria-pressed=true]{box-shadow:inset 0 -1px var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) #unitLayer :is(.attack-plan-line,.attack-plan-arrow,.trail-land){stroke:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) #unitLayer .unit text.formation-flagship-mark{fill:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) #map .uc-expand:focus-visible rect{stroke:var(--ivory)}
+
+/* The moving glass owns these properties. Changing its projection must not
+   invalidate the nested equipment lists. The polygon cuts eight gaps between
+   the border strokes and the four corners, following the native lens radius. */
+@property --bowL {syntax:"*";inherits:false}
+@property --bowR {syntax:"*";inherits:false}
+@property --bowY {syntax:"*";inherits:false}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,aside.uc-card,.ml-card,.ml-menu,.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:is(.wb-dialog,.formation-board,.formation-dialog,.fleet-status-dialog,.simulation-save-dialog,.sim-rulebook,.ama-goals,#battleReportDialog,.aviation-board,.support-board)){
+ --bowL:0px;--bowR:0px;--bowY:0px;--notch:4px;
+ --edge-tone:#fff2dbd6;
+ border:3px solid var(--edge-tone)!important;
+ border-image:none!important;
+ clip-path:polygon(evenodd,0 0,
+    100% 0,100% 100%,0 100%,0 0,
+    calc(var(--bowL) + 4px) 0px,calc(var(--bowL) + 10px) 0px,calc(var(--bowL) + 10px) calc(var(--notch) + var(--bowY)),calc(var(--bowL) + 4px) calc(var(--notch) + var(--bowY)),calc(var(--bowL) + 4px) 0px,0 0,
+    0px calc(var(--bowY) + 4px),calc(var(--bowL) + var(--notch)) calc(var(--bowY) + 4px),calc(var(--bowL) + var(--notch)) calc(var(--bowY) + 10px),0px calc(var(--bowY) + 10px),0px calc(var(--bowY) + 4px),0 0,
+    calc(var(--bowL) + 4px) calc(100% - 0px),calc(var(--bowL) + 10px) calc(100% - 0px),calc(var(--bowL) + 10px) calc(100% - calc(var(--notch) + var(--bowY))),calc(var(--bowL) + 4px) calc(100% - calc(var(--notch) + var(--bowY))),calc(var(--bowL) + 4px) calc(100% - 0px),0 0,
+    0px calc(100% - calc(var(--bowY) + 4px)),calc(var(--bowL) + var(--notch)) calc(100% - calc(var(--bowY) + 4px)),calc(var(--bowL) + var(--notch)) calc(100% - calc(var(--bowY) + 10px)),0px calc(100% - calc(var(--bowY) + 10px)),0px calc(100% - calc(var(--bowY) + 4px)),0 0,
+    calc(100% - calc(var(--bowR) + 4px)) 0px,calc(100% - calc(var(--bowR) + 10px)) 0px,calc(100% - calc(var(--bowR) + 10px)) calc(var(--notch) + var(--bowY)),calc(100% - calc(var(--bowR) + 4px)) calc(var(--notch) + var(--bowY)),calc(100% - calc(var(--bowR) + 4px)) 0px,0 0,
+    calc(100% - 0px) calc(var(--bowY) + 4px),calc(100% - calc(var(--bowR) + var(--notch))) calc(var(--bowY) + 4px),calc(100% - calc(var(--bowR) + var(--notch))) calc(var(--bowY) + 10px),calc(100% - 0px) calc(var(--bowY) + 10px),calc(100% - 0px) calc(var(--bowY) + 4px),0 0,
+    calc(100% - calc(var(--bowR) + 4px)) calc(100% - 0px),calc(100% - calc(var(--bowR) + 10px)) calc(100% - 0px),calc(100% - calc(var(--bowR) + 10px)) calc(100% - calc(var(--notch) + var(--bowY))),calc(100% - calc(var(--bowR) + 4px)) calc(100% - calc(var(--notch) + var(--bowY))),calc(100% - calc(var(--bowR) + 4px)) calc(100% - 0px),0 0,
+    calc(100% - 0px) calc(100% - calc(var(--bowY) + 4px)),calc(100% - calc(var(--bowR) + var(--notch))) calc(100% - calc(var(--bowY) + 4px)),calc(100% - calc(var(--bowR) + var(--notch))) calc(100% - calc(var(--bowY) + 10px)),calc(100% - 0px) calc(100% - calc(var(--bowY) + 10px)),calc(100% - 0px) calc(100% - calc(var(--bowY) + 4px)),0 0);
+}
+#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=left]{--bowL:var(--panel-bow,9px)}
+#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=right]{--bowR:var(--panel-bow,9px)}
+#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=center]{--bowY:min(10px,var(--panel-bow,9px))}
+#signal-root body.glass-deck:not(.gaze-only) aside.uc-card{--brass:var(--ivory);--edge-tone:color-mix(in srgb,var(--tone,#bce3ff) 80%,transparent)}
+#signal-root body.glass-deck:not(.gaze-only) aside.uc-card.uc-current{--edge-tone:var(--tone)}
+/* Instrument lettering. No text processing or bitmap canvases for the document.
+   Notes, messages, descriptive paragraphs and tooltips keep the regular face. */
+#signal-root body.glass-deck:not(.gaze-only) :is(#environmentBadge .wx-clock,#environmentBadge .wx-day,
+.uc-card button,.uc-card .uc-handle button span,.uc-title :is(small,strong,b),.uc-life :is(span,strong),
+.uc-data :is(span,strong,b),.uc-stats :is(small,strong),.uc-body :is(h3,h4,summary,summary strong)),
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(button,select,input:not([type=checkbox],[type=radio]),summary,legend,h2,h3,h4,h5,dt,dd,th,
+label:not(.note),label>span,strong,b,.aviation-board-time,.aviation-board-selection,.aviation-card-squadron,
+.flight-state span,.aviation-card-task,.aviation-zone-empty,.aviation-board-stats small):not(.note *,.note,p:not(.aviation-board-time,.aviation-board-selection,.aviation-card-squadron,.aviation-card-task,.aviation-zone-empty,.aviation-zone-note) *, .help *, .description *, .sim-rulebook article *) {
+ font-family:var(--pixels)!important;font-kerning:none;font-variant-numeric:tabular-nums;
+ font-synthesis:none;letter-spacing:.025em;
+}
+#signal-root body.glass-deck:not(.gaze-only) .cd-steps button[aria-current=step]{color:var(--ivory);text-shadow:0 1px 3px #040e15,0 0 8px #ffe0ae70}
+#signal-root body.glass-deck:not(.gaze-only) .cd-steps button[aria-current=step]::before{height:3px;background:var(--ivory);box-shadow:0 0 7px #fff2db66}
+#signal-root body.glass-deck:not(.gaze-only) #environmentBadge .wx-clock{font-size:clamp(25px,2.09vw,36px);letter-spacing:.03em;text-shadow:0 0 7px #cee9ff59}
+#signal-root body.glass-deck:not(.gaze-only) #environmentBadge .wx-day{font-size:var(--digi-size);color:#d3e4ef}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-life span,.uc-title small,nav button,.uc-handle button:first-of-type,.uc-velocity>span:first-child){font-size:var(--digi-size)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title strong:not([data-fit]){font-size:clamp(25px,7.8cqw,33px);letter-spacing:.085em}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title b{font-size:clamp(16px,4.55cqw,21px)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title strong,#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) h2{-webkit-text-stroke:.017em;text-shadow:0 0 9px #c5e6ff24}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-stats small{font-size:clamp(14px,3.78cqw,16px);color:#adc4d4;line-height:1.3;letter-spacing:0}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-stats strong{font-size:clamp(16px,4.62cqw,20px);line-height:1.28;letter-spacing:.02em;-webkit-text-stroke:.012em}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-pos :is(b,span){font-size:clamp(13px,3.53cqw,16px);letter-spacing:0}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-velocity strong,.uc-life strong){font-size:clamp(19px,5.4cqw,24px);line-height:1.18;letter-spacing:0}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-kt{font-size:14px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button{font-size:clamp(13px,3.66cqw,16px);letter-spacing:0;line-height:1.32}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(button,select,input:not([type=checkbox],[type=radio]),label:not(.note)>span,legend,.aviation-board-time,.aviation-board-selection,.aviation-board-stats small){font-size:var(--digi-size);line-height:1.35}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(h3,h4,summary){font-size:clamp(16px,1.19vw,19px);line-height:1.42}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(.aviation-board-stats strong,.aviation-card-top strong){font-size:clamp(18px,1.46vw,24px);line-height:1.3}
+
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board-time,#signal-root body.glass-deck:not(.gaze-only) .aviation-board-selection,#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) details[open]>summary,
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar .tool-search .station-title{color:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar .tool-search .station-title:before{background:var(--ivory)}
+/* Keys use a filled surface. The command and the selection have distinct levels. */
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:where(:not(.uc-print,.chart-strip,.uc-camera,.uc-return,.uc-hull,.uc-parts button,.unit-entry,.fb-face,.formation-board-map button,.map-tool)):enabled,
+#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-foot,nav) button{
+ --key:#cee0e7;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--key) 88%,#fff),var(--key) 55%,color-mix(in srgb,var(--key) 91%,#294354))!important;
+ color:var(--key-ink)!important;border-color:transparent!important;border-radius:2px!important;
+ text-shadow:none!important;box-shadow:inset 0 1px #ffffff73,inset 0 -2px #06122133!important;
+ transition:color .12s,background-color .12s,box-shadow .12s;
+}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-foot,nav) button,#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(.aviation-deck-zone>button,.aviation-board-head>button,.cd-close,.aviation-board-filter button){
+ --key:#1b3d54;color:#e5f6fe!important;box-shadow:inset 0 0 0 1px #aad9f746,inset 0 2px #abcfe532!important;
+ background:linear-gradient(130deg, #21435bfd, #142e43f5)!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card nav{gap:4px;padding-block:3px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card nav button{padding-block:6px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card nav button[aria-pressed=true],#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:is([aria-pressed=true],[aria-selected=true],.active,.selected){
+ color:var(--key-ink)!important;background:var(--ivory)!important;box-shadow:inset 0 -2px #cabfae!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button:nth-child(2):not(:last-child){color:#132b3a!important;background:#cfe4ec!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button.uc-target{background:#ff9e61!important;color:#1a1923!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button.uc-aid{background:#69ecd3!important;color:#05262b!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button:is(.uc-target,.uc-aid) *{color:inherit!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:is([data-flight-op=takeoff],[data-flight-op=landing],[data-flight-op=prepare],.primary,.aviation-board-open,.support-board-open,#createGroup,button[type=submit]):enabled,
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board-route button:first-of-type:enabled{--key:#6ad8ff;background:#72dbff!important;color:#081d2b!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:is(.danger,.destructive,#endSimulation,[data-flight-op=cancel]):enabled{background:#ff946e!important;color:#2f1612!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera{
+ background:#44375f!important;color:#f1e5ff!important;box-shadow:inset 0 0 0 1px #ccb2ff89!important;border-radius:2px!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera[aria-pressed=true],#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera:hover{background:#d6bbff!important;color:#161127!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){
+ background-color:#051524!important;color:#e6f7ff!important;
+ box-shadow:inset 0 0 0 1px #5991ac99,inset 0 -2px #89c6e6!important;border-color:transparent!important;
+ border-radius:2px!important;min-width:0
+}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(input,textarea)::placeholder{color:#9db7c8;opacity:1}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) select option{color:#e6f7ff;background-color:#0f2536}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(input,select,textarea):focus{box-shadow:inset 0 0 0 2px var(--pool)!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) input:is([type=checkbox],[type=radio],[type=range]){accent-color:#6bd6ff}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-air-card{
+ background:linear-gradient(113deg,#1a344a,#102537)!important;
+ box-shadow:inset 0 0 0 1px #d2edff21!important;
+}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-air-card.selected{
+ background:linear-gradient(113deg,#144d68,#123a55)!important;
+ box-shadow:inset 0 0 0 2px #7edcff,inset 6px 0 0 #7edcff!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats>div{background:#112a3d!important;box-shadow:inset 0 2px #8edbff75!important}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats strong{color:#e3f7ff}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-actions{border-top:1px solid #93d8fc66}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-action-row>strong{color:#d6f0ff}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-action-row{gap:8px}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-action-row button{padding-inline:14px}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(button,input,select,textarea):disabled,#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(nav,.uc-foot) button:disabled{
+ color:#93aabd!important;background:#162637!important;opacity:1!important;border-color:transparent!important;
+ text-shadow:none!important;box-shadow:inset 0 0 0 1px #809ab438!important;cursor:not-allowed
+}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:enabled:hover,#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-foot,nav) button:enabled:hover{
+ color:#071a28!important;background:#f4fbff!important;box-shadow:inset 0 -3px #5dcaff!important
+}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) button:enabled:active,#signal-root body.glass-deck:not(.gaze-only) .uc-card :is(.uc-foot,nav) button:enabled:active{background:#78cff6!important;color:#0a1b25!important}
+#signal-root body.glass-deck:not(.gaze-only) :is(.cd-rail,.uc-card,.tool-sidebar,dialog:not(.battle-replay)) :is(button,select,input,summary):focus-visible{outline:2px solid #f9efdc!important;outline-offset:2px}
+@media(max-height:760px){
+ #signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-stats small{font-size:14px}
+ #signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-stats strong{font-size:16px}
+ #signal-root body.glass-deck:not(.gaze-only) .uc-card nav button{padding-block:4px}
+}
+@media(prefers-reduced-motion:reduce){#signal-root body.glass-deck:not(.gaze-only) button{transition:none!important}}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle button:not(.uc-camera){font-size:15px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle button:where([aria-label]){font-size:19px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle button:not(.uc-camera):is(:nth-last-child(4),:nth-last-child(3),:last-child){font-family:var(--ama-ui)!important;font-size:21px;color:#e3f4ff}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera{font-size:15px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title small{font-size:16px;color:#d5e9f8}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button:enabled:hover{color:#071a28!important;background:#effbff!important;box-shadow:inset 0 -3px var(--tone)!important}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board:not(.support-board) .aviation-board-head{position:sticky;top:-1px;z-index:4;background:#0a1c2df7;box-shadow:0 -28px #0a1c2df7,0 1px #527286;align-items:center;padding:6px 7px 10px}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats{gap:6px}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats>div{padding:9px clamp(10px,1.05vw,20px)!important}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats small{color:#afd0e1}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-route button+button{margin-left:7px}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-time,#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-selection{color:var(--ivory)!important}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-filter :is(button,select){padding-inline:13px}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-filter button:enabled,#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-deck-zone>button:enabled{
+ background:#204560!important;color:#e6f5ff!important;box-shadow:inset 0 0 0 1px #77bad99c!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board :is(.aviation-board-filter,.aviation-deck-zone)>button:enabled:hover{background:#97dfff!important;color:#0a1e31!important}
+/* The casework stays square at the inner edge. The outside bow is the stock lens. */
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,aside.uc-card,.ml-card,.ml-menu,.ml-panel,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:is(.wb-dialog,.formation-board,.formation-dialog,.fleet-status-dialog,.simulation-save-dialog,.sim-rulebook,.ama-goals,#battleReportDialog,.aviation-board,.support-board)):not([data-lens-panel]){border-radius:0!important}
+#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=left]{border-top-right-radius:0!important;border-bottom-right-radius:0!important}
+#signal-root body.glass-deck:not(.gaze-only) [data-lens-panel=right]{border-top-left-radius:0!important;border-bottom-left-radius:0!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-body :is(.uc-line,.note,.info) {font-family:var(--ama-data)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card nav button[aria-pressed=true]:hover{background:var(--ivory)!important}
+#signal-root body.glass-deck:not(.gaze-only) dialog.aviation-board .aviation-board-filter button:disabled,#signal-root body.glass-deck:not(.gaze-only) dialog.aviation-board .aviation-deck-zone button:disabled{
+ color:#93aabd!important;background:#162637!important;box-shadow:inset 0 0 0 1px #809ab438!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-actions button:enabled[data-flight-op]:hover,#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-route button:enabled:hover{background:#f4fdff!important}
+#signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-route .note{font-family:var(--ama-data)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera span{font-size:15px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera{padding-inline:7px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera svg{width:16px}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-pos :is(b,span){text-shadow:0 0 1px #d3e8ff44}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-title strong{text-shadow:0 0 7px color-mix(in srgb,var(--tone) 24%,transparent)}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-foot button:is(.uc-target,.uc-aid) {font-size:clamp(15px,4cqw,17px);-webkit-text-stroke:.012em}
+@media(max-height:760px){
+ #signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats{margin-bottom:6px;padding-block:6px}
+ #signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-stats>div{padding-block:5px!important}
+ #signal-root body.glass-deck:not(.gaze-only) .aviation-board .aviation-board-filter{margin-bottom:8px}
+}
+/* Multi-line list rows retain their secondary text and status inks. */
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(button.unit-entry,.support-roster button):enabled{
+ background:#102d42!important;box-shadow:inset 0 -1px #6eb1d349!important;
+ color:#dfedf5!important;text-shadow:none!important
+}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) :is(button.unit-entry,.support-roster button):enabled:hover{
+ background:#204762!important;box-shadow:inset 3px 0 #95e3fe!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .support-roster button:enabled[aria-pressed=true]{
+ color:#fff2db!important;background:#25445e!important;box-shadow:inset 3px 0 var(--ivory)!important
+}
+#signal-root body.glass-deck:not(.gaze-only) .support-roster button small:first-of-type{color:#b8d5e6}
+#signal-root body.glass-deck:not(.gaze-only) .support-roster button.needs-attention small:first-of-type{color:#ffbc8d}
+#signal-root body.glass-deck:not(.gaze-only) .support-roster button[aria-pressed=true] strong{color:var(--ivory)}
+#signal-root body.glass-deck:not(.gaze-only) .support-roster button small:last-of-type{color:#b2cdda}
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar #units .unit-entry{padding:8px 10px;line-height:1.4}
+#signal-root body.glass-deck:not(.gaze-only) .tool-sidebar .tool-navigation .cd-close{font:20px/1.1 var(--ama-ui)!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle button:not(.uc-camera):is(:nth-last-child(4),:nth-last-child(3),:last-child):enabled{font:20px/1.15 var(--ama-ui)!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) .support-tabs button[aria-pressed=false]:enabled{background:#223f56!important;color:#d7ecff!important}
+#signal-root body.glass-deck:not(.gaze-only) :where(.workspace>aside.tool-sidebar,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,.cd-options>div,#wxForecast,dialog:not(.battle-replay,#gazeReceiver,#campaignResult,.campaign-intro)) .support-tabs button[aria-pressed=true]:enabled{background:var(--ivory)!important;color:#142638!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle button:not(.uc-camera):enabled:hover{color:#ffffff;background:#284761}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-body button:enabled:not(.uc-parts button){color:#d6f0ff!important;background:#1d4056!important;box-shadow:inset 0 0 0 1px #76c7ed66!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-body button:enabled:not(.uc-parts button):hover{color:#0c2536!important;background:#aee5ff!important}
+#signal-root body.glass-deck:not(.gaze-only) .uc-card .uc-handle .uc-camera:enabled{box-shadow:inset 0 0 0 1px #d4b6ff8c!important}
+/* Map controls sit directly on the chart. Keep selection strokes, icons and focus rings.
+   Do not change the contents of open menus, floating cards or projected tools. */
+#signal-root body.glass-deck:not(.gaze-only)>header .toolbar>:is(button,select,details),
+#signal-root body.glass-deck:not(.gaze-only)>header .toolbar>details>summary,
+#signal-root body.glass-deck:not(.gaze-only)>header .toolbar .observation-control select,
+#signal-root body.glass-deck:not(.gaze-only) .cd-rail button,
+#signal-root body.glass-deck:not(.gaze-only) .cd-footer :is(.cd-steps button,.cd-next,.cd-recover,.cd-options>summary),
+#signal-root body.glass-deck:not(.gaze-only)>.engagement-nav button[data-step],#signal-root body.glass-deck:not(.gaze-only) .cd-focus,#signal-root body.glass-deck:not(.gaze-only) #environmentBadge .wx-open {
+ background:transparent!important;
+}
+#signal-root body.glass-deck:not(.gaze-only)>header .toolbar #viewMode{color:#d8c6ff}
+#signal-root body.glass-deck:not(.gaze-only)>header .toolbar #viewMode:enabled:hover{color:#f2eaff;box-shadow:inset 0 -1px #d8c6ffb0}

@@ -61,11 +61,18 @@ export function paintCombat(ctx,geometry,camera,width,height){
   const size=Math.min(Math.max(width,height),r*scale);
   if(size<.25)continue;
   const {x,y}=a;
-  const segment=type===0||type>=5;
+  const segment=type===0||type>=5&&type<=8;
   if(!segment&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
   const tint='#'+color.fromBufferAttribute(hue,i).getHexString();
   ctx.globalCompositeOperation=type===4?'source-over':'lighter';
+  if(type===10){
+   const gradient=ctx.createRadialGradient(x,y,0,x,y,size);
+   gradient.addColorStop(0,'#fff1b8');gradient.addColorStop(.16,tint+'bb');
+   gradient.addColorStop(.35,tint+'32');gradient.addColorStop(1,tint+'00');
+   ctx.globalAlpha=clamp(power);ctx.fillStyle=gradient;
+   ctx.fillRect(x-size,y-size,2*size,2*size);continue;
+  }
   if(segment){
    b.fromBufferAttribute(delta,i).add(c);
    const endScale=project(b);

@@ -26,7 +26,7 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r41');
+const renderer=()=>import('./tactical-gl.js?v=5930r42');
 
 export function mountBattleReplay(store){
   const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r41',import.meta.url);document.head.append(style);

@@ -1,3 +1,4 @@
+import {makeRadiantImpact,usesRadiantImpact} from './radiant-impact.js';
 import {flightProgress,beamStart} from './replay-flight.js';
 import {radarTurns,computerTurns} from '../../tactical-map/guidance-art.js';
 import {coldBurst,burstFront,radiantBurst} from '../../tactical-map/impact-burst.js';
@@ -27,7 +28,7 @@ const vertexShader=`
      vec3 normal=normalize(d);
      vec3 right=normalize(cross(normal,abs(normal.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.)));
      a.xyz+=size*(position.x*right+position.y*cross(normal,right));
-   }else if(style.y==0.||style.y>=5.){
+   }else if(style.y==0.||(style.y>=5.&&style.y<=8.)){
      vec2 axis=length(d.xy)>.0001?normalize(d.xy):vec2(1.,0.);
      a.xyz+=d*(position.x*.5+.5);
      float cap=style.y==0.?1.:style.y==8.?.12:0.;
@@ -55,7 +56,10 @@ const fragmentShader=`
    vec3 c=dye;
    // Rounded type avoids branch noise from perspective interpolation.
    float mode=floor(v.y+.5);
-   if(mode==7.){
+   if(mode==10.){
+     amp=exp(-r*r*42.)+.31*exp(-r*r*5.);
+     c=mix(c,vec3(1.,.94,.65),1.-smoothstep(.0,.16,r));
+   }else if(mode==7.){
      // A single continuous hot beam. Its core stays bright all the way
      // to the two endpoints, even on a long, foreshortened trajectory.
      float y=abs(p.y);
@@ -155,12 +159,13 @@ export function attackEffects(root,profile,shots,gain=1){
  const launches=new Set(),railLaunches=new Set(),burstLaunches=new Set(),impacts=new Map();
  let n=0,end=capacity,attenuation=1;
  // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke,
- // Modes 5 and above also carry endpoints: shaft, wake, hot beam, arc.
+ // 5–8 carry endpoints (shaft, wake, beam, arc). 10 is a spark billboard.
+ const radiantImpact=makeRadiantImpact(emit,p,q,up,slope,profile,()=>n<end,shortBurst);
  function emit(mode,at,towards,radius,tint,power,seed=0){
   power*=gain*attenuation;
   if(n>=end||power<.004||radius<=0)return;
   origin.setXYZ(n,at.x,at.y,at.z);
-  if(mode===0||mode>=5)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
+  if(mode===0||mode>=5&&mode<=8)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
   else if(mode===3)delta.setXYZ(n,towards.x,towards.y,towards.z);
   color.set(tint);hue.setXYZ(n,color.r,color.g,color.b);
   style.setXYZW(n,radius,mode,power,seed);n++;
@@ -665,9 +670,13 @@ export function attackEffects(root,profile,shots,gain=1){
    const key=shot.timing?c:endpoint;
    if(impacts.get(key)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
    impacts.delete(key);
-   end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
    if(shot.timing&&shots>6)attenuation*=shot.timing.mass?1-density*.5:.48;
    const seconds=shot.timing?(t-.7)*1.058/.3:age*1.058+(t>=1?tail:0);
+   if(usesRadiantImpact(shot,water,reduced)){
+    radiantImpact(c,seconds,s);
+    continue;
+   }
+   end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
    if(!reduced)lingeringCloud(c,seconds,s*.8);
    if(shot.timing?.mass)attenuation=waterLight*stacked*(1-density*.66*clamp((age-.065)/.32));
    else if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);

@@ -131,7 +131,7 @@ export function watchUnit(element,{store,id,height}){
   frame=0;
   if(!visible())return;
   if(!engine){
-   if(!loading){loading=true;import('./tactical-gl.js?v=5930r41').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
+   if(!loading){loading=true;import('./tactical-gl.js?v=5930r42').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
    return;
   }
   try{
