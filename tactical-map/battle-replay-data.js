@@ -1,4 +1,5 @@
 // Replay reads committed outcomes and observed snapshots; it never rolls or applies damage.
+import {deskSnapshot} from './engagement-roster.js';
 import {layoutOf,deckCounts} from './gaze-layout.js?v=5930r32';
 import {weaponAppearance} from './weapon-appearance.js';
 export function splitEngagements(events) {
@@ -118,13 +119,14 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   const involved = new Set(events.flatMap(e => [e.actorId, e.targetId]).filter(Boolean));
   const formations = new Map([...before.groups, ...after.groups].map(g => [g.id, g]));
   const decks=deckCounts(after.instances),previousDecks=deckCounts(before.instances);
+  const desk=deskSnapshot(before);
   const units = [...involved].map(id => {
     const unit = visible.get(id), previous = old.get(id) ?? unit;
     // Destroyed aircraft and spent missiles leave the observed list. Carry only the
     // terminal flag of an already identified participant, never its hidden state.
     const lostAircraft=unit.branch==='air' && previous.observationLevel==='identified' &&
       unit.observationLevel==='identified' && raw.get(id)?.aircraftState?.status==='destroyed';
-    const lostArmy=unit.branch==='army'&&previous.observationLevel==='identified'&&raw.get(id)?.armyState?.status==='destroyed';
+    const lostArmy=unit.branch==='army'&&previous.observationLevel==='identified'&&unit.observationLevel==='identified'&&raw.get(id)?.armyState?.status==='destroyed';
     const missile=unit.projectileState&&previous.observationLevel==='identified'&&unit.observationLevel==='identified'
       ?raw.get(id)?.projectileState?.status:null;
     const terminal=lostAircraft||lostArmy||missile==='destroyed'?'destroyed':missile==='impacted'?'impacted':null;
@@ -134,6 +136,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       seen.add(group.id); names.unshift(group.name); group = formations.get(group.parentId);
     }
     return {
+      ...desk(old.get(id),unit),
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
       x: previous.x, y: previous.y, heading: ['shadow','classified'].includes(previous.observationLevel) ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
@@ -146,13 +149,13 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       beforeFlood:!!(previous.observationOwn&&previous.shipState?.effects?.flooding),
       flood:!!(unit.observationOwn&&unit.shipState?.effects?.flooding),
       sizeLevel:unit.sizeLevel,projectileState:unit.projectileState?{visible:true}:undefined,
-      beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status,
+      beforeStatus:previous.shipState?.status ?? previous.aircraftState?.status ?? (previous.observationOwn?previous.armyState?.status:undefined) ?? previous.buildingState?.status,
       beforeFire:!!previous.observedEffects?.fire,fire:!!unit.observedEffects?.fire,
       underwater: previous.underwater, snapshot: {
         naval: unit.snapshot?.naval, special:unit.snapshot?.special, army:unit.snapshot?.army, aircraft: unit.snapshot?.aircraft, building: unit.snapshot?.building
       },
       beforeHp: previous.currentHp, afterHp: terminal ? 0 : unit.currentHp,
-      status: terminal ?? unit.shipState?.status ?? unit.aircraftState?.status ?? unit.buildingState?.status
+      status: terminal ?? unit.shipState?.status ?? unit.aircraftState?.status ?? (unit.observationOwn?unit.armyState?.status:undefined) ?? unit.buildingState?.status
     };
   });
   return {turnNumber, phaseId, units, battles: splitEngagements(events)};

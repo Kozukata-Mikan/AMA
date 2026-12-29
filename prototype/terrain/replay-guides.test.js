@@ -5,7 +5,7 @@ import {mountReplay} from './replay.js';
 import {profiles} from './quality.js';
 import {beamStart} from './replay-flight.js';
 
-function setup(shots,unknown){
+function setup(shots,unknown,{directed=false,target,grid}={}){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,1e4);
  const controls={target:new T.Vector3(),update(){camera.lookAt(this.target)},dispose(){}};
  const units=['a','b'].map((id,i)=>({
@@ -13,7 +13,9 @@ function setup(shots,unknown){
   observationLevel:unknown===id?'classified':'identified',symbol:{},heading:0,
   form:{kind:'combat',ship:true,length:2,layout:{plan:{}}}
  }));
- const viewer=mountReplay({scene,camera,controls,view:{clientWidth:800,clientHeight:420},schedule(){},units,
+ Object.assign(units[1],target);
+ const view={clientWidth:800,clientHeight:420,dataset:{directed:directed?'1':'0'}};
+ const viewer=mountReplay({scene,camera,controls,view,grid,schedule(){},units,
    shots:shots.map(s=>({actorId:'a',targetId:'b',hits:1,...s})),profile:profiles.standard});
  return {scene,viewer,camera};
 }
@@ -46,4 +48,60 @@ test('an undisclosed endpoint cannot acquire a guide on scrub or close-up',()=>{
   }
   viewer.dispose();
  }
+});
+
+test('directed surface near misses and torpedo contacts use spray, never shore, air or concealed contacts',()=>{
+ const timing={mass:true,start:300,arrival:1700};
+ const land=[[{x:40,y:0,z:0,kind:'land'}]];
+ const sea=[[{x:40,y:0,z:-1,kind:'sea'}]];
+ for(const [shot,target,grid,unknown,expected] of [
+  [{hits:0},{},sea,null,true],
+  [{hits:0},{},land,null,false],
+  [{hits:0},{branch:'army'},sea,null,false],
+  [{hits:0},{branch:'air',z:3},sea,null,false],
+  [{hits:0},{},sea,'b',false],
+  [{hits:1},{},sea,null,false],
+  [{hits:1,underwater:true},{},sea,null,true],
+  [{hits:1,underwater:true},{z:-2},sea,null,false]
+ ]){
+  const {viewer,scene}=setup([{kind:'lobbed',timing,...shot}],unknown,{directed:true,target,grid});
+  const geometry=scene.getObjectByName('replay-attack-batch').geometry;
+  const pose=new T.Vector3(),original=new T.Vector3(40,target.z??0,0);
+  for(const tail of [0,.98,0]){
+   viewer.paint(1,false,tail);
+   const modes=Array.from({length:geometry.instanceCount},(_,i)=>geometry.attributes.style.getY(i));
+   const expectSheet=expected&&tail===0;
+   assert.equal(modes.includes(11),expectSheet);
+   if(expectSheet)assert.ok(modes.includes(12));
+   assert.deepEqual(viewer.modelPosition('b',pose),original);
+  }
+  viewer.dispose();
+ }
+});
+
+test('directed tracking resolves the real flight at the requested clock, independent of the last paint',()=>{
+ const timing={mass:true,start:300,arrival:1700};
+ for(const shot of [{kind:'lobbed'},{kind:'computer',underwater:true},{kind:'inertial',large:true,pendingImpact:true}]){
+  const {viewer,camera}=setup([{...shot,timing,featured:true}],undefined,{directed:true,target:{z:shot.large?25:0}});
+  const at=ms=>viewer.trackShot(0,new T.Vector3(),ms);
+  const mid=at(1000),cameraBefore=camera.position.clone();
+  assert.ok(mid.x>0&&mid.x<40);
+  assert.equal(mid.y<0,!!shot.underwater);
+  viewer.paint(1,false,.2);
+  assert.deepEqual(at(1000),mid);
+  assert.deepEqual(at(300),new T.Vector3(0,0,0));
+  assert.deepEqual(camera.position,cameraBefore);
+  viewer.dispose();
+ }
+});
+
+test('a cinematic sink removes the wreck marker and label but reverse seek restores the ship',()=>{
+ const timing={mass:true,start:350,arrival:1350};
+ const {viewer}=setup([{kind:'direct',timing}],undefined,{directed:true,target:{beforeStatus:'healthy',status:'sunk'}});
+ const label=new T.Vector3();
+ viewer.paint(1,false,.45);
+ assert.ok(!viewer.modelPosition('b',label));
+ viewer.paint(.38,false,0);
+ assert.deepEqual(viewer.modelPosition('b',label),new T.Vector3(40,0,0));
+ viewer.dispose();
 });

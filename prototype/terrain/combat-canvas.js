@@ -1,3 +1,4 @@
+import {sprayCanvas,sprayTile} from './sea-impact.js';
 import {paintShaft} from '../../tactical-map/impact-burst.js';
 import {paintWisp} from '../../tactical-map/combat-residue.js';
 import * as T from 'three';
@@ -58,16 +59,43 @@ export function paintCombat(ctx,geometry,camera,width,height){
  ctx.lineCap='round';
  for(let i=0;i<total&&budget;i++){
   const type=style.getY(i),power=style.getZ(i),r=style.getX(i);
-  if(stride>1&&i%stride&&type!==1&&type!==7)continue;
+  if(stride>1&&i%stride&&type!==1&&type!==7&&type!==11)continue;
   c.fromBufferAttribute(origin,i);
   const scale=project(a.copy(c));
   if(!scale)continue;
   const size=Math.min(Math.max(width,height),r*scale);
   if(size<.25)continue;
   const {x,y}=a;
-  const segment=type===0||type>=5&&type<=8;
+  const segment=type===11||type===0||type>=5&&type<=8;
   if(!segment&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
+  if(type===11||type===12||type===13){
+   ctx.globalCompositeOperation='source-over';ctx.globalAlpha=clamp(power);
+   if(type===13){
+    ctx.fillStyle='#ebfaff';ctx.fillRect(x-size*.6,y-size,.99*size,1.48*size);
+   }else if(ctx.drawImage){
+    const tile=style.getW(i),N=sprayTile;
+    ctx.save();
+    if(type===11){
+     b.fromBufferAttribute(delta,i).add(c);
+     if(project(b)){
+      ctx.transform(size,0,b.x-x,b.y-y,x,y);
+      ctx.drawImage(sprayCanvas(),(tile&1)*N,(tile>>1)*N,N,N,-1,0,2,1);
+     }
+    }else{
+     b.copy(c);b.x+=r;
+     if(project(b)){
+      axis.copy(c);axis.z+=r;
+      if(project(axis)){
+       ctx.transform(b.x-x,b.y-y,axis.x-x,axis.y-y,x,y);
+       ctx.drawImage(sprayCanvas(),N,N,N,N,-1,-1,2,2);
+      }
+     }
+    }
+    ctx.restore();
+   }
+   continue;
+  }
   color.fromBufferAttribute(hue,i);
   ctx.globalCompositeOperation=type===4?'source-over':'lighter';
   if(ctx.drawImage&&(type===4||type===2&&style.getW(i)!==0)){

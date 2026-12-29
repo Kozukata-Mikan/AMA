@@ -363,6 +363,15 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
  const profile=base.configure(quality);
  const data=visualWeather(weather);
  base.terrain(grid);
+ const directed=view.dataset?.directed==='1';
+ const dense=units.length>50;
+ // UI remains at native resolution. Bound the replay buffer on high-DPI
+ // screens so all combatants share a predictable pixel budget.
+ function pixelRatio(w,h){
+  const cap=renderer.software?(dense?470000:740000):
+    (profile.name==='high'?3500000:profile.name==='low'?1100000:2100000);
+  return Math.min(devicePixelRatio,profile.dpr,Math.sqrt(cap/Math.max(1,w*h)));
+ }
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
  const animated=id=>id==='aurora'||id==='thunderstorm';
@@ -376,7 +385,9 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let replay,frame,closed=false,dirty=false,ready=false,time=0,light,focus,range;
  function schedule(){
-  if(!frame&&!closed)frame=requestAnimationFrame(()=>{
+  if(!frame&&!closed)frame=requestAnimationFrame(present);
+ }
+ function present(){
    frame=0;
    if(closed)return;
    const center={x:controls.target.x,y:controls.target.z},span=camera.position.distanceTo(controls.target);
@@ -390,12 +401,12 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
     replay?.lighting(data?.period,light.cover,light,data);
    }
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
-   atmosphereFrame(base,sky,data,center,span,camera,light,time*6);
-   replay.draw(()=>base.render(camera,units.length<=profile.medium,cacheBase));replay.names();
+   atmosphereFrame(base,sky,data,center,span,camera,light,canvas.episodeTime??time*6);
+   replay.draw(()=>base.render(camera,units.length<=profile.medium,directed?false:cacheBase));
+   if(!directed)replay.names();
    if(canvas.style.visibility)canvas.style.visibility='';
    const count=String(sky.count+(renderer.weatherCount??0));
    if(canvas.dataset.particles!==count)canvas.dataset.particles=count;
-  });
  }
  function moved(){dirty=true;schedule()}
  function resize(){
@@ -404,18 +415,26 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
   // The initial ResizeObserver delivery usually repeats the synchronous size.
   if(w===width&&h===height)return;
   width=w;height=h;
+  const dpr=pixelRatio(w,h);
+  if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();moved();
  }
  let width,height;
  resize();
  const observer=new ResizeObserver(resize);
  observer.observe(view);controls.addEventListener('change',moved);
- try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
+ try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,grid,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
  catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();scene.remove(guide);guide.dispose();throw e}
- return {...replay,paint(t,tail){
+ return {...replay,camera,controls,paint(t,tail){
   if(closed)return;
   time=t+(t>=1&&Number.isFinite(tail)?tail/6:0);dirty=false;
-  replay.paint(t,true,tail);
+  // The director already drives its own RAF. Draw this pose together
+  // with its labels, avoiding a second RAF and a frame of caption lag.
+  replay.paint(t,!directed,tail);
+  if(directed){
+   if(frame)cancelAnimationFrame(frame);
+   ready=true;present();
+  }
  },grid(){guide.visible=!guide.visible;schedule()},dispose(){
   closed=true;observer.disconnect();cancelAnimationFrame(frame);controls.removeEventListener('change',moved);
   scene.remove(guide);guide.dispose();sky.dispose();replay.dispose();

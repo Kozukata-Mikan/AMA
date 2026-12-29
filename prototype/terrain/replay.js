@@ -10,7 +10,8 @@ import {effects} from './effects.js';
 import * as T from 'three';
 
 // Presentation only. Endpoints come from the visible phase snapshot.
-export function mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,reflections,weather,strength=.7,profile=profiles.standard}) {
+export function mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,reflections,weather,grid,strength=.7,profile=profiles.standard}) {
+  const directed=view.dataset?.directed==='1';
   const motionPreference=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const undisclosed=new Set(units.filter(u=>u.symbol?.shadow||['shadow','classified'].includes(u.observationLevel)).map(u=>u.id));
   const positions=new Map(units.map(u=>[u.id,new T.Vector3(u.x,u.z,u.y)]));
@@ -34,7 +35,8 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   let post=0,relayout=true,clock=0,tailClock=Infinity;
   const markers=unitLayer(root,[]);
   const fx=effects(root,profile.puffs);
-  const scale=span*.013;
+  const dense=units.length>50;
+  const scale=span*(dense?.0085:.013);
   const mass=shots.some(s=>s.timing?.mass);
   const byId=new Map();
   const crowd=crowdLight();
@@ -43,7 +45,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const p=positions.get(u.id);
     const known=!u.symbol?.shadow&&!['shadow','classified'].includes(u.observationLevel);
     const surface=u.surface??0;
-    if(known&&!u.projectileState&&p.y!==surface) {
+    if(!directed&&known&&!u.projectileState&&p.y!==surface) {
       const base=new T.Vector3(p.x,surface,p.z);
       segment(p,base,new T.Color(0x7eafbd));bounds.expandByPoint(base);
     }
@@ -51,6 +53,24 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     labels.push(entry);byId.set(u.id,entry);
   });
   // Keep the sampled bounds for the camera. Only the elapsed flight is drawn.
+  // An observed near miss may land on the shore beside a vessel.
+  // Resolve the visual endpoint against the same sampled grid as the renderer.
+  function oceanAt(p){
+    if(!grid?.length||!grid[0]?.length)return true;
+    const find=(axis,last,entry)=>{
+      const sign=entry(0)<=entry(last)?1:-1;
+      let lo=0,hi=last;
+      while(hi-lo>1){
+        const mid=(lo+hi)>>1;
+        if(sign*entry(mid)<sign*axis)lo=mid;else hi=mid;
+      }
+      return Math.abs(entry(lo)-axis)<Math.abs(entry(hi)-axis)?lo:hi;
+    };
+    const row=find(p.z,grid.length-1,i=>grid[i][0].y);
+    const col=find(p.x,grid[row].length-1,i=>grid[row][i].x);
+    const cell=grid[row][col];
+    return cell.z<=0&&cell.kind!=='land';
+  }
   const splashes=new Map(),wingSides=new Map();
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
@@ -71,7 +91,10 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     if(undisclosed.has(shot.targetId)&&!shot.blast)shot={...shot,pendingImpact:true};
     // An observed near miss finishes alongside the hull. Keep all copies of
     // one splash together and never move a recorded blast centre or a unit.
-    if(!shot.hits&&!shot.blast&&!shot.ram&&!shot.pendingImpact&&Math.abs(b.y)<.01){
+    const target=byId.get(shot.targetId)?.u;
+    const surfaceHull=target?.branch==='navy'&&!target.projectileState&&target.navalKind!=='land'&&target.navalKind!=='air';
+    let seaContact=surfaceHull&&Math.abs(b.y)<.01;
+    if(!shot.hits&&!shot.blast&&!shot.ram&&!shot.pendingImpact&&seaContact){
       const key=Number.isFinite(shot.spread)?shot:b;
       if(!splashes.has(key)){
         const offset=new T.Vector3(a.z-b.z,0,b.x-a.x);
@@ -79,6 +102,14 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
         splashes.set(key,b.clone().addScaledVector(offset.normalize(),span*(Number.isFinite(shot.spread) ? .095*shot.spread : .079)));
       }
       b=splashes.get(key);
+      seaContact=oceanAt(b);
+    }else if(seaContact&&shot.underwater&&shot.hits&&!shot.blast&&!shot.pendingImpact){
+      // Place the burst on the visible facing hull, not through the centre.
+      const theta=(target.heading||0)*Math.PI/180;
+      const toward=new T.Vector3(a.x-b.x,0,a.z-b.z).normalize();
+      const across=toward.x*Math.cos(theta)+toward.z*Math.sin(theta);
+      const edge=Math.min(scale*2.65,scale*.67/Math.max(.01,Math.abs(across)),b.distanceTo(a)*.36);
+      b=b.clone().addScaledVector(toward,edge);
     }
     const curve=replayCurve(a,b,shot),box=new T.Box3(),sample=new T.Vector3();
     for(let j=0;j<=profile.segments;j++){
@@ -86,7 +117,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       box.expandByPoint(sample);framing.push(sample.x,sample.y,sample.z);
     }
     bounds.union(box);
-    const item={curve,shot,a,b,i,box:box.expandByScalar(span*.10)};
+    const item={curve,shot,a,b,i,seaContact,box:box.expandByScalar(span*.10)};
     if(shot.large&&(shot.pendingImpact||shot.reentry))
       missiles.set(shot.reentry?shot.actorId:shot.targetId,item);
     return item;
@@ -133,7 +164,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function release(){tracking=false}
   controls.addEventListener?.('start',release);
   function follow(){
-    if(!solo||!tracking||motionPreference?.matches)return;
+    if(!solo||!tracking||directed||motionPreference?.matches)return;
     const {curve,shot}=solo.leg;
     const f=flightProgress(clock,shot);
     curve.getPoint(f,aim);
@@ -232,35 +263,52 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     changes.push({i,at});
   }
   const visibleUnits=changes.length?beforeUnits.slice():null;
+  // Unit snapshots are immutable for this replay. Reuse descriptors and
+  // rebuild the batches only when a tier or a visible store layout changed.
+  const descriptors=units.map((_,i)=>({i,extent:0,source:null,lod:'far',next:'far'}));
+  const ranked=[],items=new Array(units.length);
+  const nearBudget=dense?Math.min(profile.detail,renderer?.software?7:profile.name==='high'?48:26):profile.detail;
+  const midBudget=dense?Math.min(profile.medium,renderer?.software?42:profile.medium):profile.medium;
   function configureModels(){
     const current=visibleUnits??(post===2?units:beforeUnits);
-    const ranked=[];
+    ranked.length=0;
     const pixelsPerRadian=(view.clientHeight||1)*camera.projectionMatrix.elements[5]/2;
-    const items=current.map((u,i)=>{
-      // Only flying stores are released in flight. Ships and army formations
-      // retain their observed complement until the impact frame.
-      if(!mass&&post===1&&u.branch==='air')u=units[i];
-      const v={...u,lod:'far'};
+    let changed=false;
+    for(let i=0;i<current.length;i++){
+      const unit=current[i];
+      const u=!mass&&post===1&&unit.branch==='air'?units[i]:unit;
+      const d=descriptors[i];
+      d.next='far';
+      if(d.source!==u){
+        d.source=u;changed=true;
+        items[i]={...u,lod:'far'};
+      }
+      if(!u.form||u.symbol?.shadow)continue;
       const origin=labels[i].p;
-      const size=scale*Math.max(1,u.form?.length??1);
-      if(!u.form||u.symbol?.shadow||!visible(origin,size*3))return v;
+      const size=scale*Math.max(1,u.form.length??1);
+      if(!visible(origin,size*3))continue;
       projected.copy(origin).applyMatrix4(camera.matrixWorldInverse);
-      const extent=2.8*size*pixelsPerRadian/Math.max(.1,-projected.z);
-      if(extent>=profile.midPx)ranked.push({v,extent});
-      return v;
-    });
+      d.extent=2.8*size*pixelsPerRadian/Math.max(.1,-projected.z);
+      if(d.extent>=profile.midPx)ranked.push(d);
+    }
     ranked.sort((a,b)=>b.extent-a.extent);
     let near=0,medium=0;
-    for(const {v,extent} of ranked){
-      const city=v.form.kind==='city';
-      if(near<profile.detail&&extent>=profile.nearPx&&(!city||profile.shadow===2)){
-        v.lod='near';near++;
-      }else if(medium<profile.medium&&(!city||profile.shadow>0)){
-        v.lod='medium';medium++;
+    for(const d of ranked){
+      const city=d.source.form.kind==='city';
+      if(near<nearBudget&&d.extent>=profile.nearPx*(dense?1.92:1)&&(!city||profile.shadow===2)){
+        d.next='near';near++;
+      }else if(medium<midBudget&&(!city||profile.shadow>0)){
+        d.next='medium';medium++;
       }
+      if(near>=nearBudget&&medium>=midBudget)break;
     }
-    markers.configure(items,profile.shadow);relayout=false;
-    for(const [i,u] of items.entries())labels[i].far=u.lod==='far';
+    relayout=false;
+    for(const d of descriptors){
+      if(d.next!==d.lod){d.lod=d.next;changed=true}
+      items[d.i].lod=d.lod;
+      labels[d.i].far=d.lod==='far';
+    }
+    if(changed)markers.configure(items,profile.shadow,units);
   }
   function paint(t,notify=true,tail=Infinity){
     clock=t;tailClock=tail;
@@ -289,7 +337,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     if(!old.equals(vp)){relayout=true;old.copy(vp)}
     frustum.setFromProjectionMatrix(vp);
-    const reduced=!!motionPreference?.matches;
+    const reduced=!!motionPreference?.matches&&view.dataset?.allowFx!=='1';
     const impact=Math.max(0,(t-.7)/.3);
     wave(reduced||!gain?0:impact,frustum,elapsed,reduced||!gain);
     const progress=Math.min(1,impact/.91);
@@ -316,7 +364,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       const motion=sink*sink*(3-2*sink);
       const status=known?(before?u.beforeStatus:u.status):undefined;
       const fire=known&&(before?u.beforeFire:u.fire);
-      let size=scale,pitch=0,wreck=false;
+      let size=scale*(directed?(u.branch==='air'?.64:u.branch==='army'?.74:1):1),pitch=0,wreck=false;
       const crashed=status==='sunk'&&u.navalKind==='air';
       if(entry.leg){
         pitch=entry.pitch;
@@ -353,17 +401,22 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
         }
         if(sink>=1){wreck=true;pitch=0}
       }else if(p.y>=0&&visible(p,scale*12)){
-        const time=entry.far?Math.floor(t*6*profile.farHz)/profile.farHz:t*6;
-        fx.damage(p,scale,time,status==='heavy',fire,u.branch==='air'?u.heading??0:null);
+        const seconds=Number.isFinite(elapsed)?elapsed*.001:t*6;
+        const time=entry.far?Math.floor(seconds*profile.farHz)/profile.farHz:seconds;
+        fx.damage(p,scale*(dense?.44:1),time,status==='heavy',fire,u.branch==='air'?u.heading??0:null);
       }
+      // The roster shows final losses. A submerged or dissolved unit has no
+      // floating wreck marker or caption in a directed close-up.
+      if(directed&&wreck){entry.visible=false;continue}
       entry.visible=visible(p,scale*3*Math.max(1,u.form?.length??1));
       if(!entry.visible)continue;
       if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck);
+      if(directed)continue;
       const loss=crashed||u.branch==='air'?'墜落':status==='sunk'&&u.navalKind!=='land'?'沈没':'損壊';
       entry.caption=!entry.leg||entry.legTime>=.7||entry.legTime<.085||inspected===u.id;
       entry.text=known?u.name+'  ·  '+(wreck?loss:p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1)):u.name;
     }
-    markers.finish();markers.animate(t*6);
+    markers.finish();markers.animate(Number.isFinite(elapsed)?elapsed*.001:t*6);
     if(renderer?.domElement&&renderer.domElement.dataset.fieldModels!==String(markers.models))
       renderer.domElement.dataset.fieldModels=markers.models;
     active.length=0;
@@ -385,14 +438,14 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
         &&(t>=.47||!visible(c.a,span*.13)))continue;
       if(t<.7&&!c.shot.skipFlash)priority(c.shot.actorId,t<.30?5:2);
       if(!c.shot.pendingImpact&&t>=.38&&t<.88)priority(c.shot.targetId,t<.7?3:c.shot.hits?8:4);
-      if(wide&&t>=.7&&c.sharedImpact&&visible(c.sharedImpact.b,0))continue;
+      if(!c.shot.featured&&wide&&t>=.7&&c.sharedImpact&&visible(c.sharedImpact.b,0))continue;
       active.push(c);
     }
     if(mass){
       tileWidth=view.clientWidth;tileHeight=view.clientHeight;
       crowd(active,project,density);
     }
-    bursts.paint(active,t,scale,visible,reduced,tail,density);
+    bursts.paint(active,t,scale*(dense?.43:1),visible,reduced,tail,density);
     kick=cameraImpulse(t,active,gain,reduced,visible);
     // Only already visible launches and confirmed hits can light the water.
     if(reflections){
@@ -457,7 +510,17 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     }
     return renderImpulse(camera,phase,kick,render);
   }
-  return {paint,names,home,inspect,refresh,draw,lighting:markers.lighting,dispose(){
+  function modelPosition(id,out){
+    const entry=byId.get(id);
+    return entry?.visible&&out.copy(entry.p);
+  }
+  function trackShot(index,out,ms=elapsed){
+    const c=curves[index];
+    if(!c||!Number.isFinite(ms))return;
+    const local=c.shot.timing?salvoTime(ms,c.shot):clock;
+    return c.curve.getPoint(flightProgress(local,c.shot),out);
+  }
+  return {paint,names,home,inspect,refresh,draw,modelPosition,trackShot,modelScale:scale,lighting:markers.lighting,dispose(){
     controls.removeEventListener?.('start',release);
     fx.dispose();markers.dispose();controls.dispose();
     hud?.dispose();

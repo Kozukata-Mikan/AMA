@@ -1,3 +1,4 @@
+import {makeSplash,sprayPixels,sprayTile} from './sea-impact.js';
 import {makeRadiantImpact,usesRadiantImpact} from './radiant-impact.js';
 import {flightProgress,beamStart} from './replay-flight.js';
 import {radarTurns,computerTurns} from '../../tactical-map/guidance-art.js';
@@ -24,19 +25,27 @@ const vertexShader=`
    vec4 a=modelViewMatrix*vec4(origin,1.);
    vec3 d=mat3(modelViewMatrix)*delta;
    float size=style.x;
-   if(style.y==3.){
+   if(style.y==3.||style.y==12.){
      vec3 normal=normalize(d);
      vec3 right=normalize(cross(normal,abs(normal.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.)));
      a.xyz+=size*(position.x*right+position.y*cross(normal,right));
+   }else if(style.y==11.){
+     a.xyz+=d*(position.y*.5+.5);
+     a.x+=position.x*size;
    }else if(style.y==0.||(style.y>=5.&&style.y<=8.)){
      vec2 axis=length(d.xy)>.0001?normalize(d.xy):vec2(1.,0.);
      a.xyz+=d*(position.x*.5+.5);
-     float cap=style.y==0.?1.:style.y==8.?.12:0.;
+     float cap=style.y==0.?1.:style.y==8.?.12:style.y==6.?.23:0.;
      a.xy+=size*(cap*position.x*axis+position.y*vec2(-axis.y,axis.x));
    }else a.xy+=size*position.xy;
    gl_Position=projectionMatrix*a;
+   // Spray respects ship silhouettes and shore geometry. The older additive
+   // indicators (including underwater trails) remain visible through water.
+   if(style.y<11.&&abs(gl_Position.z)<gl_Position.w)gl_Position.z=-gl_Position.w;
+   if(style.y==12.)gl_Position.z-=.000003*gl_Position.w;
  }`;
 const fragmentShader=`
+ uniform sampler2D waterSheet;
  varying vec4 v;
  varying vec3 dye;
  varying vec2 uv0;
@@ -56,7 +65,16 @@ const fragmentShader=`
    vec3 c=dye;
    // Rounded type avoids branch noise from perspective interpolation.
    float mode=floor(v.y+.5);
-   if(mode==10.){
+   if(mode==11.||mode==12.){
+     float tile=floor(v.w+.5);
+     vec2 offset=vec2(mod(tile,2.),floor(tile*.5));
+     vec4 spray=texture2D(waterSheet,(uv0*.5+.5+offset)*.5);
+     float a=clamp(spray.a*v.z,0.,1.);
+     gl_FragColor=vec4(spray.rgb*a,a);return;
+   }else if(mode==13.){
+     float a=(1.-smoothstep(.26,1.,r))*v.z;
+     gl_FragColor=vec4(vec3(.92,.98,1.)*a,a);return;
+   }else if(mode==10.){
      amp=exp(-r*r*42.)+.31*exp(-r*r*5.);
      c=mix(c,vec3(1.,.94,.65),1.-smoothstep(.0,.16,r));
    }else if(mode==7.){
@@ -72,7 +90,7 @@ const fragmentShader=`
      amp=.46*exp(-3.9*y)+.31*orange+.17*gold+.26*core;
    }else if(mode==6.){
      float ripple=.62+.38*noise(p*3.+v.w);
-     amp=ripple*exp(-3.1*abs(p.y));
+     amp=ripple*exp(-3.7*abs(p.y))*(1.-smoothstep(.57,1.,abs(p.x)));
    }else if(mode==5.){
      float along=.5+.5*p.x;
      float width=.042+1.18*min(1.,along*6.25)*pow(max(0.,1.-along),.88);
@@ -156,9 +174,13 @@ export function attackEffects(root,profile,shots,gain=1){
   attr.setUsage(T.DynamicDrawUsage);geometry.setAttribute(name,attr);return attr;
  }
  const origin=stream('origin',3),delta=stream('delta',3),hue=stream('hue',3),style=stream('style',4);
- const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{mirrorPass:{value:false}},transparent:true,
-  side:T.DoubleSide,depthTest:false,depthWrite:false,blending:T.CustomBlending,
+ const sheet=new T.DataTexture(sprayPixels(),sprayTile*2,sprayTile*2);
+ sheet.magFilter=T.LinearFilter;sheet.minFilter=T.LinearMipmapLinearFilter;
+ sheet.generateMipmaps=true;sheet.needsUpdate=true;
+ const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{waterSheet:{value:sheet},mirrorPass:{value:false}},transparent:true,
+  side:T.DoubleSide,depthTest:true,depthWrite:false,blending:T.CustomBlending,
   blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
+ material.addEventListener('dispose',()=>sheet.dispose());
  material.forceSinglePass=true;
  const layer=new T.Mesh(geometry,material);
  layer.onBeforeRender=(_renderer,_scene,camera)=>{
@@ -176,13 +198,14 @@ export function attackEffects(root,profile,shots,gain=1){
  let n=0,end=capacity,attenuation=1;
  // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke,
  // 5–8 carry endpoints (shaft, wake, beam, arc). 10 is a spark billboard.
+ const splash=makeSplash(emit,p,q,up,profile,()=>n<end);
  const radiantImpact=makeRadiantImpact(emit,p,q,up,slope,profile,()=>n<end,shortBurst);
  function emit(mode,at,towards,radius,tint,power,seed=0){
   power*=gain*attenuation;
   if(n>=end||power<.004||radius<=0)return;
   origin.setXYZ(n,at.x,at.y,at.z);
-  if(mode===0||mode>=5&&mode<=8)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
-  else if(mode===3)delta.setXYZ(n,towards.x,towards.y,towards.z);
+  if(mode===0||mode===11||mode>=5&&mode<=8)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
+  else if(mode===3||mode===12)delta.setXYZ(n,towards.x,towards.y,towards.z);
   let ink=pigments.get(tint);
   if(!ink){
    if(typeof tint==='number'&&pigments.size<96){
@@ -334,7 +357,7 @@ export function attackEffects(root,profile,shots,gain=1){
   // both renderers. No extra material, history buffer or full-frame pass.
   const tint=ray?(shot.hotRay?0xffd99a:0xd9c6ff):0x99eaff;
   const white=ray?(shot.hotRay?0xfff4cf:0xf3edff):0xd9f9ff;
-  const mass=!!shot.timing?.mass,life=ray?.63:.42;
+  const mass=!!shot.timing?.mass&&!shot.featured,life=ray?.63:.42;
   // Newest first. Preserve live fronts when the salvo budget is tight.
   for(let j=6;j>=0&&n<end;j--){
    const k=.048+j*.15,age=(f-k)/life;
@@ -467,7 +490,7 @@ export function attackEffects(root,profile,shots,gain=1){
  // salvo clock supplies t. No simulation state or previous frame is read.
  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
  function beam(c,t,s,tint,reduced){
-  const {a,b,shot}=c,hot=hotRay(shot),mass=!!shot.timing?.mass;
+  const {a,b,shot}=c,hot=hotRay(shot),mass=!!shot.timing?.mass&&!shot.featured;
   const charge=.085;
   const elapsed=t-beamStart;
   if(elapsed<0){
@@ -551,7 +574,7 @@ export function attackEffects(root,profile,shots,gain=1){
   attenuation=gainAtHit;
   if(hot)emit(7,a,b,s*(3.36-2.22*cut-.8*u),0xff2609,1.19*fade);
   else emit(0,a,b,s*(1.40-.77*cut-.39*u),0xab88ff,1.4525*fade);
-  if(!shot.timing?.mass&&n<end&&seconds<.145){
+  if((!shot.timing?.mass||shot.featured)&&n<end&&seconds<.145){
    emit(1,a,null,s*(hot?5.7:3.5)*(1-.78*cut),hot?0xff5215:0xab88ff,.86*(1-smooth(seconds/.145)));
   }
  }
@@ -571,7 +594,7 @@ export function attackEffects(root,profile,shots,gain=1){
     const phase=i+sign*3+k*126;
     q.addScaledVector(side,sign*s*(.10+u*.77+.09*Math.cos(phase)));
     q.y+=s*u*(.3+.18*Math.cos(phase*2));
-    emit(6,p,q,s*(.20+.42*u),0x7cbdc7,(reduced?.18:.51)*(1-u*.94),phase);
+    emit(6,p,q,s*(.18+.39*u),0x83c5cc,(reduced?.18:.54)*(1-u*.94),phase);
     p.copy(q);
     if(!reduced&&j%2){
      q.addScaledVector(side,s*.43*Math.sin(phase));
@@ -585,12 +608,8 @@ export function attackEffects(root,profile,shots,gain=1){
    curve.getPoint(entry,anchor);
    const u=since/.26;
    emit(3,anchor,up,s*(.42+u**.6*4.8),0x93d1e1,.66*(1-u),i);
-   for(let j=0;j<14&&n<end;j++){
-    const a=j*2.4+i;
-    q.set(anchor.x+s*u*2*Math.cos(a),s*(2+1.85*Math.sin(j*8))*4*u*(1-u),anchor.z+s*u*2*Math.sin(a));
-    p.copy(q).lerp(anchor,.46);
-    emit(6,p,q,.33*s,0xb5e5ef,.57*(1-u),j);
-   }
+   const prior=attenuation;attenuation*=.56;
+   splash(anchor,u*.87,s*.68,i,false,.31);attenuation=prior;
   }
   if(!reduced&&(shot.kind==='radar'||shot.kind==='computer')){
    for(const k of shot.kind==='radar'?radarTurns:computerTurns){
@@ -703,14 +722,20 @@ export function attackEffects(root,profile,shots,gain=1){
  }
  function impact(c,age,s,water,hit,reduced,density){
   const {b,i,shot}=c,remain=1-age;
-  const spray=water||!hit&&Math.abs(b.y)<.01;
   const hot=hotRay(shot)&&!water,cold=!hot&&coldBurst(shot.kind,water);
   const deflect=hit&&!shot.blast&&(shot.cue==='shatter'||shot.cue==='equipment');
-  const hue=spray?0x6ddaff:hit?cold?0x57dcff:0xff861b:0xd2b69f;
+  const hue=water?0x6ddaff:hit?cold?0x57dcff:0xff861b:0xd2b69f;
   const flash=(!shot.timing||shot.timing.mass&&(shot.large||!density))?1-clamp((age-.09)/.31):
     shots>6?1-clamp((age-.021)/.069):1-clamp((age-.034)/.117);
   if(reduced){
    emit(1,b,null,s*(hit?2:1.3),hue,.33*remain);return;
+  }
+  if(water){
+   // A deep hit stays submerged. Keep its cold core and bubble residue
+   // without the superseded radial projectiles or a surface water column.
+   if(hit)emit(1,b,null,s*(3+age*4),0x91eaff,flash*1.44);
+   emit(3,b,up,s*(.41+Math.sqrt(age)*5.9),0x76c0d0,remain*remain*.75,i);
+   return;
   }
   // Glancing equipment strikes have a short directional fan instead of
   // the explosive flash. Orient it along the observed incoming flight path.
@@ -752,8 +777,8 @@ export function attackEffects(root,profile,shots,gain=1){
    if(hit)emit(3,b,slope,s*(front*5.6+age*5.1),cold?0xceffff:0xffd799,.48*clamp(1-age/.36)**2,i+.38);
   }
   if(hit){
-   const limit=Math.min(Math.ceil((inertial?94:water?39:cold?83:65)*profile.density),Math.floor((end-n)*.65));
-   const reach=s*(inertial?shot.large?1.59:1.34:water?.68:1);
+   const limit=Math.min(Math.ceil((inertial?94:cold?83:65)*profile.density),Math.floor((end-n)*.65));
+   const reach=s*(inertial?shot.large?1.59:1.34:1);
    radiantBurst(i,age*1.058,cold,water,limit,(x,y,z,X,Y,Z,r,dye,power)=>{
     p.set(b.x+x*reach,b.y+y*reach,b.z+z*reach);
     q.set(b.x+X*reach,b.y+Y*reach,b.z+Z*reach);
@@ -776,35 +801,23 @@ export function attackEffects(root,profile,shots,gain=1){
      u>.56?0xe33b0c:j%3?0xff5713:0xffae3d,heat*(j%2?.67:.88),i+j+u*.63);
    }
   }
-  // Tight, cool jets rise at the exact observed near-miss point.
-  if(shot.timing&&spray&&!hit&&!water&&age<.65){
-   for(let j=0;j<7&&n<end;j++){
-    const a=j*2.4+i,h=.65+.32*Math.sin(a*1.9);
-    const t=age/.65,dy=17*s*h*t*(1-t),r=s*t*(.6+(j%3)*.68);
-    p.set(b.x+r*Math.cos(a),b.y+dy,b.z+r*Math.sin(a));
-    q.copy(b).lerp(p,t*.87);
-    emit(5,p,q,s*(.25+.39*t),j%2?0x9ac3db:0xe8faff,(1-t)*.91);
-   }
-  }
-  // Ballistic debris has an analytic velocity, drag and gravity. Misses throw
-  // up a narrower, cooler water column or dust instead of a damage flash.
+  // Dry ballistic debris. Water contacts are handled in a distinct pass.
   const count=Math.ceil((hit?27:14)*profile.density);
   for(let j=0;j<count&&n<end;j++){
    const angle=i*1.84+j*2.39996,k=.5+.5*Math.sin(j*93.1+i);
-   const glowing=hit&&!spray;
+   const glowing=hit;
    const life=.32+.43*k;
    if(glowing&&age>=life)continue;
-   const travel=(spray?3.3:hit?17.2:4.2)*(.41+.85*k)*s;
-   const speed=(spray?11.7:hit?8.1:3.4)*s*(.47+.55*Math.cos(j*4.14+i));
+   const travel=(hit?17.2:4.2)*(.41+.85*k)*s;
+   const speed=(hit?8.1:3.4)*s*(.47+.55*Math.cos(j*4.14+i));
    const dt=Math.min(age,glowing?.022+.034*k:.018+.094*k);
-   const gravity=(water?1.1:spray?9.6:glowing?1.12:6.3)*s;
+   const gravity=(glowing?1.12:6.3)*s;
    const place=(v,a)=>{
     const d=travel*(inertial?.93*(1-Math.exp(-4.6*a))+.49*a:glowing?a*(1-.13*a):a*(1-.31*a));
     v.set(b.x+d*Math.cos(angle),b.y+speed*a-gravity*a*a,b.z+d*Math.sin(angle));
    };
    place(p,age);place(q,Math.max(0,age-dt));
-   if(spray&&!water&&p.y<0)continue;
-   emit(0,p,q,s*(spray?.51:j%4?.37:.66),spray?0xb8efff:j%4?hue:cold?0xd5ffff:0xffedd4,glowing?1.37*(1-(age/life)**2):remain*(spray?.61:1.63));
+   emit(0,p,q,s*(j%4?.37:.66),j%4?hue:cold?0xd5ffff:0xffedd4,glowing?1.37*(1-(age/life)**2):remain*1.63);
   }
  }
  function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0){
@@ -817,6 +830,7 @@ export function attackEffects(root,profile,shots,gain=1){
   if(mass)for(const c of active){
    const t=c.time??clock;
    c.weight=t<.7?(t<.18?6:2):t<.76?(c.shot.hits||c.shot.blast?14:4):t<.9?3:t<1?1.5:.65;
+   if(c.shot.featured)c.weight*=4;
    weight+=c.weight;
   }
   for(const c of active){
@@ -845,7 +859,7 @@ export function attackEffects(root,profile,shots,gain=1){
      shot.large?0xff6227:palettes[shot.kind]??0xff922d;
    // Tighten the halo only where many events share a screen area.
    // At inspection distance the original radius and peak are restored.
-   const packed=shot.timing?.mass&&!shot.large;
+   const packed=shot.timing?.mass&&!shot.large&&!shot.featured;
    const s=shot.timing?.mass?scale*(packed?1.24*(1-.28*density)*(.70+.30*stacked):1.49):scale*(shot.timing?(shots<=6?1.40:1.08):(shot.large?1.49:1.24)*(active.length<=6?1.30:1));
    const endpoint=b;
    const hit=shot.hits>0||!!shot.blast;
@@ -887,12 +901,19 @@ export function attackEffects(root,profile,shots,gain=1){
    const seconds=shot.timing?(t-.7)*1.058/.3:age*1.058+(t>=1?tail:0);
    // At contact, let the last unpowered wisps thin behind the flash.
    // Only use spare capacity and leave the impact core its own budget.
-   if(!reduced&&!water&&!shot.skipFlash&&!shot.ram&&!shot.underwater&&!shot.timing?.mass&&
+   if(!reduced&&!water&&!shot.skipFlash&&!shot.ram&&!shot.underwater&&(!shot.timing?.mass||shot.featured)&&
       seconds<.38&&per>=48&&(shot.kind==='radar'||shot.kind==='computer')){
     const full=end;
     end=Math.min(full,n+Math.min(24,Math.floor(per*.16)));
     vapour(c,1,s,shortBurst(shot),seconds/.38);
     end=full;
+   }
+   // An airborne miss never raises a plume. For surface hits on a hull
+   // keep the actual detonation unless the weapon strikes from below.
+   if(!reduced&&Math.abs(b.y)<.01&&(!hit||water)&&c.seaContact!==false){
+    attenuation=stacked*(1-density*.38);
+    splash(b,seconds,s*(shot.timing?.mass?1:.78),c.i,water&&hit,1-density*.7);
+    continue;
    }
    if(usesRadiantImpact(shot,water,reduced)){
     radiantImpact(c,seconds,s);
@@ -905,7 +926,7 @@ export function attackEffects(root,profile,shots,gain=1){
     end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced,density);
    }
    // Let the last fronts roll out after contact. Preserve core and burst budgets.
-   if(!reduced&&!water&&!shot.skipFlash&&!shot.ram&&!shot.underwater&&!shot.timing?.mass&&
+   if(!reduced&&!water&&!shot.skipFlash&&!shot.ram&&!shot.underwater&&(!shot.timing?.mass||shot.featured)&&
       seconds<.18&&per>=64&&n<end&&rail){
     const full=end;
     end=Math.min(full,n+Math.min(10,Math.floor(per*.1)));

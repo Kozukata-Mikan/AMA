@@ -1,7 +1,7 @@
 import {chartInput,mountChartSurface} from './chart-surface.js?v=5930r46';
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
-import {preparePlates} from './prepare-plates.js?v=5930r45';
+import {preparePlates} from './prepare-plates.js?v=5930r47';
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows,groupRosterRows} from './chart-refresh.js?v=5930r44';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
@@ -11,7 +11,7 @@ import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r41';
 import {mountLensPanels} from './lens-panels.js?v=5930r43';
 import {mountGlass} from './glass-map.js?v=5930r46';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r45';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r47';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
@@ -19,7 +19,7 @@ import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5930r46';
-import {mountTacticalView} from './tactical-view.js?v=5930r45';
+import {mountTacticalView} from './tactical-view.js?v=5930r47';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r46";
 import {mountCards} from './unit-cards.js?v=5930r46';
@@ -87,7 +87,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r45";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r47";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -105,7 +105,7 @@ import {
 import {
   openBenchmarkSimulation,
   openSimulation
-} from "./simulation-store.js?v=5930r32";
+} from "./simulation-store.js?v=5930r47";
 
 import {
   gridPosition,
@@ -1787,7 +1787,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r46');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r47');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {
