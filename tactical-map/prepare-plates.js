@@ -62,7 +62,7 @@ function bake(spec){
   let views=await background(spec);
   if(!views){
    await tick();
-   const raster=await import('./tactical-gl.js?v=5930r47');
+   const raster=await import('./tactical-gl.js?v=5930r47b');
    views=raster.makePlates(spec,encode);
   }
   if(views)atlas.set(spec.key,views);

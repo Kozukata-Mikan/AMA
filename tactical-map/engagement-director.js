@@ -1,5 +1,6 @@
 // A film is a view over one committed, observer-filtered phase. Never read
 // the battle store, infer targets, or write a presentation clock to the save.
+import {chartBasis,chartLens} from './engagement-geography.js';
 import {locale} from '../js/locale.js';
 import {representativeSalvo,salvoKey} from './representative-salvo.js?v=5930r45';
 
@@ -172,25 +173,31 @@ export function directEngagement(raw,spatial,visual=raw){
  const closing=chapters.at(-1);
  if(survivor)closing.reverse={at:Math.max(closing.at,last+1040),subject:survivor};
  const timing=clocks(raw,visual,lanes,shots);
- const aim=makeAim(shots,tracks,chapters,timing,crowd);
+ const points=spatial.slice();
+ for(const shot of shots)if(shot.blast?.center)points.push(shot.blast.center);
+ const aim=makeAim(shots,tracks,chapters,timing,crowd,points);
  return {shots,last,mainMs:last+1058,durationMs,chapters,mass:!!visible,
    staggered:!!visible,aim,...timing};
 }
 
 // Use the same Three objects (and hence the same coordinate frame) as the
 // active receiver. The software renderer and WebGL use this exact camera.
-function makeAim(shots,tracks,chapters,timing,crowd){
+function makeAim(shots,tracks,chapters,timing,crowd,points){
+ const basis=chartBasis();
+ let lens,sourcePose,targetPose;
  let holder,camera,target,sample,widePosition,wideTarget,aspect;
  let chapter=chapters[0];
  return function aim(viewer,ms,mode='auto',reviewEvent=null){
-  if(!viewer?.camera||mode==='manual')return empty;
+  if(!viewer?.camera)return empty;
+  if(mode==='manual'){lens?.reset();return empty}
   if(viewer!==holder||aspect!==viewer.camera.aspect){
    if(viewer===holder)viewer.home?.();
    holder=viewer;
    camera=viewer.camera;
    target=viewer.controls.target;
    aspect=camera.aspect;
-   sample=target.clone();
+   sample=target.clone();sourcePose=target.clone();targetPose=target.clone();
+   lens=camera.projectionMatrix&&points.length?chartLens(viewer,points,basis):null;
    widePosition=camera.position.clone();wideTarget=target.clone();
   }
   if(!chapter||ms<chapter.at||ms>=chapter.end)
@@ -198,6 +205,15 @@ function makeAim(shots,tracks,chapters,timing,crowd){
   const review=reviewEvent&&timing.eventTime(reviewEvent);
   const reversing=chapter.reverse&&ms>=chapter.reverse.at;
   const track=review?tracks[review.index]:reversing?chapter.reverse.subject:chapter.subject;
+  // Match the chart before cutting to a close-up. The player can hold
+  // this projection at any point with the wide-view control.
+  const intro=!reviewEvent&&(chapter.key==='overview'||(chapter.key==='opening'&&ms<540));
+  if(lens&&(mode==='wide'||intro||!track)){
+   const p=mode!=='wide'&&chapter.key==='overview'&&track==null ? .32*ease((ms-580)/900) : 0;
+   lens.apply(p);
+   return empty;
+  }
+  lens?.reset();
   if(!track||mode==='wide'){
    target.copy(wideTarget);camera.position.copy(widePosition);
    if(track==null&&chapter.key==='overview'&&mode==='auto'&&!reviewEvent){
@@ -216,13 +232,20 @@ function makeAim(shots,tracks,chapters,timing,crowd){
   const rise=ease(progress),land=ease((ms-arrival)/1420);
   const tail=ease((ms-arrival-1120)/1410);
   const slide=unit((ms-start+460)/(arrival-start+1680));
-  const ax=a.x,ay=a.z??0,az=a.y,bx=b.x,by=b.z??0,bz=b.y;
+  // Look up the same analytic pose used for meshes and weapon endpoints.
+  const src=a.branch==='air'&&viewer.airPosition?.(shot.actorId,sourcePose,ms);
+  const dst=!shot.blast&&b.branch==='air'&&viewer.airPosition?.(shot.targetId,targetPose,ms);
+  const ax=src?src.x:a.x,ay=src?src.y:a.z??0,az=src?src.z:a.y;
+  const bx=dst?dst.x:b.x,by=dst?dst.y:b.z??0,bz=dst?dst.z:b.y;
   const dx=bx-ax,dy=by-ay,dz=bz-az,ground=Math.hypot(dx,dz);
   const gap=Math.hypot(ground,dy);
   const m=Math.max(.025,viewer.modelScale||gap*.013);
   // Keep the action axis stable through a counter-shot. Coincident units
   // and vertical launches use a deterministic off-axis left-hand view.
-  const hand=a.side==='enemy'?-1:1;
+  // Frame each exchange from the chart-facing side of its axis. Keep
+  // the corner case of a due-vertical screen bearing stable on return fire.
+  const right=dx*basis.c-dz*basis.s;
+  const hand=Math.sign(Math.abs(right)>1e-7?right:dx*basis.s+dz*basis.c)||1;
   const vx=ground>.0001?dx/ground:0;
   const vz=ground>.0001?dz/ground:1;
   const fit=1/Math.min(1,Math.max(.35,aspect*.68));
@@ -282,7 +305,7 @@ function makeAim(shots,tracks,chapters,timing,crowd){
   // launches too. Never pan towards an unobserved future destination.
   if(!finish&&air&&b.status==='destroyed'&&shot.hits&&b.replayHitMs!=null){
    const fall=unit((ms-b.replayHitMs)/963);
-   cy-=((b.z??0)-(b.surface??0))*fall*fall;
+   cy-=(by-(b.surface??0))*fall*fall;
   }
   if(crowd&&!high&&!open)elevation+=.09;
   radius=Math.max(1.1,radius)*fit;

@@ -244,7 +244,7 @@ export function unitLayer(root,initialUnits) {
       stars.length=0;fieldFade.opacity=litFade.opacity=foldedFade.opacity=fading.opacity=opacity;
       for(const mesh of active)mesh.count=0;
     },
-    set(i,pos,scale,pitch=0,wreck=false){
+    set(i,pos,scale,pitch=0,wreck=false,bank=0){
       if(!(scale>0))return;
       if(wreck){
         const k=wrecks.count++;
@@ -258,6 +258,7 @@ export function unitLayer(root,initialUnits) {
         matrix.scale(uniform.set(ship?1:length,ship?Math.sqrt(length):length,length));
       }
       if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
+      if(bank)matrix.multiply(tilt.makeRotationZ(bank));
       writeMatrix(mesh,index,matrix);writeTint(mesh,index,tint);
       const local=mesh.geometry.attributes.amaCover;
       if(local){

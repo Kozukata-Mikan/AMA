@@ -1,6 +1,6 @@
 import {setLanguage} from './locale.js';
 import './locale-dom.js';
-import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r47';
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r47b';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
 import {startReception} from './polar-title.js?v=5930r45';
@@ -11,7 +11,8 @@ const get=id=>document.getElementById(id);
 const primary=get('primary'), edit=get('editMenu'), issue=get('menuIssue'), prev=get('homeModules');
 const language=get('language');
 const edition=document.querySelector('.edition');
-if(edition && window.amaDesktop?.build)edition.dataset.channel='Beta '+window.amaDesktop.build;
+if(edition && window.amaDesktop?.build)edition.dataset.channel='Beta '+window.amaDesktop.build+
+  (window.amaDesktop.revision?' Rev.'+window.amaDesktop.revision:'');
 const strings={
   en:{
     quality:'Graphics Quality',qualityLow:'Performance',qualityStandard:'Standard',qualityHigh:'High',

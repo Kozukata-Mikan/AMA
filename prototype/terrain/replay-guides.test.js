@@ -73,7 +73,8 @@ test('directed surface near misses and torpedo contacts use spray, never shore, 
    const expectSheet=expected&&tail===0;
    assert.equal(modes.includes(11),expectSheet);
    if(expectSheet)assert.ok(modes.includes(12));
-   assert.deepEqual(viewer.modelPosition('b',pose),original);
+   const expectedPose=target.branch==='air'?viewer.airPosition('b',new T.Vector3(),2300+tail*1000):original;
+   assert.deepEqual(viewer.modelPosition('b',pose),expectedPose);
   }
   viewer.dispose();
  }

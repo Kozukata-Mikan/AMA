@@ -82,7 +82,7 @@ async function checkDesktopSettings(page) {
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
   assert.equal(build, "R4.7");
-  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
+  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build + " Rev.2");
   await open();
   for (const tier of ["low", "high", "standard"]) {
     await page.select("#qualityTier", tier);

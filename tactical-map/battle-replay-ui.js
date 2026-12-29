@@ -1,5 +1,6 @@
-import {engagementFilm} from './engagement-film.js?v=5930r47';
-import {receiverAudio} from './engagement-audio.js?v=5930r47';
+import {engagementGrid} from './engagement-geography.js';
+import {engagementFilm} from './engagement-film.js?v=5930r47b';
+import {receiverAudio} from './engagement-audio.js?v=5930r47b';
 import {mountEngagementDock} from './engagement-dock.js?v=5930r41';
 import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
 import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r41';
@@ -9,7 +10,7 @@ import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=5930r44';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=5930r47';
+import {replayShots} from './battle-replay-data.js?v=5930r47b';
 import {planSalvo} from './representative-salvo.js?v=5930r45';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5930r32';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5924';
@@ -28,7 +29,7 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r47');
+const renderer=()=>import('./tactical-gl.js?v=5930r47b');
 
 // Advance only across newly reached impact thresholds. The sorted copy
 // never changes the order of the observed entries on either side.
@@ -89,7 +90,7 @@ export function mountBattleReplay(store){
   const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r41',import.meta.url);document.head.append(style);
   const css=['engagement-film','engagement-desk'].map(name=>{
     const sheet=node('link');sheet.rel='stylesheet';
-    sheet.href=new URL('./'+name+'.css?v=5930r47',import.meta.url);
+    sheet.href=new URL('./'+name+'.css?v=5930r47b',import.meta.url);
     document.head.append(sheet);return sheet;
   });
   const audio=receiverAudio(),preferences={speed:1};
@@ -126,7 +127,17 @@ export function mountBattleReplay(store){
   let saved=null,frame=null,generation=0,release=null,trip=null,fade,rate,returnTo,signalRound,signalSide;
   let screen,pool={},resume,held=false,warm;
   const grids=new WeakMap();
-  function prepareGrid(record,quality){
+  // Retain one engagement only, even after visiting every battle in a phase.
+  let localGrid;
+  function prepareGrid(record,quality,battle,limit=tiers[quality].cells){
+    if(battle){
+      if(localGrid?.battle===battle&&localGrid.limit===limit)return localGrid.grid;
+      const points=battle.unitIds.map(id=>record.units.get(id)).filter(Boolean);
+      for(const event of battle.events)if(event.blast?.center)points.push(event.blast.center);
+      const grid=engagementGrid(record.terrain,points,limit);
+      localGrid={battle,limit,grid};
+      return grid;
+    }
     const cached=grids.get(record);
     if(cached?.quality===quality)return cached.grid;
     const {terrain}=record;
@@ -140,7 +151,10 @@ export function mountBattleReplay(store){
     const work=()=>{
       warm=null;
       if(record===history.current?.record&&!trip&&!dialog.open){
-        try{prepareGrid(record,qualityTier())}catch{ /* Let load() report a failure if needed. */ }
+        try{
+          const quality=qualityTier();
+          prepareGrid(record,quality,record.data.battles[0],gazeCompatibility()?76:tiers[quality].cells);
+        }catch{ /* Let load() report a failure if needed. */ }
       }
     };
     warm=window.requestIdleCallback?requestIdleCallback(work):setTimeout(work,100);
@@ -151,7 +165,7 @@ export function mountBattleReplay(store){
     warm=null;
   }
   function freeScreen(){
-    pool.dispose?.();pool={};
+    localGrid=null;pool.dispose?.();pool={};
     screen?.replaceChildren();screen?.remove();screen=null;
   }
   const picker=mountEngagementIndex(counter,history,index=>tune(0,index),open=>{
