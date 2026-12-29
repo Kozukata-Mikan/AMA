@@ -175,9 +175,9 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   return profile;
  }
  configure();
- function terrain(grid,colored=true,source=grid,key='grid'){
-  const buffers=cache.get(source,JSON.stringify([profile.name,key,colored]),profile.terrainSlots,()=>
-   chartGrid(sampleGrid(typeof grid==='function'?grid():grid,profile.terrain),colored,new T.Color()).map((data,i)=>{
+ function terrain(grid,colored=true,source=grid,key='grid',clipCoast=false){
+  const buffers=cache.get(source,JSON.stringify([profile.name,key,colored,clipCoast]),profile.terrainSlots,()=>
+   chartGrid(sampleGrid(typeof grid==='function'?grid():grid,profile.terrain),colored,new T.Color(),clipCoast).map((data,i)=>{
     const geom=new T.BufferGeometry();
     geom.setAttribute('position',new T.BufferAttribute(data.position,3));
     geom.setIndex(new T.BufferAttribute(data.indices,1));
@@ -362,8 +362,9 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
  const {scene,renderer,canvas}=base;
  const profile=base.configure(quality);
  const data=visualWeather(weather);
- base.terrain(grid);
  const directed=view.dataset?.directed==='1';
+ if(typeof grid==='function')grid=grid(profile.terrain);
+ base.terrain(grid,true,grid,'grid',directed);
  const dense=units.length>50;
  // UI remains at native resolution. Bound the replay buffer on high-DPI
  // screens so all combatants share a predictable pixel budget.

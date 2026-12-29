@@ -12,7 +12,7 @@ export async function checkReplay(page) {
     barrelCount:1,projectionSuffix:'R',guidance:'抛射',maxOrder:5,range:125,ceilingU:100,powerRule:'1',
     penetration:'F',targetScope:'集群'}];
   const url=await page.evaluate(async scene=>{
-    const {createSimulation,openSimulation}=await import('./simulation-store.js?v=5930r47');
+    const {createSimulation,openSimulation}=await import('./simulation-store.js?v=5930r47b');
     const id=await createSimulation(scene,()=>({valid:true}));
     const sim=await openSimulation(id);
     await sim.beginMovement();
@@ -37,7 +37,7 @@ export async function checkReplay(page) {
   // Check observation with pending fire plans. The persisted state and tactical
   // command lines must survive the camera movements, not only the phase number.
   const snapshot=()=>page.evaluate(async()=>{
-    const {openSimulation}=await import('./simulation-store.js?v=5930r47');
+    const {openSimulation}=await import('./simulation-store.js?v=5930r47b');
     const sim=await openSimulation(new URL(location.href).searchParams.get('id'));
     const {revision,turn}=sim.getSceneSnapshot();
     return {revision,turn,plans:sim.getAttackPlanLines()};

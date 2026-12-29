@@ -1,3 +1,4 @@
+import {flightPose} from './replay-aircraft.js';
 import {salvoTime,replayMs} from '../../tactical-map/salvo-clock.js';
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
@@ -50,12 +51,14 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       segment(p,base,new T.Color(0x7eafbd));bounds.expandByPoint(base);
     }
     const entry={p:p.clone(),origin:p,u,known,visible:false,index:labels.length,priority:0};
+    if(directed&&known)entry.flight=flightPose(u,p,scale,grid?.surfaceAt);
     labels.push(entry);byId.set(u.id,entry);
   });
   // Keep the sampled bounds for the camera. Only the elapsed flight is drawn.
   // An observed near miss may land on the shore beside a vessel.
   // Resolve the visual endpoint against the same sampled grid as the renderer.
   function oceanAt(p){
+    if(directed&&grid?.waterAt)return grid.waterAt(p.x,p.z);
     if(!grid?.length||!grid[0]?.length)return true;
     const find=(axis,last,entry)=>{
       const sign=entry(0)<=entry(last)?1:-1;
@@ -72,6 +75,10 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     return cell.z<=0&&cell.kind!=='land';
   }
   const splashes=new Map(),wingSides=new Map();
+  const flying=()=>directed&&view.dataset.chartLocked!=='1'&&
+    (!motionPreference?.matches||view.dataset.allowFx==='1');
+  // Build immutable ballistic paths from the pose at release to the pose
+  // at arrival. Keep the original path for chart view and reduced motion.
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
     let b=shot.blast?centerOf(shot.blast.center):positions.get(shot.targetId);
@@ -118,6 +125,17 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     }
     bounds.union(box);
     const item={curve,shot,a,b,i,seaContact,box:box.expandByScalar(span*.10)};
+    const launch=byId.get(shot.actorId)?.flight;
+    const receive=!shot.blast&&byId.get(shot.targetId)?.flight;
+    if((launch||receive)&&shot.timing){
+      const source=launch?launch(shot.timing.start,a.clone()):a;
+      const end=receive?receive(shot.timing.arrival,b.clone()):b;
+      const beam=shot.kind==='ray';
+      const moving=beam?{getPoint:(f,out=new T.Vector3())=>out.lerpVectors(source,end,f)}:
+        replayCurve(source,end,shot);
+      item.poses={fixed:{a,b,curve},mobile:{a:source,b:end,curve:moving},launch,receive,beam};
+      item.box.expandByScalar(Math.min(2,scale*2.5));
+    }
     if(shot.large&&(shot.pendingImpact||shot.reentry))
       missiles.set(shot.reentry?shot.actorId:shot.targetId,item);
     return item;
@@ -310,14 +328,35 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     }
     if(changed)markers.configure(items,profile.shadow,units);
   }
+  function airPosition(id,out,ms){
+    const e=byId.get(id);
+    if(!e?.flight||!flying())return;
+    const end=e.u.status==='destroyed'?(finalHit.get(id)??1242):Infinity;
+    return e.flight(Math.min(ms,end),out);
+  }
+  function flightLeg(c,ms,moving){
+    const poses=c.poses;
+    if(!poses)return;
+    const pose=moving?poses.mobile:poses.fixed;
+    c.a=pose.a;c.b=pose.b;c.curve=pose.curve;
+    // A sustained beam travels with both aircraft while illuminated.
+    // Its residue remains at the recorded impact instant.
+    if(moving&&poses.beam){
+      const at=Math.min(ms,c.shot.timing.arrival);
+      if(poses.launch)poses.launch(at,c.a);
+      if(poses.receive)poses.receive(at,c.b);
+    }
+  }
   function paint(t,notify=true,tail=Infinity){
     clock=t;tailClock=tail;
     elapsed=replayMs(t,tail);
+    const moving=flying();
     ratio=camera.position.distanceTo(controls.target)/homeDistance;
     for(const e of labels)e.priority=e.u.id===inspected?100:0;
     // At most one body per observed projectile. Keep the inspection camera
     // at a fixed offset even while scrubbing backwards through a launch.
     for(const e of labels)if(e.leg){
+      if(e.leg.poses)flightLeg(e.leg,elapsed,moving);
       const {curve,shot}=e.leg;
       const local=shot.timing?salvoTime(elapsed,shot):t;
       const f=flightProgress(local,shot);
@@ -366,6 +405,11 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       const fire=known&&(before?u.beforeFire:u.fire);
       let size=scale*(directed?(u.branch==='air'?.64:u.branch==='army'?.74:1):1),pitch=0,wreck=false;
       const crashed=status==='sunk'&&u.navalKind==='air';
+      let bank=0;
+      if(moving&&entry.flight){
+        const at=u.status==='destroyed'?Math.min(elapsed,arrival??1242):elapsed;
+        entry.flight(at,p,entry);pitch=entry.pitch;bank=entry.bank;
+      }
       if(entry.leg){
         pitch=entry.pitch;
         size*=1.46;
@@ -385,11 +429,18 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
           pitch=-.9*motion;
         }
       }else if(crashed||status==='destroyed'&&u.branch==='air'){
-        const ground=u.surface??0;
+        const falling=moving&&entry.flight;
+        const start=falling?(entry.hit??=p.clone()):origin;
+        if(falling&&entry.hitSurface===undefined){
+          const y=grid?.surfaceAt?.(start.x,start.z);
+          entry.hitSurface=Number.isFinite(y)?y:(u.surface??0);
+        }
+        const ground=falling?entry.hitSurface:(u.surface??0);
+        bank*=1-motion;
         const fall=(where,f)=>{
-          // The visual fall ends at the map coordinate. There is no rule-based drift.
-          where.copy(origin);
-          where.y+=(ground-origin.y)*f*f;
+          // Fall from the last visible hit, never snap back to the anchor.
+          where.copy(start);
+          where.y+=(ground-start.y)*f*f;
         };
         fall(p,sink);
         pitch=-1.25*sink;
@@ -410,7 +461,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       if(directed&&wreck){entry.visible=false;continue}
       entry.visible=visible(p,scale*3*Math.max(1,u.form?.length??1));
       if(!entry.visible)continue;
-      if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck);
+      if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck,bank);
       if(directed)continue;
       const loss=crashed||u.branch==='air'?'墜落':status==='sunk'&&u.navalKind!=='land'?'沈没':'損壊';
       entry.caption=!entry.leg||entry.legTime>=.7||entry.legTime<.085||inspected===u.id;
@@ -431,6 +482,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
       if(!frustum.intersectsBox(c.box))continue;
       const t=c.time=c.shot.timing?salvoTime(elapsed,c.shot):clock;
       if(t<.04||t>=1&&(reduced||!Number.isFinite(tail)))continue;
+      if(c.poses)flightLeg(c,elapsed,moving);
       if(t>=.7&&(c.shot.pendingImpact||!visible(c.b,span*(c.shot.large?.68:.18))))continue;
       if(t>1.57)continue;
       if(t<.7)c.progress=flightProgress(t,c.shot);
@@ -517,10 +569,11 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function trackShot(index,out,ms=elapsed){
     const c=curves[index];
     if(!c||!Number.isFinite(ms))return;
+    if(c.poses)flightLeg(c,ms,flying());
     const local=c.shot.timing?salvoTime(ms,c.shot):clock;
     return c.curve.getPoint(flightProgress(local,c.shot),out);
   }
-  return {paint,names,home,inspect,refresh,draw,modelPosition,trackShot,modelScale:scale,lighting:markers.lighting,dispose(){
+  return {paint,names,home,inspect,refresh,draw,modelPosition,airPosition,trackShot,modelScale:scale,lighting:markers.lighting,dispose(){
     controls.removeEventListener?.('start',release);
     fx.dispose();markers.dispose();controls.dispose();
     hud?.dispose();

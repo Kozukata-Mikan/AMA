@@ -1,8 +1,8 @@
-import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r47';
-import {audioTrack} from './engagement-audio.js?v=5930r47';
-import {showDesk} from './engagement-desk.js?v=5930r47';
-import {directEngagement} from './engagement-director.js?v=5930r47';
-import {interference} from './engagement-signal.js?v=5930r47';
+import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r47b';
+import {audioTrack} from './engagement-audio.js?v=5930r47b';
+import {showDesk} from './engagement-desk.js?v=5930r47b';
+import {directEngagement} from './engagement-director.js?v=5930r47b';
+import {interference} from './engagement-signal.js?v=5930r47b';
 import {receiverHud} from './receiver-hud.js';
 import {intensity,receiverStrength,qualityTier,gazeCompatibility,gazeFrameRate} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5930r46';
@@ -69,7 +69,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  const timeText=timer.appendChild(document.createTextNode(""));
  const duration=()=>plan.durationMs;
  function syncLabels(){
-  camLabel.textContent=mode==='manual'?tr('手动','手動','Manual'):mode==='wide'?tr('全景','全景','Wide'):tr('自动运镜','自動カメラ','Auto camera');
+  camLabel.textContent=mode==='manual'?tr('手动','手動','Manual'):mode==='wide'?tr('海图全景','海図全景','Chart view'):tr('自动运镜','自動カメラ','Auto camera');
   journalText.textContent=review?tr('返回记录','記録に戻る','Back to log'):tr('战斗记录','戦闘記録','Combat log');
   power.textContent=screen.dataset.allowFx==='1'?tr('切回简化特效','演出を軽減','Reduce FX'):tr('显示完整特效','全演出を表示','Full FX');
   speed.textContent=preferences.speed+'×';
@@ -152,7 +152,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
    weather={...weatherScene(environment,terrain,true),showEffects:!!document.querySelector('#wxEffects')?.checked,
      day:environment?.day,time:environment?.time??'12:00'};
    if(cpu){pool.dispose?.();screen.replaceChildren()}
-   view=mount(screen,prepareGrid(record,quality),spatial,plan.shots,weather,receiverStrength(),quality,cpu||gazeCompatibility(),intensity(),pool);
+   view=mount(screen,limit=>prepareGrid(record,quality,battle,limit),spatial,plan.shots,weather,receiverStrength(),quality,cpu||gazeCompatibility(),intensity(),pool);
    canvas=screen.querySelector('canvas[data-backend]');position=view.camera.position.clone();
    view.controls.enabled=mode==='manual';
    if(canvas?.dataset.backend!=='cpu')canvas?.addEventListener('webglcontextlost',()=>{
@@ -236,6 +236,8 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function paint(){
   if(!view||!active)return;
+  const anchor=mode==='wide'?'1':'0';
+  if(screen.dataset.chartLocked!==anchor)screen.dataset.chartLocked=anchor;
   const ids=plan.aim(view,elapsed,mode,review?.e)??[];
   const clock=elapsed<1242?elapsed*.7/1242:.7+(elapsed-1242)*.3/1058;
   if(canvas)canvas.episodeTime=elapsed/1000;
@@ -280,7 +282,9 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  seek.onchange=seek.onpointerup=seek.onpointercancel=resume;
  for(const type of ['pointerdown','wheel'])screen.addEventListener(type,()=>{
   if(!view||locked)return;
+  const fromChart=mode==='wide';
   mode='manual';syncLabels();
+  if(fromChart)paint();else plan.aim(view,elapsed,mode);
   for(const tag of tags)tag.hidden=true;
  },{...opts,capture:true,passive:true});
  function cancel(){

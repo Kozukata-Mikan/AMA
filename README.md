@@ -1,20 +1,27 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.7 · Windows x64
+## AMA 5.9.30 Beta R4.7 Rev.2 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6 的 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、原 R4.7 和安装过海图对位补丁的 R4.7 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.7。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.7 Rev.2。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.7 と表示されることを確認してください。
+Windows x64 版の Beta R4.6 または R4.7 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.7 Rev.2 と表示されることを確認してください。
 
-To update Beta R4.6 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.7.
+To update Beta R4.6 or R4.7 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.7 Rev.2.
 
 ### R4.7 更新
+
+Rev.2 · 海图对位与独立飞行
+交战开场沿用海图方向与记录中的单位位置。岸线取自交战区域的地形。自动运镜和手动观察时，已识别且在空中的固定翼飞机会沿航向小幅前移、侧倾，旋翼机轻微悬停。按 V 切到海图全景可核对记录坐标。飞行动作只用于回放，不改变战斗结算和存档。
+
+戦闘開始時は海図と同じ向きで記録位置を表示します。飛行中の固定翼機はわずかに前進し、回転翼機はホバリングします。V キーで海図全景に切り替えると記録位置を確認できます。演出は戦闘結果やセーブデータに影響しません。
+
+The opening view matches the chart orientation and recorded positions. Identified airborne aircraft move subtly in auto and manual views. Press V for a static chart view. Flight animation affects playback only.
 
 次序结算出现 HIT 后，镜头自动移到第一场交战。可播放、切换或关闭对阵页。回到海图后，可从罗盘下方重新进入。战果页按层显示剪影，集群使用最多六段的余量标记。选择剪影可查该单位的战斗记录，选择记录可回看对应片段。
 播放中按空格暂停或继续，按 V 切换视角，按 L 查看战斗记录，按 M 切换声音。拖动或滚轮可手动调整镜头。Esc 先关闭记录，播放时跳到战果，在对阵或战果页返回海图。

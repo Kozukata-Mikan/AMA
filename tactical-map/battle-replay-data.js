@@ -137,6 +137,8 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
     }
     return {
       ...desk(old.get(id),unit),
+      ...(previous.branch==='air'&&previous.observationOwn&&previous.aircraftState?.mission&&
+        previous.aircraftState.mission!=='airborne'?{parked:true}:{}),
       instanceId: id, name: unit.name, side: unit.side, branch: unit.branch,
       observationLevel: unit.observationLevel, formation: names.join(' / ') || '編隊なし',
       x: previous.x, y: previous.y, heading: ['shadow','classified'].includes(previous.observationLevel) ? null : previous.heading, altitude: previous.altitude, depth: previous.depth,
