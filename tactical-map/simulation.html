@@ -162,6 +162,13 @@
   overflow: hidden;
 }
 
+#chartField {position:relative;width:100%;height:100%;overflow:clip}
+#chartField::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(to bottom,#34546f 0%,#28445f70 32%,#20354a00 66%);
+  opacity:var(--air,0);
+}
+
 #terrainLayer,
 #axesLayer {
   pointer-events: none;
@@ -597,7 +604,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css?v=5930r3">
 
-  <script type="module" src="./simulation-main.js?v=5930r45"></script>
+  <script type="module" src="./simulation-main.js?v=5930r46"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -823,6 +830,7 @@
         <label>表示面<select id="gridPlanes"><option value="xy">XY平面</option><option value="xyz">XY・XZ・YZ</option></select></label>
         <span id="gridReadout" title="実際の表示間隔です。大域表示では線が密集しない間隔に調整し、拡大すると指定間隔に戻ります。"></span>
       </div>
+    <div id="chartField">
     <div id="cameraPlane">
     <svg
       id="map"
@@ -842,6 +850,7 @@
         <g id="unitLayer"></g>
       </g>
     </svg>
+    </div>
     </div>
     <div class="chart-legend" aria-label="地図の凡例">
       <div class="chart-terrain-key"><span>海域</span><i></i><span>高地</span></div>

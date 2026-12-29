@@ -1,18 +1,26 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.5 · Windows x64
+## AMA 5.9.30 Beta R4.6 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.4 的 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.5 的 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.5。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.6。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.4 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.5 と表示されることを確認してください。
+Windows x64 版の Beta R4.5 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.6 と表示されることを確認してください。
 
-To update Beta R4.4 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.5.
+To update Beta R4.5 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.6.
+
+### R4.6 更新
+
+专注模式的海图增加弯曲与远近透视。沿用原来的仪表弧度、布局和拖动手感。海图、射界、航线与单位使用同一投影，地图点选和滚轮缩放同步校正。可通过原有的球面曲率设置调节强度，调至 0 恢复平面海图。
+
+集中モードの海図に湾曲と遠近感を加えました。計器の配置や動きは従来どおりです。「球面の曲率」を 0 にすると平面表示に戻ります。
+
+The focus chart gains curvature and perspective. Instruments retain their existing layout and motion. Set the existing curvature control to zero for a flat chart.
 
 ### R4.5 更新
 
@@ -66,7 +74,7 @@ GitHub 的 Code → Download ZIP 下载源码。运行 Actions 中的 AMA Window
 After the terrain build, produce both Windows archives from the same application files. Use one `--verify-base` per supported previous ZIP to check for stale files and binary mismatches before distributing an update.
 
 ```sh
-python prototype/desktop/package.py electron.zip AMA-5.9.30-R4.5-Windows-x64.zip --update-output AMA-5.9.30-R4.5-Windows-Update.zip --verify-base AMA-5.9.30-R4.4-Windows-x64.zip
+python prototype/desktop/package.py electron.zip AMA-5.9.30-R4.6-Windows-x64.zip --update-output AMA-5.9.30-R4.6-Windows-Update.zip --verify-base AMA-5.9.30-R4.5-Windows-x64.zip
 ```
 
 ## AMA 5.9.30 Beta R3.4

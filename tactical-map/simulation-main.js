@@ -1,3 +1,4 @@
+import {chartInput,mountChartSurface} from './chart-surface.js?v=5930r46';
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
 import {preparePlates} from './prepare-plates.js?v=5930r45';
@@ -9,7 +10,7 @@ syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r41';
 import {mountLensPanels} from './lens-panels.js?v=5930r43';
-import {mountGlass} from './glass-map.js?v=5930r44';
+import {mountGlass} from './glass-map.js?v=5930r46';
 import {consumeArrival,showArrival} from './arrival.js?v=5930r45';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
 import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
@@ -17,11 +18,11 @@ import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
-import {mountForecast} from './weather-map.js?v=5918';
+import {mountForecast} from './weather-map.js?v=5930r46';
 import {mountTacticalView} from './tactical-view.js?v=5930r45';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5930r44";
-import {mountCards} from './unit-cards.js?v=5930r45';
+import {mountLens} from "./map-lens.js?v=5930r46";
+import {mountCards} from './unit-cards.js?v=5930r46';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r41';
 import {armyDetails} from './army-runtime.js';
@@ -1258,7 +1259,7 @@ function renderMembers(scene){
 
 function renderEnvironment(scene) {
   const environment = normalizeEnvironment(scene.environment);
-  const lighting = applySceneLighting(plane.parentElement, $("sceneAtmosphereLayer"), scene.terrain, environment.time);
+  const lighting = applySceneLighting(plane.closest(".simulation-map-panel"), $("sceneAtmosphereLayer"), scene.terrain, environment.time);
   $("scenePeriodHint").textContent = lighting.label + (lighting.direction === "east" ? " · 東の空" : lighting.direction === "west" ? " · 西の空" : "");
   const recon = getReconConditions(environment);
 
@@ -1485,8 +1486,9 @@ $("export").addEventListener("click", safely(() => {
 
 function screenPoint(event, matrix=panRest.active?layout.read().matrix:svg.getScreenCTM()) {
   const point = svg.createSVGPoint();
-  point.x = event.clientX;
-  point.y = event.clientY;
+  const flat=chartInput(svg,event);
+  point.x = flat.x;
+  point.y = flat.y;
 
   return point.matrixTransform(matrix.inverse());
 }
@@ -1495,7 +1497,10 @@ function screenPoint(event, matrix=panRest.active?layout.read().matrix:svg.getSc
 svg.addEventListener("wheel", event => {
   event.preventDefault();
   if(!event.deltaY)return;
-  if(!drag && zoomCamera.wheel(event))return;
+  if(!drag){
+    const {x,y}=chartInput(svg,event);
+    if(zoomCamera.wheel({clientX:x,clientY:y,deltaY:event.deltaY}))return;
+  }
   // Keep pointer capture and the original, untransformed screen matrix
   // while interleaving wheel ticks with a drag. The next pan frame folds
   // both deltas into the SVG once, then resumes compositor translation.
@@ -1513,6 +1518,7 @@ svg.addEventListener("wheel", event => {
     drag.x = point.x; drag.y = point.y;
     if(combined){
       drag.clientX=event.clientX;drag.clientY=event.clientY;
+      drag.flat=chartInput(svg,event);
       drag.dx=drag.dy=drag.offsetX=drag.offsetY=0;
       drag.zoomed=true;
       if(drag.frame==null)drag.frame=requestAnimationFrame(panFrame);
@@ -1549,6 +1555,7 @@ svg.addEventListener("pointerdown", event => {
   cameraSample("panMatrix",performance.now()-started);
   drag = {
     factor,cached:factor>0&&!matrix.b&&!matrix.c&&factor===matrix.d,reach:focusGutter(rect),
+    flat:chartInput(svg,event),
     clientX:event.clientX,clientY:event.clientY,offsetX:-(carry?.x??0),offsetY:-(carry?.y??0),
     dx:0,dy:0,
     id: event.pointerId,
@@ -1585,7 +1592,7 @@ svg.addEventListener("pointermove", event => {
   if (!drag || drag.id !== event.pointerId) return;
 
   if(drag.cached){
-    const x=event.clientX-drag.clientX,y=event.clientY-drag.clientY;
+    const pos=chartInput(svg,event),x=pos.x-drag.flat.x,y=pos.y-drag.flat.y;
     view.x=drag.viewX+x/drag.factor;view.y=drag.viewY+y/drag.factor;
     drag.dx=x;drag.dy=y;
     // Coalesce input, never coordinates. A release before this frame still
@@ -1728,6 +1735,7 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGoals(store,rows=>showResult(store,rows,unitHeight)));
   registerPageDisposer(mountGlassDeck());
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
+  registerPageDisposer(mountChartSurface(svg,$("glassCurve")));
   registerPageDisposer(mountLensRim());
   registerPageDisposer(mountLensPanels());
   registerPageDisposer(mountAidSight({store,svg,viewport,selectUnit,unitCards}));
@@ -1779,7 +1787,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r45');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r46');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

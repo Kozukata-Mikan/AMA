@@ -1,3 +1,4 @@
+import {chartInput} from './chart-surface.js?v=5930r46';
 import {opacityChange,placeCaptions} from './lens-updates.js?v=5930r44';
 import {nameFont} from './names.js';
 import {readHarm,drawHarm} from './map-harm.js';
@@ -170,7 +171,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  function startDrag(e,pile){
   e.stopPropagation();
   if(e.button||!sim||store.getSceneSnapshot().turn.phaseId!=='movement'||!pile.rep.u.observationOwn)return;
-  const point=ev=>unprojectDisplayPoint(new DOMPoint(ev.clientX,ev.clientY).matrixTransform(viewport.getScreenCTM().inverse()));
+  const point=ev=>unprojectDisplayPoint(DOMPoint.fromPoint(chartInput(svg,ev)).matrixTransform(viewport.getScreenCTM().inverse()));
   const start=point(e),g=e.currentTarget;
   const id=e.pointerId;g.setPointerCapture(id);
   const guide=add(plane,'line',{x1:pile.x,y1:pile.y,x2:pile.x,y2:pile.y,stroke:'#85e5df','stroke-width':2,'vector-effect':'non-scaling-stroke'});
