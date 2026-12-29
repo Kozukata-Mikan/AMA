@@ -147,3 +147,49 @@ test('transverse flashes follow all three radar bends and only the computer laun
   }
  }
 });
+
+test('unpowered shells streak briefly, powered trails keep a wider, longer cloud',()=>{
+ for(const kind of ['direct','lobbed','radar','computer']){
+  const guided=kind==='radar'||kind==='computer';
+  for(const burst3 of [false,true]){
+   const {sample}=clip({kind,burst3});
+   const flight=sample(.52);
+   const smoke=flight.filter(p=>p.mode===4&&p.p.x> -25);
+   assert.equal(smoke.length>0,guided);
+   assert.ok(flight.some(v=>v.mode===0&&(v.tint&255)>210&&v.tint>>16>220));
+   if(guided){
+    assert.ok(smoke.every(p=>(p.tint&255)>210));
+    assert.ok(sample(.71).some(p=>p.mode===4&&p.p.x> -25&&p.p.x<38));
+   }
+   sample(.92);sample(.04);
+   assert.deepEqual(sample(.52),flight);
+  }
+ }
+});
+
+test('only powered large inertial launches roll out gas and throw flame',()=>{
+ const up=clip({kind:'inertial',large:true,pendingImpact:true});
+ assert.ok(up.sample(.14).filter(q=>q.mode===4).length>=12);
+ for(const t of [.23,.48,.57])assert.ok(up.sample(t).some(q=>q.mode===2));
+ assert.ok(!up.sample(.33,true).some(q=>q.mode===2||q.mode===4));
+ assert.deepEqual(up.sample(.72),[]);
+ for(const shot of [{kind:'inertial'},{kind:'inertial',large:true,reentry:true},
+  {kind:'inertial',large:true,underwater:true},{kind:'inertial',large:true,skipFlash:true}]){
+  assert.ok(!clip(shot).sample(.5).some(q=>q.p.x> -25&&(q.mode===2||q.mode===4)));
+ }
+});
+
+test('rail fronts follow the head and both ray variants release ripples only after charging',()=>{
+ const rail=clip({kind:'direct',railgun:true});
+ const frame=rail.sample(.39);
+ const head=frame.find(v=>v.mode===1);
+ const rings=frame.filter(v=>v.mode===3);
+ assert.ok(rings.length>=2&&rings.every(v=>v.p.x> -40&&v.p.x<head.p.x));
+ for(const hotRay of [false,true]){
+  const ray=clip({kind:'ray',hotRay});
+  const traveling=t=>ray.sample(t).filter(v=>v.mode===3&&v.p.x> -26);
+  assert.deepEqual(traveling(beamStart-.001),[]);
+  assert.ok(traveling(beamStart+.048).length>=2);
+  assert.deepEqual(traveling(.05),[]);
+ }
+});

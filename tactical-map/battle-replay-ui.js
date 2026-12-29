@@ -26,7 +26,7 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r44');
+const renderer=()=>import('./tactical-gl.js?v=5930trails1');
 
 // Advance only across newly reached impact thresholds. The sorted copy
 // never changes the order of the observed entries on either side.
