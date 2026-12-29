@@ -1,6 +1,6 @@
 import {setLanguage} from './locale.js';
 import './locale-dom.js';
-import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r45';
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r47';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
 import {startReception} from './polar-title.js?v=5930r45';

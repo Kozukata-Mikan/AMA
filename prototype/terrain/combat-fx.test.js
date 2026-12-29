@@ -56,7 +56,8 @@ test('bubbles never ignite, misses do not show a hot core, hidden launches and p
    assert.ok(layers.includes(1)&&!layers.includes(2)&&!layers.includes(4));
  }
  const miss=fixture({hits:0}).draw(.78);
- assert.ok(miss.includes(0)&&!miss.includes(1)&&!miss.includes(2));
+ assert.ok(miss.includes(11)&&miss.includes(12));
+ assert.ok(miss.every(m=>m===11||m===12||m===13));
  assert.deepEqual(fixture({skipFlash:true}).draw(.05),[]);
  assert.deepEqual(fixture({pendingImpact:true}).draw(.78),[]);
  assert.deepEqual(fixture().draw(.78,false,()=>false),[]);
@@ -115,12 +116,14 @@ test('a spent hit drifts and fades on autoplay, with an exact clear and seek',()
  assert.deepEqual(coast(0),first);
 });
 
-test('underwater residue is glints only, leaving neither fire nor powder smoke',()=>{
- for(const [shot,k] of [[{underwater:true},1],[{pendingImpact:true},null],[{hits:0},4]]){
+test('surface impacts leave foam but no flame, luminous lances or powder smoke',()=>{
+ for(const [shot,k] of [[{underwater:true},12],[{pendingImpact:true},null],[{hits:0},12]]){
   const {effects,event,geometry}=fixture(shot);
   effects.paint([event],1,1,()=>true,false,.05);
   assert.equal(effects.count>0,k!==null);
-  for(let i=0;i<effects.count;i++)assert.equal(geometry.attributes.style.getY(i),k);
+  const modes=Array.from({length:effects.count},(_,i)=>geometry.attributes.style.getY(i));
+  if(k)assert.ok(modes.includes(k));
+  assert.ok(modes.every(m=>m===11||m===12||m===13));
   effects.paint([event],1,1,()=>true,false,1);
   assert.equal(effects.count,0);
  }
@@ -175,6 +178,11 @@ test('the guide selects ice or amber, but no guide can ignite submerged shots',(
   const {draw,geometry}=fixture(shot);
   const {hue}=geometry.attributes;
   const layers=draw(.735);
+  if(shot.underwater){
+   assert.ok(layers.includes(11)&&layers.includes(12));
+   assert.ok(layers.every(m=>m===1||m===11||m===12||m===13));
+   continue;
+  }
   assert.ok(layers.includes(5));
   assert.equal(layers.includes(2),!cold);
   for(let i=0;i<layers.length;i++){
@@ -207,4 +215,21 @@ test('5,000 independent bursts stay bounded and do not bypass visibility or redu
  effects.paint(events,.73,1,()=>true,true);
  assert.ok(effects.count>0&&effects.count<=profiles.low.trails);
  for(let i=0;i<effects.count;i++)assert.equal(geometry.attributes.style.getY(i),1);
+});
+
+test('splash crest is seekable, falls before its foam and never erupts on dry land or in the air',()=>{
+ const {event,draw,geometry}=fixture({hits:0});
+ const crest=t=>{
+  const layers=draw(t);
+  return layers.reduce((h,m,i)=>m===11?Math.max(h,geometry.attributes.delta.getY(i)):h,0);
+ };
+ const first=crest(.711),peak=crest(.8);
+ assert.ok(peak>first&&crest(.968)<peak);
+ assert.equal(crest(.8),peak);
+ for(const y of [-4,2,15]){
+  event.b.y=y;
+  assert.equal(crest(.8),0);
+ }
+ event.b.y=0;event.seaContact=false;
+ assert.equal(crest(.8),0);
 });

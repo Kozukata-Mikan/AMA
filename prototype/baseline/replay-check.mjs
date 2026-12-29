@@ -12,7 +12,7 @@ export async function checkReplay(page) {
     barrelCount:1,projectionSuffix:'R',guidance:'抛射',maxOrder:5,range:125,ceilingU:100,powerRule:'1',
     penetration:'F',targetScope:'集群'}];
   const url=await page.evaluate(async scene=>{
-    const {createSimulation,openSimulation}=await import('./simulation-store.js?v=visual-support-bridge-1');
+    const {createSimulation,openSimulation}=await import('./simulation-store.js?v=5930r47');
     const id=await createSimulation(scene,()=>({valid:true}));
     const sim=await openSimulation(id);
     await sim.beginMovement();
@@ -37,7 +37,7 @@ export async function checkReplay(page) {
   // Check observation with pending fire plans. The persisted state and tactical
   // command lines must survive the camera movements, not only the phase number.
   const snapshot=()=>page.evaluate(async()=>{
-    const {openSimulation}=await import('./simulation-store.js?v=visual-support-bridge-1');
+    const {openSimulation}=await import('./simulation-store.js?v=5930r47');
     const sim=await openSimulation(new URL(location.href).searchParams.get('id'));
     const {revision,turn}=sim.getSceneSnapshot();
     return {revision,turn,plans:sim.getAttackPlanLines()};
@@ -53,51 +53,50 @@ export async function checkReplay(page) {
   assert.equal(await page.$$eval('.attack-weapon-card[data-saved=true]',els=>els.length),2);
   console.log('PASS observation controls, pan, rotate, zoom and unchanged orders');
   await page.evaluate(()=>document.querySelector('#attackExecuteBatch').click());
-  async function openReplay(){
-    await page.waitForFunction(()=>!document.body.matches('.engagement-busy,.engagement-sequence') &&
-      document.querySelector('.engagement-nav:not([hidden]) button[data-step="1"]:enabled'));
-    await page.click('.engagement-nav button[data-step="1"]');
-    await page.waitForSelector('.battle-replay[open] .replay-controls input[type=range]:enabled');
-  }
-  await openReplay();
-  await page.waitForSelector('.replay-map canvas[data-backend]',{visible:true});
-  await page.waitForSelector('.replay-controls select:enabled');
-  assert.equal(await page.$('.replay-views,.replay-map > svg,.live-replay'),null);
-  assert.equal(await page.$('body.gaze-only'),null);
-  assert.equal(await page.$$eval('.replay-map canvas[data-backend]',els=>els.length),1);
-  assert.equal(await page.$eval('.replay-controls select',select=>select.value),'2');
-  const check=await page.evaluate(()=>{
-    const seek=document.querySelector('.replay-controls input[type=range]');
-    function move(value){
-      seek.value=value;
-      seek.dispatchEvent(new Event('input'));
-      return Array.from(document.querySelectorAll('.replay-feed'),node=>node.childElementCount);
-    }
-    const canvas=document.querySelector('.replay-map canvas[data-backend]');
-    return [canvas.width>0,move(1000),move(0),move(1000),document.querySelectorAll('.attack-plan-line').length];
-  });
-  assert.deepEqual(check,[true,[4,4],[0,0],[4,4],0]);
-  // Moving to an identified hull and returning must leave the replay clock alone.
-  await page.waitForSelector('.replay-inspect',{visible:true});
-  const inspect=await page.evaluate(async()=>{
-    const seek=document.querySelector('.replay-controls input[type=range]');
-    const at=seek.value;
-    document.querySelector('.replay-inspect').click();
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-    const models=+document.querySelector('.replay-map canvas[data-backend]').dataset.fieldModels;
-    document.querySelector('.replay-controls button:nth-last-of-type(2)').click();
-    return [models>0,seek.value===at];
-  });
-  assert.deepEqual(inspect,[true,true]);
-  await page.click('.replay-controls button:last-child');
-  await page.waitForFunction(()=>!document.querySelector('.battle-replay[open],.replay-map canvas[data-backend]'));
-  assert.equal(await page.$('.replay-map canvas[data-backend]'),null);
-  // A second opening should use exactly one gaze renderer and no map overlays.
-  await openReplay();
-  await page.waitForSelector('.replay-map canvas[data-backend]',{visible:true});
-  assert.equal(await page.$('.replay-views,.replay-map > svg,.live-replay'),null);
-  assert.equal(await page.$$eval('.replay-map canvas[data-backend]',els=>els.length),1);
-  await page.click('.battle-replay > section > header > button');
-  await page.waitForFunction(()=>!document.querySelector('.battle-replay[open],.replay-map canvas[data-backend]'));
-  console.log('PASS bulk targets, persisted orders, overlay, settlement, 3D playback and journal seeking');
+  // Settlement must hand over to the first engagement without a second click.
+  const intro='.battle-replay[open] .ama-desk[data-final="false"]';
+  const result='.battle-replay[open] .ama-desk[data-final="true"]';
+  const idle=()=>page.waitForFunction(()=>!!document.querySelector('.es-stage:not(.es-lock)'));
+  const close=async()=>{
+    await page.click('.ama-desk [data-action=close]');
+    await page.waitForFunction(()=>!document.querySelector('.battle-replay[open],.es-stage'));
+  };
+  await page.waitForSelector(intro,{visible:true});
+  assert.equal(await page.$$eval('.ad-unit',nodes=>nodes.length),2);
+  assert.equal(await page.$('body.gaze-only,.attack-plan-line'),null);
+  const settled=await snapshot();
+  await page.click('.ama-desk [data-action=play]');
+  await page.waitForSelector('.es-scene canvas[data-backend]',{visible:true});
+  await idle();
+  assert.equal(await page.$$eval('.es-scene canvas[data-backend]',nodes=>nodes.length),1);
+  await page.click('.es-pause');
+  const jump=portion=>page.$eval('.es-seek',(seek,p)=>{
+    seek.value=String(Number(seek.max)*p);
+    seek.dispatchEvent(new Event('input'));
+    return seek.value;
+  },portion);
+  await jump(0);
+  await page.click('.es-log');
+  assert.equal(await page.$$eval('.es-row',nodes=>nodes.length),0);
+  await page.click('.es-dismiss');
+  const at=await jump(.85);
+  await page.click('.es-cam');
+  assert.equal(await page.$eval('.es-seek',s=>s.value),at);
+  await page.click('.es-pause');
+  await page.waitForSelector(result,{visible:true});
+  await page.click('.ama-desk [data-action=log]');
+  await page.waitForSelector('.es-row:enabled');
+  await page.$eval('.es-filters input',el=>{if(el.checked)el.click()});
+  assert.equal(await page.$$eval('.es-row',nodes=>nodes.length),2);
+  await page.click('.es-row:enabled');
+  await page.waitForSelector('.es-review',{visible:true});
+  await idle();
+  await page.click('.es-skip');
+  await page.waitForSelector(result,{visible:true});
+  await close();
+  await page.click('.engagement-nav button[data-step="1"]');
+  await page.waitForSelector(intro,{visible:true});
+  await close();
+  assert.deepEqual(await snapshot(),settled);
+  console.log('PASS orders, automatic engagement, playback, log, review, chart return and unchanged settlement');
 }
