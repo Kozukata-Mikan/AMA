@@ -225,7 +225,7 @@ try {
   // from the projected hull. Only this fixture's damaged ship should smoke.
   await page.waitForFunction(()=>document.querySelector('.unit[data-instance-id="damaged"]')?.chartUnit?.shipState?.status==='heavy');
   await page.waitForSelector('.ml-harm[data-effect="smoke"] path');
-  assert.equal(await page.$eval('.ml-harm[data-effect="smoke"]', nodes=>nodes.length),1);
+  assert.equal(await page.$$eval('.ml-harm[data-effect="smoke"]', nodes=>nodes.length),1);
   console.log('PASS restored damage state and map smoke badge');
   await page.waitForSelector(".cd-footer .cd-next", {visible:true});
   assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
@@ -238,6 +238,7 @@ try {
   await page.click('.uc-card nav button:nth-child(3)');
   await page.waitForSelector('.uc-parts button',{visible:true});
   await page.click('.uc-handle button:last-child');
+  console.log('PASS unit card, coordinates, condition and parts');
   await page.click("#openFormationBoard");
   await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] input');
@@ -245,6 +246,7 @@ try {
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
   await page.click('.formation-board header button');
+  console.log("PASS formation board, selection and heavy damage status");
   const cameraBefore = await page.$eval("#map", svg => {
     const bounds = svg.getBoundingClientRect(), plane = svg.parentElement;
     const viewport = document.querySelector("#viewport");
@@ -270,6 +272,7 @@ try {
     return !plane.classList.contains("in-flight") && !plane.style.transform &&
       viewport.getAttribute("transform") !== before && Math.hypot(p.x-sx,p.y-sy)<.1;
   }, {}, cameraBefore);
+  console.log("PASS anchored chart zoom");
   await page.click("#fit");
   const urlBefore=page.url();
   await enterGaze(page);
@@ -278,6 +281,7 @@ try {
   assert.equal(await page.$('#terrainFrame'),null);
   await checkCamera(page);
   await leaveGaze(page);
+  console.log('PASS 3D damage smoke and viewport control');
   await page.evaluate(()=>{document.querySelector('#axesToggle').click();document.querySelector('#gridToggle').click()});
   await page.waitForFunction(()=>document.querySelector('#gridReadout').textContent.includes('km'));
   assert.equal(page.url(),urlBefore);
