@@ -148,3 +148,32 @@ test('duel cache survives a transient kick, but never masks a model, camera or o
  assert.ok(frame().every(n=>n===0));
  renderer.dispose();model.geometry.dispose();model.material.dispose();
 });
+
+test('fixed coast shading reprojects on camera changes and expires with the observed land or light',t=>{
+ const saved=globalThis.document;
+ globalThis.document={createElement:canvas};
+ t.after(()=>{if(saved)globalThis.document=saved;else delete globalThis.document});
+ const renderer=createRenderer({},true),cam=camera(),scene=new T.Scene();
+ const geom=new T.PlaneGeometry(160,180,12,10).rotateX(-Math.PI/2);
+ const land=new T.Mesh(geom,new T.MeshStandardMaterial({color:0x889978}));
+ land.userData.surface='land';scene.add(land);renderer.setSize(156,96);
+ const ctx=renderer.domElement.getContext('2d');
+ function climate(time){
+  const data={width:300,height:300,base:'clear',time};
+  renderer.setClimate(data,center,span,0,lighting(data,center));
+ }
+ function frame(){
+  land.userData.fixedLight=false;renderer.render(scene,cam);
+  const direct=ctx.pixels.slice();
+  land.userData.fixedLight=true;renderer.render(scene,cam);
+  assert.deepEqual(ctx.pixels,direct);
+  return direct;
+ }
+ climate('11:00');const first=frame();
+ cam.position.x=30;cam.lookAt(0,0,0);cam.updateMatrixWorld();
+ const second=frame();assert.notDeepEqual(second,first);
+ climate('00:50');const night=frame();assert.notDeepEqual(night,second);
+ land.geometry=new T.PlaneGeometry(85,60,12,10).rotateX(-Math.PI/2);
+ assert.notDeepEqual(frame(),night);
+ renderer.dispose();land.geometry.dispose();geom.dispose();land.material.dispose();
+});

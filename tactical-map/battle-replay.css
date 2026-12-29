@@ -14,21 +14,26 @@ body .engagement-nav,body .engagement-none {
 }
 body .engagement-nav[hidden],body .engagement-none[hidden],
 body:is(.cd-clean,.gaze-only)>.engagement-nav,body:is(.cd-clean,.gaze-only)>.engagement-none{display:none!important}
+/* Match the 03 chart cue. The rules and letters move as one small layer. */
 body .engagement-none {
- left:50%;top:max(26%,var(--eng-y) + 60px);display:grid;place-items:center;
- translate:calc(-50% + var(--glass-avoid,0px)) -50%;
+ left:50%;top:48%;translate:-50% -50%;z-index:95;
+ width:max-content;line-height:1;isolation:isolate;
+ --cue-ink:#e1efff;--cue-rule:#badcff;--cue-aura:#72bfff82;
+}
+body .engagement-none.has-combat {
+ --cue-ink:#fff4d5;--cue-rule:#ffecb9;--cue-aura:#fc9b67a8;
 }
 .engagement-none>span {
- box-sizing:border-box;position:relative;display:grid;place-items:center;
- font:400 clamp(21px,1.5vw,29px)/1.05 Georgia,"Times New Roman",serif;
- letter-spacing:.12em;text-indent:.12em;
- width:clamp(125px,8.7vw,184px);height:clamp(42px,4.8vh,58px);
- /* A single path for both the tint and its rim. A CSS border here would
-    leave a straight vertical edge inside the bowed sides. */
- color:#f3f4ec;border:0;
- background:center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 52' preserveAspectRatio='none'%3E%3Cpath d='M6 3.9 Q80 -2.4 154 3.9 Q156.8 4.1 157.3 6.8 Q161.3 26 157.3 45.2 Q156.8 47.9 154 48.1 Q80 54.4 6 48.1 Q3.2 47.9 2.7 45.2 Q-1.3 26 2.7 6.8 Q3.2 4.1 6 3.9Z' fill='%23071423' fill-opacity='.82' stroke='%23d9e7ef' stroke-opacity='.63' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+ position:relative;display:block;white-space:nowrap;
+ font:italic 700 clamp(32px,min(4.35vw,8.4vh),144px)/1 Georgia,"Times New Roman",serif;
+ letter-spacing:.14em;text-indent:.14em;color:var(--cue-ink);
+ filter:drop-shadow(0 0 .82vw var(--cue-aura));text-shadow:0 2px 5px #080613;
 }
-.engagement-none.has-combat>span{color:var(--deck-gold,#f2cea0)}
+.engagement-none>span::before,.engagement-none>span::after {
+ content:"";position:absolute;top:50%;height:1px;width:min(13vw,25vh);
+ background:linear-gradient(to right,var(--cue-rule),transparent);left:106%;
+}
+.engagement-none>span::before {left:auto;right:106%;transform:scaleX(-1)}
 body .engagement-nav {
  display:grid;grid-template-columns:var(--eng-key) minmax(0,1fr) var(--eng-key);
  align-items:center;width:var(--eng-strip);max-width:calc(100vw - 14px);
@@ -137,12 +142,10 @@ body .battle-replay .replay-frame h2{white-space:nowrap;overflow:hidden;text-ove
  width:min(52vw,460px);max-height:56vh;overflow:auto;padding:10px;border:1px solid var(--edge)}
 .replay-frame>header details select{margin-top:10px;width:auto}
 @media(prefers-reduced-motion:no-preference){
- .engagement-none:not([hidden]){animation:empty-echo .96s ease-out both}
  body>.engagement-nav:not([hidden]){animation:eng-receive .2s ease-out}
  .battle-replay[open]:not(.tuning) .replay-frame{animation:eng-receive .16s ease-out}
 }
 @keyframes eng-receive{from{opacity:0}to{opacity:1}}
-@keyframes empty-echo{0%{opacity:0}12%,67%{opacity:1}100%{opacity:0}}
 .replay-player{display:flex;flex:1;min-height:0;flex-direction:column;gap:10px}
 .replay-layout{display:grid;grid-template-columns:clamp(155px,15vw,236px) minmax(0,1fr) clamp(155px,15vw,236px);grid-template-rows:minmax(0,1fr);min-height:0;flex:1;gap:14px}
 .replay-layout>aside{display:grid;grid-template-rows:auto minmax(0,4fr) auto minmax(0,5fr);gap:9px;overflow:hidden;padding:0;border:0;min-width:0;min-height:0;background:transparent}

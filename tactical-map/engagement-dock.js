@@ -18,38 +18,29 @@ export function glassOffset(width,strip,blocks){
   return choice;
 }
 
-export function mountEngagementDock(nav,signal){
+export function mountEngagementDock(nav){
   const root=document.body;
   let frame;
   const cards=new Set();
   const schedule=()=>{frame??=requestAnimationFrame(layout)};
-  function place(strip,rect,blocks,pad){
-    let offset=glassOffset(innerWidth,{top:rect.top,bottom:rect.bottom,width:rect.width+pad},blocks);
-    if(strip===nav){
-      // If several cards leave no room for the text, keep both arrow keys and the index
-      // accessible. Their tooltips and accessible names do not change.
-      const compact=offset==null;
-      strip.toggleAttribute('data-tight',compact);
-      if(compact)offset=glassOffset(innerWidth,{top:rect.top,bottom:rect.bottom,width:170},blocks);
-    }
-    const value=(offset||0)+'px';
-    if(strip.style.getPropertyValue('--glass-avoid')!==value)strip.style.setProperty('--glass-avoid',value);
-  }
   function layout(){
     frame=null;
-    if((nav.hidden&&signal.hidden)||root.matches('.gaze-only,.cd-clean'))return;
+    if(nav.hidden||nav.parentNode!==root||root.matches('.gaze-only,.cd-clean'))return;
     const blocks=[];
     for(const card of cards){
       if(card.offsetWidth)blocks.push(card.getBoundingClientRect());
     }
     const bar=root.querySelector('.workspace>aside.tool-sidebar');
     if(bar?.offsetWidth)blocks.push(bar.getBoundingClientRect());
-    if(!nav.hidden&&nav.parentNode===root){
-      const rect=nav.getBoundingClientRect();
-      // Do not measure the collapsed controls as the width of the full row.
-      place(nav,rect,blocks,0);
-    }
-    if(!signal.hidden)place(signal,signal.getBoundingClientRect(),blocks,30);
+    // Only the interactive navigation follows a free span. The order cue
+    // stays centered even with an open card or a moving chart.
+    const rect=nav.getBoundingClientRect();
+    let offset=glassOffset(innerWidth,rect,blocks);
+    const compact=offset==null;
+    nav.toggleAttribute('data-tight',compact);
+    if(compact)offset=glassOffset(innerWidth,{top:rect.top,bottom:rect.bottom,width:170},blocks);
+    const value=(offset||0)+'px';
+    if(nav.style.getPropertyValue('--glass-avoid')!==value)nav.style.setProperty('--glass-avoid',value);
   }
   const resize=new ResizeObserver(schedule);
   const moves=new MutationObserver(schedule);
@@ -73,9 +64,7 @@ export function mountEngagementDock(nav,signal){
   added.observe(root,{childList:true});
   const settings=new MutationObserver(schedule);
   settings.observe(root,{attributes:true,attributeFilter:['class']});
-  for(const el of [nav,signal]){
-    resize.observe(el);settings.observe(el,{attributes:true,attributeFilter:['hidden']});
-  }
+  resize.observe(nav);settings.observe(nav,{attributes:true,attributeFilter:['hidden']});
   const tools=root.querySelector('.workspace>aside');
   if(tools)resize.observe(tools);
   window.addEventListener('resize',schedule);

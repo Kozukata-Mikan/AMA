@@ -11,7 +11,7 @@ import {effects} from './effects.js';
 import * as T from 'three';
 
 // Presentation only. Endpoints come from the visible phase snapshot.
-export function mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,reflections,weather,grid,strength=.7,profile=profiles.standard}) {
+export function mountReplay({scene,camera,controls,view,viewport=view,renderer,schedule,units,shots,reflections,weather,grid,strength=.7,profile=profiles.standard}) {
   const directed=view.dataset?.directed==='1';
   const motionPreference=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const undisclosed=new Set(units.filter(u=>u.symbol?.shadow||['shadow','classified'].includes(u.observationLevel)).map(u=>u.id));
@@ -290,7 +290,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   function configureModels(){
     const current=visibleUnits??(post===2?units:beforeUnits);
     ranked.length=0;
-    const pixelsPerRadian=(view.clientHeight||1)*camera.projectionMatrix.elements[5]/2;
+    const pixelsPerRadian=(viewport.clientHeight||1)*camera.projectionMatrix.elements[5]/2;
     let changed=false;
     for(let i=0;i<current.length;i++){
       const unit=current[i];
@@ -352,7 +352,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     elapsed=replayMs(t,tail);
     const moving=flying();
     ratio=camera.position.distanceTo(controls.target)/homeDistance;
-    for(const e of labels)e.priority=e.u.id===inspected?100:0;
+    if(!directed)for(const e of labels)e.priority=e.u.id===inspected?100:0;
     // At most one body per observed projectile. Keep the inspection camera
     // at a fixed offset even while scrubbing backwards through a launch.
     for(const e of labels)if(e.leg){
@@ -479,22 +479,23 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const wide=mass&&inspected===null&&ratio>.56;
     const density=wide?Math.min(1,(ratio-.56)/.34):0;
     for(const c of curves){
-      if(!frustum.intersectsBox(c.box))continue;
+      // A salvo outside its own visible time window does not need a
+      // frustum test or aircraft/beam updates, even after seeking backwards.
       const t=c.time=c.shot.timing?salvoTime(elapsed,c.shot):clock;
-      if(t<.04||t>=1&&(reduced||!Number.isFinite(tail)))continue;
+      if(t<.04||t>1.57||t>=1&&(reduced||!Number.isFinite(tail)))continue;
+      if(!frustum.intersectsBox(c.box))continue;
       if(c.poses)flightLeg(c,elapsed,moving);
       if(t>=.7&&(c.shot.pendingImpact||!visible(c.b,span*(c.shot.large?.68:.18))))continue;
-      if(t>1.57)continue;
       if(t<.7)c.progress=flightProgress(t,c.shot);
       if(t<.7&&c.shot.kind!=='ray'&&!visible(c.curve.getPoint(c.progress,point),span*.23)
         &&(t>=.47||!visible(c.a,span*.13)))continue;
-      if(t<.7&&!c.shot.skipFlash)priority(c.shot.actorId,t<.30?5:2);
-      if(!c.shot.pendingImpact&&t>=.38&&t<.88)priority(c.shot.targetId,t<.7?3:c.shot.hits?8:4);
+      if(!directed&&t<.7&&!c.shot.skipFlash)priority(c.shot.actorId,t<.30?5:2);
+      if(!directed&&!c.shot.pendingImpact&&t>=.38&&t<.88)priority(c.shot.targetId,t<.7?3:c.shot.hits?8:4);
       if(!c.shot.featured&&wide&&t>=.7&&c.sharedImpact&&visible(c.sharedImpact.b,0))continue;
       active.push(c);
     }
     if(mass){
-      tileWidth=view.clientWidth;tileHeight=view.clientHeight;
+      tileWidth=viewport.clientWidth;tileHeight=viewport.clientHeight;
       crowd(active,project,density);
     }
     bursts.paint(active,t,scale*(dense?.43:1),visible,reduced,tail,density);
@@ -523,7 +524,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     if(notify)schedule();
   }
   function names(){
-    const w=view.clientWidth,h=view.clientHeight;
+    const w=viewport.clientWidth,h=viewport.clientHeight;
     hud??=receiverHud(view,true);
     const limit=labelBudget(labels.length,profile.labels,w,h,ratio);
     hud.start(w,h,weather,{x:controls.target.x,y:controls.target.z},limit);
@@ -555,7 +556,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     if(mass&&renderer?.software&&canvas?.style){
       renderImpulse(camera,phase,kick,()=>{
         const e=camera.projectionMatrix.elements;
-        const offset=kick?(-e[8]*view.clientWidth*.5)+'px '+(e[9]*view.clientHeight*.5)+'px':'';
+        const offset=kick?(-e[8]*viewport.clientWidth*.5)+'px '+(e[9]*viewport.clientHeight*.5)+'px':'';
         if(canvas.style.translate!==offset)canvas.style.translate=offset;
       });
       return render();

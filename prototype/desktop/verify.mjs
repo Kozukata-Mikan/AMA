@@ -81,8 +81,8 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.7");
-  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build + " Rev.2");
+  assert.equal(build, "R4.8");
+  assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
     await page.select("#qualityTier", tier);
@@ -348,7 +348,7 @@ try {
     document.querySelector('.cd-next')?.textContent.includes('4'));
   assert.equal(await page.$('.battle-replay[open]'),null);
   assert.ok(await page.$('.engagement-nav[hidden]'));
-  assert.ok(await page.$('.engagement-none:not(.has-combat)'));
+  assert.equal(await page.$eval('.engagement-none:not(.has-combat)',el=>el.textContent),'NONE');
   console.log('PASS empty order acknowledgement and transition from 5 to 4');
   await checkLoad(page);
   await checkReplay(page);

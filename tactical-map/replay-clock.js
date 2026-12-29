@@ -9,3 +9,22 @@ export function advanceReplay(elapsed,delta,gaze=false,reduced=false,beam=false,
  for(const cue of cues)if(elapsed<cue&&next>cue+48)return cue;
  return next;
 }
+
+// Keep deadlines on the display clock. Resetting to the *last* rendered
+// timestamp costs a frame on every rounding error (e.g. 60 on a 144 Hz panel).
+export function filmClock(rate){
+ const interval=typeof rate==='number'&&rate>0?1000/rate:0;
+ let last=null,next=0;
+ return {
+   reset(){last=null},
+   step(now){
+     if(last===null){last=now;next=now+interval;return 0}
+     const spare=now+.5-next;
+     if(interval&&spare<0)return 0;
+     if(interval)next+=interval*(1+Math.floor(spare/interval));
+     const dt=now-last;
+     last=now;
+     return Math.max(0,Math.min(150,dt));
+   }
+ }
+}

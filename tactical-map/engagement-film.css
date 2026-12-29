@@ -2,7 +2,10 @@
 body dialog.battle-replay.presenting .replay-frame,
 body:has(.battle-replay.presenting[open])>.engagement-nav {display:none!important}
 body dialog.battle-replay.presenting::backdrop {background:transparent}
-body dialog.battle-replay.presenting:not(.tuning)::backdrop {backdrop-filter:blur(4px)}
+body dialog.battle-replay.presenting:not(.tuning,.es-playing)::backdrop {backdrop-filter:blur(4px)}
+/* The movie is opaque. Keep the chart laid out for the return cut but
+   skip its full-size chart layers underneath each receiver frame. */
+body:has(>dialog.battle-replay.es-playing[open]) > .workspace {visibility:hidden!important}
 .es-stage {
  position:absolute;inset:0;overflow:hidden;isolation:isolate;container-type:size;
  --es-gold:#fff0cf;--es-white:#eef6ff;--es-mono:"Cascadia Mono",Consolas,monospace;
@@ -19,8 +22,11 @@ body dialog.battle-replay.presenting:not(.tuning)::backdrop {backdrop-filter:blu
 .es-scene {overflow:hidden;touch-action:none}
 .es-scene canvas {display:block}
 .es-glass,.es-markers {pointer-events:none;z-index:2}
+.es-visible .es-glass {will-change:opacity}
+.es-clean .es-glass,.es-clean .es-transport::after {display:none}
+.es-clean .es-transport {--osd-halo:0 1px 2px #0b0a18}
 .es-glass {background:repeating-linear-gradient(0deg,#14092515 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 46%,transparent 48%,#210f4147 78%,#050520c2 110%),linear-gradient(180deg,#180b2755,transparent 24% 67%,#100d2073)}
-.es-tag {position:absolute;transform:translateX(-50%);font:bold 1.42cqw var(--es-serif);text-shadow:0 1px .25cqw #090e16,0 0 .65cqw #090d19;letter-spacing:.075em;white-space:nowrap;max-width:24cqw;overflow:hidden;text-overflow:ellipsis}
+.es-tag {position:absolute;top:0;left:0;transform:translateX(-50%);font:bold 1.42cqw var(--es-serif);text-shadow:0 1px .25cqw #090e16,0 0 .65cqw #090d19;letter-spacing:.075em;white-space:nowrap;max-width:24cqw;overflow:hidden;text-overflow:ellipsis}
 .es-tag:before {content:"";display:block;height:1.4cqw;width:1px;background:linear-gradient(currentColor,transparent);margin:0 auto .32cqw}
 #signal-root .es-stage :is(.es-film,.es-archive) button {
  display:inline-flex;align-items:center;justify-content:center;gap:.54em;cursor:pointer;white-space:nowrap;box-sizing:border-box;
@@ -34,20 +40,95 @@ body dialog.battle-replay.presenting:not(.tuning)::backdrop {backdrop-filter:blu
 .es-panel small {font-size:.94em}
 .es-review {position:absolute;z-index:3;top:5.5%;left:50%;transform:translateX(-50%);font-size:1.12cqw;max-width:55cqw;text-align:center;text-shadow:0 1px .3cqw #030511,0 0 .44cqw #081628}
 .es-review b {display:block;font:bold 1.5cqw var(--es-serif);margin-top:.52cqw;color:var(--es-gold)}
-.es-transport {box-sizing:border-box;position:absolute;inset:auto 0 0;z-index:4;display:flex;align-items:center;gap:1.48cqw;padding:4.8cqw 3.5cqw 1.7cqw;color:#f3f1ed;background:linear-gradient(transparent,#09091a92 54%,#030718e6);font-size:max(11px,1.04cqw)}
-.es-timer,.es-speed {font:1.03cqw var(--es-mono);white-space:pre}
-#signal-root .es-stage .es-transport button {height:2.4cqw}
-#signal-root .es-stage .es-film .es-skip {min-width:5cqw;font:bold 1.3cqw var(--es-serif);color:var(--es-gold)}
-#signal-root .es-stage .es-film .es-speed {min-width:2.8cqw;font:1.1cqw var(--es-mono)}
-.es-track {flex:1;position:relative;display:flex;align-items:center;height:1.52cqw}
-#signal-root .es-film .es-seek{display:block;width:100%;min-width:0;height:1.8cqw;margin:0;padding:0;position:relative;background:transparent;box-shadow:none;border:none;cursor:pointer;appearance:none;touch-action:none}
-.es-seek::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--es-gold) var(--played,0%),#a3b3cd6b var(--played,0%))}
-.es-seek::-webkit-slider-thumb{appearance:none;width:.65cqw;height:.65cqw;margin-top:calc(1px - .325cqw);transform:rotate(45deg);background:var(--es-gold);border:0;border-radius:0}
-.es-seek::-moz-range-track {height:2px;background:#b5cbe177}.es-seek::-moz-range-progress{background:var(--es-gold)}
-.es-chapters {position:absolute;bottom:100%;left:0;width:100%;height:2.39cqw;display:flex;justify-content:space-around}
-#signal-root .es-stage .es-film .es-chapter {position:relative;left:auto!important;font-size:max(9px,.92cqw);letter-spacing:.04em;color:#e0e6ef;text-shadow:0 1px .25cqw #060613;overflow:hidden}
-#signal-root .es-stage .es-film .es-chapter:is(.es-active,:hover) {color:var(--es-gold)}
-.es-chapter.es-active:after {content:"";position:absolute;width:.31cqw;height:.31cqw;bottom:.13cqw;left:48%;transform:rotate(45deg);background:currentColor}
+/* Receiver OSD. Use the same low-resolution face as the clock, with a
+   dim violet phosphor afterglow and a warm tracking mark. */
+.es-transport {
+ --osd-font:"AMA Signal","MS Gothic",var(--es-mono);
+ --osd-halo:-.055em 0 #ed7bcc70,.055em 0 #64d6ff85,0 0 .34em #ccabff85,0 .1em .18em #120822;
+ --osd-ink:#f7ebff;--osd-active:#fff1c4;
+ box-sizing:border-box;position:absolute;inset:auto 0 0;z-index:4;display:flex;align-items:center;
+ gap:clamp(9px,1.28cqw,30px);padding:clamp(48px,5cqw,100px) 3.6cqw 1.64cqw;
+ color:var(--osd-ink);background:linear-gradient(transparent,#100b2299 52%,#09081ce6);
+ font:400 clamp(13px,1.15cqw,30px)/1 var(--osd-font);font-variant-numeric:tabular-nums;
+ font-kerning:none;text-shadow:var(--osd-halo);isolation:isolate;contain:layout;
+}
+.es-transport::after {
+ position:absolute;content:"";inset:0;pointer-events:none;
+ background:repeating-linear-gradient(to bottom,#2206371c 0 1px,transparent 1px 3px)
+}
+#signal-root .es-stage .es-transport button {
+ height:clamp(30px,2.35cqw,60px);min-width:1.5em;letter-spacing:.055em;gap:.33em;
+}
+#signal-root .es-stage .es-transport button:is(:hover,:focus-visible) {color:var(--osd-active);text-shadow:var(--osd-halo)}
+#signal-root .es-stage .es-film .es-skip {color:var(--osd-active);font-size:1.06em}
+#signal-root .es-stage .es-film .es-speed {min-width:3.1em}
+#signal-root .es-stage .es-transport button:focus:not(:focus-visible) {outline:none}
+#signal-root .es-stage .es-transport button:focus-visible {
+ outline:none;box-shadow:inset 0 -2px var(--osd-active)
+}
+.es-transport svg {
+ display:block;width:1.19em;height:1.19em;stroke:none;fill:currentColor;shape-rendering:crispEdges;
+ filter:drop-shadow(-1px 0 0 #ff7bdd73) drop-shadow(1px 0 0 #7abee588) drop-shadow(0 0 .2em #b890ff91)
+}
+.es-transport .es-skip svg{width:1em;height:1em}
+.es-timer {white-space:pre;letter-spacing:.045em;line-height:1.25;flex:none}
+.es-timer .es-length {color:#d4c5ea;font-size:.87em}
+.es-track {
+ position:relative;flex:1;min-width:0;display:flex;align-items:center;height:clamp(22px,1.8cqw,45px);
+ --pitch:clamp(5px,.4cqw,11px);--gap:max(1px,.075cqw)
+}
+/* The stationary mask fixes the individual lamp widths. Only the reveal
+   and head translate. The range input keeps its full-size hit surface. */
+.es-meter {
+ pointer-events:none;position:absolute;left:0;right:0;height:clamp(6px,.46cqw,13px);overflow:hidden;
+ background:#c0a5e260;
+ mask-image:repeating-linear-gradient(90deg,#000 0 calc(var(--pitch) - var(--gap)),transparent calc(var(--pitch) - var(--gap)) var(--pitch))
+}
+.es-fill {position:absolute;inset:0;background:linear-gradient(#faf1ff,#d2b8ff);transform:translateX(-100%)}
+.es-cursor {pointer-events:none;position:absolute;inset:0;transform:translateX(0)}
+.es-cursor::after {
+ content:"";position:absolute;top:50%;left:0;width:max(3px,.22cqw);height:clamp(14px,1cqw,25px);
+ background:var(--osd-active);box-shadow:0 0 .3em #ffe9b9a6,0 0 .85em #ffa0db9e;transform:translate(-50%,-50%);
+}
+#signal-root .es-film .es-seek {
+ position:relative;display:block;width:100%;height:100%;margin:0;padding:0;min-width:0;
+ cursor:pointer;appearance:none;touch-action:none;opacity:0;border:0;box-shadow:none
+}
+.es-seek::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+.es-seek::-moz-range-thumb{width:1px;height:100%;border:none}
+.es-track:has(.es-seek:focus-visible){outline:1px solid var(--osd-active);outline-offset:2px}
+.es-chapters {
+ position:absolute;bottom:100%;left:0;width:100%;display:flex;align-items:center;justify-content:space-around;
+ height:clamp(26px,2.05cqw,52px);white-space:nowrap
+}
+#signal-root .es-stage .es-film .es-chapter {
+ color:#d9cee9;font-size:max(12px,.97cqw);letter-spacing:.07em;position:relative;padding-inline:.28em;overflow:hidden;
+}
+#signal-root .es-stage .es-film .es-chapter:is(.es-active,:hover,:focus-visible){color:var(--osd-active)}
+.es-chapter::before,.es-chapter::after {
+ content:"";width:.28em;height:.76em;border:solid currentColor;border-width:.11em 0 .11em .11em;
+ visibility:hidden
+}
+.es-chapter::after {border-width:.11em .11em .11em 0}
+.es-chapter.es-active::before,.es-chapter.es-active::after {visibility:visible}
+@container (width < 1120px) {
+ .es-transport{gap:1cqw;padding-inline:2.5cqw}
+ .es-track .es-chapters{left:50%;transform:translateX(-50%);width:94cqw}
+}
+@container (width < 900px) {
+ #signal-root .es-stage .es-film .es-chapter {font-size:clamp(10px,1.48cqw,12px);letter-spacing:0;gap:.16em;padding:0}
+}
+@container (width < 1460px) {
+ .es-track .es-chapters:has(:nth-child(8)) {width:91cqw;left:50%;transform:translateX(-50%)}
+}
+@container (width < 930px) {
+ #signal-root .es-stage .es-film .es-chapters:has(:nth-child(8)) .es-chapter {font-size:clamp(10px,1.4cqw,12px);letter-spacing:0;gap:.1em}
+}
+@container (width < 700px) {
+ .es-track .es-chapters:has(:nth-child(8)) {height:auto;flex-wrap:wrap;justify-content:center}
+ #signal-root .es-stage .es-film .es-chapters:has(:nth-child(8)) .es-chapter {height:23px;min-width:16%}
+ .es-transport:has(.es-chapter:nth-child(8)) {padding-top:65px}
+}
 .es-status {position:absolute;top:49%;left:50%;transform:translate(-50%,-50%)}
 .es-status button {margin-left:1em!important;text-decoration:underline}
 .es-archive {display:grid;place-items:center;background:#0209158f;backdrop-filter:blur(.32cqw);z-index:52}
@@ -80,4 +161,4 @@ body dialog.battle-replay.presenting:not(.tuning)::backdrop {backdrop-filter:blu
 .es-foot{border-top:1px solid #aac8e535;padding-top:1.25cqw}
 .es-foot button{max-width:19cqw;overflow:hidden}
 .es-sum{margin-left:auto;white-space:nowrap}
-@media(max-width:800px){.es-foot small,.es-loghead small{display:none}.es-transport{gap:1cqw}.es-timer{font-size:1.3cqw}}
+@media(max-width:800px){.es-foot small,.es-loghead small{display:none}}

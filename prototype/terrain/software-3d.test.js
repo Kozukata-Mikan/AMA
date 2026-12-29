@@ -33,3 +33,27 @@ test('software transfer agrees with Three at channel thresholds and overbright l
   assert.equal(srgbByte(linear),tone.setRGB(linear,0,0).getHex()>>>16);
  }
 });
+
+test('projected row reuse preserves coverage at half pixels and clipped depths',()=>{
+ const w=17,h=11;
+ const make=projected=>{
+  const rgba=new Uint32Array(w*h),depth=new Float32Array(w*h).fill(2);
+  const paint=raster(w,h,rgba,depth,projected);
+  return {paint,rgba,depth};
+ };
+ const slow=make(false),fast=make(true);
+ let seed=42;
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ function vertex(){
+  const x=Math.round((random()*2-.5)*w*2)/2,y=Math.round((random()*2-.5)*h*2)/2;
+  const z=3*random()-1.5;
+  return {x,y,z,row:Math.min(h,Math.max(0,Math.ceil(y-.5)))};
+ }
+ for(let i=1;i<=250;i++){
+  const a=vertex(),b=vertex(),c=vertex();
+  slow.paint(a,b,c,i);fast.paint(a,b,c,i);
+  assert.deepEqual(fast.rgba,slow.rgba);
+  assert.deepEqual(fast.depth,slow.depth);
+  assert.ok(fast.depth.every(z=>z===2||z>=-1&&z<=1));
+ }
+});

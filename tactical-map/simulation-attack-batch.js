@@ -21,7 +21,7 @@ import { validateFormationTopology, expandFormationMemberIds} from "./formation-
 import { readAttackCommandTarget } from "./simulation-attack-runtime.js?v=visual-support-bridge-1";
 import { readRangeCommandTarget } from "./simulation-range-command.js?v=visual-support-bridge-1";
 import { prepareRangeProjection, selectRangeOccurrences, resolveRangeProjectionHits } from "./range-projection-runtime.js?v=visual-support-bridge-1";
-import { assertBroadsideQuotas, assertPlannedBroadsideQuotas } from "./weapon-firing-arc.js?v=blast-area-1";
+import { assertBroadsideQuotas, assertPlannedBroadsideQuotas, createBroadsideReservations } from "./weapon-firing-arc.js?v=blast-area-1";
 
 
 
@@ -866,9 +866,11 @@ function checkBatchEntries(startScene, entries, finalPreflight, observations = n
 
   for (const entry of entries) {
     if (!observations.has(entry.side)) {
-      const snapshot = copy(startScene);
-      snapshot.controls = {...snapshot.controls, enemyAutonomy:false, observationSide:entry.side};
-      observations.set(entry.side, freezeSnapshot(snapshot));
+      // Only observer controls differ between sides. Share the deeply frozen
+      // private copy for this pass, never mutable input or another phase.
+      const source = observations.values().next().value ?? copyWithTemplates(startScene);
+      const controls = {...source.controls, enemyAutonomy:false, observationSide:entry.side};
+      observations.set(entry.side, freezeSnapshot({...source,controls}));
     }
     const observedStart = observations.get(entry.side);
 
@@ -967,9 +969,9 @@ export function createAutonomousAttackValidator(scene, finalPreflight) {
   const entries = [...prepared.entries];
   // No intervening external operation: validate the baseline against this
   // exact start scene, retaining full quota checks even for an empty plan.
-  const checks = checkBatchEntries(start, entries, finalPreflight);
-  assertPlannedBroadsideQuotas(start,entries,checks,scene.settlementRuntime?.attackRecords??[]);
   const observations = new Map();
+  const checks = checkBatchEntries(start, entries, finalPreflight, observations);
+  const reserve = createBroadsideReservations(start,scene.settlementRuntime?.attackRecords??[],entries,checks);
   const visibilityBySide = new Map();
   return command => {
     const entry = prepareCommand(start, command, visibilityBySide);
@@ -981,9 +983,8 @@ export function createAutonomousAttackValidator(scene, finalPreflight) {
       if ((existing && existing.targetId !== entry.targetId) || (selected && selected.targetId !== entry.targetId)) fail("同じ艦船の射線に複数の目標が指定されています。このラウンドの射線目標を統一してください。");
     }
     const [check] = checkBatchEntries(start, [entry], finalPreflight, observations);
-    const nextEntries = [...entries, entry], nextChecks = [...checks, check];
-    assertPlannedBroadsideQuotas(start,nextEntries,nextChecks,scene.settlementRuntime?.attackRecords??[]);
-    entries.push(entry); checks.push(check);
+    reserve(start,entry,check);
+    entries.push(entry);
   };
 }
 
@@ -1199,7 +1200,7 @@ const firingReports = assertBroadsideQuotas(
 // positions. Share that isolated snapshot and its per-side visibility queries.
 export function createAttackCommandPreviewer(scene, { includeVisualSupport = false } = {}) {
   initializeAttackRuntime(scene);
-  const base = copy({terrain:scene.terrain,environment:scene.environment,controls:scene.controls,
+  const base = copyWithTemplates({terrain:scene.terrain,environment:scene.environment,controls:scene.controls,
     ...(includeVisualSupport ? {visualSupportRuntime:scene.visualSupportRuntime} : {}),
     turn:scene.turn,instances:scene.instances,groups:scene.groups,rayTargetRuntime:scene.rayTargetRuntime});
   validateFormationTopology(base);

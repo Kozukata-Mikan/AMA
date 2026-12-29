@@ -190,9 +190,19 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   }
   canvas.dataset.terrainHits=cache.hits;
  }
+ // A close-up over land or above the horizon may have a large body
+ // of water entirely out of frame. Skip its whole mirrored scene pass.
+ const waterFrustum=new T.Frustum(),cameraVP=new T.Matrix4();
+ function seaInFrame(camera){
+  const g=ocean.geometry;
+  if(!g.boundingBox)g.computeBoundingBox();
+  // Ocean grid vertices are in world coordinates, including the shallow edge.
+  cameraVP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  return waterFrustum.setFromProjectionMatrix(cameraVP).intersectsBox(g.boundingBox);
+ }
  let reflectedAt=-Infinity;
  function render(camera,allow=true,still=false){
-  const enabled=allow&&profile.reflection>0&&(camera.isPerspectiveCamera||profile.shadow===2)&&camera.position.y>0&&ocean.visible;
+  const enabled=allow&&profile.reflection>0&&(camera.isPerspectiveCamera||profile.shadow===2)&&camera.position.y>0&&ocean.visible&&seaInFrame(camera);
   water.uniforms.reflecting.value=!!enabled;
   if(sun.castShadow){
    const span=water.uniforms.range.value,shadow=sun.shadow.camera;
@@ -253,8 +263,14 @@ function atmosphereFrame(base,sky,weather,center,span,camera,light,seconds,detac
  sky.paint(time,center,span,camera,light);
 }
 function reportLight(canvas,weather,light){
- Object.assign(canvas.dataset,{period:weather?.period??'day',time:weather?.time??'',
-  weather:light.weather,wind:light.wind,solar:light.solar.join(',')});
+ // Avoid re-invalidating CSS whenever the director moves the camera.
+ const d=canvas.dataset;
+ const period=weather?.period??'day',time=weather?.time??'',wind=String(light.wind),solar=light.solar.join(',');
+ if(d.period!==period)d.period=period;
+ if(d.time!==time)d.time=time;
+ if(d.weather!==light.weather)d.weather=light.weather;
+ if(d.wind!==wind)d.wind=wind;
+ if(d.solar!==solar)d.solar=solar;
 }
 
 export function chart(host,forceCPU=false,mini=false){
@@ -376,6 +392,10 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
  const controls=new OrbitControls(camera,canvas);
  const animated=id=>id==='aurora'||id==='thunderstorm';
+ // Receiver land geometry is immutable. Its Lambert shading is independent
+ // of the moving camera except for local weather and lightning.
+ base.ground.userData.fixedLight=directed&&renderer.software&&
+   !data?.fronts?.length&&!animated(data?.base)&&data?.base!=='typhoon';
  // A single volley and a fleet engagement share the same invalidation
  // checks. Keep the original per-frame pass for changing sky illumination.
  const cacheBase=renderer.software&&!animated(data?.base)&&
@@ -396,10 +416,16 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
    // advances particles but only moving the observer changes the light rig.
    const motion=!reduced.matches;
    if(!light||center.x!==focus.x||center.y!==focus.y||span!==range||light.motion!==motion){
-    light=base.world.set(data,center,span,crt,motion,profile.name);
+    // Without local fronts only the sampling origin and fog range change.
+    // Keep time-driven lightning and cloud motion on the normal tick.
+    if(light&&!data?.fronts?.length&&light.motion===motion&&light.weather!=='typhoon'){
+     base.world.move(center,span,light,crt,motion,profile.name);
+    }else{
+     light=base.world.set(data,center,span,crt,motion,profile.name);
+     reportLight(canvas,data,light);
+     replay?.lighting(data?.period,light.cover,light,data);
+    }
     range=span;focus=center;
-    reportLight(canvas,data,light);
-    replay?.lighting(data?.period,light.cover,light,data);
    }
    if(dirty||!ready){replay?.refresh();dirty=false;ready=true}
    atmosphereFrame(base,sky,data,center,span,camera,light,canvas.episodeTime??time*6);
@@ -414,17 +440,17 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
   if(closed)return;
   const w=view.clientWidth||1,h=view.clientHeight||1;
   // The initial ResizeObserver delivery usually repeats the synchronous size.
-  if(w===width&&h===height)return;
-  width=w;height=h;
+  if(w===viewport.clientWidth&&h===viewport.clientHeight)return;
+  viewport.clientWidth=w;viewport.clientHeight=h;
   const dpr=pixelRatio(w,h);
   if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();moved();
  }
- let width,height;
+ const viewport={clientWidth:0,clientHeight:0};
  resize();
  const observer=new ResizeObserver(resize);
  observer.observe(view);controls.addEventListener('change',moved);
- try{replay=mountReplay({scene,camera,controls,view,renderer,schedule,units,shots,grid,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
+ try{replay=mountReplay({scene,camera,controls,view,viewport,renderer,schedule,units,shots,grid,profile,strength,weather,reflections:renderer.software?null:base.reflections})}
  catch(e){observer.disconnect();cancelAnimationFrame(frame);controls.dispose();sky.dispose();scene.remove(guide);guide.dispose();throw e}
  return {...replay,camera,controls,paint(t,tail){
   if(closed)return;

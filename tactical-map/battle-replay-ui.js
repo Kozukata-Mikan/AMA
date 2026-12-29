@@ -1,16 +1,16 @@
 import {engagementGrid} from './engagement-geography.js';
-import {engagementFilm} from './engagement-film.js?v=5930r47b';
-import {receiverAudio} from './engagement-audio.js?v=5930r47b';
-import {mountEngagementDock} from './engagement-dock.js?v=5930r41';
+import {engagementFilm} from './engagement-film.js?v=5930r48';
+import {receiverAudio} from './engagement-audio.js?v=5930r48';
+import {mountEngagementDock} from './engagement-dock.js?v=5930r48';
 import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
 import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r41';
 import {residueTail} from './combat-residue.js?v=5930r44';
-import {advanceReplay} from './replay-clock.js?v=5930r45';
+import {advanceReplay} from './replay-clock.js?v=5930r48';
 import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=5930r44';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
-import {replayShots} from './battle-replay-data.js?v=5930r47b';
+import {replayShots} from './battle-replay-data.js?v=5930r48';
 import {planSalvo} from './representative-salvo.js?v=5930r45';
 import {spatialSymbol,gazeForm} from './unit-icon-renderer.js?v=5930r32';
 import {journalEntries,mountJournal,roundJournal} from './replay-journal.js?v=5924';
@@ -29,7 +29,7 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r47b');
+const renderer=()=>import('./tactical-gl.js?v=5930r48');
 
 // Advance only across newly reached impact thresholds. The sorted copy
 // never changes the order of the observed entries on either side.
@@ -87,10 +87,10 @@ function observedScene(saved,battle){
 }
 
 export function mountBattleReplay(store){
-  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r41',import.meta.url);document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r48',import.meta.url);document.head.append(style);
   const css=['engagement-film','engagement-desk'].map(name=>{
     const sheet=node('link');sheet.rel='stylesheet';
-    sheet.href=new URL('./'+name+'.css?v=5930r47b',import.meta.url);
+    sheet.href=new URL('./'+name+'.css?v=5930r48',import.meta.url);
     document.head.append(sheet);return sheet;
   });
   const audio=receiverAudio(),preferences={speed:1};
@@ -103,7 +103,7 @@ export function mountBattleReplay(store){
   const history=engagementHistory();
   const reopen=button('直前の戦闘を再生',()=>tune(0));
   reopen.hidden=reopen.disabled=true;document.querySelector('.toolbar')?.append(reopen);
-  const none=node('div'),glass=node('span','None');
+  const none=node('div'),glass=node('span','NONE');
   none.className='engagement-none';glass.translate=false;none.hidden=true;
   none.setAttribute('role','status');none.setAttribute('aria-label','交戦なし');
   none.append(glass);
@@ -123,7 +123,7 @@ export function mountBattleReplay(store){
   const info=node('span');info.className='engagement-info';info.append(phase,counter);
   nav.append(prev,info,next);
   document.body.append(dialog,none,nav);
-  const undock=mountEngagementDock(nav,none);
+  const undock=mountEngagementDock(nav);
   let saved=null,frame=null,generation=0,release=null,trip=null,fade,rate,returnTo,signalRound,signalSide;
   let screen,pool={},resume,held=false,warm;
   const grids=new WeakMap();
@@ -178,15 +178,31 @@ export function mountBattleReplay(store){
     if(frame!==null)cancelAnimationFrame(frame);
     frame=null;
   }
-  function clearSignal(){clearTimeout(fade);none.hidden=true}
+  const cueMs=615;
+  const reduceCue=matchMedia('(prefers-reduced-motion: reduce)');
+  let pulse;
+  function clearSignal(){
+    clearTimeout(fade);pulse?.cancel();pulse=null;none.hidden=true;
+  }
   function signal(hit){
-    glass.textContent=hit?'hit':'None';
+    // Fast continuous settlement can advance several empty orders inside
+    // one pulse. Do not restart the punch-in on each empty receipt.
+    if(!hit&&!none.hidden&&!none.classList.contains('has-combat'))return;
+    clearSignal();
+    glass.textContent=hit?'HIT':'NONE';
     none.classList.toggle('has-combat',hit);
     none.setAttribute('aria-label',hit?'交戦あり':'交戦なし');
     none.hidden=false;
-    for(const animation of none.getAnimations())animation.currentTime=0;
-    clearTimeout(fade);
-    fade=setTimeout(()=>none.hidden=true,960);
+    if(reduceCue.matches||!intensity()||!none.animate){
+      fade=setTimeout(clearSignal,cueMs);return;
+    }
+    const anim=pulse=none.animate([
+      {opacity:0,transform:'scale(1.4)'},
+      {opacity:1,offset:.18,transform:'scale(1)'},
+      {opacity:1,offset:.54,transform:'scale(1)'},
+      {opacity:0,transform:'scale(.98)'}
+    ],{duration:cueMs,easing:'ease-out',fill:'both'});
+    anim.onfinish=()=>{if(pulse===anim)clearSignal()};
   }
   function indicators(){
     const entry=history.current;
@@ -242,7 +258,12 @@ export function mountBattleReplay(store){
     trip=new AbortController();
     function done(reached){
       if(token!==generation||!dialog.open)return;
-      if(reached===false){leave();return}
+      if(reached===false){clearSignal();leave();return}
+      // A chart already on target can complete synchronously. Keep the cue
+      // readable in that case without delaying a normal camera flight.
+      if(initial&&pulse&&pulse.playState==='running'&&!document.hidden){
+        pulse.finished.then(()=>done(true),()=>{});return;
+      }
       trip=null;
       dialog.classList.remove('tuning');
       // A warm receiver can hand over directly. Do not flash the previous
@@ -442,8 +463,10 @@ export function mountBattleReplay(store){
     }
     load();
   }
-  function clearOrder(){
-    cancelWarm();clearSignal();picker.close();
+  function clearOrder(keepEmpty=false){
+    cancelWarm();clearTimeout(autoStart);
+    if(!keepEmpty||none.classList.contains('has-combat'))clearSignal();
+    picker.close();
     history.clear();
     if(dialog.open||saved)leave();else indicators();
   }
@@ -466,7 +489,7 @@ export function mountBattleReplay(store){
     },
     open(data,terrain){
       const scene=store.getSceneSnapshot();
-      clearOrder();
+      clearOrder(!data.battles.length&&isNumberedOrder(data.phaseId)&&document.body.classList.contains('engagement-sequence'));
       if(data.turnNumber!==scene.turn.number||!isNumberedOrder(data.phaseId)||
           store.getSimulationStatus().ended)return;
       const side=scene.controls.observationSide;
@@ -485,7 +508,7 @@ export function mountBattleReplay(store){
           }
           tune(0,0,true);
         };
-        autoStart=setTimeout(start,matchMedia('(prefers-reduced-motion: reduce)').matches?320:415);
+        autoStart=setTimeout(start,reduceCue.matches||!intensity()?cueMs:110);
       }
       signal(!!data.battles.length);
     },
