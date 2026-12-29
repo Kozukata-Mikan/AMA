@@ -53,16 +53,21 @@ export async function checkReplay(page) {
   assert.equal(await page.$$eval('.attack-weapon-card[data-saved=true]',els=>els.length),2);
   console.log('PASS observation controls, pan, rotate, zoom and unchanged orders');
   await page.evaluate(()=>document.querySelector('#attackExecuteBatch').click());
-  await page.waitForSelector('.replay-entry');
-  await page.click('.replay-entry');
+  async function openReplay(){
+    await page.waitForFunction(()=>!document.body.matches('.engagement-busy,.engagement-sequence') &&
+      document.querySelector('.engagement-nav:not([hidden]) button[data-step="1"]:enabled'));
+    await page.click('.engagement-nav button[data-step="1"]');
+    await page.waitForSelector('.battle-replay[open] .replay-controls input[type=range]:enabled');
+  }
+  await openReplay();
   await page.waitForSelector('.replay-map canvas[data-backend]',{visible:true});
-  await page.waitForSelector('.replay-controls [aria-label="再生速度"]:enabled');
+  await page.waitForSelector('.replay-controls select:enabled');
   assert.equal(await page.$('.replay-views,.replay-map > svg,.live-replay'),null);
   assert.equal(await page.$('body.gaze-only'),null);
   assert.equal(await page.$$eval('.replay-map canvas[data-backend]',els=>els.length),1);
-  assert.equal(await page.$eval('[aria-label="再生速度"]',select=>select.value),'2');
+  assert.equal(await page.$eval('.replay-controls select',select=>select.value),'2');
   const check=await page.evaluate(()=>{
-    const seek=document.querySelector('[aria-label="再生位置"]');
+    const seek=document.querySelector('.replay-controls input[type=range]');
     function move(value){
       seek.value=value;
       seek.dispatchEvent(new Event('input'));
@@ -75,25 +80,24 @@ export async function checkReplay(page) {
   // Moving to an identified hull and returning must leave the replay clock alone.
   await page.waitForSelector('.replay-inspect',{visible:true});
   const inspect=await page.evaluate(async()=>{
-    const seek=document.querySelector('[aria-label="再生位置"]');
+    const seek=document.querySelector('.replay-controls input[type=range]');
     const at=seek.value;
     document.querySelector('.replay-inspect').click();
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const models=+document.querySelector('.replay-map canvas[data-backend]').dataset.fieldModels;
-    Array.from(document.querySelectorAll('.replay-controls button')).find(b=>b.textContent==='視点リセット').click();
+    document.querySelector('.replay-controls button:nth-last-of-type(2)').click();
     return [models>0,seek.value===at];
   });
   assert.deepEqual(inspect,[true,true]);
-  await page.evaluate(()=>Array.from(document.querySelectorAll('.replay-controls button'))
-    .find(b=>b.textContent==='戦闘一覧に戻る').click());
-  await page.waitForSelector('.replay-entry');
+  await page.click('.replay-controls button:last-child');
+  await page.waitForFunction(()=>!document.querySelector('.battle-replay[open],.replay-map canvas[data-backend]'));
   assert.equal(await page.$('.replay-map canvas[data-backend]'),null);
   // A second opening should use exactly one gaze renderer and no map overlays.
-  await page.click('.replay-entry');
+  await openReplay();
   await page.waitForSelector('.replay-map canvas[data-backend]',{visible:true});
   assert.equal(await page.$('.replay-views,.replay-map > svg,.live-replay'),null);
   assert.equal(await page.$$eval('.replay-map canvas[data-backend]',els=>els.length),1);
-  await page.click('.battle-replay header button');
+  await page.click('.battle-replay > section > header > button');
   await page.waitForFunction(()=>!document.querySelector('.battle-replay[open],.replay-map canvas[data-backend]'));
   console.log('PASS bulk targets, persisted orders, overlay, settlement, 3D playback and journal seeking');
 }

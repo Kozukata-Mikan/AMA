@@ -221,7 +221,12 @@ try {
     ];
   }, id);
   assert.deepEqual(state, ["order-5", 1]);
-  await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
+  // The chart now draws compact badges on a screen-space overlay, separate
+  // from the projected hull. Only this fixture's damaged ship should smoke.
+  await page.waitForFunction(()=>document.querySelector('.unit[data-instance-id="damaged"]')?.chartUnit?.shipState?.status==='heavy');
+  await page.waitForSelector('.ml-harm[data-effect="smoke"] path');
+  assert.equal(await page.$eval('.ml-harm[data-effect="smoke"]', nodes=>nodes.length),1);
+  console.log('PASS restored damage state and map smoke badge');
   await page.waitForSelector(".cd-footer .cd-next", {visible:true});
   assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
   await page.$eval('.unit[data-instance-id="a"]',node=>node.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
@@ -278,13 +283,16 @@ try {
   assert.equal(page.url(),urlBefore);
   await page.evaluate(() => {
     window.confirm = () => true;
-    [...document.querySelectorAll("button")].find(button =>
-      button.textContent === "現在の攻撃段階を一括結算").click();
+    document.querySelector('#attackExecuteBatch').click();
   });
-  await page.waitForFunction(() =>
-    document.querySelector(".battle-replay[open]")?.textContent.includes("この段階に表示できる交戦はありません"));
-  await page.click(".battle-replay header button");
-  await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
+  // Empty orders acknowledge on the chart and never open a replay window.
+  await page.waitForFunction(()=>!document.body.classList.contains('engagement-busy') &&
+    document.querySelector('#phaseCommandFeedback')?.dataset.received==='true' &&
+    document.querySelector('.cd-next')?.textContent.includes('4'));
+  assert.equal(await page.$('.battle-replay[open]'),null);
+  assert.ok(await page.$('.engagement-nav[hidden]'));
+  assert.ok(await page.$('.engagement-none:not(.has-combat)'));
+  console.log('PASS empty order acknowledgement and transition from 5 to 4');
   await checkLoad(page);
   await checkReplay(page);
   assert.deepEqual(rendererErrors,[]);
