@@ -1,15 +1,25 @@
-AMA 5.9.30 Beta R4.4 · Windows x64
+AMA 5.9.30 Beta R4.5 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.3 的 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.4 的 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.4。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.5。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.3 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.4 と表示されることを確認してください。
+Windows x64 版の Beta R4.4 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.5 と表示されることを確認してください。
 
-To update Beta R4.3 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.4.
+To update Beta R4.4 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.5.
+
+R4.5 更新
+
+• 战斗回放取消预绘弹道。电磁炮与射线产生压力波，雷达和数控武器留下扩散的白烟，普通平射与抛射使用短白迹。大型惯性武器发射时产生气浪，升空后喷出尾焰。普通惯性武器不留尾迹，水下航迹保持原样。
+• 普通射线和高热射线采用 03 节奏。提前贯通，持续照射，命中后收束。保留 02 爆炸、命中判定和存档格式。
+• 复用尾烟采样点和颜色，减少密集齐射与兼容渲染的重复计算。入场动画右下角的跳过按钮恢复原有半透明样式。
+
+戦闘リプレイの軌道の事前表示を廃止し、誘導方式ごとに航跡や衝撃波を描くようにしました。通常・高熱の両ビームは照射時間を延ばし、着弾後に余光が消えます。斉射時の描画負荷を軽減し、演出中のスキップボタンを元の半透明表示に戻しました。
+
+Replays now show weapon-specific trails and pressure waves as shots travel. Both beams fire sooner and hold until impact. Repeated smoke samples and colours are reused during salvos. The original translucent skip control is back. Hit resolution and save data are unchanged.
 
 R4.4 更新
 

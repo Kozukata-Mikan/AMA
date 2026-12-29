@@ -8,11 +8,15 @@ const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),normal=new T.Vector3
 const axis=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(0,1,0),east=new T.Vector3(1,0,0);
 const color=new T.Color();
 const clamp=x=>Math.max(0,Math.min(1,x));
+// Unit ring samples are shared by every pressure front and blast.
+const rimX=Float64Array.from({length:33},(_,j)=>Math.cos(j*Math.PI/16));
+const rimY=Float64Array.from({length:33},(_,j)=>Math.sin(j*Math.PI/16));
 export function paintCombat(ctx,geometry,camera,width,height){
  const {origin,delta,hue,style}=geometry.attributes;
  const total=Math.min(geometry.instanceCount,origin.count);
  if(!total)return;
  // Keep the cost bounded under dense salvos. Prefer cores to secondary flecks.
+ const stride=total>1152?Math.ceil(total/960):1;
  let budget=1152,beamGradients=48;
  function project(v){
   v.applyMatrix4(camera.matrixWorldInverse);
@@ -54,7 +58,7 @@ export function paintCombat(ctx,geometry,camera,width,height){
  ctx.lineCap='round';
  for(let i=0;i<total&&budget;i++){
   const type=style.getY(i),power=style.getZ(i),r=style.getX(i);
-  if(total>1152&&i%Math.ceil(total/960)&&type!==1&&type!==7)continue;
+  if(stride>1&&i%stride&&type!==1&&type!==7)continue;
   c.fromBufferAttribute(origin,i);
   const scale=project(a.copy(c));
   if(!scale)continue;
@@ -120,13 +124,19 @@ export function paintCombat(ctx,geometry,camera,width,height){
    side.crossVectors(normal,axis);
    ctx.beginPath();let starting=true;
    for(let j=0;j<=32;j++){
-    const angle=j*Math.PI/16;
-    b.copy(c).addScaledVector(axis,.91*r*Math.cos(angle)).addScaledVector(side,.91*r*Math.sin(angle));
+    b.copy(c).addScaledVector(axis,.91*r*rimX[j]).addScaledVector(side,.91*r*rimY[j]);
     if(!project(b)){starting=true;continue}
     if(starting)ctx.moveTo(b.x,b.y);else ctx.lineTo(b.x,b.y);
     starting=false;
    }
-   ctx.globalAlpha=clamp(power*.72);ctx.strokeStyle=tint;ctx.lineWidth=Math.max(.65,size*.028);ctx.stroke();
+   ctx.strokeStyle=tint;
+   if(style.getW(i)<-1){
+    if(total<=384){ctx.lineWidth=Math.max(2.4,size*.23);ctx.globalAlpha=clamp(power*.17);ctx.stroke()}
+    ctx.globalAlpha=clamp(power*.94);ctx.lineWidth=Math.max(1.2,size*.075);
+   }else{
+    ctx.globalAlpha=clamp(power*.72);ctx.lineWidth=Math.max(.65,size*.028);
+   }
+   ctx.stroke();
   }else{
    const smoke=type===4,flare=type===1;
    const g=ctx.createRadialGradient(x,y,0,x,y,size);

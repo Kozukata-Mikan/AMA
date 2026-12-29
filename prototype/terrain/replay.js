@@ -1,5 +1,4 @@
 import {salvoTime,replayMs} from '../../tactical-map/salvo-clock.js';
-import {replayGuides} from './replay-guides.js';
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
 import {profiles} from './quality.js';
@@ -51,7 +50,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const entry={p:p.clone(),origin:p,u,known,visible:false,index:labels.length,priority:0};
     labels.push(entry);byId.set(u.id,entry);
   });
-  // Guides use only disclosed curves, never an unrevealed destination.
+  // Keep the sampled bounds for the camera. Only the elapsed flight is drawn.
   const splashes=new Map(),wingSides=new Map();
   const curves=shots.map((shot,i)=>{
     const a=positions.get(shot.actorId);
@@ -94,9 +93,6 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
   });
   for(const e of labels)if(e.known&&e.u.projectileState)e.leg=missiles.get(e.u.id);
   if(mass)prepareImpacts(curves,scale);
-  const guides=replayGuides(curves,framing,profile.segments,undisclosed);
-  const hadGuideLayer=camera.layers.isEnabled(1);
-  if(guides){camera.layers.enable(1);root.add(guides.layer)}
   // The visible unit has one final damage snapshot. Apply it after the last
   // confirmed hit, so the hull cannot sink before its projectiles arrive.
   const finalHit=new Map();
@@ -151,7 +147,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     camera.lookAt(aim);
   }
   function home(){
-    inspected=null;lines.material.opacity=.34;guides?.update(clock,false);
+    inspected=null;lines.material.opacity=.34;
     // Frame the actual projected flight paths. A bounding sphere alone wastes
     // most of the viewport on a wide screen, particularly in a two-ship duel.
     const facing=new T.Vector3(.5,.65,1).normalize();
@@ -200,7 +196,7 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     const subject=labels.find(e=>e.u.id===id);
     if(!subject?.known||!subject.u.form?.layout?.plan)return;
     const {p,u}=subject;
-    release();inspected=id;lines.material.opacity=.06;guides?.update(clock,true);
+    release();inspected=id;lines.material.opacity=.06;
     const size=scale*Math.max(1,u.form.length);
     const azimuth=2.1-(u.heading||0)*Math.PI/180;
     const offset=new T.Vector3(Math.sin(azimuth),.68,Math.cos(azimuth)).normalize();
@@ -270,7 +266,6 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     clock=t;tailClock=tail;
     elapsed=replayMs(t,tail);
     ratio=camera.position.distanceTo(controls.target)/homeDistance;
-    guides?.update(t,inspected!==null,ratio,elapsed);
     for(const e of labels)e.priority=e.u.id===inspected?100:0;
     // At most one body per observed projectile. Keep the inspection camera
     // at a fixed offset even while scrubbing backwards through a launch.
@@ -463,7 +458,6 @@ export function mountReplay({scene,camera,controls,view,renderer,schedule,units,
     return renderImpulse(camera,phase,kick,render);
   }
   return {paint,names,home,inspect,refresh,draw,lighting:markers.lighting,dispose(){
-    if(guides&&!hadGuideLayer)camera.layers.disable(1);
     controls.removeEventListener?.('start',release);
     fx.dispose();markers.dispose();controls.dispose();
     hud?.dispose();

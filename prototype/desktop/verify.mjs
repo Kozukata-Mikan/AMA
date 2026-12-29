@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.4");
+  assert.equal(build, "R4.5");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -193,6 +193,23 @@ try {
   const skip = await page.$('#arrival[open] #skipArrival');
   if (skip) await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('#arrival'));
+  // Both overlays use the original film controls, even when the rest of
+  // the window is running with the command deck's solid button treatment.
+  const skipStyles=await page.evaluate(()=>['arrival','orbitTransit'].map(id=>{
+    const film=document.createElement('dialog'),button=document.createElement('button');
+    film.id=id;
+    if(id==='arrival')button.id='skipArrival';
+    film.append(button);
+    document.body.append(film);
+    try{
+      const style=getComputedStyle(button);
+      return [style.backgroundColor,style.borderTopWidth];
+    }finally{film.remove()}
+  }));
+  for(const [background,border] of skipStyles){
+    assert.match(background,/^rgba\(.*?, 0\.[0-5]\d*\)$/);
+    assert.equal(border,'0px');
+  }
   const state = await page.evaluate(async (id) => {
     const { openSimulation } =
       await import("./simulation-store.js?v=visual-support-bridge-1");
@@ -204,7 +221,12 @@ try {
     ];
   }, id);
   assert.deepEqual(state, ["order-5", 1]);
-  await page.waitForSelector('[data-instance-id="damaged"] .damage-smoke');
+  // The chart now draws compact badges on a screen-space overlay, separate
+  // from the projected hull. Only this fixture's damaged ship should smoke.
+  await page.waitForFunction(()=>document.querySelector('.unit[data-instance-id="damaged"]')?.chartUnit?.shipState?.status==='heavy');
+  await page.waitForSelector('.ml-harm[data-effect="smoke"] path');
+  assert.equal(await page.$$eval('.ml-harm[data-effect="smoke"]', nodes=>nodes.length),1);
+  console.log('PASS restored damage state and map smoke badge');
   await page.waitForSelector(".cd-footer .cd-next", {visible:true});
   assert.match(await page.$eval(".cd-next", node => node.textContent), /次序5/);
   await page.$eval('.unit[data-instance-id="a"]',node=>node.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
@@ -216,6 +238,7 @@ try {
   await page.click('.uc-card nav button:nth-child(3)');
   await page.waitForSelector('.uc-parts button',{visible:true});
   await page.click('.uc-handle button:last-child');
+  console.log('PASS unit card, coordinates, condition and parts');
   await page.click("#openFormationBoard");
   await page.waitForSelector('.formation-board[open] .fb-tile.heavy[data-unit-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] input');
@@ -223,6 +246,7 @@ try {
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
   await page.click('.formation-board header button');
+  console.log("PASS formation board, selection and heavy damage status");
   const cameraBefore = await page.$eval("#map", svg => {
     const bounds = svg.getBoundingClientRect(), plane = svg.parentElement;
     const viewport = document.querySelector("#viewport");
@@ -248,6 +272,7 @@ try {
     return !plane.classList.contains("in-flight") && !plane.style.transform &&
       viewport.getAttribute("transform") !== before && Math.hypot(p.x-sx,p.y-sy)<.1;
   }, {}, cameraBefore);
+  console.log("PASS anchored chart zoom");
   await page.click("#fit");
   const urlBefore=page.url();
   await enterGaze(page);
@@ -256,18 +281,22 @@ try {
   assert.equal(await page.$('#terrainFrame'),null);
   await checkCamera(page);
   await leaveGaze(page);
+  console.log('PASS 3D damage smoke and viewport control');
   await page.evaluate(()=>{document.querySelector('#axesToggle').click();document.querySelector('#gridToggle').click()});
   await page.waitForFunction(()=>document.querySelector('#gridReadout').textContent.includes('km'));
   assert.equal(page.url(),urlBefore);
   await page.evaluate(() => {
     window.confirm = () => true;
-    [...document.querySelectorAll("button")].find(button =>
-      button.textContent === "現在の攻撃段階を一括結算").click();
+    document.querySelector('#attackExecuteBatch').click();
   });
-  await page.waitForFunction(() =>
-    document.querySelector(".battle-replay[open]")?.textContent.includes("この段階に表示できる交戦はありません"));
-  await page.click(".battle-replay header button");
-  await page.waitForFunction(() => !document.querySelector(".battle-replay").open);
+  // Empty orders acknowledge on the chart and never open a replay window.
+  await page.waitForFunction(()=>!document.body.classList.contains('engagement-busy') &&
+    document.querySelector('#phaseCommandFeedback')?.dataset.received==='true' &&
+    document.querySelector('.cd-next')?.textContent.includes('4'));
+  assert.equal(await page.$('.battle-replay[open]'),null);
+  assert.ok(await page.$('.engagement-nav[hidden]'));
+  assert.ok(await page.$('.engagement-none:not(.has-combat)'));
+  console.log('PASS empty order acknowledgement and transition from 5 to 4');
   await checkLoad(page);
   await checkReplay(page);
   assert.deepEqual(rendererErrors,[]);

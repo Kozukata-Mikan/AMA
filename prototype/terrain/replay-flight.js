@@ -3,7 +3,7 @@ import {Vector3} from 'three';
 
 // Normalized replay time. All the cues are sought from the same phase clock.
 const clamp=x=>Math.max(0,Math.min(1,x));
-export const beamStart=.596;
+export const beamStart=650*.7/1242;
 export function flightProgress(t,shot){
  if(shot?.kind==='ray')return t<beamStart?0:1;
  const f=clamp((t-.085)/.615);
