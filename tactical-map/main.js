@@ -1,12 +1,12 @@
 import '../js/locale-dom.js';
 import {commitCounters,sameFields,editorAppearance} from './chart-refresh.js?v=5930r44';
 import {wheelCamera} from './chart-gesture.js';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r44';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r45';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5930r44";
 import {mountWorkbench} from './workbench.js?v=5930';
-import {mountCards} from './unit-cards.js?v=5930r44';
+import {mountCards} from './unit-cards.js?v=5930r45';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';

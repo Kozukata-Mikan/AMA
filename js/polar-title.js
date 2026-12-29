@@ -187,7 +187,7 @@ export async function exposeTitle(ctx,{key='title',progress=0,signal,saveSea,tie
   let scene;
   try{
     const [sky,engine]=await Promise.allSettled([
-      drawHorizon(ctx,true,signal,key),import('../tactical-map/tactical-gl.js?v=5930r44')
+      drawHorizon(ctx,true,signal,key),import('../tactical-map/tactical-gl.js?v=5930r45')
     ]);
     if(sky.status==='rejected')throw sky.reason;
     signal?.throwIfAborted();

@@ -96,8 +96,7 @@ function battlePlan(raw,visual,lanes,shots){
   for(const [index,s] of shots.entries()){
     if(!s.timing?.mass){events.set(lanes[index],undefined);continue}
     const {start,arrival}=s.timing;
-    const launch=s.kind==='ray'?start+(.19-.085)*(arrival-start)/.615:
-      s.reentry?start:start-(.085-.04)*1242/.7;
+    const launch=s.kind==='ray'||s.reentry?start:start-(.085-.04)*1242/.7;
     last=Math.max(last,arrival);
     if(!s.eligible)events.set(lanes[index],{launch,arrival});
     if(!s.eligible&&!s.blast)continue;

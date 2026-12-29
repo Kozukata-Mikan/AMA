@@ -94,7 +94,18 @@ const fragmentShader=`
      c=mix(c,vec3(1.),1.-smoothstep(.02,.19,r));
    }else if(mode==3.){
      float wave=abs(r-.91);
-     amp=(.55*exp(-wave*30.)+.45*(1.-smoothstep(.003,.024,wave)))*(.66+.34*noise(p*8.+v.w));
+     if(v.w< -1.){
+       // A bright lip and a soft inner condensation band. Keep fine rings
+       // visible at oblique incidence without widening other shock waves.
+       float lip=abs(r-.865);
+       float aa=clamp(fwidth(r)*.64,.012,.092);
+       float rim=1.-smoothstep(.014,.049+aa,lip);
+       float haze=smoothstep(.56,.83,r)*(1.-smoothstep(.84,.97,r));
+       amp=(.79*rim+.32*haze)*(.78+.22*noise(p*5.+v.w));
+       c=mix(c,vec3(1.),rim*.38);
+     }else{
+       amp=(.55*exp(-wave*30.)+.45*(1.-smoothstep(.003,.024,wave)))*(.66+.34*noise(p*8.+v.w));
+     }
    }else{
      vec2 coord=p*2.8+vec2(v.w,-v.w*.8);
      float f=.55*noise(coord)+.32*noise(coord*2.25)+.13*noise(coord*5.);
@@ -135,11 +146,13 @@ const shortBurst=shot=>shot.burst3===true&&!shot.skipFlash&&!shot.large&&!shot.r
 const spacing=.044,burstSpeed=.615/(.615-2*spacing);
 export function attackEffects(root,profile,shots,gain=1){
  const capacity=Math.max(1,Math.min(profile.trails,shots*164));
+ // A small afterimage reserve never consumes impact slots or exceeds the tier.
+ const streamLimit=Math.min(profile.trails,capacity+Math.min(24,shots*2));
  const geometry=new T.InstancedBufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
  geometry.setIndex([0,1,2,0,2,3]);
  function stream(name,width){
-  const attr=new T.InstancedBufferAttribute(new Float32Array(capacity*width),width);
+  const attr=new T.InstancedBufferAttribute(new Float32Array(streamLimit*width),width);
   attr.setUsage(T.DynamicDrawUsage);geometry.setAttribute(name,attr);return attr;
  }
  const origin=stream('origin',3),delta=stream('delta',3),hue=stream('hue',3),style=stream('style',4);
@@ -157,6 +170,9 @@ export function attackEffects(root,profile,shots,gain=1){
  const p=new T.Vector3(),q=new T.Vector3(),head=new T.Vector3();
  const slope=new T.Vector3(.23,.91,.34).normalize();
  const launches=new Set(),railLaunches=new Set(),burstLaunches=new Set(),impacts=new Map();
+ // A small per-replay palette avoids converting the same smoke and beam
+ // colours from sRGB for every puff. Never cache a mutable colour object.
+ const pigments=new Map();
  let n=0,end=capacity,attenuation=1;
  // 0 = luminous segment, 1 = hot core, 2 = fire, 3 = pressure front, 4 = smoke,
  // 5–8 carry endpoints (shaft, wake, beam, arc). 10 is a spark billboard.
@@ -167,7 +183,13 @@ export function attackEffects(root,profile,shots,gain=1){
   origin.setXYZ(n,at.x,at.y,at.z);
   if(mode===0||mode>=5&&mode<=8)delta.setXYZ(n,towards.x-at.x,towards.y-at.y,towards.z-at.z);
   else if(mode===3)delta.setXYZ(n,towards.x,towards.y,towards.z);
-  color.set(tint);hue.setXYZ(n,color.r,color.g,color.b);
+  let ink=pigments.get(tint);
+  if(!ink){
+   if(typeof tint==='number'&&pigments.size<96){
+    ink=new T.Color(tint);pigments.set(tint,ink);
+   }else ink=color.set(tint);
+  }
+  hue.setXYZ(n,ink.r,ink.g,ink.b);
   style.setXYZW(n,radius,mode,power,seed);n++;
  }
  const normal=new T.Vector3(),anchor=new T.Vector3();
@@ -230,24 +252,54 @@ export function attackEffects(root,profile,shots,gain=1){
  }
  // Vapour stays at the point where the round crossed the air. An older puff
  // is wider and less opaque. New samples never jump ahead at a course change.
+ // Exhaust is sampled on a fixed lattice along an immutable replay curve.
+ // Reuse only the anchor and drift coefficients, never frame opacity or
+ // position after drift. The cache is bounded and discarded with the replay.
+ const plumes=new WeakMap();
+ let slots=Math.min(profile.trails*2,24576);
  function vapour(c,f,s,mini,spent=0){
   const {curve,shot,i}=c,radar=shot.kind==='radar';
   const span=(radar?.40:.46)*(mini?.55:1),left=end-n;
   if(left<2||f<=0||spent>=1)return;
-  const count=Math.min(left,Math.ceil((mini?11:30)*profile.density));
+  const full=Math.ceil((mini?11:30)*profile.density),count=Math.min(left,full);
   const step=span/count,base=Math.floor(f/step);
+  let table;
+  if(count===full&&count>=5){
+   let cached=plumes.get(c);
+   if(!cached&&!spent){
+    const size=1+Math.floor(1/step);
+    if(size<=slots){
+     slots-=size;
+     cached={curve,step,i,data:new Float64Array(size*8)};
+     plumes.set(c,cached);
+    }
+   }
+   if(cached&&cached.curve===curve&&cached.step===step&&cached.i===i)table=cached.data;
+  }
   const first=Math.max(0,base-count+1);
   for(let j=base;j>=first&&n<end;j--){
    const k=j*step,u=(f-k)/span+spent;
    if(u>=1)break;
    const seed=k*98+i*1.73;
-   curve.getPoint(k,p);
+   const offset=j*8;
+   let dx,dy,dz,width;
+   if(table&&table[offset+7]){
+    p.set(table[offset],table[offset+1],table[offset+2]);
+    dx=table[offset+3];dy=table[offset+4];dz=table[offset+5];width=table[offset+6];
+   }else{
+    curve.getPoint(k,p);
+    dx=Math.cos(seed*1.7);dy=.6+.23*Math.sin(seed*1.29);
+    dz=Math.sin(seed);width=1+.15*Math.cos(seed);
+    if(table){
+     table[offset]=p.x;table[offset+1]=p.y;table[offset+2]=p.z;
+     table[offset+3]=dx;table[offset+4]=dy;table[offset+5]=dz;
+     table[offset+6]=width;table[offset+7]=1;
+    }
+   }
    const drift=u*s*(mini?.54:1);
-   p.x+=drift*.22*Math.cos(seed*1.7);
-   p.z+=drift*.29*Math.sin(seed);
-   p.y+=drift*(.6+.23*Math.sin(seed*1.29));
+   p.x+=drift*.22*dx;p.y+=drift*dy;p.z+=drift*.29*dz;
    const r=(mini?.50:.84)+u*(mini?.69:1.24);
-   emit(4,p,null,s*r*(1+.15*Math.cos(seed)),j%4?0xf1f7ff:0xd9e6f0,
+   emit(4,p,null,s*r*width,j%4?0xf1f7ff:0xd9e6f0,
     (mini?.46:.69)*(1-u)**1.42*clamp((f-k)/step),seed*.32+u*.39);
   }
  }
@@ -273,25 +325,30 @@ export function attackEffects(root,profile,shots,gain=1){
   vapour(c,f,s,mini);
  }
  function compression(c,f,s,ray){
+  if(n>=end||f<=.048||f>=.948+(ray?.63:.42))return;
   const {a,b,i,shot}=c;
-  // The ray is instantaneous. Only the pressure ripple travels after it.
-  // Rail rounds shed short-lived fronts behind their actual position.
   axis.subVectors(b,a);
   if(axis.lengthSq()<1e-9||shot.skipFlash||shot.ram||shot.underwater)return;
   axis.normalize();
-  const tint=ray?(shot.hotRay?0xffe8c1:0xe7deff):0xb7edff;
-  const life=ray?.47:.305;
-  for(let j=0;j<9&&n<end;j++){
-   const k=.046+j*.109,age=(f-k)/life;
-   if(age<0)break;
-   if(age>=1)continue;
-   const energy=(1-age)**1.38;
-   const r=s*(.68+3.25*Math.sqrt(age));
-   p.lerpVectors(a,b,k+.036*age);
-   emit(3,p,axis,r,tint,.88*energy,i+j);
-   if(profile.density>=1&&age<.64&&n<end){
-    q.copy(p).addScaledVector(axis,-s*(.18+.38*age));
-    emit(3,q,axis,r*.91,tint,.31*energy,i+j+.8);
+  // A negative seed distinguishes swept fronts from blast/water rings in
+  // both renderers. No extra material, history buffer or full-frame pass.
+  const tint=ray?(shot.hotRay?0xffd99a:0xd9c6ff):0x99eaff;
+  const white=ray?(shot.hotRay?0xfff4cf:0xf3edff):0xd9f9ff;
+  const mass=!!shot.timing?.mass,life=ray?.63:.42;
+  // Newest first. Preserve live fronts when the salvo budget is tight.
+  for(let j=6;j>=0&&n<end;j--){
+   const k=.048+j*.15,age=(f-k)/life;
+   if(age<0)continue;
+   if(age>=1)break;
+   const u=clamp((age-.105)/.895);
+   const power=(1-u*u*(3-2*u))*clamp(age/.055)*(mass?.69:1);
+   const r=s*((ray?1.67:1.15)+(ray?5.14:4.46)*Math.sqrt(age));
+   const seed=-2-((i+j)%79);
+   p.lerpVectors(a,b,k+.032*age);
+   emit(3,p,axis,r,tint,1.07*power,seed);
+   if(!mass&&profile.density>.7&&age<.78&&n<end){
+    q.copy(p).addScaledVector(axis,-s*(.42+.68*age));
+    emit(3,q,axis,r*.82,white,.48*power*clamp((.78-age)/.24),seed-.6);
    }
   }
  }
@@ -406,59 +463,97 @@ export function attackEffects(root,profile,shots,gain=1){
    emit(type==='bubbles'?1:4,p,null,r*s*1.24,tint,type==='bubbles'?opacity*.48:opacity,phase);
   });
  }
+ // 151 ms gather, 650 ms cut-through, 1242 ms impact. The individual
+ // salvo clock supplies t. No simulation state or previous frame is read.
+ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
  function beam(c,t,s,tint,reduced){
-  const {a,b,shot}=c;
-  const elapsed=t-beamStart,hot=hotRay(shot);
+  const {a,b,shot}=c,hot=hotRay(shot),mass=!!shot.timing?.mass;
+  const charge=.085;
+  const elapsed=t-beamStart;
   if(elapsed<0){
-   if(reduced||shot.skipFlash)return;
-   const u=clamp((t-.19)/(beamStart-.19));
-   if(!u)return;
-   axis.subVectors(b,a);if(!axis.lengthSq())return;
+   if(reduced||shot.skipFlash||shot.underwater||t<=charge)return;
+   const u=clamp((t-charge)/(beamStart-charge));
+   axis.subVectors(b,a);if(axis.lengthSq()<1e-9)return;
    basis();
-   head.copy(a);if(!hot)head.y+=s*.55;
-   emit(1,head,null,s*(1.16+7.7*u),tint,u*u*1.65);
-   emit(3,head,axis,s*(.56+6.75*(1-u)),hot?0xffcc58:0xc8b3ff,u*1.08,c.i);
-   emit(3,head,up,s*(.8+5.42*(1-u)),hot?0xff5215:0x9674fc,u*.81,c.i+.32);
-   for(let i=0;i<18&&n<end;i++){
-    const k=i*2.4+c.i,phase=(u*1.32+i/18)%1;
-    p.copy(head).addScaledVector(side,s*Math.cos(k)*7.3).addScaledVector(normal,s*Math.sin(k)*7.3);
-    p.addScaledVector(axis,s*2.4*Math.sin(k*4.1));
-    q.copy(p).lerp(head,.3+.7*phase);
-    p.lerp(head,phase);
-    emit(5,p,q,s*(.18+.37*u),tint,1.3*u*Math.sin(phase*Math.PI));
+   // The intake expands briefly, then snaps back into the emitter.
+   const swell=smooth(u/.47),pinch=smooth((u-.66)/.34);
+   const r=s*(.5+5.5*swell)*(1-.86*pinch);
+   const power=smooth(u/.65)*(.94-.39*pinch);
+   const lip=hot?0xffbf68:0xc7c0ff;
+   emit(1,a,null,s*(.85+4.8*swell-3.45*pinch),tint,power);
+   if(mass)return;
+   emit(3,a,axis,r,lip,power*.95,c.i);
+   emit(1,a,null,s*(.75+1.52*swell-.91*pinch),lip,power*1.12);
+   if(u>.28)emit(3,a,up,r*.81,tint,power*.55,c.i+.31);
+   const count=Math.ceil(13*profile.density);
+   for(let j=0;j<count&&n<end;j++){
+    const k=j*2.39996+c.i+.46*u;
+    const v=clamp((u-.24*(j%5)/4)/.75);
+    if(v<=0||v>=1)continue;
+    const radius=s*(1-smooth(v))*(5.8+1.6*Math.cos(j*3.7));
+    p.copy(a).addScaledVector(side,radius*Math.cos(k)).addScaledVector(normal,radius*Math.sin(k));
+    p.addScaledVector(axis,radius*.44*Math.sin(k*5.2));
+    q.copy(p).lerp(a,.12+.52*v);
+    emit(5,p,q,s*(.21+.27*v),j%4?tint:lip,.91*Math.sin(v*Math.PI),j+.3);
    }
    return;
   }
-  // The target and the emitter are bridged within the very same frame.
-  if(hot){
-   const u=elapsed/(.7-beamStart),heat=1-.55*u*u;
-   emit(7,a,b,s*(reduced?1.6:2.7+1.2*heat),0xff2609,heat*(reduced?.31:1.42));
-   if(reduced)return;
-   compression(c,u*1.32,s,true);
-   emit(1,a,null,s*9.5,tint,1.64*heat);
-   emit(1,b,null,s*6.9,tint,1.32*heat);
-   emit(1,a,null,s*3.7,0xffcc58,1.36*heat);
-   emit(1,b,null,s*2.9,0xffcc58,heat);
-   // Short gold filaments fan out as the converging charge discharges.
-   if(!shot.timing?.mass&&u<.78&&axis.subVectors(b,a).lengthSq()){
-    basis();
-    for(let j=0;j<9&&n<end;j++){
-     const k=j*2.4+c.i,r=s*(2.1+u*3);
-     p.copy(a).addScaledVector(axis,s*(3+u*6+2*Math.cos(k*3.7)));
-     p.addScaledVector(side,r*Math.cos(k)).addScaledVector(normal,r*Math.sin(k));
-     q.copy(a).lerp(p,.18+u);
-     emit(5,q,p,s*.22,j%2?0xff9c23:0xffda71,.95*(1-u/.78));
-    }
+  const u=clamp(elapsed/(.7-beamStart));
+  const snap=1-smooth(u/.18),load=smooth((u-.58)/.42);
+  // Immediate leading edge, stable shaft and a final hot spot on target.
+  // The travelling pressure front is separate from the instantaneous beam.
+  const energy=.79+.21*snap+.085*load+.026*Math.sin(u*5*Math.PI)*Math.sin(u*Math.PI);
+  if(hot)emit(7,a,b,s*(reduced?1.6:3.12+.91*snap+.24*load),0xff2609,(reduced?.29:1.36)*energy);
+  else emit(0,a,b,s*(reduced?.78:1.24+.62*snap+.16*load),tint,(reduced?.26:1.66)*energy);
+  if(reduced||shot.skipFlash||shot.underwater||n>=end)return;
+  const rim=hot?0xffc062:0xd3c5ff;
+  const contact=smooth(u/.14);
+  const heat=shot.hits>0||shot.blast?load:0;
+  emit(1,a,null,s*(hot?5.7+3.2*snap:3.5+2.9*snap),tint,.88+.8*snap);
+  emit(1,b,null,s*(3.2+1.2*contact+2.1*heat),tint,.7+.38*contact+.46*heat);
+  if(!hot)emit(0,a,b,s*(3.25+1.64*snap),tint,.32+.14*snap);
+  if(mass||n>=end)return;
+  emit(1,a,null,s*(hot?3.05:2.1),rim,.97+.4*snap);
+  emit(1,b,null,s*(1.62+1.15*heat),rim,.84+.5*heat);
+  // The front crosses the range in ~340 ms, then clears the impact.
+  compression(c,u*1.74,s,true);
+  if(n>=end||axis.subVectors(b,a).lengthSq()<1e-9)return;
+  basis();
+  // One flare at release. Short lateral jets track the hot contact;
+  // they never make a second impact event, even on reverse seek.
+  if(snap>0){
+   for(let j=0;j<8&&n<end;j++){
+    const k=j*2.4+c.i,reach=s*(.6+3.2*(1-snap));
+    p.copy(a).addScaledVector(axis,s*(1.7+4.2*(1-snap)));
+    p.addScaledVector(side,reach*Math.cos(k)).addScaledVector(normal,reach*Math.sin(k));
+    q.copy(a).lerp(p,.28+.55*(1-snap));
+    emit(5,q,p,s*.23,j%2?tint:rim,snap*.9,j);
    }
-   return;
   }
-  const amp=Math.exp(-elapsed*12.4);
-  emit(0,a,b,s*(.62+amp*1.19),tint,(reduced?.28:1.76)*amp);
-  if(reduced)return;
-  compression(c,elapsed*1.32/(.7-beamStart),s,true);
-  emit(0,a,b,s*4.8,tint,.46*amp);
-  emit(1,a,null,s*5.9,tint,1.52*amp);
-  emit(1,b,null,s*4.2,tint,1.13*amp);
+  if(!shot.hits&&!shot.blast)return;
+  for(let j=0;j<6&&n<end;j++){
+   const phase=u*2.15+j/6;
+   const v=phase-Math.floor(phase),k=j*2.4+c.i+Math.floor(phase)*1.7;
+   const r=s*(.38+v*(1.35+1.15*heat));
+   p.copy(b).addScaledVector(axis,-s*v*1.55);
+   p.addScaledVector(side,r*Math.cos(k)).addScaledVector(normal,r*Math.sin(k));
+   q.copy(b).lerp(p,.33+.45*v);
+   emit(5,q,p,s*.24,rim,.86*contact*Math.sin(v*Math.PI),k);
+  }
+ }
+ // After the hit the source cuts out quickly. The afterimage then fades.
+ // This pass runs after explosion allocation, including for shared endpoints.
+ const retiring=[];
+ function residualBeam(c,seconds,s,gainAtHit){
+  const {a,b,shot}=c,hot=hotRay(shot);
+  const u=clamp(seconds/.328),cut=smooth(seconds/.108);
+  const fade=(1-.57*cut)*(1-u);
+  attenuation=gainAtHit;
+  if(hot)emit(7,a,b,s*(3.36-2.22*cut-.8*u),0xff2609,1.19*fade);
+  else emit(0,a,b,s*(1.40-.77*cut-.39*u),0xab88ff,1.4525*fade);
+  if(!shot.timing?.mass&&n<end&&seconds<.145){
+   emit(1,a,null,s*(hot?5.7:3.5)*(1-.78*cut),hot?0xff5215:0xab88ff,.86*(1-smooth(seconds/.145)));
+  }
  }
  function wake(c,f,s,reduced){
   const {curve,i,shot}=c,entry=curve.entry||0;
@@ -578,7 +673,7 @@ export function attackEffects(root,profile,shots,gain=1){
   }
   const radar=shot.kind==='radar',computer=shot.kind==='computer',guided=radar||computer;
   emit(1,head,null,s*(guided?2.24:2.7),tint,reduced?.27:1.48);
-  if(reduced)return;
+  if(reduced||n>=end)return;
   if(railgun(shot)){
    curve.getPoint(Math.max(0,f-.057),p);
    emit(5,head,p,s*.68,0xa9ebff,1.38);
@@ -586,7 +681,7 @@ export function attackEffects(root,profile,shots,gain=1){
    return;
   }
   whiteTrail(c,f,s,false,guided);
-  if(!guided)return;
+  if(!guided||n>=end)return;
   if(radar){
    if(!shot.pendingImpact&&f>.36){
     const u=(f-.36)/.64;
@@ -713,11 +808,12 @@ export function attackEffects(root,profile,shots,gain=1){
   }
  }
  function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0){
-  n=0;rocketLaunches.clear();launches.clear();railLaunches.clear();burstLaunches.clear();impacts.clear();
+  n=0;retiring.length=0;rocketLaunches.clear();launches.clear();railLaunches.clear();burstLaunches.clear();impacts.clear();
   let lanes=0,weight=0;
   // Reserve the core of each live shot. Recycle capacity from cooling
   // impacts for the first shock front and the new muzzle flashes.
-  const mass=active.some(c=>c.shot.timing?.mass);
+  let mass=false;
+  for(const c of active)if(c.shot.timing?.mass){mass=true;break}
   if(mass)for(const c of active){
    const t=c.time??clock;
    c.weight=t<.7?(t<.18?6:2):t<.76?(c.shot.hits||c.shot.blast?14:4):t<.9?3:t<1?1.5:.65;
@@ -739,7 +835,7 @@ export function attackEffects(root,profile,shots,gain=1){
    if(t<.04||t>=1&&(!Number.isFinite(tail)||reduced))continue;
    const per=mass?Math.max(1,1+Math.floor(share*c.weight)):flat;
    const age=clamp((t-.7)/.3);
-   const f=flightProgress(t,shot);
+   const f=t<.7?flightProgress(t,shot):1;
    const water=t<.7?shot.underwater&&a.y<=0:b.y<0||shot.underwater&&b.y===0;
    const stacked=c.overlap??1;
    const waterLight=t>=.7&&water?.41:1;
@@ -779,6 +875,11 @@ export function attackEffects(root,profile,shots,gain=1){
     else trail(c,f,s,tint,reduced);
     continue;
    }
+   if(!reduced&&!shot.skipFlash&&!shot.pendingImpact&&!shot.ram&&!shot.underwater&&
+      shot.kind==='ray'&&t<.794&&visible(endpoint,12*s)){
+    const dt=(t-.7)*1.058/.3;
+    if(dt<.328)retiring.push(c,dt,s,attenuation*(shot.timing&&shots>6?(shot.timing.mass?1-density*.5:.48):1));
+   }
    const key=shot.timing?c:endpoint;
    if(impacts.get(key)!==c||!visible(endpoint,(shot.large?25:12)*s))continue;
    impacts.delete(key);
@@ -795,20 +896,26 @@ export function attackEffects(root,profile,shots,gain=1){
    }
    if(usesRadiantImpact(shot,water,reduced)){
     radiantImpact(c,seconds,s);
-    continue;
+   }else{
+    end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
+    if(!reduced)lingeringCloud(c,seconds,s*.8);
+    if(shot.timing?.mass)attenuation=waterLight*stacked*(1-density*.66*clamp((age-.065)/.32));
+    else if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);
+    if(t>=1)continue;
+    end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced,density);
    }
-   end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
-   if(!reduced)lingeringCloud(c,seconds,s*.8);
-   if(shot.timing?.mass)attenuation=waterLight*stacked*(1-density*.66*clamp((age-.065)/.32));
-   else if(shot.timing&&shots>6)attenuation=1-.66*clamp((age-.065)/.32);
-   if(t>=1)continue;
-   end=Math.min(capacity,start+per);impact(c,age,s,water,hit,reduced,density);
-   if(shot.kind==='ray'&&age<.18&&!reduced){
-    const decay=(1-age/.18)**2;
-    if(hotRay(shot))emit(7,a,b,s*(1+2.24*decay),0xff2609,.64*decay);
-    else emit(0,a,b,s*.64,tint,.41*decay);
+   // Let the last fronts roll out after contact. Preserve core and burst budgets.
+   if(!reduced&&!water&&!shot.skipFlash&&!shot.ram&&!shot.underwater&&!shot.timing?.mass&&
+      seconds<.18&&per>=64&&n<end&&rail){
+    const full=end;
+    end=Math.min(full,n+Math.min(10,Math.floor(per*.1)));
+    compression(c,1+seconds/.44,s,false);
+    end=full;
    }
   }
+  end=streamLimit;
+  for(let j=0;j<retiring.length&&n<end;j+=4)residualBeam(retiring[j],retiring[j+1],retiring[j+2],retiring[j+3]);
+  retiring.length=0;
   geometry.instanceCount=n;layer.visible=n>0;
   if(n)for(const attr of [origin,delta,hue,style]){
    attr.clearUpdateRanges();attr.addUpdateRange(0,n*attr.itemSize);attr.needsUpdate=true;

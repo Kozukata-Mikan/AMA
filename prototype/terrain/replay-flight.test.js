@@ -39,8 +39,8 @@ test('identified inertial flights are just a glint, with larger radial throw at 
 
 test('no full-length beam or target sparkle until the emitter has charged',()=>{
  const {sample}=clip({kind:'ray',hits:1});
- assert.deepEqual(sample(.15),[]);
- const charge=sample(.45);
+ assert.deepEqual(sample(.075),[]);
+ const charge=sample(.255);
  assert.ok(charge.some(x=>x.mode===3));
  // All charge rays stay within 15 world units of the emitter (range 90).
  assert.ok(charge.every(x=>x.p.length()<15&&x.p.clone().add(x.d).length()<15));
@@ -48,9 +48,9 @@ test('no full-length beam or target sparkle until the emitter has charged',()=>{
  assert.equal(beam(beamStart-.001).length,0);
  assert.ok(beam(beamStart).length);
  assert.ok(beam(.71)[0].power<beam(beamStart)[0].power);
- assert.equal(beam(.78).length,0);
- assert.deepEqual(sample(.43,true),[]);
- assert.deepEqual(clip({kind:'ray',skipFlash:true}).sample(.45),[]);
+ assert.ok(beam(.78).length);assert.equal(beam(.794).length,0);
+ assert.deepEqual(sample(.24,true),[]);
+ assert.deepEqual(clip({kind:'ray',skipFlash:true}).sample(.25),[]);
 });
 
 test('a recorded apex joins two monotone legs with no impact on launch or muzzle on return',()=>{

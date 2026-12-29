@@ -1,5 +1,5 @@
 import {closeCard,changePage} from './station-air.js';
-import {addOptics} from './card-optics.js?v=5930r44';
+import {addOptics} from './card-optics.js?v=5930r45';
 import {t as localized} from '../js/locale.js';
 import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';

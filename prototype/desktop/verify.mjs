@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.4");
+  assert.equal(build, "R4.5");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -193,6 +193,23 @@ try {
   const skip = await page.$('#arrival[open] #skipArrival');
   if (skip) await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('#arrival'));
+  // Both overlays use the original film controls, even when the rest of
+  // the window is running with the command deck's solid button treatment.
+  const skipStyles=await page.evaluate(()=>['arrival','orbitTransit'].map(id=>{
+    const film=document.createElement('dialog'),button=document.createElement('button');
+    film.id=id;
+    if(id==='arrival')button.id='skipArrival';
+    film.append(button);
+    document.body.append(film);
+    try{
+      const style=getComputedStyle(button);
+      return [style.backgroundColor,style.borderTopWidth];
+    }finally{film.remove()}
+  }));
+  for(const [background,border] of skipStyles){
+    assert.match(background,/^rgba\(.*?, 0\.[0-5]\d*\)$/);
+    assert.equal(border,'0px');
+  }
   const state = await page.evaluate(async (id) => {
     const { openSimulation } =
       await import("./simulation-store.js?v=visual-support-bridge-1");

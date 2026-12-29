@@ -47,7 +47,7 @@ test('300 mixed lanes form repeatable waves while keeping local flash, beam and 
     near(salvoTime(start,shot),.085);
     near(salvoTime(arrival,shot),.7);
     near(replayMs(p.resultClock(event)),arrival);
-    near(salvoTime(replayMs(p.launchClock(event)),shot),shot.kind==='ray'?.19:.04);
+    near(salvoTime(replayMs(p.launchClock(event)),shot),shot.kind==='ray'?.085:.04);
     assert.equal(shot.hits,event.hits);
     assert.equal(shot.ammoCost,event.ammoCost);
   }

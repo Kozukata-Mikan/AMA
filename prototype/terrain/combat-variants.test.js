@@ -58,16 +58,16 @@ test('short bursts split launch light into three seekable pulses and share the o
 const hot={kind:'ray',hotRay:true,hits:1},rail={kind:'direct',railgun:true,hits:1};
 test('hot ray charges locally, spans both endpoints at release and cools in amber',()=>{
  const {sample,event}=clip(hot);
- assert.ok(sample(.49).every(x=>x.p.distanceTo(event.a)<14&&x.tint>>16===255));
+ assert.ok(sample(.27).every(x=>x.p.distanceTo(event.a)<14&&x.tint>>16===255));
  assert.ok(!sample(beamStart-.001).some(x=>x.mode===7));
  const frame=sample(beamStart),beam=frame.find(x=>x.mode===7);
  assert.deepEqual(beam.p,event.a);
  assert.deepEqual(beam.p.clone().add(beam.d),event.b);
- assert.ok(frame.some(x=>x.tint===0xffcc58));
+ assert.ok(frame.some(x=>x.tint===0xffc062));
  const hit=sample(.708);
  assert.ok(hit.find(x=>x.mode===7).power<beam.power);
  assert.ok(hit.filter(x=>x.mode===5).every(x=>x.tint>>16===255));
- assert.ok(!sample(.79).some(x=>x.mode===7));
+ assert.ok(sample(.78).some(x=>x.mode===7));assert.ok(!sample(.794).some(x=>x.mode===7));
  assert.deepEqual(sample(beamStart),frame);
  assert.ok(clip({kind:'ray'}).sample(beamStart).some(x=>x.mode===0&&x.tint===0xab88ff));
 });
@@ -112,7 +112,7 @@ test('visibility, wet launches, motion preference and receiver gain apply to bot
   const soft=clip(shot).sample(t,true);
   assert.ok(soft.length<=1&&soft.every(x=>x.mode===7&&x.power<normal[0].power));
  }
- assert.deepEqual(clip(hot).sample(.42,true),[]);
+ assert.deepEqual(clip(hot).sample(.25,true),[]);
 });
 
 test('Canvas draws the cross-beam gradient and both arc filaments from the shared stream',()=>{
@@ -191,5 +191,52 @@ test('rail fronts follow the head and both ray variants release ripples only aft
   assert.deepEqual(traveling(beamStart-.001),[]);
   assert.ok(traveling(beamStart+.048).length>=2);
   assert.deepEqual(traveling(.05),[]);
+ }
+});
+
+test('compression has a visible lip, a finite roll-out, and no cross-talk with water or motion reduction',()=>{
+ for(const shot of [rail,hot,{kind:'ray',hits:1}]){
+  const {sample}=clip(shot);
+  const swept=frame=>frame.filter(v=>v.mode===3&&v.d&&Math.abs(v.d.x)>.8&&v.p.x> -36&&v.p.x<39);
+  const cursor=shot.railgun?.46:.491;
+  const frame=sample(cursor);
+  const fronts=swept(frame);
+  assert.ok(fronts.some(v=>v.power>.5&&v.radius>3));
+  if(shot.railgun)assert.ok(swept(sample(.706)).length>0);else {assert.ok(swept(sample(.56)).length>0);assert.equal(swept(sample(.706)).length,0)}
+  assert.equal(swept(sample(.84)).length,0);
+  assert.deepEqual(frame,sample(cursor));
+  assert.equal(swept(sample(cursor,true)).length,0);
+  assert.equal(swept(clip({...shot,underwater:true}).sample(cursor)).length,0);
+  assert.equal(swept(clip({...shot,skipFlash:true}).sample(cursor)).length,0);
+ }
+});
+
+test('ordinary and hot rays hold after an early strike, then fade in a seekable pass',()=>{
+ for(const hotRay of [false,true]){
+  const {sample}=clip({kind:'ray',hotRay,hits:1});
+  const beam=t=>sample(t).find(v=>v.mode===(hotRay?7:0)&&v.d?.length()>70);
+  assert.ok(Math.abs(beamStart*1242/.7-650)<1e-6);
+  assert.equal(beam(.36),undefined);
+  const top=beam(beamStart),hold=beam(.52),pre=beam(.699),hit=beam(.7),tail=beam(.75);
+  assert.ok(top.power>hold.power&&hold.power>top.power*.75);
+  assert.ok(pre.power>hold.power&&Math.abs(pre.power-hit.power)<.02);
+  assert.ok(tail.power<hit.power*.5&&tail.power>0);
+  assert.equal(beam(.795),undefined);
+  assert.deepEqual(beam(.52),hold);
+  assert.deepEqual(beam(.75),tail);
+ }
+});
+test('exhaust reuses fixed path samples across replays and reverse seeks',()=>{
+ for(const kind of ['radar','computer']){
+  const {sample,event}=clip({kind,hits:1});
+  const original=event.curve.getPoint;
+  let calls=0;
+  event.curve.getPoint=(...args)=>{calls++;return original(...args)};
+  const fresh=sample(.51),cold=calls;
+  calls=0;
+  assert.deepEqual(sample(.51),fresh);
+  assert.ok(calls<cold/2);
+  sample(.78);sample(.24);
+  assert.deepEqual(sample(.51),fresh);
  }
 });
