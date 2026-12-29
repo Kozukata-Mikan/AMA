@@ -127,7 +127,7 @@ import {
 
 import {
   readFiringArc,
-  assertBroadsideQuotas, assertPlannedBroadsideQuotas
+  assertBroadsideQuotas, createBroadsideReservations
 } from "./weapon-firing-arc.js?v=blast-area-1";
 
 import {
@@ -2066,10 +2066,7 @@ export function filterUnreachableAttackCommands(
   const records = scene.settlementRuntime?.attackRecords ?? [];
 
   // 历史本身异常必须停止，不能当作新增命令超限跳过。
-  assertBroadsideQuotas(scene, [], [], records);
-
-  const reservedEntries = [];
-  const reservedChecks = [];
+  const reserve = createBroadsideReservations(scene, records);
 
   const phasePriority = {
     "order-5": 0,
@@ -2154,14 +2151,13 @@ export function filterUnreachableAttackCommands(
 
     const {current,entry,check}=checked;
     try{
-      assertPlannedBroadsideQuotas(current,[...reservedEntries,entry],[...reservedChecks,check],records);
+      reserve(current,entry,check);
     }catch(error){
       if(error.code!=="BROADSIDE_QUOTA")throw error;
       const actor=unitFor(current,entry.unitId),group=actor.equipmentState.groups.find(g=>g.id===entry.groupId);
       skip(command,["このラウンドの両舷装備の残り使用枠が不足しています。",`攻撃側：${actor.name}`,`兵装：${entry.profile.label??"名称未登録"}`,`装備組：${group.position} / 第${group.groupIndex+1}組`,"この組は発射せず、弾薬も消費しません。"].join("\n"));
       continue;
     }
-    reservedEntries.push(entry);reservedChecks.push(check);
 
     accepted.push(command);
   }

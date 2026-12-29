@@ -1,8 +1,9 @@
-import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r47b';
-import {audioTrack} from './engagement-audio.js?v=5930r47b';
-import {showDesk} from './engagement-desk.js?v=5930r47b';
-import {directEngagement} from './engagement-director.js?v=5930r47b';
-import {interference} from './engagement-signal.js?v=5930r47b';
+import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r48';
+import {audioTrack} from './engagement-audio.js?v=5930r48';
+import {showDesk} from './engagement-desk.js?v=5930r48';
+import {directEngagement} from './engagement-director.js?v=5930r48';
+import {interference} from './engagement-signal.js?v=5930r48';
+import {filmClock} from './replay-clock.js?v=5930r48';
 import {receiverHud} from './receiver-hud.js';
 import {intensity,receiverStrength,qualityTier,gazeCompatibility,gazeFrameRate} from './visual-settings.js?v=5920';
 import {weatherScene} from './weather-map.js?v=5930r46';
@@ -12,10 +13,12 @@ import {t} from '../js/locale.js';
 const iconPath={
  cam:'M2 9V5H6 M18 5H22V9M22 15V19H18 M6 19H2V15 M9 12A3 3 0 1 1 15 12A3 3 0 1 1 9 12',
  log:'M4 4H20V20H4ZM8 8H16 M8 12H16 M8 16H12',
- play:'M6 4L20 12 6 20Z',pause:'M6 5H9V19H6ZM15 5H18V19H15Z',
- sound:'M3 10H7L12 6V18L7 14H3Z M15 9Q18 12 15 15 M18 6Q24 12 18 18',
- mute:'M3 10H7L12 6V18L7 14H3Z M16 10L21 15M16 15L21 10',
- right:'M8 5L15 12 8 19'
+ // Square-edged transport symbols on a 12 x 12 receiver raster.
+ play:'M4 2H8V4H12V6H16V8H18V10H22V14H18V16H16V18H12V20H8V22H4Z',
+ pause:'M4 4H10V20H4ZM14 4H20V20H14Z',
+ sound:'M0 8H4V6H6V4H8V2H10V22H8V20H6V18H4V16H0ZM12 8H14V10H16V14H14V16H12ZM16 4H18V6H20V8H22V16H20V18H18V20H16V18H18V16H20V8H18V6H16Z',
+ mute:'M0 8H4V6H6V4H8V2H10V22H8V20H6V18H4V16H0ZM12 8H14V10H16V12H18V10H20V8H22V10H20V12H18V14H20V16H22V18H20V16H18V14H16V16H14V18H12V16H14V14H16V12H14V10H12Z',
+ right:'M2 4H6V6H8V8H12V10H16V14H12V16H8V18H6V20H2ZM18 4H22V20H18Z'
 };
 function icon(name){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -42,7 +45,9 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  film.translate=false;
  screen.className='es-scene';film.prepend(screen);screen.dataset.directed='1';
  const glass=part(film,'glass'),markers=part(film,'markers'),hud=receiverHud(markers,true);
- const frameLimit=gazeFrameRate();
+ const pacer=filmClock(gazeFrameRate());
+ const crt=receiverStrength();
+ if(!crt)film.classList.add('es-clean');
  const panel=part(film,'panel'),cam=btn(panel,'cam',switchCamera,'','cam'),camLabel=part(cam,'label','span');
  part(panel,'caption','small',t(getPhaseLabel(record.data.phaseId)));
  const journal=btn(panel,'log',()=>log(),'','log'),journalText=part(journal,'label','span');
@@ -54,6 +59,8 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  const reviewLabel=part(film,'review');
  const transport=part(film,'transport','nav'),pause=btn(transport,'pause',toggle);
  const timer=part(transport,'timer','time'),track=part(transport,'track'),chapters=part(track,'chapters');
+ const meter=part(track,'meter'),fill=part(meter,'fill'),head=part(track,'cursor');
+ meter.setAttribute('aria-hidden','true');head.setAttribute('aria-hidden','true');
  const seek=part(track,'seek','input');seek.type='range';seek.min='0';seek.step='1';seek.value='0';
  seek.setAttribute('aria-label',tr('播放进度','再生位置','Playback position'));
  const speed=btn(transport,'speed',()=>{const rates=[.5,1,1.5,2,4];preferences.speed=rates[(rates.indexOf(preferences.speed)+1)%rates.length];syncLabels()});
@@ -64,9 +71,16 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  const life=new AbortController(),opts={signal:life.signal};
  let active=true,locked=false,state,clearDesk,view,canvas,weather,ready,mode=reduced.matches?'wide':'auto';
  let plan,events,spatial,units,rows,archive,review,historyFilter,lastLog,playSound;
- let raf=null,previous=null,playing=false,dragging=false,wasRunning=false,elapsed=0,shown=-1,loadingId=0,position,warm;
+ let raf=null,playing=false,dragging=false,wasRunning=false,elapsed=0,shown=-1,loadingId=0,position,warm;
  const tags=[],cuts=[],lastSize={};
- const timeText=timer.appendChild(document.createTextNode(""));
+ const timeText=timer.appendChild(document.createTextNode('00.00'));
+ const length=part(timer,'length','span');
+ let lastMs=-1,hudWidth=0,hudHeight=0,weatherX,weatherY;
+ let dragFrame=null;
+ function cancelSeek(){
+  if(dragFrame!==null)cancelAnimationFrame(dragFrame);
+  dragFrame=null;
+ }
  const duration=()=>plan.durationMs;
  function syncLabels(){
   camLabel.textContent=mode==='manual'?tr('手动','手動','Manual'):mode==='wide'?tr('海图全景','海図全景','Chart view'):tr('自动运镜','自動カメラ','Auto camera');
@@ -81,7 +95,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function run(value){
   if(raf!==null)cancelAnimationFrame(raf);
-  raf=null;playing=value;previous=null;syncLabels();
+  raf=null;playing=value;pacer.reset();syncLabels();
   if(playing&&!document.hidden)raf=requestAnimationFrame(tick);
  }
  function flash(){
@@ -109,6 +123,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function show(final){
   clearDesk?.();
+  dialog.classList.remove('es-playing');
   state=final?'result':'brief';host.dataset.scene=state;
   film.classList.remove('es-visible');desk.hidden=false;
   clearDesk=showDesk(desk,{battle,units:record.units,side:record.side,final,play:()=>play(),close:back,log,
@@ -133,6 +148,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
    if(u&&Number.isFinite(at))u.replayHitMs=Math.max(u.replayHitMs??0,at);
   }
   seek.max=String(Math.ceil(duration()));
+  length.textContent=' / '+stamp(duration())+' s';
   for(const section of plan.chapters){
    const b=btn(chapters,'chapter',()=>{setReview(null);mode=reduced.matches&&screen.dataset.allowFx!=='1'?'wide':'auto';jump(section.at);run(true)},section.label);
    b.title=section.label+' · '+stamp(section.at)+' s';cuts.push(b);
@@ -152,7 +168,8 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
    weather={...weatherScene(environment,terrain,true),showEffects:!!document.querySelector('#wxEffects')?.checked,
      day:environment?.day,time:environment?.time??'12:00'};
    if(cpu){pool.dispose?.();screen.replaceChildren()}
-   view=mount(screen,limit=>prepareGrid(record,quality,battle,limit),spatial,plan.shots,weather,receiverStrength(),quality,cpu||gazeCompatibility(),intensity(),pool);
+   view=mount(screen,limit=>prepareGrid(record,quality,battle,limit),spatial,plan.shots,weather,crt,quality,cpu||gazeCompatibility(),intensity(),pool);
+   hudWidth=hudHeight=0;
    canvas=screen.querySelector('canvas[data-backend]');position=view.camera.position.clone();
    view.controls.enabled=mode==='manual';
    if(canvas?.dataset.backend!=='cpu')canvas?.addEventListener('webglcontextlost',()=>{
@@ -206,19 +223,25 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function play(r=null){
   let ok=false;
+  // Second playback reuses the receiver, but the first cold start already
+  // draws its first frame in load(). Do not submit the same scene twice.
   transition('in',async()=>{
    clearDesk?.();clearDesk=null;desk.hidden=true;
-   state='film';host.dataset.scene=state;film.classList.add('es-visible');
+   state='film';host.dataset.scene=state;film.classList.add('es-visible');dialog.classList.add('es-playing');
    setReview(r);mode=reduced.matches&&screen.dataset.allowFx!=='1'?'wide':'auto';
    elapsed=r?Math.max(0,r.at.start-360):0;
+   const mounted=!!view;
    ok=await prepare();
-   if(ok&&active){paint();await paintFrame()}
+   if(ok&&active&&mounted){paint();await paintFrame()}
   },()=>{run(!!ok);(ok?pause:skip).focus({preventScroll:true})});
  }
  function finish(){
   if(locked||!active||state!=='film')return;
-  run(false);setReview(null);dragging=false;
-  transition('out',()=>film.classList.remove('es-visible'),()=>show(true));
+  cancelSeek();run(false);setReview(null);dragging=false;
+  transition('out',()=>{
+   // The signal is opaque at the swap. Restore the chart before the fade.
+   film.classList.remove('es-visible');dialog.classList.remove('es-playing');
+  },()=>show(true));
  }
  function toggle(){
   if(locked||!view)return;
@@ -232,7 +255,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function jump(ms){
   if(!plan||!view)return;
-  elapsed=Math.max(0,Math.min(duration(),ms));previous=null;paint()
+  cancelSeek();elapsed=Math.max(0,Math.min(duration(),ms));pacer.reset();paint()
  }
  function paint(){
   if(!view||!active)return;
@@ -242,31 +265,51 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   const clock=elapsed<1242?elapsed*.7/1242:.7+(elapsed-1242)*.3/1058;
   if(canvas)canvas.episodeTime=elapsed/1000;
   view.paint(Math.min(1,clock),Math.max(0,elapsed-2300)/1000);
-  const size=lastSize;
-  hud.start(size.w||screen.clientWidth,size.h||screen.clientHeight,weather,{x:view.controls.target.x,y:view.controls.target.z},0);hud.finish();
+  // The receiver clock is fixed to the turn. Only resize or crossing a
+  // weather front can change it. Never redraw this layer for a time tick.
+  const w=lastSize.w||screen.clientWidth,h=lastSize.h||screen.clientHeight;
+  const {x,z}=view.controls.target;
+  if(w!==hudWidth||h!==hudHeight||(weather.fronts?.length&&(x!==weatherX||z!==weatherY))){
+    hud.start(w,h,weather,{x,y:z},0);hud.finish();
+    hudWidth=w;hudHeight=h;weatherX=x;weatherY=z;
+  }
   const k=plan.chapters.findLastIndex(c=>c.at<=elapsed);
-  if(k!==shown){cuts[shown]?.classList.remove('es-active');cuts[k]?.classList.add('es-active');shown=k}
+  if(k!==shown){
+   cuts[shown]?.classList.remove('es-active');cuts[shown]?.removeAttribute('aria-current');
+   cuts[k]?.classList.add('es-active');cuts[k]?.setAttribute('aria-current','step');shown=k
+  }
   if(review)reviewLabel.lastChild.hidden=elapsed<review.at.arrival;
   const visible=mode==='auto'?ids:[];
   for(let i=0;i<Math.max(visible.length,tags.length);i++){
    const tag=tags[i]??=part(markers,'tag','span'),id=visible[i],u=units.get(id);
-   if(!u||!view.modelPosition(id,position)){tag.hidden=true;continue}
+   if(!u||!view.modelPosition(id,position)){if(!tag.hidden)tag.hidden=true;continue}
    position.project(view.camera);
    const x=(position.x+1)*50,y=(1-position.y)*50;
-   tag.hidden=x<6||x>94||y<12||y>77||Math.abs(position.z)>=1;
+   const hide=x<6||x>94||y<12||y>77||Math.abs(position.z)>=1;
+   if(tag.hidden!==hide)tag.hidden=hide;
    if(tag.hidden)continue;
    if(tag._id!==id){tag._id=id;tag.textContent=visibleName(u);tag.style.color=u.symbol?.shadow?'#cad4df':u.color}
-   tag.style.left=x+'%';tag.style.top=(y+4.1)+'%';
+   const px=Math.round(x*w*.01),py=Math.round((y+4.1)*h*.01);
+   if(tag._x!==px||tag._y!==py){
+    tag.style.transform='translate3d('+px+'px,'+py+'px,0) translateX(-50%)';
+    tag._x=px;tag._y=py
+   }
   }
-  seek.value=String(Math.round(elapsed));seek.style.setProperty('--played',100*elapsed/duration()+'%');
-  timeText.data=stamp(elapsed)+' / '+stamp(duration())+' s'
+  const ms=Math.round(elapsed);
+  if(lastMs!==ms){
+   const pct=(100*elapsed/duration());
+   fill.style.transform='translateX('+(pct-100)+'%)';
+   head.style.transform='translateX('+pct+'%)';
+   seek.value=String(ms);lastMs=ms;
+   const text=stamp(elapsed);
+   if(timeText.data!==text)timeText.data=text
+  }
  }
  function tick(now){
   raf=null;
   if(!playing||!view||!active||document.hidden)return;
-  const dt=previous===null?0:Math.max(0,now-previous);
-  if(previous!==null&&typeof frameLimit==='number'&&dt<1000/frameLimit-.8){raf=requestAnimationFrame(tick);return}
-  previous=now;
+  const dt=pacer.step(now);
+  if(!dt){raf=requestAnimationFrame(tick);return}
   const stop=review?Math.min(duration(),review.at.arrival+860):duration();
   const old=elapsed;
   elapsed=Math.min(stop,elapsed+Math.min(150,dt*preferences.speed));
@@ -275,10 +318,15 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   raf=requestAnimationFrame(tick);
  }
  function resume(){
-  if(dragging){dragging=false;if(wasRunning&&state==='film'&&!archive)run(true)}
+  if(dragging){if(dragFrame!==null)jump(+seek.value);dragging=false;if(wasRunning&&state==='film'&&!archive)run(true)}
  }
  seek.onpointerdown=()=>{dragging=true;wasRunning=playing;run(false)};
- seek.oninput=()=>{setReview(null);jump(+seek.value)};
+ seek.oninput=()=>{
+  if(review)setReview(null);
+  if(!dragging){jump(+seek.value);return}
+  // Coalesce pointer reports, leaving keyboard and programmatic seeks exact.
+  if(dragFrame===null)dragFrame=requestAnimationFrame(()=>{dragFrame=null;jump(+seek.value)});
+ };
  seek.onchange=seek.onpointerup=seek.onpointercancel=resume;
  for(const type of ['pointerdown','wheel'])screen.addEventListener(type,()=>{
   if(!view||locked)return;
@@ -315,7 +363,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  sizeObserver.observe(screen);
  show(false);
  return {key,cancel,dispose(){
-  active=false;life.abort();clearTimeout(warm);sizeObserver.disconnect();rx.cancel();clearDesk?.();
+  active=false;cancelSeek();dialog.classList.remove('es-playing');life.abort();clearTimeout(warm);sizeObserver.disconnect();rx.cancel();clearDesk?.();
   if(raf!==null)cancelAnimationFrame(raf);
   hud.dispose();disposeViewer();host.remove();
  }};

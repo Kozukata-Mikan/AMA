@@ -362,3 +362,45 @@ export function assertPlannedBroadsideQuotas(start,entries,checks,records=[]){
  }
  for(const assignments of variants)assertBroadsideQuotas(start,entries,assignments,records);
 }
+
+// One synchronous pass over unchanged positions and equipment. Quotas are
+// keyed by (actor, mount) and group use by (actor, group). A new order cannot
+// invalidate another actor's reservations. Command IDs are still global.
+export function createBroadsideReservations(start, records=[], entries=[], checks=[]) {
+  // Reject corrupt history or conflicting initial commands even if the actor
+  // never receives another order during this pass.
+  assertPlannedBroadsideQuotas(start, entries, checks, records);
+  const actors = new Map(), commands = new Map();
+  function forActor(id) {
+    if (!actors.has(id)) actors.set(id, {entries:[], checks:[], history:[]});
+    return actors.get(id);
+  }
+  for (const record of records) {
+    if (record.turnNumber !== start.turn.number) continue;
+    for (const report of record.resourceReports) {
+      const {history} = forActor(report.unitId);
+      if (!history.length) history.push({turnNumber:record.turnNumber, resourceReports:[]});
+      history[0].resourceReports.push(report);
+    }
+  }
+  function accept(actor, entry, check) {
+    commands.set(entry.commandId,{entry,check});
+    actor.entries.push(entry);
+    actor.checks.push(check);
+  }
+  entries.forEach((entry,i) => accept(forActor(entry.unitId), entry, checks[i]));
+  return (current, entry, check) => {
+    // The batch validator checks range geometry before duplicate IDs.
+    // Route a malformed duplicate through the same pair of checks so its
+    // first error (including TARGET_INELIGIBLE) stays identical.
+    const duplicate = commands.get(entry.commandId);
+    if (duplicate) {
+      assertPlannedBroadsideQuotas(current,[duplicate.entry,entry],[duplicate.check,check],records);
+    }
+    const actor = forActor(entry.unitId);
+    assertPlannedBroadsideQuotas(current, [...actor.entries,entry],
+      [...actor.checks,check], actor.history);
+    // Rejections must never reserve a side or a command ID.
+    accept(actor,entry,check);
+  };
+}

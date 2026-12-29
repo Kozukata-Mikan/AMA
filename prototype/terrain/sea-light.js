@@ -19,10 +19,16 @@ vec3 seaLight(vec2 worldXZ, vec3 eye, vec3 sun, vec3 tint, float time, float cov
  // A broad shoulder survives in the distance. Fade the fine glints when
  // their projected spacing falls below a pixel rather than letting them crawl.
  float width = fwidth(q.y);
- float swell = iceCrest(q * vec2(.31,1.16) + time*vec2(.14,.28));
- float facet = iceCrest(q * vec2(1.14,6.4) + vec2(swell*1.7-time*.33,time*.67));
- float vein = mix(swell, mix(swell,facet,.66), 1.-smoothstep(.04,.32,width));
+ // Outside the sun lane the strongest possible response is below
+ // 2.3 * exp2(-.30 * 76). Sample derivatives before diverging.
  float align = dot(-normalize(eye.xz + vec2(.00001)),axis);
+ if(align < .70)return vec3(0.);
+ float swell = iceCrest(q * vec2(.31,1.16) + time*vec2(.14,.28));
+ float vein = swell;
+ if(width<.32){
+  float facet = iceCrest(q * vec2(1.14,6.4) + vec2(swell*1.7-time*.33,time*.67));
+  vein = mix(swell, mix(swell,facet,.66), 1.-smoothstep(.04,.32,width));
+ }
  float column = exp2(-max(0.,1.-align) * (76.+86.*vein));
  float tilt = exp(-abs(eye.y-sun.y)*2.75);
  float glitter = smoothstep(.63,.89,vein) * (1.-smoothstep(.52,1.7,width));

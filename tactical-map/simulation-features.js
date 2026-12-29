@@ -674,70 +674,43 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
     });
   }
 
-  // 编队名、数量和归属也属于资料。
-  // 外方单位即使已识别，本批仍以单体显示，不泄露其编队结构。
-  const ownGroupIds = new Set(
-    scene.instances
-      .filter(unit => unit.side === side)
-      .map(unit => unit.groupId)
-      .filter(Boolean)
-  );
-
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const group of scene.groups) {
-      if (
-        ownGroupIds.has(group.id) &&
-        group.parentId &&
-        !ownGroupIds.has(group.parentId)
-      ) {
-        ownGroupIds.add(group.parentId);
-        changed = true;
-      }
-    }
+  // Propagate memberships toward the root once per set. Hidden foreign
+  // members still disqualify every parent from full formation disclosure.
+  // Only identified members authorize an abbreviated foreign formation.
+  const parents = new Map();
+  for (const {id,parentId} of scene.groups) {
+    if (!parentId) continue;
+    if (!parents.has(id)) parents.set(id, []);
+    parents.get(id).push(parentId);
   }
-
-  const safeGroups = scene.groups.filter(group => {
-    if (!ownGroupIds.has(group.id)) return false;
-
-    const descendants = new Set([group.id]);
-    let added = true;
-
-    while (added) {
-      added = false;
-      for (const item of scene.groups) {
-        if (
-          descendants.has(item.parentId) &&
-          !descendants.has(item.id)
-        ) {
-          descendants.add(item.id);
-          added = true;
-        }
-      }
+  function ancestors(ids) {
+    for (const id of ids) {
+      const next = parents.get(id);
+      if (next) for (const parent of next) ids.add(parent);
     }
-
-    return !scene.instances.some(
-      unit => descendants.has(unit.groupId) && unit.side !== side
-    );
-  });
-
-  const visibleForeign = new Set(instances.filter(unit => !unit.observationOwn && unit.observationLevel === "identified").map(unit => unit.groupId).filter(Boolean));
-  for(let changed=true;changed;){
-    changed=false;
-    for(const group of scene.groups){
-      if(visibleForeign.has(group.id) && group.parentId && !visibleForeign.has(group.parentId)){
-        visibleForeign.add(group.parentId);changed=true;
-      }
-    }
+    return ids;
   }
+  const ownIds = new Set(), ownGroups = new Set(), foreignGroups = new Set();
+  for (const unit of scene.instances) {
+    if (unit.side === side) {
+      ownIds.add(unit.instanceId);
+      if (unit.groupId) ownGroups.add(unit.groupId);
+    } else if (unit.groupId) foreignGroups.add(unit.groupId);
+  }
+  ancestors(ownGroups);
+  ancestors(foreignGroups);
+  const visibleForeign = ancestors(new Set(instances
+    .filter(unit => !unit.observationOwn && unit.observationLevel === "identified")
+    .map(unit => unit.groupId).filter(Boolean)));
+  const safeGroups = scene.groups.filter(group => ownGroups.has(group.id) && !foreignGroups.has(group.id));
+  const safeGroupIds = new Set(safeGroups.map(group => group.id));
   for (const group of scene.groups) {
-    if (visibleForeign.has(group.id) && !safeGroups.some(item => item.id === group.id)) {
+    if (visibleForeign.has(group.id) && !safeGroupIds.has(group.id)) {
       safeGroups.push({id:group.id,name:group.name,kind:group.kind,parentId:group.parentId ?? null,observationForeign:true,
         ...(group.formation ? {formation:{version:1,overview:group.formation.overview,positions:[]}} : {})});
+      safeGroupIds.add(group.id);
     }
   }
-  const safeGroupIds = new Set(safeGroups.map(group => group.id));
 
   for (const unit of instances) {
     if (!safeGroupIds.has(unit.groupId)) unit.groupId = null;
@@ -782,20 +755,12 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
     fieldSupportRuntime:observedFieldSupport(scene,side),
     visualSupportRuntime:observedVisualSupport(scene,side,new Set([...visibility].filter(([,level])=>level==='identified').map(([id])=>id)),scene.instances.filter(u=>u.side===side&&operational(u)),Math.max(100,getReconConditions(scene.environment).normalRange),(observer,point)=>!isTerrainBlocked(scene.terrain,balloonObserver(scene,observer),{...point,branch:'air',altitude:sampleTerrain(scene.terrain,point.x,point.y).surface+10})),
     airCombatRuntime:observedAirCombat(scene,side),
-    aviationRuntime: {version:1,lossReports:observedAviationLosses(scene,side),runwayUse:(scene.aviationRuntime?.runwayUse??[]).filter(r=>scene.instances.some(u=>u.instanceId===r.hostId&&u.side===side)),preparationUse:(scene.aviationRuntime?.preparationUse??[]).filter(r=>scene.instances.some(u=>u.instanceId===r.hostId&&u.side===side))},
+    aviationRuntime: {version:1,lossReports:observedAviationLosses(scene,side),runwayUse:(scene.aviationRuntime?.runwayUse??[]).filter(r=>ownIds.has(r.hostId)),preparationUse:(scene.aviationRuntime?.preparationUse??[]).filter(r=>ownIds.has(r.hostId))},
     supportRuntime: {version:1, tasks:(scene.supportRuntime?.tasks??[]).filter(task=>visibility.get(task.providerId)==='identified'&&visibility.get(task.targetId)==='identified').map(task=>({id:task.id,kind:task.kind,providerId:task.providerId,targetId:task.targetId,status:task.status,startedTurn:task.startedTurn}))},
-    rescuePlans: (scene.rescuePlans ?? []).filter(plan =>
-      scene.instances.some(unit =>
-        unit.instanceId === plan.rescuerId &&
-        unit.side === side
-      )
-    ).map(plan => ({
+    rescuePlans: (scene.rescuePlans ?? []).filter(plan => ownIds.has(plan.rescuerId)).map(plan => ({
       kind: plan.kind ?? "rescue",
 
-     itemId: scene.instances.some(unit =>
-      unit.instanceId === plan.rescuerId &&
-       unit.side === side
-     ) ? (plan.itemId ?? null) : null,
+      itemId: plan.itemId ?? null,
 
       rescuerId: plan.rescuerId,
       turnNumber: plan.turnNumber,
@@ -807,17 +772,11 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
     })),
 
     rescueTasks: (scene.rescueTasks ?? []).filter(task =>
-      scene.instances.some(unit =>
-        [task.rescuerId, task.targetId].includes(unit.instanceId) &&
-        unit.side === side
-      )
+      ownIds.has(task.rescuerId) || ownIds.has(task.targetId)
     ).map(task => ({
       id: task.id,
       kind: task.kind ?? "rescue",
-  itemId: scene.instances.some(unit =>
-    unit.instanceId === task.targetId &&
-    unit.side === side
-  ) ? (task.itemId ?? null) : null,
+      itemId: ownIds.has(task.targetId) ? (task.itemId ?? null) : null,
       startedTurn: task.startedTurn,
       status: task.status,
       resolvedTurn: task.resolvedTurn,
@@ -835,11 +794,7 @@ export function getObservedScene(scene, {shareTerrain = false} = {}) {
 
 
     movementPlans: (scene.movementPlans ?? []).filter(plan =>
-      plan.memberIds.every(id =>
-        scene.instances.some(
-          unit => unit.instanceId === id && unit.side === side
-        )
-      )
+      plan.memberIds.every(id => ownIds.has(id))
     )
   });
   if (shareTerrain) observedScene.terrain = scene.terrain;

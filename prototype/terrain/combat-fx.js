@@ -117,6 +117,9 @@ const fragmentShader=`
        // visible at oblique incidence without widening other shock waves.
        float lip=abs(r-.865);
        float aa=clamp(fwidth(r)*.64,.012,.092);
+       // Outside both bands the pressure front contributes zero. Skip
+       // procedural noise for the empty interior of every expanding ring.
+       if(r<=.56||r>=1.006)discard;
        float rim=1.-smoothstep(.014,.049+aa,lip);
        float haze=smoothstep(.56,.83,r)*(1.-smoothstep(.84,.97,r));
        amp=(.79*rim+.32*haze)*(.78+.22*noise(p*5.+v.w));
@@ -125,6 +128,8 @@ const fragmentShader=`
        amp=(.55*exp(-wave*30.)+.45*(1.-smoothstep(.003,.024,wave)))*(.66+.34*noise(p*8.+v.w));
      }
    }else{
+     // Even the lowest noise value leaves the smoke outside its envelope.
+     if(mode==4.&&r>=1.13)discard;
      vec2 coord=p*2.8+vec2(v.w,-v.w*.8);
      float f=.55*noise(coord)+.32*noise(coord*2.25)+.13*noise(coord*5.);
      float edge=r+.72*(f-.5);

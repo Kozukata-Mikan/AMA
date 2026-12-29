@@ -1,15 +1,23 @@
-AMA 5.9.30 Beta R4.7 Rev.2 · Windows x64
+AMA 5.9.30 Beta R4.8 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、原 R4.7 和安装过海图对位补丁的 R4.7 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）及 R4.7 Rev.2 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.7 Rev.2。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.8。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6 または R4.7 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.7 Rev.2 と表示されることを確認してください。
+Windows x64 版の Beta R4.6 または R4.7（Rev.2 を含む）から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.8 と表示されることを確認してください。
 
-To update Beta R4.6 or R4.7 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.7 Rev.2.
+To update Beta R4.6 or R4.7 (including Rev.2) on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.8.
+
+R4.8 更新
+
+暖金色 HIT 表示本次序有交战，银蓝色 NONE 表示无交战。连续结算的空次序共用短提示。遥望回放底栏使用像素图标、分段进度条和章节标记，快捷键与操作方式不变。优化多单位结算、编队显示和回放绘制，保留 R4.7 Rev.2 的海图对位与航空机飞行。
+
+交戦がある場合は金色の HIT、ない場合は青みがかった白の NONE を表示します。再生バーにブラウン管風の目盛りとドット絵のボタンを採用しました。大規模戦闘の処理と再生を軽くし、従来の操作方法を維持しています。
+
+Warm gold HIT indicates an engagement. Silver-blue NONE indicates an empty order. Replay controls use pixel icons and a segmented CRT-style progress bar. Large orders, formation updates and replay rendering have been optimized. Keyboard shortcuts, recorded positions and aircraft motion are unchanged.
 
 R4.7 更新
 
@@ -24,7 +32,7 @@ The opening view matches the chart orientation and recorded positions. Identifie
 播放中按空格暂停或继续，按 V 切换视角，按 L 查看战斗记录，按 M 切换声音。拖动或滚轮可手动调整镜头。Esc 先关闭记录，播放时跳到战果，在对阵或战果页返回海图。
 大型交战分段取景，按画面负载调整远处模型与粒子细节。复用水花素材，按需加载记录。回放只使用观察方可见信息，沿用原有结算规则。
 
-命中通知の後、最初の交戦地点に移動します。対戦画面で再生・切り替え・終了を選べます。戦果画面ではシルエットから部隊別の戦闘記録を開き、該当場面を再生できます。大規模戦では遠景の描画負荷を抑えました。
+交戦通知の後、最初の交戦地点に移動します。対戦画面で再生・切り替え・終了を選べます。戦果画面ではシルエットから部隊別の戦闘記録を開き、該当場面を再生できます。大規模戦では遠景の描画負荷を抑えました。
 
 After HIT, the chart moves to the first engagement. Play, switch or return to the chart. Select a silhouette on the results screen to filter the combat log, then select a record to review the shot. Large engagements use staged camera cuts and lighter rendering of distant units. Space pauses, V switches views, L opens the log and M toggles audio.
 

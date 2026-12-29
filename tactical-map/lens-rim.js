@@ -23,8 +23,7 @@ export function mountLensRim(){
  const side=Array.from(rail.children),phases=Array.from(steps.children);
  const receiver=root.querySelector('.engagement-nav');
  const nav=Array.from(receiver?.children??[]);
- const signal=root.querySelector('.engagement-none span');
- const nodes=[...top,...bottom,...side,...phases,...corners,...nav,...(signal?[signal]:[])];
+ const nodes=[...top,...bottom,...side,...phases,...corners,...nav];
  let ticket=0;
  const schedule=()=>{if(!ticket)ticket=requestAnimationFrame(layout)};
  function layout(){
@@ -69,9 +68,6 @@ export function mountLensRim(){
     const x=(node.offsetLeft+node.offsetWidth/2-r)/r;
     plans.set(node,pose(0,7*x*x*k,x*.098*k,-13*k,-x*17*k));
    }
-  }
-  if(signal){
-   plans.set(signal,pose(0,0,0,-14*k,0));
   }
   for(const node of corners){
    const upper=node.id==='environmentBadge';

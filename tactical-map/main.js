@@ -1,7 +1,7 @@
 import '../js/locale-dom.js';
 import {commitCounters,sameFields,editorAppearance} from './chart-refresh.js?v=5930r44';
 import {wheelCamera} from './chart-gesture.js';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r47b';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r48';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
 import {mountLens} from "./map-lens.js?v=5930r44";

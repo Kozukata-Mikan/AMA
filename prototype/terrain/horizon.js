@@ -150,19 +150,23 @@ export function horizon(scene,water,sun,ambient,view){
    else if(timer){clearTimeout(timer);timer=0;if(surface)surface.style.filter=''}
  }
  const warm=new T.Color(0xb9add7),soil=new T.Color(0x68546b);
- function set(data,center,span,crt=true,motion=true,quality='standard'){
+ function move(center,span,light,crt,motion,quality){
   adjust(crt,motion,quality);
+  u.focus.value.set(center.x,0,center.y);u.range.value=Math.max(span,1);
+  scene.fog.density=(light.fog?1.32:.25+light.cover*.45)/u.range.value;
+ }
+ function set(data,center,span,crt=true,motion=true,quality='standard'){
   configureSurface(data);
   const light=lighting(data,center);
-  const {palette,cover,fog,storm,snow,night,dusk,wind,bearing}=light;
+  const {palette,cover,storm,snow,night,dusk,wind,bearing}=light;
   const angle=bearing*Math.PI/180;
   ['high','haze','lightTint','sea'].forEach((name,i)=>u[name].value.set(palette[i]));
   grey.set(0x82909d).multiplyScalar(1-.89*night-.26*dusk);
   u.haze.value.lerp(grey,cover*.86);u.high.value.lerp(grey,cover*.55);
   u.solar.value.fromArray(light.solar);u.cover.value=cover;u.night.value=night;
   u.skyFlow.value.set(Math.sin(angle),-Math.cos(angle)).multiplyScalar(.008+wind*.087);
-  u.focus.value.set(center.x,0,center.y);u.range.value=Math.max(span,1);
-  scene.fog.color.copy(u.haze.value);scene.fog.density=(fog?1.32:.25+cover*.45)/u.range.value;
+  move(center,span,light,crt,motion,quality);
+  scene.fog.color.copy(u.haze.value);
   sun.color.copy(u.lightTint.value);sun.position.copy(u.solar.value);
   sun.position.y=Math.max(.12,sun.position.y);
   ambient.color.set(0xd6edff).lerp(warm,dusk);
@@ -181,5 +185,5 @@ export function horizon(scene,water,sun,ambient,view){
   ambient.intensity=light.fill+1.02*light.flash;
   u.clock.value=time*.8;
  }
- return {set,tick,dispose(){clearTimeout(timer);defs.remove();if(surface)surface.style.filter='';grainAnim.cancel();flutter.cancel();roll.cancel();glass.remove();wind.dispose();sky.geometry.dispose();sky.material.dispose();scene.remove(sky)}};
+ return {set,tick,move,dispose(){clearTimeout(timer);defs.remove();if(surface)surface.style.filter='';grainAnim.cancel();flutter.cancel();roll.cancel();glass.remove();wind.dispose();sky.geometry.dispose();sky.material.dispose();scene.remove(sky)}};
 }

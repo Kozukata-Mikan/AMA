@@ -28,9 +28,10 @@ export function softwareProfile(profile){
 
 // Rasterise a horizontal span per scanline. Screen-space depth is linear even
 // under perspective projection. The shared half-open edge avoids hairline seams.
-export function raster(w,h,rgba,depth){
+export function raster(w,h,rgba,depth,projected=false){
  function strip(a,b,c,d,start,end,color){
   if(end<=start)return;
+  const inside=a.z>=-1&&b.z>=-1&&c.z>=-1&&d.z>=-1&&a.z<=1&&b.z<=1&&c.z<=1&&d.z<=1;
   const ax=(b.x-a.x)/(b.y-a.y),az=(b.z-a.z)/(b.y-a.y);
   const bx=(d.x-c.x)/(d.y-c.y),bz=(d.z-c.z)/(d.y-c.y);
   for(let y=start;y<end;y++){
@@ -41,7 +42,12 @@ export function raster(w,h,rgba,depth){
    if(first>=last)continue;
    const step=(z1-z0)/(hi-lo);
    let z=z0+(first+.5-lo)*step;
-   for(let i=y*w+first,m=y*w+last;i<m;i++,z+=step){
+   // Wholly visible triangles account for nearly every terrain scanline.
+   // Clip them once per triangle section, outside the pixel loop.
+   const m=y*w+last;
+   if(inside){
+    for(let i=y*w+first;i<m;i++,z+=step)if(z<depth[i]){depth[i]=z;rgba[i]=color}
+   }else for(let i=y*w+first;i<m;i++,z+=step){
     if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=color}
    }
   }
@@ -50,7 +56,9 @@ export function raster(w,h,rgba,depth){
   if(a.y>b.y){const t=a;a=b;b=t}
   if(b.y>c.y){const t=c;c=b;b=t}
   if(a.y>b.y){const t=a;a=b;b=t}
-  const start=Math.max(0,Math.ceil(a.y-.5)),split=Math.ceil(b.y-.5),end=Math.min(h,Math.ceil(c.y-.5));
+  const start=projected?a.row:Math.max(0,Math.ceil(a.y-.5));
+  const split=projected?b.row:Math.ceil(b.y-.5);
+  const end=projected?c.row:Math.min(h,Math.ceil(c.y-.5));
   if(start>=end)return;
   if(split>start)strip(a,b,a,c,start,Math.min(split,end),color);
   if(split<end)strip(b,c,a,c,Math.max(split,start),end,color);
@@ -110,7 +118,7 @@ function softwareRenderer(canvas){
  const vertexTint=new T.Color(),tint=new T.Color(),lit=new T.Color(),normal=new T.Matrix3(),sun=new T.Vector3(-.46,.82,.34).normalize();
  const points=[],frustum=new T.Frustum(),sphere=new T.Sphere();
  let dpr=1,w,h,image,depth,rgba,triangle;
- let atmosphere,light,time,fixed,valid=false;
+ let atmosphere,light,time,fixed,landPaint,valid=false;
  // The cached pass contains opaque geometry only. Flight geometry, guides,
  // weather and smoke sprites are composited again on every frame. Replays
  // must also invalidate on changed model buffers, losses and area waves.
@@ -147,7 +155,12 @@ function softwareRenderer(canvas){
   w=canvas.width=Math.max(1,Math.floor(width*dpr));
   h=canvas.height=Math.max(1,Math.floor(height*dpr));
   image=ctx.createImageData(w,h);rgba=new Uint32Array(image.data.buffer);
-  depth=new Float32Array(w*h);triangle=raster(w,h,rgba,depth);
+  depth=new Float32Array(w*h);triangle=raster(w,h,rgba,depth,true);
+ }
+ // Reuse the same half-open edge classification for every adjacent face.
+ function edge(p){
+  p.row=Math.min(h,Math.max(0,Math.ceil(p.y-.5)));
+  p.column=Math.min(w,Math.max(0,Math.ceil(p.x-.5)));
  }
  function project(pos,vertices){
   const e=transform.elements,w2=w*.5,h2=h*.5;
@@ -158,7 +171,7 @@ function softwareRenderer(canvas){
     const x=vertices[k],y=vertices[k+1],z=vertices[k+2],p=points[i]??=new T.Vector3();
     p.x=(1+(e[0]*x+e[4]*y+e[8]*z+e[12]))*w2;
     p.y=(1-(e[1]*x+e[5]*y+e[9]*z+e[13]))*h2;
-    p.z=e[2]*x+e[6]*y+e[10]*z+e[14];
+    p.z=e[2]*x+e[6]*y+e[10]*z+e[14];edge(p);
    }
   }else{
    const count=vertices?vertices.length/3:pos.count;
@@ -166,7 +179,7 @@ function softwareRenderer(canvas){
     const p=points[i]??=new T.Vector3();
     if(vertices)p.fromArray(vertices,i*3);else p.fromBufferAttribute(pos,i);
     p.applyMatrix4(transform);
-    p.x=(1+p.x)*w2;p.y=(1-p.y)*h2;
+    p.x=(1+p.x)*w2;p.y=(1-p.y)*h2;edge(p);
    }
   }
  }
@@ -225,6 +238,15 @@ function softwareRenderer(canvas){
    const idx=g.index?.array,first=g.drawRange.start,end=Math.min(first+g.drawRange.count,idx?.length??pos.count);
    const vertices=!pos.isInterleavedBufferAttribute&&pos.itemSize===3&&!pos.normalized&&!pos.isFloat16BufferAttribute?pos.array:null;
    const unlit=!water&&mat.isMeshBasicMaterial&&!paint;
+   let coast;
+   if(mesh.userData.fixedLight&&light){
+    if(landPaint?.geometry!==g||landPaint.light!==light){
+     // The opaque chart palette always has a nonzero alpha byte. Zero
+     // therefore means that a face has never entered the receiver yet.
+     landPaint={geometry:g,light,ink:new Uint32Array(end/3)};
+    }
+    coast=landPaint.ink;
+   }
    if(!g.boundingSphere)g.computeBoundingSphere();
    for(let j=0,count=mesh.isInstancedMesh?mesh.count:1;j<count;j++){
     if(mesh.isInstancedMesh){
@@ -243,10 +265,10 @@ function softwareRenderer(canvas){
      // No pixel centre in either projection interval means no scanline
      // can cover this triangle. Skip normals and sRGB transfer entirely.
      if(Math.max(p.z,q.z,r.z)>1)continue;
-     const top=Math.min(p.y,q.y,r.y),bottom=Math.max(p.y,q.y,r.y);
-     if(bottom<=.5||top>=h||Math.ceil(top-.5)===Math.ceil(bottom-.5))continue;
-     const left=Math.min(p.x,q.x,r.x),right=Math.max(p.x,q.x,r.x);
-     if(right<=.5||left>=w||Math.ceil(left-.5)===Math.ceil(right-.5))continue;
+     if(p.row===q.row&&q.row===r.row||p.column===q.column&&q.column===r.column)continue;
+     if(coast&&coast[i/3]){
+      triangle(p,q,r,coast[i/3]);continue;
+     }
      lit.copy(tint);
      if(unlit){
       if(colors&&mat.vertexColors)lit.multiply(vertexTint.fromBufferAttribute(colors,a));
@@ -301,7 +323,9 @@ function softwareRenderer(canvas){
        }else lit.multiplyScalar(.55+1.18*Math.max(0,v.dot(sun)));
       }
      }
-     triangle(p,q,r,packed(lit,water?sea.alpha.value:mat.opacity));
+     const ink=packed(lit,water?sea.alpha.value:mat.opacity);
+     if(coast)coast[i/3]=ink;
+     triangle(p,q,r,ink);
     }
    }
   }
@@ -384,6 +408,6 @@ function softwareRenderer(canvas){
  }
  return {software:true,domElement:canvas,shadowMap:{},setPixelRatio(v){dpr=Math.min(v,1)},getPixelRatio(){return dpr},
   setSize,setClimate,get weatherCount(){return atmosphere?.count??0},render,forceContextLoss(){},
-  resetReplay(){recorded.length=0;fixed=atmosphere=light=null;valid=false},
-  dispose(){recorded.length=0;canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=fixed=null;points.length=0}};
+  resetReplay(){recorded.length=0;fixed=atmosphere=light=landPaint=null;valid=false},
+  dispose(){recorded.length=0;canvas.width=canvas.height=0;image=rgba=depth=triangle=atmosphere=light=landPaint=fixed=null;points.length=0}};
 }
