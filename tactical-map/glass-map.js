@@ -1,3 +1,4 @@
+import {chartOutput} from './chart-surface.js?v=5930r46';
 import {panCompass,wrapDegrees} from './pan-compass.js';
 import {glassMotion} from './glass-motion.js';
 import {intensity,qualityTier} from './visual-settings.js?v=5930r3s';
@@ -319,7 +320,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   if(hidden(node))return null;
   const pt=node.getScreenCTM();if(!pt)return null;
 
-  const x=pt.e,y=pt.f;
+  const {x,y}=chartOutput(svg,pt.e,pt.f);
   const icon=node.querySelector('.unit-icon')?.getBoundingClientRect();
   if(icon?.width)radius=clip(Math.max(icon.width*.615,icon.height*.64)+6,33,108);
   else radius=34;
@@ -453,6 +454,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
  });
  unitWatch.observe($('#unitLayer'),{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','transform']});
  on(svg,'layerspainted',()=>{if(active)dirtyView()});
+ on(svg,'chartprojection',dirtyView);
  on(deck?.actor,'change',()=>{
   if(actor)unitCards.select(!hidden(target(deck.actor.value))?deck.actor.value:'');
   actor='';dirtyView()

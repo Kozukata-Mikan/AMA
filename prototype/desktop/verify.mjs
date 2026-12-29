@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.5");
+  assert.equal(build, "R4.6");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -247,6 +247,59 @@ try {
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
   await page.click('.formation-board header button');
   console.log("PASS formation board, selection and heavy damage status");
+  // Exercise Chromium's filter and native event targeting, not just the
+  // transformation functions. Use a temporary, asymmetric off-axis marker.
+  await page.waitForFunction(()=>document.querySelector('#chartField')?.style.filter);
+  const probe=await page.evaluate(async()=>{
+    const {chartInput,chartOutput}=await import('./chart-surface.js?v=5930r46');
+    const svg=document.querySelector('#map'),field=document.querySelector('#chartField');
+    const r=field.getBoundingClientRect();
+    const x=Math.round(r.left+.762*r.width),y=Math.round(r.top+.276*r.height);
+    const curve=document.querySelector('#glassCurve'),original=curve.value;
+    const set=value=>{curve.value=value;curve.dispatchEvent(new Event('input',{bubbles:true}))};
+    set(0);
+    const neutral=chartInput(svg,{clientX:x,clientY:y});
+    if(neutral.x!==x||neutral.y!==y||field.style.filter)throw Error('Flat chart must use native coordinates');
+    set(original);
+    const flat=chartInput(svg,{clientX:x,clientY:y}),anchor=chartOutput(svg,flat.x,flat.y);
+    const matrix=svg.getScreenCTM(),p=DOMPoint.fromPoint(flat).matrixTransform(matrix.inverse());
+    const mark=document.createElementNS(svg.namespaceURI,'circle');
+    mark.id='chart-test-point';
+    for(const [name,value] of Object.entries({cx:p.x,cy:p.y,r:6/matrix.a,role:'button'}))mark.setAttribute(name,value);
+    mark.style.cssText='fill:#ff00ff!important;stroke:none;pointer-events:all';
+    mark.onpointerdown=e=>{mark.dataset.down='yes';e.stopPropagation()};
+    mark.onclick=e=>{mark.dataset.clicked='yes';e.stopPropagation()};
+    svg.append(mark);
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    return {x,y,flat,anchor,version:original};
+  });
+  const png=await page.screenshot({type:'png',encoding:'base64'});
+  const pixels=await page.evaluate(async ({png,probe})=>{
+    const img=new Image();img.src='data:image/png;base64,'+png;
+    await img.decode();
+    const c=document.createElement('canvas');c.width=innerWidth;c.height=innerHeight;
+    const ctx=c.getContext('2d');
+    ctx.drawImage(img,0,0,c.width,c.height);
+    const data=ctx.getImageData(0,0,c.width,c.height).data;
+    let n=0,x=0,y=0;
+    for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){
+      const k=(j*c.width+i)*4;
+      if(data[k]>155&&data[k+1]<95&&data[k+2]>155&&Math.hypot(i-probe.x,j-probe.y)<120){
+        x+=i+.5;y+=j+.5;n++;
+      }
+    }
+    return {n,x:x/(n||1),y:y/(n||1)};
+  },{png,probe});
+  await page.mouse.click(probe.x,probe.y);
+  const picked=await page.$eval('#chart-test-point',el=>{
+    const result=[el.dataset.down,el.dataset.clicked];el.remove();return result;
+  });
+  console.log('Chart sample',JSON.stringify({probe,pixels,picked}));
+  assert.ok(Math.hypot(probe.x-probe.flat.x,probe.y-probe.flat.y)>10);
+  assert.ok(Math.hypot(probe.x-probe.anchor.x,probe.y-probe.anchor.y)<.01);
+  assert.ok(pixels.n>12&&Math.hypot(probe.x-pixels.x,probe.y-pixels.y)<4,'Visible chart must agree with the pointer projection');
+  assert.deepEqual(picked,['yes','yes']);
+  console.log('PASS curved map pixels, external anchor and native picking');
   const cameraBefore = await page.$eval("#map", svg => {
     const bounds = svg.getBoundingClientRect(), plane = svg.parentElement;
     const viewport = document.querySelector("#viewport");

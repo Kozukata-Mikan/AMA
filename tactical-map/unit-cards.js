@@ -1,3 +1,4 @@
+import {chartOutput} from './chart-surface.js?v=5930r46';
 import {closeCard,changePage} from './station-air.js';
 import {addOptics} from './card-optics.js?v=5930r45';
 import {t as localized} from '../js/locale.js';
@@ -154,7 +155,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   const icon=visible(selected),matrix=icon?.getScreenCTM();
   if(!matrix||!icon.getClientRects().length||icon.style.opacity==='0'||icon.classList.contains('ml-locked'))return;
-  const {e:x,f:y}=matrix;
+  const {x,y}=chartOutput(svg,matrix.e,matrix.f);
   const top=sim?document.querySelector('body>header')?.getBoundingClientRect().bottom||56:56;
   const bottom=sim?document.querySelector('.cd-footer')?.getBoundingClientRect().top||innerHeight-65:innerHeight-6;
   if(x<0||x>innerWidth||y<top||y>bottom)return;
@@ -228,6 +229,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   observer.observe(svg,{attributes:true,attributeFilter:['style']});
   listen(svg,'layerspainted',anchor);
+  listen(svg,'chartprojection',anchor);
  }
  const iconId=e=>e.target.closest?.('[data-instance-id]')?.dataset.instanceId;
  for(const ev of ['click','keydown'])svg.addEventListener(ev,e=>{
@@ -279,7 +281,8 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    const ceiling=document.querySelector('.map-environment-badge')?.getBoundingClientRect().bottom||70;
    const room=(document.querySelector('.cd-footer')?.getBoundingClientRect().top||innerHeight-65)-root.offsetHeight-9;
    root.style.top=Math.max(2,Math.min(room,Math.max(72,ceiling+9)+cards.size%4*8))+'px';
-   const projected=visible(id)?.getScreenCTM(),x=projected?.e,y=projected?.f;
+   const projected=visible(id)?.getScreenCTM();
+   const {x,y}=projected?chartOutput(svg,projected.e,projected.f):{};
    const rect=root.getBoundingClientRect();
    if(x>rect.left-65&&x<rect.right+65&&y>rect.top-55&&y<rect.bottom+55&&x>root.offsetWidth+160)root.style.left=Math.min(124,x-root.offsetWidth-55)+'px';
   }

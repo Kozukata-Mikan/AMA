@@ -1,3 +1,4 @@
+import {chartInput} from './chart-surface.js?v=5930r46';
 import {activeWeather,getTimePeriod,weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=5918';
 import {projectDisplayPoint as project,unprojectDisplayPoint} from './relief-display.js';
 
@@ -82,7 +83,7 @@ export function mountForecast(svg,scene,refresh){
  fx.onchange=()=>{refresh()};
  function pointer(e){
   if(panel.hidden||!cursor)return;
-  const p=unprojectDisplayPoint(new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.querySelector('#viewport').getScreenCTM().inverse()));
+  const p=unprojectDisplayPoint(DOMPoint.fromPoint(chartInput(svg,e)).matrixTransform(svg.querySelector('#viewport').getScreenCTM().inverse()));
   cursor.textContent='海面基準 X '+Math.round(p.x)+'  Y '+Math.round(p.y)+' · '+getWeatherInfo(weatherAlong(forecast,p,p,fronts)).label;
  }
  svg.addEventListener('pointermove',pointer);
