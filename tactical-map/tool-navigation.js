@@ -55,7 +55,7 @@ export function mountToolNavigation(store, host, mode) {
   const searchRow = element("div", "", "tool-search");
   const search = element("input");
   search.type = "search";
-  search.placeholder = "機能を検索…";
+  search.placeholder = mode === "simulation" ? "検索" : "機能を検索…";
   search.setAttribute("aria-label", "機能を検索");
   const clear = element("button", "クリア");
   clear.type = "button";

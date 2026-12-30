@@ -1,0 +1,96 @@
+/* Focus window lettering. See type/OFL.txt. Each glyph is a set of precomputed
+   currentColor masks with a monochrome outline. No runtime text replacement,
+   canvas sampling or blur. Keep numeric code points in the existing AMA Signal. */
+@font-face {
+  font-family:"AMA Han SD"; font-style:normal; font-weight:100 510;
+  font-display:swap; src:url("./type/han-regular.woff2?v=5930r410") format("woff2");
+  unicode-range:U+3400-9FFF;
+}
+@font-face {
+  font-family:"AMA Han SD"; font-style:normal; font-weight:511 659;
+  font-display:swap; src:url("./type/han-regular.woff2?v=5930r410") format("woff2");
+  unicode-range:U+3400-9FFF;
+}
+/* Only the hand-drawn characters need a separate medium master. */
+@font-face {
+  font-family:"AMA Han SD"; font-style:normal; font-weight:511 659;
+  font-display:swap; src:url("./type/han-medium.woff2?v=5930r410") format("woff2");
+  unicode-range:U+4E00,U+4E2D,U+4E3A,U+4E60,U+4F24,U+4F4D,U+4F53,U+4F59,U+4F5C,U+4FDD,U+51FB,U+5212,U+5236,U+524D,U+5269,U+529F,U+52A9,U+5343,U+5355,U+53D6,U+53EF,U+540E,U+5728,U+57CE,U+5907,U+5915,U+5929,U+5931,U+5B57-5B58,U+5B9A,U+5C04,U+5C06,U+5DF2,U+5E38,U+5F39,U+5FC3,U+6027,U+6211,U+6240,U+6279,U+62E9,U+6307,U+635F,U+63F4,U+641C,U+64CD,U+652F,U+6539,U+653B,U+6551,U+65B9,U+65E0,U+6708-6709,U+671D,U+672A,U+6807,U+6B63,U+6C34,U+6C50,U+6D88,U+6F14,U+706B,U+70AE,U+7528,U+76EE,U+786E,U+7B2C,U+7BA1,U+7D22,U+7EC4,U+7ED9,U+7EDF,U+7F16,U+7F51,U+7F6E,U+8010,U+80FD,U+836F,U+8865,U+88C5,U+89D2,U+8BA1,U+8BA4,U+8BF7,U+8D77,U+8FDB,U+9009,U+901F,U+90E8,U+91CF,U+961F,U+9632,U+96F7,U+96FE,U+98CE,U+9E1F,U+9E64;
+}
+@font-face {
+  font-family:"AMA Han SD"; font-style:normal; font-weight:660 900;
+  font-display:swap; src:url("./type/han-bold.woff2?v=5930r410") format("woff2");
+  unicode-range:U+3400-9FFF;
+}
+@font-face {
+  font-family:"AMA Kana SD"; font-style:normal; font-weight:100 659;
+  font-display:swap; src:url("./type/jp-regular.woff2?v=5930r410") format("woff2");
+  unicode-range:U+3005-3007,U+3041-30FF,U+31F0-31FF,U+3400-9FFF,U+FF66-FF9F;
+}
+@font-face {
+  font-family:"AMA Kana SD"; font-style:normal; font-weight:660 900;
+  font-display:swap; src:url("./type/jp-bold.woff2?v=5930r410") format("woff2");
+  unicode-range:U+3005-3007,U+3041-30FF,U+31F0-31FF,U+3400-9FFF,U+FF66-FF9F;
+}
+@font-face {
+  font-family:"AMA Latin SD"; font-style:normal; font-weight:100 510;
+  font-display:swap; src:url("./type/latin-regular.woff2?v=5930r410") format("woff2");
+  unicode-range:U+0041-005A,U+0061-007A,U+00C0-00D6,U+00D8-00F6,U+00F8-0101,U+0112-0113,U+012A-012B,U+014C-014D,U+016A-016B,U+FF21-FF3A,U+FF41-FF5A;
+}
+@font-face {
+  font-family:"AMA Latin SD"; font-style:normal; font-weight:511 900;
+  font-display:swap; src:url("./type/latin-semibold.woff2?v=5930r410") format("woff2");
+  unicode-range:U+0041-005A,U+0061-007A,U+00C0-00D6,U+00D8-00F6,U+00F8-0101,U+0112-0113,U+012A-012B,U+014C-014D,U+016A-016B,U+FF21-FF3A,U+FF41-FF5A;
+}
+
+/* Scope by actual window roots. Neither the map labels, instrument rail,
+   commander HUD, cutscenes nor the observation player inherit this stack. */
+#signal-root {
+  --window-script: "AMA Han SD","AMA Kana SD";
+}
+#signal-root:lang(ja) {
+  --window-script: "AMA Kana SD","AMA Han SD";
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(
+  .workspace>aside.tool-sidebar, aside.uc-card, .uc-mini, .ml-panel,
+  .ml-card, .ml-menu, .cd-menu, .cd-more>div, .cd-options>div,
+  .cd-toast, .map-view-settings-content, #wxForecast,
+  dialog.wb-dialog, dialog.formation-board, dialog.formation-dialog,
+  dialog.fleet-status-dialog, dialog.simulation-save-dialog, dialog.sim-rulebook,
+  dialog.ama-goals, dialog#battleReportDialog, dialog.aviation-board, dialog.support-board
+) {
+  --window-type: "AMA Latin SD",var(--window-script),"AMA Signal","Microsoft YaHei UI","Yu Gothic UI","Noto Sans CJK SC",sans-serif;
+  --ama-ui:var(--window-type);
+  --ama-name:var(--window-type);
+  --ama-data:var(--window-type);
+  --ama-readout:var(--window-type);
+  --whole-name:var(--window-type);
+  --station-sans:var(--window-type);
+  --station-num:var(--window-type);
+  --station-serif:var(--window-type);
+  --station-title:var(--window-type);
+  --card-mincho:var(--window-type);
+  --pixels:var(--window-type);
+  font-family:var(--window-type)!important;
+  font-synthesis:none;
+  font-kerning:none;
+  font-variant-numeric:tabular-nums;
+
+  /* Native form fields and legacy headings have their own shorthand fonts.
+     Keep the original sizes, dimensions and line spacing. */
+  & :is(button,input,textarea,option,select,label,legend,output,summary,
+        h1,h2,h3,h4,h5,h6,code,pre,table,th,td,small,strong,b,span,
+        p,dt,dd,a,li,.note,.info,.description,.chart-code,.uc-clock) {
+    font-family:var(--window-type)!important;
+  }
+}
+
+/* The support search shares the roster's narrow column. Only scale the hint,
+   not the text the player has typed or the input's hit area. */
+@media (max-width: 1199px) {
+  #signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only)
+  dialog.support-board .support-column input[type=search]::placeholder {
+    font-size:12px;
+    letter-spacing:normal;
+  }
+}

@@ -1,0 +1,181 @@
+/* Focus windows only. Leave the chart HUD, animated scenes and editor alone.
+   Use local paint variables so interactive states never change box metrics. */
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,dialog#simulationRulebookDialog,
+ dialog.formation-board,dialog.fleet-status-dialog,dialog.simulation-save-dialog,dialog.ama-goals,
+ dialog.wb-dialog,dialog#battleReportDialog,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,
+ .cd-options>div,.map-view-settings-content,#wxForecast){
+ --panel-ink:#e5eef1;--panel-aqua:#a8e8f5;--panel-sand:#fff0cd;--panel-mint:#a3e4d3;
+ --panel-edge:#d4e2ec48;--panel-fine:#c9dfec28;
+ --panel-field:#070c1066;--panel-disabled:#9eafb9;
+ scrollbar-color:#d7e0df53 transparent;
+ & button:not(.attack-aim-target,.rule-term,.fb-face,.map-tool,.formation-board-map button,.chart-strip){
+  background:var(--control-fill,#d1e7f90a)!important;color:var(--control-ink,var(--panel-ink))!important;
+  box-shadow:var(--control-edge,inset 0 0 0 1px var(--panel-edge))!important;border-color:transparent!important;
+  border-radius:1px!important;text-shadow:none!important
+ }
+ & button:enabled:where(:hover){
+  --control-fill:#ecfaff20;--control-ink:#fff9e4;--control-edge:inset 0 0 0 1px #f8ebc570
+ }
+ & button:is(.unit-entry,.sim-rulebook-nav button):enabled:hover{
+  --control-fill:#d6ebf511;--control-ink:var(--panel-aqua);--control-edge:inset 2px 0 var(--panel-aqua),inset 0 -1px var(--panel-fine)
+ }
+ & button:is([aria-pressed=true],[aria-selected=true],[aria-current=location],.active,.selected){
+  --control-fill:linear-gradient(90deg,#9ae7ef21,#a6dce109);--control-ink:var(--panel-aqua);--control-edge:inset 2px 0 var(--panel-aqua)
+ }
+ & button:disabled{
+  --control-fill:#dbe6ed06;--control-ink:var(--panel-disabled);--control-edge:inset 0 0 0 1px #cfdfe925;
+  opacity:.88!important
+ }
+ & :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){
+  background:var(--panel-field)!important;border-color:transparent!important;
+  box-shadow:inset 0 -1px #c0d2de59!important;color:var(--panel-ink)!important;
+  border-radius:1px!important
+ }
+ & select option{
+  background:#22282c!important;color:var(--panel-ink)!important
+ }
+ & :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):enabled:is(:hover,:focus){
+  box-shadow:inset 0 -1px var(--panel-aqua)!important
+ }
+ & :is(input,select,textarea):disabled{
+  background:#0b101123!important;box-shadow:inset 0 -1px var(--panel-fine)!important;color:var(--panel-disabled)!important
+ }
+ & :is(input,textarea)::placeholder{
+  color:#b5c4cd!important
+ }
+ & input:is([type=checkbox],[type=radio],[type=range]){
+  accent-color:var(--panel-aqua)!important;box-shadow:none!important;background:transparent!important
+ }
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,dialog.sim-rulebook) button:where(.unit-entry,.sim-rulebook-nav button){
+ --control-fill:#e6eff406;--control-edge:inset 0 -1px var(--panel-fine)
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,dialog.sim-rulebook) button:is(.cd-close,.attack-group-tools button+button){
+ --control-fill:transparent;--control-ink:#c6d0d6;--control-edge:none
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,.simulation-save-dialog,.ama-goals) button:is(.primary,.goals-primary,button[type=submit],#createGroup,.attack-save,#attackExecuteBatch,#attackFinishPhase,[data-workflow-panel=movement] .buttons>:first-child,[data-workflow-panel=movement] .buttons>:last-child,.formation-editor-actions>:last-child):enabled{
+ --control-fill:var(--panel-sand);--control-ink:#1b282c;--control-edge:none
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,.simulation-save-dialog,.ama-goals) button:is(.primary,.goals-primary,button[type=submit],#createGroup,.attack-save,#attackExecuteBatch,#attackFinishPhase,[data-workflow-panel=movement] .buttons>:first-child,[data-workflow-panel=movement] .buttons>:last-child,.formation-editor-actions>:last-child):enabled:hover{
+ --control-fill:#fff9eb;--control-ink:#121821
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar button:is(#saveDraft,[data-workflow-panel=movement] .buttons>:nth-child(2)):enabled{
+ --control-fill:#93e6ca0e;--control-ink:var(--panel-mint);--control-edge:inset 0 0 0 1px #93e6ca61
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar button:is(#saveDraft,[data-workflow-panel=movement] .buttons>:nth-child(2)):enabled:hover{
+ --control-fill:#a9f3da;--control-ink:#142923
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,.cd-more>div,.simulation-save-dialog,.formation-board) button:is(.danger,.destructive,#endSimulation,#groups details>button:last-child,#recoverPhase):enabled{
+ --control-ink:#ffb18d;--control-fill:#ff95650b;--control-edge:inset 0 0 0 1px #ffad8757
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,.cd-more>div,.simulation-save-dialog,.formation-board) button:is(.danger,.destructive,#endSimulation,#groups details>button:last-child,#recoverPhase):enabled:hover{
+ --control-fill:#ffc1a6;--control-ink:#301811
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar #members .member-entry:has(:checked){
+ background:linear-gradient(90deg,transparent,#a4e4f516 11%,transparent);
+ color:var(--panel-aqua)!important
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar .workflow-rail li.current{
+ background:#fff0cd0f;border-color:var(--panel-sand);color:var(--panel-sand)
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(.sim-rulebook-nav,.sim-rulebook-header,.sim-rulebook-toolbar,.formation-editor-info){
+ background:#11161970!important;border-color:var(--panel-fine)!important
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar details>summary::after{
+ color:#c7d5da;border-color:currentColor
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar details[open]>summary::after{
+ color:var(--panel-sand)
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog#simulationRulebookDialog button.rule-term{
+ background:transparent!important;box-shadow:none!important;color:var(--panel-mint)!important
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog#simulationRulebookDialog button.rule-term:is(:hover,:focus-visible){
+ background:#96e3c818!important;color:var(--panel-sand)!important
+}
+
+/* Only paint the existing support desk. The flight board owns the title
+   and the simulation keeps its signal, damage and equipment colours. */
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board{
+ --sp-line:#d4e2ec48;--sp-rule:#d4e2ec2e;--sp-gold:#fff0cd;--sp-cyan:#a8e8f5;--sp-mint:#a3e4d3;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board.support-board button{
+ color:#e5eef1!important;background:#d1e7f90a!important;border-color:transparent!important;
+ box-shadow:inset 0 0 0 1px var(--sp-line)!important;text-shadow:none!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .aviation-board-head button{
+ background:transparent!important;box-shadow:none!important;color:#e3e8ec!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board :is(input,select,textarea){
+ --sink:#070c1066;--veil:transparent;--pigment:#c0d2deba;accent-color:var(--sp-cyan);
+ color:#e6eef1!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board :is(input,textarea)::placeholder{color:#b5c8d2}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board select option{background-color:#232b30;color:#ebf1f4}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board :is(input,select,textarea):focus{--pigment:#a8e8f5}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-roster button{
+ background:transparent!important;box-shadow:inset 0 -1px var(--sp-rule)!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-roster button:not(.needs-attention) small{color:#c2cfd5}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-roster button[aria-pressed=true]{
+ background:linear-gradient(96deg,#9fe5f424,#9fe5f405)!important;
+ box-shadow:inset 2px 0 var(--sp-cyan),inset 0 -1px var(--sp-rule)!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-roster button[aria-pressed=true] strong{color:var(--sp-cyan)}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-column>.support-tabs button{
+ background:transparent!important;box-shadow:inset 0 -1px var(--sp-rule)!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-column>.support-tabs button[aria-pressed=true]{
+ color:var(--sp-gold)!important;background:linear-gradient(96deg,#f9e1b71f,#ffedcf04)!important;
+ box-shadow:inset 2px 0 var(--sp-gold),inset 0 -1px #ffedcf43!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-action-body .support-tabs button[aria-pressed=true]{
+ color:var(--sp-gold)!important;background:#ead19e10!important;box-shadow:inset 0 0 0 1px #ffe5adad!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-action-body :is(.support-roster+button,.transport-list~button):enabled{
+ color:#162d2c!important;background:var(--sp-mint)!important;box-shadow:none!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-action-body [role=status]+div button:enabled{
+ color:#ffbd9d!important;box-shadow:inset 0 0 0 1px #ffb99466!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board button:enabled:not([aria-pressed=true]):hover{
+ color:#fff9e4!important;background:#ecfaff1d!important;box-shadow:inset 0 0 0 1px #f8ebc570!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board .support-action-body :is(.support-roster+button,.transport-list~button):enabled:hover{
+ color:#132526!important;background:#caf9ec!important;box-shadow:none!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board :is(button,input,select,textarea):disabled{
+ --sink:#dce5ed08;--pigment:#dce3ea42;
+ color:#a5b3bd!important;background:#dce5ed08!important;box-shadow:inset 0 0 0 1px #dce3ea1f!important;
+}
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board :is(button,input,select,textarea):focus-visible{
+ outline:1px solid var(--sp-gold)!important;outline-offset:-2px;
+}
+
+/* Recess the old blue containers around the controls. Keep the status colours
+   on damaged formations, targeting, aid, and camera actions. */
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) {
+ & :is(.formation-board .fb-detail,.formation-board .fb-members,.fleet-status-dialog .fleet-status-card,.simulation-save-current,.simulation-save-list a){
+  background:#10151848;border-color:#d4e2ec38;color:#e5eef1
+ }
+ & .formation-board .fb-tile:not(.moderate,.heavy,.sinking,.lost){
+  background:#c8dcec0e;border-color:#d4e2ec48
+ }
+ & .formation-board .fb-tile:has(input:checked){
+  outline-color:#a8e8f5
+ }
+ & aside.uc-card :is(.uc-handle,.uc-body,nav,.uc-foot) button:is(:enabled,:disabled):not(.uc-target,.uc-aid,.uc-camera,.uc-return,.uc-hull,.uc-parts button,.uc-print,.chart-strip){
+  color:#e5eef1!important;border-color:transparent!important;
+  background:#d1e7f90a!important;box-shadow:inset 0 0 0 1px #d4e2ec48!important;
+  text-shadow:none!important;
+  &:enabled:hover{color:#fff9e4!important;background:#ecfaff20!important;box-shadow:inset 0 0 0 1px #f8ebc570!important}
+  &[aria-pressed=true]{color:#fff0cd!important;background:#ead19e10!important;box-shadow:inset 0 -2px #ffe5adad!important}
+  &:disabled{color:#a5b3bd!important;background:#dce5ed08!important;box-shadow:inset 0 0 0 1px #dce3ea1f!important}
+ }
+ & aside.uc-card .uc-handle button:not(.uc-camera):enabled:not(:hover,[aria-pressed=true]){
+  background:none!important;box-shadow:none!important
+ }
+ & aside.uc-card .uc-foot button:nth-child(2):not(.uc-aid,.uc-target):enabled:not(:hover){
+  color:#a3e4d3!important;box-shadow:inset 0 0 0 1px #a3e4d381!important
+ }
+}

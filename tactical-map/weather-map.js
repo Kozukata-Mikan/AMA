@@ -1,3 +1,4 @@
+import {locale} from '../js/locale.js';
 import {chartInput} from './chart-surface.js?v=5930r46';
 import {activeWeather,getTimePeriod,weatherFronts,getWeatherInfo,weatherAlong,advanceEnvironment,environmentTimeLabel} from './environment-data.js?v=5918';
 import {projectDisplayPoint as project,unprojectDisplayPoint} from './relief-display.js';
@@ -59,7 +60,8 @@ export function mountForecast(svg,scene,refresh){
   const env=scene().environment;
   forecast=advanceEnvironment(env,Number(ahead.value)*30);
   fronts=weatherFronts(forecast);
-  panel.querySelector('output').textContent=environmentTimeLabel(forecast)+' · 基本 '+getWeatherInfo(forecast.weather,forecast.time).label;
+  const baseLabel=locale==='en'?'Base weather':locale==='zh'?'基础天气':'基本';
+  panel.querySelector('output').textContent=environmentTimeLabel(forecast)+' · '+baseLabel+' '+getWeatherInfo(forecast.weather,forecast.time).label;
   list.replaceChildren();
   for(const f of fronts){
    const row=document.createElement('p');
