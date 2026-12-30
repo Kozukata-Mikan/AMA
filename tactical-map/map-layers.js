@@ -30,7 +30,13 @@ export function mountLayers(sim,refresh){
  const graphicsSettings=legacy.querySelector('#renderSettings');
  function save(){refresh();writePref(key,p)}
  function build(){
-  const h=el('header');h.append(el('strong','地図レイヤー'),btn('標準に戻す',()=>apply('標準')),btn('×',close));
+  const h=el('header');h.append(el('strong','地図レイヤー'),btn('標準に戻す',()=>{
+   for(const box of graphicsSettings?.querySelectorAll('input[data-layer-default]')??[]){
+    if(box.checked===box.defaultChecked)continue;
+    box.checked=box.defaultChecked;box.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   apply('標準');
+  }),btn('×',close));
   panel.replaceChildren(h);
   function apply(name){
    for(const k of Object.keys(p))delete p[k];

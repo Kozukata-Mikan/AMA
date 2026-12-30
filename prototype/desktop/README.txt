@@ -1,15 +1,24 @@
-AMA 5.9.30 Beta R4.8 · Windows x64
+AMA 5.9.30 Beta R4.9 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）及 R4.7 Rev.2 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2 及 R4.8 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.8。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.9。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6 または R4.7（Rev.2 を含む）から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.8 と表示されることを確認してください。
+Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.9 と表示されることを確認してください。
 
-To update Beta R4.6 or R4.7 (including Rev.2) on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.8.
+To update Beta R4.6, R4.7 (including Rev.2) or R4.8 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.9.
+
+R4.9 更新
+
+航空管制按实际装备显示起降区。点击细框编号切换跑道，也能把已整备的机队拖到对应编号上。切换时保留操作架数和选择。支援管制中心沿用航空的暖金标题，新增十字标志。
+攻击面板用图标表示可用、已使用、射界外等状态。悬停或用键盘聚焦可查看原因。专注模式加入友方和中立单位的选中动效，细化地形和昼夜光照。遥望海面微光可在「图层 → 画质与演出」中开关，性能优先模式下停用。
+
+航空管制盤では、番号を選んで発着場所を切り替えたり、整備済みの機体を番号にドラッグしたりできます。支援管制センターの見出しに十字のマークを追加しました。攻撃装備の状態はアイコンにカーソルを合わせて確認できます。海図の地形と時間帯ごとの光を調整し、地図レイヤーの画質設定に遥望時の海面のきらめきを追加しました。
+
+Select a numbered tab to view one flight lane or drop a prepared group onto its number. Support now shares the gold aviation heading and has its own cross emblem. Hover over a weapon status icon or focus it with the keyboard for details. The chart shows new selection cues, relief shading and daylight transitions. You can turn off sea glints in the map layer graphics settings.
 
 R4.8 更新
 

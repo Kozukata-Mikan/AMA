@@ -31,14 +31,31 @@ test('only touched chunks are copied, frozen bases and other chunks survive norm
  assert.deepEqual(readTerrainVertex(removal.working,0,0),readTerrainVertex(base,0,0));
  for(const chunks of [{'999,0':{0:[0,0,0]}},{'0,0':{1024:[0,0,0]}},{'0,0':{0:[601,0,0]}},{'0,0':{0:[0,2,0]}}])assert.throws(()=>validateTerrain({...next,chunks}));
 });
-class Element{constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.dataset={};this.style={setProperty:(k,v)=>this.attributes[k]=v}}setAttribute(k,v){this.attributes[k]=v}append(n){this.children.push(n)}replaceChildren(){this.children=[]}}
+class Element{get lastChild(){return this.children.at(-1)}constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.dataset={};this.style={setProperty:(k,v)=>this.attributes[k]=v}}setAttribute(k,v){this.attributes[k]=v}append(n){this.children.push(n)}replaceChildren(){this.children=[]}}
 function dom(){globalThis.document={createElementNS:(_,tag)=>new Element(tag)};return new Element('g')}
 test('lighting uses existing boundaries and projected east/west without changing terrain',()=>{
  for(const [time,period]of [['04:00','dawn'],['05:29','dawn'],['05:30','day'],['19:00','day'],['19:01','dusk'],['20:30','dusk'],['20:31','night'],['00:00','night']])assert.equal(sceneLighting(time).period,period);
  assert(sceneLighting('12:00').exposure>sceneLighting('00:00').exposure);
  const terrain=flatTerrain(),before=JSON.stringify(terrain),layer=dom(),panel=new Element('div');
- for(const [time,x]of [['04:00',terrain.width/2],['20:00',-terrain.width/2]]){applySceneLighting(panel,layer,terrain,time);const gradient=layer.children[0].children[0];assert.equal(gradient.attributes.cx,projectMap(x,0,0).x)}
- applySceneLighting(panel,layer,terrain,'12:00');assert.equal(layer.children.length,0);assert.equal(JSON.stringify(terrain),before);
+ for(const [time,x,y]of [['04:00',.9,-.32],['20:00',-.9,.30]]){
+   applySceneLighting(panel,layer,terrain,time);
+   const gradient=layer.lastChild.children[0].children[0], projected=projectMap(x*terrain.width/2,y*terrain.height/2,0);
+   assert.equal(gradient.attributes.cx,projected.x);
+   assert.equal(gradient.attributes.cy,projected.y);
+ }
+ const day=applySceneLighting(panel,layer,terrain,'12:00'), daylight=layer.lastChild;
+ assert.equal(layer.children.length,1);
+ assert.equal(daylight.attributes['data-sun'],'day');
+ applySceneLighting(panel,layer,terrain,'13:00','full-moon');
+ assert.equal(layer.lastChild,daylight);
+ const fog=applySceneLighting(panel,layer,terrain,'13:00','dense-fog');
+ assert(fog.exposure<day.exposure);
+ assert.equal(layer.lastChild.children[0].children.length,2);
+ assert.equal(applySceneLighting(panel,layer,terrain,'13:00','dense-fog',false).exposure,day.exposure);
+ assert.equal(layer.lastChild.children[0].children.length,1);
+ applySceneLighting(panel,layer,terrain,'23:00','full-moon');
+ assert.equal(layer.lastChild.children[0].children.length,2);
+ assert.equal(JSON.stringify(terrain),before);
 });
 test('distance grids remain bounded on maximum maps and report effective world spacing',()=>{
  const terrain=resizeTerrain(flatTerrain(),{width:7200,height:7200,cols:7201,rows:7201,contourInterval:10}),layer=dom();

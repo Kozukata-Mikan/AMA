@@ -1,0 +1,95 @@
+/* Keep the native deck, position, blur and real draft controls. This file
+   scopes all key treatments to the attack page, never to gaze or playback. */
+#signal-root body.glass-deck .tool-sidebar .attack-desk{
+ --w49-fine:#d2ddd621;--w49-warm:#fff0d0;--w49-key:#f5e7ce;
+ --w49-hint:#b5c4cd;--w49-cyan:#ade3ef;--w49-line:#cadde145
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk :is(h4,.attack-group-head h4){margin:11px 0 6px;color:var(--w49-warm)!important;font-weight:600;line-height:1.42}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-group-head .note{color:var(--w49-hint);font-variant-numeric:tabular-nums}
+#signal-root body.glass-deck .tool-sidebar .attack-desk button:not(.attack-save){
+ color:#dfe6e9!important;background:transparent!important;
+ box-shadow:inset 0 0 0 1px var(--w49-line)!important;
+ border:0!important;text-shadow:none!important;border-radius:2px!important;
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk button:not(.attack-save):enabled:hover{
+ color:var(--w49-warm)!important;background:#f8e7cd0b!important;box-shadow:inset 0 0 0 1px #fbe3c880!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk button.attack-save:enabled{
+ color:#172028!important;background:var(--w49-key)!important;
+ border:none!important;border-radius:2px!important;
+ box-shadow:inset 0 -2px #b7a586!important; text-align:center;
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk button.attack-save:enabled:hover{background:#fffaee!important}
+#signal-root body.glass-deck .tool-sidebar .attack-desk button:disabled{
+ color:#acb7be!important;background:#dce5ed08!important;box-shadow:inset 0 0 0 1px #dce3ea1f!important;opacity:.74!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk :is(select,input[type=number],input[type=text]){
+ background-color:#080d1161!important;color:#ebeff2!important;box-shadow:inset 0 -1px #e6eaea62!important;border:none!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk select option{background:#22282c}
+#signal-root body.glass-deck .tool-sidebar .attack-desk :is(select,input[type=number],input[type=text]):focus-visible{
+ box-shadow:inset 0 -2px var(--w49-cyan)!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk select:disabled{
+ color:var(--w49-hint)!important;background-color:transparent!important;box-shadow:none!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-group-tools{
+ align-items:center;justify-content:space-between;padding:1px 0 7px
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-group-tools button{
+ padding:.23em .54em;min-height:1.95em;margin:0;line-height:1.4
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-group-tools button+button{
+ box-shadow:none!important;background-color:transparent!important;color:#b7c5cd!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-groups{border-color:var(--w49-line);padding-right:3px;max-height:clamp(198px,35vh,430px)}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card{
+ padding:8px 8px 6px;gap:1px;border-bottom:1px solid var(--w49-fine);position:relative
+}
+#signal-root body.glass-deck .tool-sidebar .attack-weapon-card .attack-weapon-card-heading{gap:7px}
+#signal-root body.glass-deck .tool-sidebar .attack-weapon-card .attack-weapon-card-heading label{margin-right:auto;cursor:pointer}
+#signal-root body.glass-deck .tool-sidebar .attack-weapon-card .attack-weapon-card-heading select{padding:.04em .3em;min-height:1.45em}
+#signal-root body.glass-deck .tool-sidebar .attack-weapon-card .attack-weapon-card-heading input[type=checkbox]{margin:0;accent-color:var(--w49-cyan);height:.92em;width:.92em;cursor:pointer}
+#signal-root body.glass-deck .tool-sidebar .attack-weapon-card .attack-weapon-card-heading label svg{color:var(--w49-cyan);width:1.34em;height:1.34em}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card>small{padding-left:calc(1em + 9px);font:400 13px/1.5 var(--station-sans);color:#bdc9d1}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card:has(.attack-weapon-card-heading input:checked){
+ background:linear-gradient(90deg,#a4e4f416,transparent);box-shadow:inset 2px 0 var(--w49-cyan)
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card .attack-aim-target{
+ display:flex;align-items:center;min-height:1.66em;gap:.45em;padding:1px 2px 2px calc(1em + 6px);
+ width:100%;box-shadow:none!important;background:none!important;color:var(--w49-cyan)!important;
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card .attack-aim-target span{flex:1}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card .attack-aim-target b{color:var(--w49-warm)!important}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card[data-saved=true] .attack-aim-target b{color:#9de9d1!important}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card .attack-aim-target::after{
+ content:'';width:.39em;height:.39em;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg);margin-right:.39em
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card:has(.attack-aim-fields:not([hidden])) .attack-aim-target::after{transform:rotate(135deg)}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card .attack-aim-target:enabled:hover{
+ color:var(--w49-warm)!important;background:#fff3d90d!important;box-shadow:none!important
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49{
+ display:grid;place-items:center;flex:none;width:1.55em;height:1.55em;line-height:1;position:relative;cursor:help;color:#ffb17d
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49 svg{
+ width:1.34em;height:1.34em;color:inherit;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49:is([data-icon=spent],[data-icon=locked]){color:#c0c8d3}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49[data-icon=ready]{color:#8ee6ce}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49[data-icon=damaged]{color:#ff927c}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card:is([data-availability=spent],[data-availability=locked],[data-availability=empty],[data-availability=damaged]) :is(.attack-weapon-card-heading label, .attack-aim-target){opacity:.69}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49:focus-visible{outline:1px solid var(--w49-key);outline-offset:2px}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-signal49:focus-visible::after{
+ position:absolute;content:attr(aria-label);top:105%;right:0;z-index:2;width:max-content;max-width:min(230px,60vw);font:400 13px/1.4 var(--station-sans);
+ padding:6px 9px;background:#141d23;box-shadow:0 2px 14px #0004;color:#f4efe4;pointer-events:none;
+}
+#signal-root body.glass-deck .tool-sidebar:has(#tool-tab-simulation-attack[aria-selected=true]) .tool-search .cd-close{
+ color:#e2e6ec!important;background:none!important;box-shadow:none!important;border:0!important
+}
+#signal-root body.glass-deck .tool-sidebar:has(#tool-tab-simulation-attack[aria-selected=true]) .tool-search .cd-close:hover{color:#fff0cb!important}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card[data-availability=arc]:has(.attack-weapon-card-heading input:checked),
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card[data-availability=range]:has(.attack-weapon-card-heading input:checked){
+ background:linear-gradient(90deg,#ffbd8617,transparent);box-shadow:inset 2px 0 #ffb17d
+}
+#signal-root body.glass-deck .tool-sidebar .attack-desk .attack-weapon-card-heading select:disabled{background:transparent!important}

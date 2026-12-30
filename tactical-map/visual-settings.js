@@ -36,7 +36,7 @@ export function mountPreferences(refresh){
  const rate=field.querySelector('#gazeFrameRate');
  rate.value=String(gazeFrameRate());
  rate.onchange=()=>save('gazeFrameRate',rate.value);
- for(const [id,key] of [['gazeCompatibility','gazeCompatibility'],['gazeForms','forms'],['gazeCRT','crt'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
+ for(const [id,key] of [['gazeCompatibility','gazeCompatibility'],['gazeForms','forms'],['gazeCRT','crt'],['gazeGlint','gazeGlint'],['signalEnabled','signal'],['thoughtEnabled','thought']]){
    const input=field.querySelector('#'+id);
    input.checked=id==='gazeCompatibility'?gazeCompatibility():read(key,'on')!=='off';
    input.onchange=()=>save(key,input.checked?'on':'off');

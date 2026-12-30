@@ -1,6 +1,6 @@
 // Interface language is independent of save data, rules identifiers and player text.
 import editor from './l10n-editor.js';
-import simulation from './l10n-sim.js';
+import simulation from './l10n-sim.js?v=5930r49';
 import core from './l10n-core.js';
 import battle from './l10n-battle.js';
 import units from './l10n-units.js';

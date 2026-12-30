@@ -1,5 +1,5 @@
 import {unpackChartSamples} from './terrain-render-grid.js?v=5930r44';
-import {chartPaths} from './simulation-cartography.js?v=5930r3';
+import {chartPaths} from './simulation-cartography.js?v=5930r49';
 import {setVerticalExaggeration} from './relief-display.js';
 import {meshResolution,meshTiles} from './chart-mesh.js';
 

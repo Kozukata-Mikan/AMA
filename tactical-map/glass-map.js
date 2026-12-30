@@ -1,7 +1,7 @@
 import {chartOutput} from './chart-surface.js?v=5930r46';
 import {panCompass,wrapDegrees} from './pan-compass.js';
 import {glassMotion} from './glass-motion.js';
-import {intensity,qualityTier} from './visual-settings.js?v=5930r3s';
+import {intensity,qualityTier} from './visual-settings.js?v=5930r49';
 const $=s=>document.querySelector(s);
 let g,bend=1;
 const rad=Math.PI/180,clip=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -167,10 +167,35 @@ function makeOrbit(root){
  const plane=document.createElement('div');plane.className='glass-orbit';
  plane.hidden=true;plane.setAttribute('aria-hidden','true');
  const rotor=document.createElement('canvas');rotor.className='glass-rotor';
- plane.append(rotor);root.append(plane);
- let travel,signature='';
- function hide(){if(!plane.hidden)plane.hidden=true;travel?.cancel();travel=null}
- function paint(pt,r,kind,tone,spin){
+ let travel,signature='',lastNode,entry,flash;
+ const lift=document.createElement('div');
+ lift.className='iris49';lift.append(rotor);
+ const tabs=document.createElement('div');tabs.className='lock49';
+ tabs.innerHTML='<svg viewBox="-60 -60 120 120" fill="none" stroke="currentColor" stroke-width="1.3"><g class="port49"><path d="M-37 -20 Q-48 0 -37 20M-49 0H-35M-41 -11l-6 -2m6 24-6 2M37 -20Q48 0 37 20M35 0H49M41 -11l6 -2m-6 24 6 2"/><path stroke-width="2" d="M-40 -12Q-44 0 -40 12M40 -12Q44 0 40 12"/></g><g class="signal49"><path d="M-26 -26L0 -45 26 -26M-26 26L0 45 26 26"/><path d="M-10 -42L0 -50 10 -42M-10 42L0 50 10 42"/></g></svg>';
+ plane.append(lift,tabs);root.append(plane);
+ function stopEntry(){entry?.cancel();flash?.cancel();entry=flash=null;}
+
+ function hide(){if(plane.hidden)return;stopEntry();lastNode=null;plane.hidden=true;travel?.cancel();travel=null}
+ function paint(pt,r,kind,tone,spin,allow){
+   const keyId=pt.node.dataset.instanceId;
+   if(lastNode!==keyId||plane.dataset.kind!==kind||(!allow&&entry)){
+     stopEntry();lastNode=keyId;
+     if(allow&&kind!=='enemy'&&pt.node.chartUnit?.observationLevel==='identified'){
+       const contact=kind==='contact';
+       tabs.style.color=tone;
+       entry=lift.animate([
+         {scale:contact?'0.84':'1.38',rotate:contact?'0deg':'-21deg',opacity:.18},
+         {scale:'1',rotate:'0deg',opacity:1}
+       ],{duration:contact?490:385,easing:'cubic-bezier(.18,.68,.21,1)'});
+       flash=tabs.animate([
+         {opacity:0,scale:contact?'.74':'1.42'},
+         {opacity:.94,scale:contact?'.99':'1.13',offset:.32},
+         {opacity:.8,scale:contact?'1.12':'1',offset:.62},
+         {opacity:0,scale:contact?'1.31':'.95'}
+       ],{duration:contact?700:565,easing:'ease-out'});
+     }
+   }
+
   if(plane.hidden)plane.hidden=false;
   if(plane.dataset.kind!==kind)plane.dataset.kind=kind;
   r=Math.round(r*2)/2;
@@ -384,7 +409,7 @@ export function mountGlass({store,svg,viewport,getDrag,selectUnit,unitCards,deck
   const friend=known&&unit.observationOwn;
   const hostile=known&&!friend&&(unit.side==='enemy'||unit.side==='ally');
   const aimVisible=hostile&&rings.checked;
-  orbit.paint(pt,radius,friend?'friend':hostile?'enemy':'contact',color,motion&&spins.checked);
+  orbit.paint(pt,radius,friend?'friend':hostile?'enemy':'contact',color,motion&&spins.checked,motion);
   if(dial.hidden===aimVisible)dial.hidden=!aimVisible;
   if(!aimVisible)return;
   const t=motion?clip((now-started)/265,0,1):1;

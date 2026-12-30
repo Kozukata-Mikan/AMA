@@ -1,4 +1,4 @@
-import {paintChartPaths} from './simulation-cartography.js?v=5930r3';
+import {paintChartPaths} from './simulation-cartography.js?v=5930r49';
 import {chartRegion,detailRegion} from './chart-mesh.js';
 import {chartSampleBuffer,sampleChartRows} from './terrain-render-grid.js?v=5930r44';
 import {cameraSample} from './camera-sampling.js';
@@ -86,7 +86,7 @@ export function createChartPreview(holder, source, svg, view) {
     if(disabled)return false;
     if(worker)return true;
     try {
-      worker=new Worker(new URL('./chart-mesh-worker.js?v=5930r44',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./chart-mesh-worker.js?v=5930r49',import.meta.url),{type:'module'});
       worker.onmessage=receive;
       worker.onerror=e=>{e.preventDefault();fail()};
       worker.onmessageerror=fail;

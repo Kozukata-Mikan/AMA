@@ -1,10 +1,10 @@
 import {setLanguage} from './locale.js';
 import './locale-dom.js';
-import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r48';
+import {entryMotion,showArrival} from '../tactical-map/arrival.js?v=5930r49';
 import {hostOrbit} from '../tactical-map/orbit-transition.js?v=5926c';
 import {cancelTuning,receive,tune,signalStrength} from './menu-signal.js?v=5925';
 import {startReception} from './polar-title.js?v=5930r45';
-import {qualityTier,setQualityTier} from '../tactical-map/visual-settings.js?v=5930r3s';
+import {qualityTier,setQualityTier} from '../tactical-map/visual-settings.js?v=5930r49';
 import {notices,terrainCredits,licenseText} from './operations-notices.js?v=5930';
 
 const get=id=>document.getElementById(id);

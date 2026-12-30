@@ -1,3 +1,8 @@
+/* Keep the emblem and heading spaced like the flight board, without resizing the support grid. */
+body.cd dialog.support-board .aviation-board-head{column-gap:1em}
+@media(max-width:1180px){
+ body.cd dialog.support-board .aviation-board-head{column-gap:.65em}
+}
 /* Keep inventory, condition and support commands independently scrollable. */
 .support-grid{
  display:grid;grid-template-columns:minmax(180px,.75fr) minmax(305px,1.6fr) minmax(285px,1.1fr);gap:clamp(12px,1.5vw,25px)

@@ -33,14 +33,14 @@ export function stage(view,forceCPU=false){
  const perspective=new T.PerspectiveCamera(),ortho=new T.OrthographicCamera(),target=new T.WebGLRenderTarget(512,288);
  const reflections=Array.from({length:4},()=>new T.Vector4(0,0,1,0));
  const water=new T.ShaderMaterial({
-  uniforms:{flashes:{value:reflections},glare:{value:1},refl:{value:target.texture},reflecting:{value:false},resolution:{value:new T.Vector2()},alpha:{value:1},clock:{value:0},tint:{value:1}},
+  uniforms:{flashes:{value:reflections},glare:{value:1},fineSun:{value:0},refl:{value:target.texture},reflecting:{value:false},resolution:{value:new T.Vector2()},alpha:{value:1},clock:{value:0},tint:{value:1}},
   vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`
 ${seaLightGLSL}
 ${surfaceGLSL}
 uniform sampler2D windField;
 float windAt(vec2 p){return texture2D(windField,p/128.).r;}
-uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform bool reflecting;varying vec3 p;uniform float glare,clock,tint,alpha,flash,night,range;uniform vec3 solar,haze,sea,lightTint,focus;
+uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform bool reflecting;varying vec3 p;uniform float fineSun,glare,clock,tint,alpha,flash,night,range;uniform vec3 solar,haze,sea,lightTint,focus;
   void main(){
    vec2 q=p.xz;
    float kind,weight;
@@ -94,6 +94,13 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
     float fade=exp2(-abs(lane)*6.8)*(1.-cover*.88)*(.21+.79*front);
     float facets=glare>.5?windAt(vec2(clip.x*74.,clip.y*310.)+vec2(wave+clock*.8,swell*.6+clock*1.66)):h1;
     float ridge=smoothstep(.67,1.13,facets+.175*a);
+    // Only the observer's sea receives these slow, narrow specular highlights.
+    // Reuse wind and glare samples; no extra passes or textures.
+    if(fineSun>.5){
+     float flick=.5+.5*sin(clock*1.26+25.*clip.x+38.*clip.y+2.*swell);
+     float glint=smoothstep(.51,.88,facets+.12*swell)*(.24+.76*flick);
+     ridge+=glint*(.42+.31*distanceBand)*(1.-.74*cover);
+    }
     c=mix(c,sea,.125);
     c+=vec3(.015,.018,.026)*(.22+.65*distanceBand)*(.34+.33*a+facets*.8);
     c+=lightTint*fade*(1.-night*.84)*(.008+.093*distanceBand*distanceBand+(.16+.72*glare)*ridge)*(.20+.84*distanceBand);
@@ -246,7 +253,7 @@ uniform vec4 flashes[4];uniform sampler2D refl;uniform vec2 resolution;uniform b
   for(const m of [ground,ocean])m.material.dispose();
   renderer.dispose();renderer.forceContextLoss();canvas.remove();
  }
- return {render,target,world,stars,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,resetReplay,dispose};
+ return {render,target,world,stars,reflections,renderer,canvas,scene,ground,ocean,terrain,configure,seaInFrame,resetReplay,dispose};
 }
 
 // Both cameras use the same scene snapshot. Disabling the weather effect
@@ -283,9 +290,17 @@ export function chart(host,forceCPU=false,mini=false){
  let focus,span,data,light,profile=profiles.standard,observed=[],fx,damage=[],frame,animating=false;
  let lastDamage=-Infinity,mixed=false,steady=false,damageDensity=1;
  const pacing=framePacer();
- function suspend(){cancelAnimationFrame(frame);frame=0}
+ let stillInterval=0,nextTick=0,delay=0;
+ function idle(now) {
+   if(!stillInterval){frame=requestAnimationFrame(tick);return}
+   // Keep the requested cadence on non-divisible displays. Skip late frames
+   // instead of catching up with a burst of full-canvas draws.
+   nextTick+=(1+Math.floor((now+.5-nextTick)/stillInterval))*stillInterval;
+   delay=setTimeout(()=>{delay=0;frame=requestAnimationFrame(tick)},Math.max(1,nextTick-performance.now()-8))
+ }
+ function suspend(){clearTimeout(delay);delay=0;cancelAnimationFrame(frame);frame=0}
  function tick(now){
-  if(!pacing.due(now)){frame=requestAnimationFrame(tick);return}
+  if(stillInterval?now+.5<nextTick:!pacing.due(now)){frame=requestAnimationFrame(tick);return}
   paint(now,steady);
  }
  function paint(now,still=false){
@@ -305,14 +320,16 @@ export function chart(host,forceCPU=false,mini=false){
   base.render(camera,true,still);
   const particles=String((fx?.count??0)+sky.count+(renderer.weatherCount??0));
   if(canvas.dataset.particles!==particles)canvas.dataset.particles=particles;
-  if(animating)frame=requestAnimationFrame(tick);
+  if(animating)idle(now);
  }
- function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,frameRate,terrainSource,terrainKey,reveal=1}){
+ function update({weather,basis,center,width,height,zoom,vertical,grid,colored,items,opacity,submerged,motion,crt,quality,frameRate,terrainSource,terrainKey,reveal=1,glint=false}){
   profile=base.configure(quality);
   data=visualWeather(weather);sky.configure(data,profile.weather);
   focus=center;span=Math.hypot(width,height)/(zoom*basis.k*basis.down)/2;
   light=base.world.set(data,center,span,mini?0:crt,motion,profile.name);
   reportLight(canvas,data,light);
+  const bright=glint&&!mini&&motion&&!submerged&&profile.name!=='low'&&light.cover<.7&&(light.night<.8||light.weather==='full-moon');
+  ocean.material.uniforms.fineSun.value=Number(bright);
   markers.lighting(data?.period,light.cover,light,data);
   scene.fog.density=0; // orthographic camera uses a fixed large offset
   if(grid)base.terrain(grid,colored,terrainKey==null?grid:terrainSource,terrainKey);
@@ -364,6 +381,17 @@ export function chart(host,forceCPU=false,mini=false){
    renderer.software&&(light.weather!=='clear'||data?.fronts?.length>0));
   suspend();
   const now=document.timeline?.currentTime??performance.now();
+  const calm=!mini&&motion&&steady===true&&!sky.active()&&!damage.length&&!data?.fronts?.length&&light.weather==='clear';
+  // Software can reuse the hull/depth/water mask in small, fixed views.
+  // Never force a large non-cacheable frame into continuous redraw.
+  if(calm){
+   const affordable=!renderer.software||(bright&&canvas.width*canvas.height<=2100000);
+   animating=affordable&&ocean.visible&&base.seaInFrame(camera);
+  }
+  stillInterval=calm&&animating&&(renderer.software||frameRate==='auto') ? 1000/(renderer.software?12:18):0;
+  nextTick=now;
+  const seaRate=String(animating?(stillInterval?Math.round(1000/stillInterval):'live'):'rest');
+  if(canvas.dataset.seaRate!==seaRate)canvas.dataset.seaRate=seaRate;
   pacing.reset(frameRate,now);
   paint(now);
  }

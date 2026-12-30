@@ -1,5 +1,5 @@
 import {polarField, polarGlow, polarLight} from './polar-field.js';
-import {qualityTier} from '../tactical-map/visual-settings.js?v=5930r3s';
+import {qualityTier} from '../tactical-map/visual-settings.js?v=5930r49';
 
 import {iceFlight} from './ice-flight.js?v=5926c';
 import {drawStrait} from './polar-strait.js?v=5926c';
@@ -187,7 +187,7 @@ export async function exposeTitle(ctx,{key='title',progress=0,signal,saveSea,tie
   let scene;
   try{
     const [sky,engine]=await Promise.allSettled([
-      drawHorizon(ctx,true,signal,key),import('../tactical-map/tactical-gl.js?v=5930r45')
+      drawHorizon(ctx,true,signal,key),import('../tactical-map/tactical-gl.js?v=5930r49')
     ]);
     if(sky.status==='rejected')throw sky.reason;
     signal?.throwIfAborted();

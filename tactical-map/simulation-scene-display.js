@@ -1,4 +1,4 @@
-import {getTimePeriod} from './environment-data.js?v=5918';
+import {getTimePeriod,activeWeather} from './environment-data.js?v=5918';
 import {projectMap} from './map-display.js?v=5918';
 import {terrainMaximumHeight} from './terrain-data.js';
 import {terrainRenderWindow} from './terrain-render-grid.js';
@@ -8,25 +8,55 @@ const point=p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`;
 export function sceneLighting(time){
  const period=getTimePeriod(time);
  return {period:period.id,label:period.label,...{
-  day:{exposure:1.16,accent:null,direction:null},
-  night:{exposure:0.56,accent:'#35538b',direction:null},
-  dawn:{exposure:0.84,accent:'#ec9b86',direction:'east'},
-  dusk:{exposure:0.82,accent:'#e88a70',direction:'west'}
+  day:{exposure:1.30,accent:null,direction:null},
+  night:{exposure:0.63,accent:'#35538b',direction:null},
+  dawn:{exposure:0.96,accent:'#ec9b86',direction:'east'},
+  dusk:{exposure:0.88,accent:'#e88a70',direction:'west'}
  }[period.id]};
 }
-export function applySceneLighting(panel,layer,terrain,time){
- const lighting=sceneLighting(time);
- panel.dataset.period=lighting.period;
+let washId=0;
+const lastWash=new WeakMap();
+export function applySceneLighting(panel,layer,terrain,time,weather='clear',effects=true){
+ const lighting=sceneLighting(time),period=lighting.period;
+ const sky=effects ? activeWeather(weather,time) : "clear";
+ const veiled=/rain|storm|fog|cloud|snow|blizzard|typhoon|hurricane/.test(sky);
+ const dusk=period==='dusk',dawn=period==='dawn',day=period==='day',night=period==='night';
+ const moon=night && sky==='full-moon';
+ const fog=sky.includes('fog');
+ const key=[period,veiled,fog,moon,terrain.width,terrain.height].join('/');
+ const previous=lastWash.get(layer);
+ if(veiled) lighting.exposure *= .93;
+ if(key===previous?.key && layer.lastChild===previous.group)return lighting;
+ const soften=veiled ? .52 : 1;
+ const duration=previous && previous.group.parentNode===layer && typeof layer.animate==='function' && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden ? 1250 : 0;
+ panel.dataset.period=period;
  panel.style.setProperty('--terrain-exposure',String(lighting.exposure));
- layer.replaceChildren();
- if(!lighting.accent)return lighting;
- const corners=[[-terrain.width/2,-terrain.height/2],[terrain.width/2,-terrain.height/2],[terrain.width/2,terrain.height/2],[-terrain.width/2,terrain.height/2]].map(([x,y])=>projectMap(x,y,0));
- const defs=node('defs',{},layer);
- const anchor=projectMap(lighting.direction==='east'?terrain.width/2:lighting.direction==='west'?-terrain.width/2:0,0,0);
- const gradient=node('radialGradient',{id:'scene-horizon-wash',gradientUnits:'userSpaceOnUse',cx:anchor.x,cy:anchor.y,r:Math.max(terrain.width,terrain.height)*1.1},defs);
- node('stop',{offset:'0%','stop-color':lighting.accent,'stop-opacity':lighting.direction?'.27':'.10'},gradient);
- node('stop',{offset:'75%','stop-color':lighting.accent,'stop-opacity':'0'},gradient);
- node('polygon',{points:corners.map(point).join(' '),fill:'url(#scene-horizon-wash)'},layer);
+ if(!duration)layer.replaceChildren();
+ const group=node('g',{'data-sun':period},layer),defs=node('defs',{},group);
+ const w=terrain.width/2,h=terrain.height/2, span=Math.max(w,h);
+ const corners=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([x,y])=>projectMap(x,y,0));
+ const points=corners.map(point).join(' ');
+ function wash(x,y,r,color,k){
+  const a=projectMap(w*x,h*y,0),id='sunw'+(++washId);
+  const g=node('radialGradient',{id,gradientUnits:'userSpaceOnUse',cx:a.x,cy:a.y,r:r*span},defs);
+  for(const [offset,alpha] of [[0,1],[.42,.64],[1,0]])
+    node('stop',{offset,'stop-color':color,'stop-opacity':alpha*k},g);
+  node('polygon',{points,fill:'url(#'+id+')'},group);
+ }
+ if(dusk){wash(-.90,.30,1.93,'#ed8a5c',.30*soften);wash(-.35,-.86,1.5,'#966282',.11*soften)}
+ if(dawn){wash(.90,-.32,1.95,'#ffb7a0',.26*soften);wash(-.54,.31,1.5,'#85b8f2',.085*soften)}
+ if(day)wash(.14,-.16,2.25,'#79bfd1',.095*soften);
+ if(night){wash(-.17,.24,2.9,'#112d5a',.24);if(moon)wash(.72,-.65,1.7,'#8db8ee',.19)}
+ if(veiled)wash(.18,.22,2.5,'#91a6bc',fog ? .14 : .045);
+ lastWash.set(layer,{key,group});
+ if(duration){
+   for(const g of [...layer.children])if(g!==group&&g!==previous.group)g.remove();
+   const old=previous.group,opacity=getComputedStyle(old).opacity;
+   old.getAnimations().forEach(a=>a.cancel());
+   const opt={duration,easing:'cubic-bezier(.3,0,.26,1)'};
+   old.animate([{opacity},{opacity:0}],opt).onfinish=()=>old.remove();
+   group.animate([{opacity:0},{opacity:1}],opt)
+ }
  return lighting;
 }
 function niceStep(value){const values=[1,2,5,10,25,50,100,250,500,1000,2500,5000,10000];return values.find(n=>n>=value)??10000}

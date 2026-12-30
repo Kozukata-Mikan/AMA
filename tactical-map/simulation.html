@@ -604,7 +604,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css?v=5930r3">
 
-  <script type="module" src="./simulation-main.js?v=5930r48"></script>
+  <script type="module" src="./simulation-main.js?v=5930r49"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -617,13 +617,13 @@
   <link rel="stylesheet" href="./visual-theme.css?v=5930r3">
   <link rel="stylesheet" href="./focus-command.css">
   <link rel="stylesheet" href="./campaign-result.css?v=5926c">
-<link rel="stylesheet" href="./glass-map.css"><link rel="stylesheet" href="./glass-deck.css"><link rel="stylesheet" href="./mincho-subset.css"><link rel="stylesheet" href="./glass-card.css">
+<link rel="stylesheet" href="./glass-map.css?v=5930r49"><link rel="stylesheet" href="./glass-deck.css"><link rel="stylesheet" href="./mincho-subset.css"><link rel="stylesheet" href="./glass-card.css">
   <link rel="stylesheet" href="./station.css?v=5915">
   <link rel="stylesheet" href="./station-focus.css?v=5928">
   <link rel="stylesheet" href="./lens-rim.css?v=5916">
   <link rel="stylesheet" href="./lens-panels.css?v=5928">
   <link rel="stylesheet" href="./aviation-deck.css?v=5928">
-  <link rel="stylesheet" href="./support-board.css?v=5911">
+  <link rel="stylesheet" href="./support-board.css?v=5930r49">
   <link rel="stylesheet" href="./base.css">
   <link rel="stylesheet" href="./focus-optics.css">
   <link rel="stylesheet" href="./sight.css">
@@ -635,6 +635,8 @@
   <link rel="stylesheet" href="./signal-font.css?v=5930r42">
   <link rel="stylesheet" href="./signal.css?v=5930r45">
   <link rel="stylesheet" href="./tinted-glass.css?v=5930r43">
+  <link rel="stylesheet" href="./flight49.css?v=5930r49">
+  <link rel="stylesheet" href="./status49.css?v=5930r49">
 </head>
 
 <body>
@@ -665,6 +667,7 @@
         </select></label>
         <label><input id="gazeForms" type="checkbox">遥望・立体模型</label>
       <label><input id="gazeCRT" type="checkbox">遥望・受像効果</label>
+      <label title="光や天候に応じて海面にきらめきを加えます。性能優先では無効です。"><input id="gazeGlint" type="checkbox" checked data-layer-default>遥望・海面のきらめき</label>
       <label id="signalSetting"><input id="signalEnabled" type="checkbox">画面切替演出</label>
         <label><input id="thoughtEnabled" type="checkbox">推演中の字幕演出</label>
         <label>演出の強さ <input id="effectStrength" type="range" min="0" max="100" step="5"><output for="effectStrength"></output></label>

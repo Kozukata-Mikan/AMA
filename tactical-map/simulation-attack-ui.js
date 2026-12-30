@@ -1,7 +1,10 @@
+import {locale as lang49,t as translate49} from '../js/locale.js';
+import {readFiringArc as firingArc49} from './weapon-firing-arc.js?v=blast-area-1';
+import {blastCenter as center49} from './blast-area.js?v=visual-support-bridge-1';
 import {word} from './focus-words.js';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r48";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r49";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -16,6 +19,31 @@ import { getHitModifiers } from "./weapon-hit-runtime.js?v=visual-support-bridge
 // 页面选择和已保存计划分开管理。
 // 保存计划不扣弹、不掷随机数、不执行伤害、不推进阶段。
 
+
+// Read-only operational symbols. The underlying selectors, draft, save and
+// settlement checks keep their original handlers and remain authoritative.
+const glyphs49 = {
+  ready:'M21 12a9 9 0 1 1-3.9-7.4 M7 11.8l4 4L21 5.8',
+  spent:'M21 12a9 9 0 1 1-3-6.7L20 7M20 2v5h-5 M12 7.5V12l3.5 2',
+  arc:'M12 20 3 9q8-9.5 18 0l-9 11 M3 21 21 3',
+  range:'M3 6v12M21 6v12M3 12h18 M6 9l-3 3 3 3m12-6 3 3-3 3',
+  empty:'M9 15V8l3-5 3 5v7 M8 19h8 M3 21 21 3',
+  damaged:'M3 10 10 3h4l-4 6 4 3-7 8-4-5Z M18 5l3 4v6l-6 6h-4l6-9-3-3Z',
+  locked:'M5 10h14v10H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v2.5',
+  blocked:'M12 3 22 20H2Z M12 9v4.5m0 3v.2',
+};
+function paintSignal49(mark,row,state,hint){
+ if(mark.dataset.icon!==state){
+   row.dataset.availability=state;
+   mark.dataset.icon=state;
+   // All path data are local constants. Keep user-supplied names out of markup.
+   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+   const path=document.createElementNS(svg.namespaceURI,"path");
+   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+   path.setAttribute("d",glyphs49[state]);svg.append(path);mark.replaceChildren(svg);
+ }
+ if(mark.title!==hint){mark.title=hint;mark.setAttribute("aria-label",hint)}
+}
 
 export function mountAttackUI(store,deck={}) {
   const replay = mountBattleReplay(store);
@@ -503,6 +531,64 @@ function selectableGroups() {
       return unitNames.get(ref?.id);
     };
 
+    // Geometry is read once per profile, mount zone and visible target in this
+    // render. A proposal never reveals the identity of an unobserved contact.
+    const geometry = new Map();
+    const badgeRows = [];
+    const language49 = (cn,ja,en)=>lang49==='zh'?cn:lang49==='en'?en:ja;
+    function updateSignal49(item, reference) {
+      const {row,group,mark,ref}=item;
+      // One row's coordinate editor can fire on each keystroke. Skip unchanged
+      // rows unless the shared target for their initial checks also changed.
+      if(!item.dirty && item.reference===reference)return;
+      item.dirty=false;
+      item.reference=reference;
+      const reportStatus=(kind,hint)=>paintSignal49(mark,row,kind,hint);
+      if(group.issues.length){
+        const kind=group.destroyed||group.damaged?'damaged':
+          group.lastUsedTurn===report.turnNumber?'spent':
+          group.remainingAmmo===null||group.remainingAmmo<(group.profile?.fullAmmoCost??1)?'empty':'locked';
+        return reportStatus(kind,group.issues.map(translate49).join(' · '));
+      }
+      const useReference=!ref && reference && aimModes.get(group.groupId)==='unit';
+      const aim=useReference?{kind:'unit',id:reference}:ref;
+      if(!aim)return reportStatus('ready',language49('可用 · 尚未指定目标','使用可能 · 目標未指定','Available · no target assigned'));
+      const prefix=useReference?language49('参照 ','参照 ','Reference ')+(targetName(aim)||'')+' · ':'';
+      try{
+        if(aim.kind==='unit'){
+          if(!unitNames.has(aim.id))return reportStatus('blocked',language49('请重新指定目标','目標の再指定が必要です','Reselect target'));
+          const key=JSON.stringify([group.equipmentId,group.position,aim.id]);
+          if(!geometry.has(key)){
+            const check=store.getAttackTargetReport({unitId:report.unitId,groupId:group.groupId,targetId:aim.id});
+            geometry.set(key,check.issues);
+          }
+          const problems=geometry.get(key);
+          if(problems.length){
+            const state=problems.some(p=>p.includes('射界外'))?'arc':
+              problems.some(p=>/射高|射距/.test(p))?'range':'blocked';
+            return reportStatus(state,prefix+problems.map(translate49).join(' · '));
+          }
+          return reportStatus('ready',prefix+language49('可用 · 目标初检通过','使用可能 · 目標の仮確認済み','Available · target pre-check passed'));
+        }
+        const center=center49(scene,aim);
+        firingArc49(actorUnit,runtime.get(group.groupId),center);
+        return reportStatus('ready',language49('可用 · 爆心在射界内','使用可能 · 爆心は射界内','Available · aim point within arc'));
+      }catch(error){
+        const out=error.message?.includes('射界外');
+        return reportStatus(out?'arc':'blocked',out?translate49(error.message):language49('请检查目标','目標を確認してください','Check target'));
+      }
+    }
+    // The sight shortcut preselects only eligible groups. Use the sole common
+    // draft as a reference for the other symbols without assigning a target.
+    let creatingRows=true;
+    function syncSignals49(){
+      if(creatingRows)return;
+      const targets=new Set();
+      for(const b of badgeRows)if(b.ref?.kind==='unit'&&selectedGroupIds.has(b.group.groupId))targets.add(b.ref.id);
+      const reference=targets.size===1?targets.values().next().value:null;
+      for(const b of badgeRows)updateSignal49(b,reference);
+    }
+
     for (const group of groups) {
       const id = group.groupId;
       const current = clearedAims.has(id) ? null : saved.get(id);
@@ -534,7 +620,11 @@ function selectableGroups() {
       mode.disabled = modes.length === 1;
       const label = element("label");
       label.append(checkbox,icon,element("strong",group.label));
-      heading.append(label,mode);
+      const mark=element("span");
+      mark.className="attack-signal49";
+      mark.setAttribute("role","img");mark.tabIndex=0;
+      const badge={row,group,mark,ref:null};badgeRows.push(badge);
+      heading.append(label,mode,mark);
       const meta = element("small",`${group.position} · 第${group.groupIndex+1}組 · 残弾 ${group.remainingAmmo ?? "—"}`);
       const destination = button("", () => {
         checkbox.checked = true;
@@ -549,6 +639,7 @@ function selectableGroups() {
       fields.hidden = openAim !== id;
       openFields.set(id, fields);
       const refreshLabel = ref => {
+        badge.ref=ref;badge.dirty=true;syncSignals49();
         const same = ref && (rangeScope(group)?.mode!=="specified" || !rangeEditors.has(id) || JSON.stringify(current?.specifiedTargetIds)===JSON.stringify([...fields.querySelectorAll("input:checked")].map(c=>c.value))) && current?.targetRef && ["kind","id","x","y","z"].every(k=>ref[k]===current.targetRef[k]);
         const status = same ? "保存済 · "+getPhaseLabel(current.phaseId) : ref ? "未保存" : current?.requiresReselection ? "再指定" : "";
         row.dataset.saved=String(!!same);
@@ -621,13 +712,12 @@ function selectableGroups() {
         renderReport();
       };
       row.append(heading,meta,destination,fields);
-      if(group.issues.length) {
-        const note=element("small",group.issues[0]); note.className="attack-blocked";row.append(note);
-      }
       equipmentList.append(row);
       showFields();
     }
 
+    creatingRows=false;
+    syncSignals49();
     updateSelectionInfo();
   }
 

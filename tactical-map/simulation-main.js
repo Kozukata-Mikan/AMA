@@ -1,7 +1,7 @@
 import {chartInput,mountChartSurface} from './chart-surface.js?v=5930r46';
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
-import {preparePlates} from './prepare-plates.js?v=5930r48';
+import {preparePlates} from './prepare-plates.js?v=5930r49';
 import '../js/locale-dom.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows,groupRosterRows} from './chart-refresh.js?v=5930r44';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
@@ -10,18 +10,18 @@ syncStationQuality();
 import {mountGlassDeck} from './glass-deck.js';
 import {mountLensRim} from './lens-rim.js?v=5930r48';
 import {mountLensPanels} from './lens-panels.js?v=5930r43';
-import {mountGlass} from './glass-map.js?v=5930r46';
-import {consumeArrival,showArrival} from './arrival.js?v=5930r48';
+import {mountGlass} from './glass-map.js?v=5930r49';
+import {consumeArrival,showArrival} from './arrival.js?v=5930r49';
 import {receiveDeployment,describeDeployment} from './orbit-transition.js?v=5926c';
-import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r3s';
+import {qualityTier,tiers,limitSignals,intensity} from './visual-settings.js?v=5930r49';
 import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5930r46';
-import {mountTacticalView} from './tactical-view.js?v=5930r48';
+import {mountTacticalView} from './tactical-view.js?v=5930r49';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5930r46";
+import {mountLens} from "./map-lens.js?v=5930r49";
 import {mountCards} from './unit-cards.js?v=5930r46';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r41';
@@ -31,10 +31,10 @@ import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {cameraSample} from './camera-sampling.js';
 import {mountEngagementCamera} from './engagement-camera.js?v=5930r41';
-import {createChartPreview} from "./chart-camera-preview.js?v=5930r44";
+import {createChartPreview} from "./chart-camera-preview.js?v=5930r49";
 import {mountFormationBoard} from "./formation-board.js?v=5930r44";
 import {mountTransportUI} from './transport-ui.js';
-import {mountSupportBoard} from './support-board.js?v=5928';
+import {mountSupportBoard} from './support-board.js?v=5930r49';
 import {mountVisualSupportUI,drawVisualSupport} from './visual-support-ui.js?v=visual-support-bridge-1';
 import {mountElectronicWarfareUI,drawBallisticOverlay} from './electronic-warfare-ui.js?v=visual-support-bridge-1';
 import {mountSimulationSaveUI} from './simulation-save-ui.js?v=5926c';
@@ -44,7 +44,7 @@ import {AIR_TRAITS,hasAirTrait} from '../js/aircraft-training.js?v=self-sealing-
 import {drawFlightMissions} from './flight-mission-display.js';
 import {mountAirCombatUI} from './air-combat-ui.js?v=visual-support-bridge-1';
 import {drawWeaponCoverage} from './weapon-coverage-display.js?v=visual-support-bridge-1';
-import {mountAviationUI} from './aviation-ui.js?v=5930r42';
+import {mountAviationUI} from './aviation-ui.js?v=5930r49';
 import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './aircraft-runtime.js?v=electronic-ballistic-1';
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
@@ -57,9 +57,9 @@ import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration} from './relief-display.js';
 import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js?v=5930r44";
 import { terrainMaximumHeight } from "./terrain-data.js";
-import { applySceneLighting, drawDistanceGrid } from "./simulation-scene-display.js?v=day-catalog-pas-1";
+import { applySceneLighting, drawDistanceGrid } from "./simulation-scene-display.js?v=5930r49";
 import { mountSaveIndicator } from "./save-indicator.js?v=visual-support-bridge-1";
-import { drawSimulationCartography } from "./simulation-cartography.js?v=5930r3";
+import { drawSimulationCartography } from "./simulation-cartography.js?v=5930r49";
 import {
   projectMap,
   drawMapAxes,
@@ -87,7 +87,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r48";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r49";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -1259,7 +1259,7 @@ function renderMembers(scene){
 
 function renderEnvironment(scene) {
   const environment = normalizeEnvironment(scene.environment);
-  const lighting = applySceneLighting(plane.closest(".simulation-map-panel"), $("sceneAtmosphereLayer"), scene.terrain, environment.time);
+  const lighting = applySceneLighting(plane.closest(".simulation-map-panel"), $("sceneAtmosphereLayer"), scene.terrain, environment.time, environment.weather, forecast?.enabled() ?? true);
   $("scenePeriodHint").textContent = lighting.label + (lighting.direction === "east" ? " · 東の空" : lighting.direction === "west" ? " · 西の空" : "");
   const recon = getReconConditions(environment);
 
@@ -1711,7 +1711,11 @@ registerPageDisposer(store.subscribe(() => {
 
 
 
-  forecast=mountForecast(svg,getRenderScene,()=>tactical?.queue());
+  forecast=mountForecast(svg,getRenderScene,()=>{
+    const {terrain,environment} = getRenderScene();
+    applySceneLighting(plane.closest(".simulation-map-panel"), $("sceneAtmosphereLayer"), terrain, environment.time, environment.weather, forecast.enabled());
+    tactical?.queue();
+  });
   registerPageDisposer(forecast.destroy);
   tactical=mountTacticalView({svg,view,observedScene:()=>store.getSceneSnapshot(),weatherEnabled:forecast.enabled,scene:getRenderScene,unitHeight,show});
   registerPageDisposer(tactical.dispose);
@@ -1787,7 +1791,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r48');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r49');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

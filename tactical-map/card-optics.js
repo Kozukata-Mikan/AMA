@@ -1,7 +1,7 @@
 import {word} from './focus-words.js';
 import {printSpec,drawPrint} from './model-print.js';
 import {labels} from './catalog-form.js';
-import {watchUnit} from './optic.js?v=5930r48';
+import {watchUnit} from './optic.js?v=5930r49';
 import {el,btn} from './workbench.js';
 
 const outline='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" fill="none">';

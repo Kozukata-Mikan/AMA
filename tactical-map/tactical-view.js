@@ -1,4 +1,4 @@
-import {gazeCompatibility,gazeFrameRate,qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js?v=5930r3s';
+import {gazeCompatibility,gazeFrameRate,qualityTier,tiers,receiverStrength,intensity,mountPreferences} from './visual-settings.js?v=5930r49';
 import {deckCounts} from './gaze-layout.js?v=5930r32';
 import {weatherScene} from './weather-map.js?v=5918';
 import {unprojectDisplayPoint,getVerticalExaggeration} from './relief-display.js';
@@ -76,7 +76,8 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
     items,grid,center,width,height,zoom,basis,vertical,colored:true,opacity:1,
     submerged:items.some(u=>u.z<0&&u.observationLevel==='identified'&&
      Math.hypot(u.x-center.x,u.y-center.y)*zoom<Math.min(width,height)*.21),
-    motion:!reduced.matches&&!document.hidden});
+    motion:!reduced.matches&&!document.hidden,
+    glint:by('gazeGlint').checked&&intensity()>0});
    Object.assign(by('gazeHud').dataset,{center:[camera.x,camera.y].join(','),pitch,yaw:camera.yaw,zoom});
   }catch(error){fail(error)}
  }
@@ -134,7 +135,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
    panel.showModal();
    for(const el of document.body.children)if(el!==panel&&!el.inert){blocked.add(el);el.inert=true}
    transition(true);
-   const engine=await import('./tactical-gl.js?v=5930r48');
+   const engine=await import('./tactical-gl.js?v=5930r49');
    if(closed||serial!==id)return;
    start(engine,gazeCompatibility());dirty=false;
    const begin=performance.now();
@@ -198,6 +199,7 @@ export function mountTacticalView({svg,view,observedScene,weatherEnabled,scene,u
  for(const event of ['pointerdown','click','wheel','contextmenu','dblclick','pointermove','pointerup'])
   panel.addEventListener(event,e=>e.stopPropagation(),opts);
  document.addEventListener('visibilitychange',()=>queue(),opts);
+ reduced.addEventListener('change',()=>queue(),opts);
  const resize=new ResizeObserver(()=>queue());resize.observe(host);
  return {queue,dispose(){closed=true;abort.abort();resize.disconnect();finish();toggle.onclick=exit.onclick=null}};
 }

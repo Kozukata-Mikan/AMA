@@ -1,4 +1,4 @@
-import {thoughtsEnabled,intensity} from './visual-settings.js?v=5920';
+import {thoughtsEnabled,intensity} from './visual-settings.js?v=5930r49';
 const lines = [
   '…?', '愛してる', "If I hadn't killed you, would I have died ?", 'おやすみ',
   'Ah, all is ash now，Everything,This world of mine.', '祈りを、祈りを',
