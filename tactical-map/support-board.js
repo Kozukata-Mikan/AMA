@@ -18,6 +18,15 @@ function button(text,action){
  control.addEventListener('click',action);
  return control;
 }
+function supportEmblem(){
+ const badge=el('span','','a49-emblem');
+ badge.setAttribute('aria-hidden','true');
+ badge.innerHTML=`<svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="2" focusable="false">
+  <path d="M10 8H27M10 8V25M70 55V72H53M5 40H16M64 40H75M46 12A29 29 0 0 1 68 34M34 68A29 29 0 0 1 12 46"/>
+  <path d="M33 20H47V33H60V47H47V60H33V47H20V33H33Z" stroke-width="3"/>
+ </svg>`;
+ return badge;
+}
 function metric(label,value){
  const box=el('div','','support-metric');
  box.append(el('small',label),el('strong',value));
@@ -81,7 +90,7 @@ export function mountSupportBoard(store,sections){
  const open=button('支援管制センターを開く',showBoard);
  entry.append(el('summary','支援装備・損管'),open);document.querySelector('aside').append(entry);
  const header=el('header','','aviation-board-head'),round=el('span');
- header.append(el('h2','支援管制センター'),round,button('閉じる',()=>dialog.close()));
+ header.append(supportEmblem(),el('h2','支援管制センター'),round,button('閉じる',()=>dialog.close()));
  const stats=el('div','','support-stats'),grid=el('div','','support-grid');
  const fleet=el('section','','support-column'),search=el('input'),filter=el('label'),check=el('input'),roster=el('div','','support-roster');
  search.type='search';search.placeholder='ユニット名・編隊名を検索';search.setAttribute('aria-label',search.placeholder);

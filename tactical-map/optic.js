@@ -2,7 +2,7 @@ import {word} from './focus-words.js';
 // A card observes the same authorised scene, meshes, lighting and local terrain as
 // the full receiver. It never sets map selection or edits an order.
 import {receiverCamera} from './receiver-camera.js';
-import {gazeCompatibility,receiverStrength,intensity} from './visual-settings.js?v=5930r3s';
+import {gazeCompatibility,receiverStrength,intensity} from './visual-settings.js?v=5930r49';
 import {weatherScene} from './weather-map.js?v=5918';
 import {deckCounts} from './gaze-layout.js?v=5930r32';
 import {observedModel} from './gaze-observation.js';
@@ -131,7 +131,7 @@ export function watchUnit(element,{store,id,height}){
   frame=0;
   if(!visible())return;
   if(!engine){
-   if(!loading){loading=true;import('./tactical-gl.js?v=5930r48').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
+   if(!loading){loading=true;import('./tactical-gl.js?v=5930r49').then(m=>{if(stopped)return;engine=m;queue()},()=>{if(!stopped)unavailable()})}
    return;
   }
   try{

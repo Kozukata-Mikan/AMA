@@ -1,6 +1,6 @@
 import {chartOutput} from './chart-surface.js?v=5930r46';
 import {closeCard,changePage} from './station-air.js';
-import {addOptics} from './card-optics.js?v=5930r45';
+import {addOptics} from './card-optics.js?v=5930r49';
 import {t as localized} from '../js/locale.js';
 import {sourceText} from '../js/locale-dom.js';
 import {getFactionName} from '../js/faction-data.js';

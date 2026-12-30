@@ -1,4 +1,4 @@
-import {entryMotion} from './arrival.js?v=5926c';
+import {entryMotion} from './arrival.js?v=5930r49';
 import {signalStrength} from '../js/menu-signal.js?v=5925';
 
 // There are three owners of the active simulation: the offline preview, the

@@ -18,6 +18,8 @@ export default [
   ["画面に同期", "与屏幕同步", "Match display"],
   ["遥望・立体模型", "遥望立体模型", "3D models"],
   ["遥望・受像効果", "遥望电视滤镜", "TV filter in 3D view"],
+  ["遥望・海面のきらめき", "遥望海面微光", "Sea glints in 3D view"],
+  ["光や天候に応じて海面にきらめきを加えます。性能優先では無効です。", "微光随光照和天气变化，性能优先画质下停用。", "Glints vary with light and weather. Disabled at Performance quality."],
   ["画面切替演出", "画面切换特效", "Transitions"],
   ["推演中の字幕演出", "推演字幕特效", "Simulation captions"],
   ["演出の強さ", "演出强度", "Effect intensity"],

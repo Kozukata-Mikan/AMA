@@ -1,6 +1,6 @@
-import {entryMotion} from './arrival.js?v=5926c';
+import {entryMotion} from './arrival.js?v=5930r49';
 import {mountOrbitCaptions,orbitCaption} from './orbit-captions.js';
-import {qualityTier,intensity,receiverStrength} from './visual-settings.js?v=5920';
+import {qualityTier,intensity,receiverStrength} from './visual-settings.js?v=5930r49';
 
 let current,localRequest=false;
 function animate(mode,elapsed,caption){

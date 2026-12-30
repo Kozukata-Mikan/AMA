@@ -6,7 +6,7 @@ import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
 import {engagementHistory,engagementPoints,isNumberedOrder} from './engagement-history.js?v=5930r41';
 import {residueTail} from './combat-residue.js?v=5930r44';
 import {advanceReplay} from './replay-clock.js?v=5930r48';
-import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './visual-settings.js?v=5920';
+import {intensity,receiverStrength,tiers,qualityTier,gazeCompatibility} from './visual-settings.js?v=5930r49';
 import {weatherScene} from './weather-map.js?v=5918';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js?v=5930r44';
 import {navalLossLabel} from './naval-kind.js?v=catalog-layout-2';
@@ -29,7 +29,7 @@ export function formatReplayLevel(height){
   return value<0?'深度 '+(-value):value>0?'高度 +'+value:'海面 0';
 }
 
-const renderer=()=>import('./tactical-gl.js?v=5930r48');
+const renderer=()=>import('./tactical-gl.js?v=5930r49');
 
 // Advance only across newly reached impact thresholds. The sorted copy
 // never changes the order of the observed entries on either side.

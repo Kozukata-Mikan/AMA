@@ -1,6 +1,6 @@
 // The same observed exercise, input handlers and renderers as the game. Measure
 // rAF cadence (not monitor scanout). Keep transitions outside each sample.
-import {qualityTier, gazeFrameRate, gazeCompatibility} from './visual-settings.js?v=5930r3s';
+import {qualityTier, gazeFrameRate, gazeCompatibility} from './visual-settings.js?v=5930r49';
 
 export function frameStats(intervals) {
   if (!intervals.length || intervals.some(t=>!Number.isFinite(t)||t<=0))
@@ -32,7 +32,7 @@ function pointer(target,type,x,y,button=0) {
 export async function runFrameTest(svg,notify) {
   const width=innerWidth,height=innerHeight,dpr=devicePixelRatio;
   const report={
-    version:'5.9.30 Beta R4.8',test:'strait-1',clock:'requestAnimationFrame',
+    version:'5.9.30 Beta R4.9',test:'strait-1',clock:'requestAnimationFrame',
     startedAt:new Date().toISOString(),quality:qualityTier(),viewport:{width,height,dpr},
     gazeFrameRate:gazeFrameRate(),gazeCompatibility:gazeCompatibility(),
     reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,phases:[]

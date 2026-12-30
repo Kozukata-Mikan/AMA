@@ -56,3 +56,11 @@ body.cd #map .ml-identified .uc-expand:is(:hover,:focus-visible) path{fill:#fff3
 body.cd .glass-optics{
  mask-image:radial-gradient(ellipse 244px 112px at calc(100% - var(--deck-pad) - 96px) calc(var(--bar) + 36px),transparent 46%,#000 99%)
 }
+
+/* Selection cues and changing light in the chart view. */
+.glass-orbit .iris49,.glass-orbit .lock49{position:absolute;inset:0;transform-origin:center;pointer-events:none}
+.glass-orbit .lock49{opacity:0;inset:-22%}
+.glass-orbit .lock49 svg{width:100%;height:100%;display:block}
+.glass-orbit[data-kind=friend] .signal49,.glass-orbit[data-kind=contact] .port49{display:none}
+#terrainLayer,#terrainCameraBase,#terrainCameraDetail,#terrainOverviewLayer{transition:filter 1.25s cubic-bezier(.3,0,.26,1)}
+@media(prefers-reduced-motion:reduce){#terrainLayer,#terrainCameraBase,#terrainCameraDetail,#terrainOverviewLayer{transition:none}}

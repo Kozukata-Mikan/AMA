@@ -87,7 +87,7 @@ function packed(color,alpha){
 // Sparse compatibility highlights. Draw after the ocean, before land and units,
 // so the existing depth clear value doubles as the ocean mask. Cost is bounded
 // independently of map area. Only touch RGB, preserving submerged transparency.
-export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample,covered){
+export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample,covered,fine=0){
  const count=Math.min(2048,Math.floor(w*h/350));
  const halfWidth=Math.min(w*.34,h*.58);
  for(let i=0;i<count;i++){
@@ -99,7 +99,8 @@ export function seaFlecks(bytes,depth,w,h,field,lane,power,tint,time=0,sample,co
   const zone=sample?.(x,y,w,h,depth[y*w+Math.max(0,x)]);
   const falloff=1-Math.abs(offset),sparkle=field[k+4]/255;
   const ripple=.72+.28*Math.cos(time*(1+3*(zone?.wind??.13))+i*1.61);
-  const shine=ripple*power*(1-.9*(zone?.cover??0))*falloff*falloff*(1-.79*y/h)*(.17+.83*sparkle*sparkle);
+  const blink=fine?(.5+.5*Math.sin(time*1.27+offset*6.2+y*.041)):0;
+  const shine=(ripple+fine*(.12+.75*blink*blink))*power*(1-.9*(zone?.cover??0))*falloff*falloff*(1-.79*y/h)*(.17+.83*sparkle*sparkle);
   for(let j=Math.max(0,x),end=Math.min(w,x+1+sparkle*5);j<end;j++){
    const n=y*w+j;
    if(depth[n]===2||covered?.[n])continue;
@@ -337,7 +338,7 @@ function softwareRenderer(canvas){
    const power=lunar?225:186*(1-.58*(light?.night??0))*(.21+.79*T.MathUtils.smoothstep(-bearing.z,-.36,.65));
    const noise=sea.windField.value.image.data;
    atmosphere?.waves(image.data,mask,w,h,vp,noise,covered);
-   seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample,covered);
+   seaFlecks(image.data,mask,w,h,noise,lane,power,sea.lightTint.value,time,atmosphere?.sample,covered,sea.fineSun?.value||0);
   }
   if(cache&&(still==='replay'||still==='duel')&&!sameModels(models))valid=false;
   if(cache&&valid){

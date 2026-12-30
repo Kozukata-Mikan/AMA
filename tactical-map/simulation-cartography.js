@@ -5,6 +5,23 @@ const NS = 'http://www.w3.org/2000/svg';
 const LAND = ['#243538','#304043','#3c454d','#4a4b59','#5b5665','#71697b'];
 const LIGHT=['#2b3c3f','#37494d','#474f58','#545464','#655e72','#80758b'];
 const DARK=['#1e3034','#263639','#313b45','#403f50','#504959','#62596c'];
+// Slope lighting only changes the projected ink. Quantise the palette to keep
+// per-row batching bounded on large maps. Do not resample coast or collision heights.
+const HILLS=LAND.map((c,i)=>Array.from({length:7},(_,a)=>{
+ const other=a<3?DARK[i]:LIGHT[i],f=Math.abs(a-3)/3*1.28;
+ return '#'+[1,3,5].map(j=>{
+   const b=parseInt(c.slice(j,j+2),16),d=parseInt(other.slice(j,j+2),16);
+   return Math.round(b+(d-b)*f).toString(16).padStart(2,'0')
+ }).join('');
+}));
+function illumination(v){
+ const [a,b,c]=v;
+ if(a.z===b.z && b.z===c.z)return 3;
+ const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
+ const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+ const light=(-.9*nx-.37*ny)*Math.sign(nz)/Math.sqrt(nx*nx+ny*ny+nz*nz+.00001);
+ return 3+Math.round(3*Math.tanh(2.4*light));
+}
 const LEVELS = [10, 30, 60, 120, 240];
 const pathPoint = p => `${p.x.toFixed(3)},${p.y.toFixed(3)}`;
 
@@ -89,37 +106,48 @@ export function chartPaths(terrain, grid, {colored = true} = {}) {
    for (let c = 0; c < grid[r].length-1; c++) {
     const a = grid[r][c], b = grid[r][c+1], d = grid[r+1][c], e = grid[r+1][c+1];
     for (const triangle of [[a,b,e], [a,e,d]]) {
-      const water = clipAtHeight(triangle, 0, false);
-      const land = clipAtHeight(triangle, 0, true);
-      if(!colored)face(water,'#102735');
-      else if(water.length){
+      const low = Math.min(triangle[0].z,triangle[1].z,triangle[2].z);
+      const high = Math.max(triangle[0].z,triangle[1].z,triangle[2].z);
+      // Skip clipping entirely on the much more common all-sea and all-land faces.
+      const water = low>0 ? null : high<=0 ? triangle : clipAtHeight(triangle, 0, false);
+      const land = high<=0 ? null : low>0 ? triangle : clipAtHeight(triangle, 0, true);
+      if(!colored && water)face(water,'#102735');
+      else if(water){
         const shallow=triangle.some(v=>v.kind==='shallow');
-        const min=Math.min(...water.map(v=>v.z)),max=Math.max(...water.map(v=>v.z));
-        // Interpolate the two bathymetric boundaries, not whole triangle colours.
+        const min=low, max=Math.min(high,0);
+        // Interpolate the bathymetric boundaries, not whole triangle colours.
         if(min<=-35)face(max<=-35?water:clipAtHeight(water,-35,false),'#060d19');
         if(max>-35&&min<=-8){
           const mid=min<=-35?clipAtHeight(water,-35,true):water;
           face(max>-8?clipAtHeight(mid,-8,false):mid,'#0a1726');
         }
-        if(max>-8)face(min<=-8?clipAtHeight(water,-8,true):water,shallow?'#163445':'#0e2332');
+        if(max>-8){
+          const shelf=min<=-8?clipAtHeight(water,-8,true):water;
+          if(shallow)face(shelf,'#163445');
+          else if(max<=-3)face(shelf,'#0e2332');
+          else{
+            if(min<=-3)face(clipAtHeight(shelf,-3,false),'#0e2332');
+            face(min<=-3?clipAtHeight(shelf,-3,true):shelf,'#142f3d')
+          }
+        }
         else if(shallow&&max===min)face(water,'#163445');
       }
-      if (!colored) face(land, '#233e42');
-      else if (land.length) {
-        const low = Math.min(...land.map(v => v.z)), high = Math.max(...land.map(v => v.z));
+      if (!colored && land) face(land, '#233e42');
+      else if (land) {
+        const shade = illumination(triangle);
         for (let band = 0; band < LAND.length; band++) {
           const floor = band === 0 ? 0 : LEVELS[band-1], ceiling = LEVELS[band] ?? Infinity;
           if (high <= floor || low > ceiling) continue;
           let part = low <= floor ? clipAtHeight(land, floor, true) : land;
           if (high > ceiling) part = clipAtHeight(part, ceiling, false);
-          const shade=triangle[0].z-triangle[2].z;
-          face(part, shade>1?LIGHT[band]:shade< -1?DARK[band]:LAND[band]);
+          face(part,HILLS[band][shade]);
         }
       }
-      const shoreline = contourSegment(triangle, 0);
-      if (shoreline) coast.push(shoreline);
-      const low = Math.min(...triangle.map(v => v.z));
-      const high = Math.max(...triangle.map(v => v.z));
+      if (low < 0 && high >= 0) {
+        const shoreline = contourSegment(triangle, 0);
+        if (shoreline) coast.push(shoreline);
+      }
+      if (high < interval || high === low) continue;
       for (let level = Math.max(interval, (Math.floor(low / interval)+1)*interval); level <= high; level += interval) {
         const segment = contourSegment(triangle, level);
         if (!segment) continue;

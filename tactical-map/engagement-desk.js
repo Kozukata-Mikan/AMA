@@ -1,5 +1,5 @@
 import {locale} from '../js/locale.js';
-import {intensity} from './visual-settings.js?v=5920';
+import {intensity} from './visual-settings.js?v=5930r49';
 import art from './engagement-icons.js';
 import {categories,roster,segments} from './engagement-roster.js';
 

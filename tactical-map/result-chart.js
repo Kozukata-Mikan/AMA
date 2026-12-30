@@ -2,11 +2,11 @@ import {t as localized,locale as uiLanguage} from '../js/locale.js';
 import {projectDisplayPoint as project} from './relief-display.js';
 import {terrainMaximumHeight} from './terrain-data.js';
 import {makeTerrainRenderGrid,terrainRenderWindow} from './terrain-render-grid.js';
-import {drawSimulationCartography} from './simulation-cartography.js?v=530';
+import {drawSimulationCartography} from './simulation-cartography.js?v=5930r49';
 import {getUnitScale,spatialSymbol} from './unit-icon-renderer.js?v=5910';
 import {buildingPartPresentation} from './building-runtime.js?v=facility-rules-1';
 import {counterState} from './formation-board.js?v=343';
-import {qualityTier,tiers} from './visual-settings.js?v=5920';
+import {qualityTier,tiers} from './visual-settings.js?v=5930r49';
 import {polarField,polarGlow} from '../js/polar-field.js';
 
 const colors={ally:'#8fdaff',enemy:'#ffa476',neutral:'#ffe179',unknown:'#c2c6d3'};

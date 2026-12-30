@@ -5,7 +5,7 @@ import {directEngagement} from './engagement-director.js?v=5930r48';
 import {interference} from './engagement-signal.js?v=5930r48';
 import {filmClock} from './replay-clock.js?v=5930r48';
 import {receiverHud} from './receiver-hud.js';
-import {intensity,receiverStrength,qualityTier,gazeCompatibility,gazeFrameRate} from './visual-settings.js?v=5920';
+import {intensity,receiverStrength,qualityTier,gazeCompatibility,gazeFrameRate} from './visual-settings.js?v=5930r49';
 import {weatherScene} from './weather-map.js?v=5930r46';
 import {getPhaseLabel} from './simulation-rulebook.js?v=5930r41';
 import {t} from '../js/locale.js';

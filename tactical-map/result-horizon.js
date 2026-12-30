@@ -2,7 +2,7 @@
 // are presentation only: the inputs never include units, orders or damage.
 import {drawHorizon,exposeTitle,drawAir} from '../js/polar-title.js?v=5926c';
 import {getTimePeriod} from './environment-data.js?v=5918';
-import {qualityTier} from './visual-settings.js?v=5920';
+import {qualityTier} from './visual-settings.js?v=5930r49';
 
 const presets={dawn:'awakening',day:'day',dusk:'silence',night:'title'};
 const lamps=new WeakMap();
