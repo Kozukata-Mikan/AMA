@@ -2,7 +2,7 @@ const {contextBridge, ipcRenderer} = require('electron');
 if (process.isMainFrame && location.protocol === 'ama:' && location.host === 'game' &&
     ['/', '/index.html'].includes(location.pathname)) {
   contextBridge.exposeInMainWorld('amaDesktop', {
-    build: 'R4.9',
+    build: 'R4.10',
     language: lang => ipcRenderer.send('ama:language', lang),
     quit: () => ipcRenderer.send('ama:quit'),
   });

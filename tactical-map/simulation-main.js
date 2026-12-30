@@ -3,6 +3,7 @@ import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
 import {preparePlates} from './prepare-plates.js?v=5930r49';
 import '../js/locale-dom.js';
+import {t as interfaceText} from '../js/locale.js';
 import {counterAppearance,sameFields,commitCounters,unchangedRows,groupRosterRows} from './chart-refresh.js?v=5930r44';
 import {cameraLayout,focusGutter,pendingPan,wheelCamera,zoomView} from './chart-gesture.js?v=5930r3';
 import {syncStationQuality} from './station-quality.js?v=5930r3s';
@@ -18,7 +19,7 @@ import {transitions,contactMark,signalMark} from './focus-signals.js';
 import {showResult} from './campaign-result.js?v=5926c';
 import {mountGoals} from './campaign-goals-ui.js?v=5910';
 import {withPhaseThoughts} from "./phase-thoughts.js";
-import {mountForecast} from './weather-map.js?v=5930r46';
+import {mountForecast} from './weather-map.js?v=5930r410';
 import {mountTacticalView} from './tactical-view.js?v=5930r49';
 import {tacticalCamera} from './relief-display.js';
 import {mountLens} from "./map-lens.js?v=5930r49";
@@ -49,7 +50,7 @@ import {hasAircraftTemplate,aircraftTimerDisplay,aircraftDetailLines} from './ai
 import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
-import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
+import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5930r410";
 import {mountFormationEditor} from "./formation-editor.js?v=5919";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5930r44";
 import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
@@ -1698,6 +1699,8 @@ registerPageDisposer(mountAviationUI(store));
 registerPageDisposer(mountAttackUI(store,deck));
 registerPageDisposer(mountAirCombatUI(store));
 registerPageDisposer(mountSimulationWorkflow(store));
+// Translate only the untouched initial label. Never rewrite a player-entered name.
+$("groupName").defaultValue = interfaceText($("groupName").defaultValue);
 registerPageDisposer(mountToolNavigation(store,document.querySelector("aside"),"simulation"));
 registerPageDisposer(mountViewSettings(document.querySelector(".toolbar"),[$("renderSettings"),$("axesToggle"),$("gridToggle"),$("colorToggle"),document.querySelector(".relief-control")]));
 
@@ -1791,7 +1794,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r49');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r410');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

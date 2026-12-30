@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.9");
+  assert.equal(build, "R4.10");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -245,6 +245,26 @@ try {
   await page.waitForSelector('.unit.roster-selected[data-instance-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
+  // Verify the packaged font files using the desktop scheme, including the
+  // non-default locales. Mixed text must not replace the original pixel digits.
+  const popupFonts = await page.$eval('.formation-board[open] .fb-detail', async el => {
+    const family = getComputedStyle(el).fontFamily;
+    const requests = [
+      ['AMA Han SD', '支援', 400], ['AMA Han SD', '攻击', 600], ['AMA Han SD', '编队', 700],
+      ['AMA Kana SD', 'センター', 400], ['AMA Kana SD', '航空機', 700],
+      ['AMA Latin SD', 'Support', 400], ['AMA Latin SD', 'Actions', 600],
+    ];
+    const loaded = await Promise.all(requests.map(async ([name,text,weight]) => {
+      const faces = await document.fonts.load(weight+' 16px "'+name+'"',text);
+      return faces.length > 0 && faces.every(face=>face.status==='loaded');
+    }));
+    const digits = await document.fonts.load('400 16px '+family,'0123456789');
+    return {family, loaded:loaded.every(Boolean),
+      digits:digits.map(face=>face.family.replace(/"/g,''))};
+  });
+  assert.match(popupFonts.family,/AMA Latin SD/);
+  assert.ok(popupFonts.loaded);
+  assert.deepEqual(popupFonts.digits,['AMA Signal']);
   await page.click('.formation-board header button');
   console.log("PASS formation board, selection and heavy damage status");
   // Exercise Chromium's filter and native event targeting, not just the
