@@ -14,10 +14,29 @@ const paths={
   right:'M8 5L15 12 8 19',play:'M6 4L20 12 6 20Z',replay:'M4 11A8 8 0 1 1 6 17 M4 4V11H10'
 };
 function icon(key){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="'+(key==='play'?'currentColor':'none')+'" d="'+paths[key]+'"/></svg>'}
-let marks='';
-for(let k=0;k<64;k++)marks+='<path transform="rotate('+k*360/64+')" d="M0 -50V-'+(k%8===0?40:k%4===0?44:47)+'" stroke-width="'+(k%8===0?1.6:.65)+'" opacity="'+(k%8===0?1:.58)+'"/>';
-const emblem=(final)=>'<svg viewBox="-64 -64 128 128" aria-hidden="true"><g class="rim">'+marks+'<circle r="54" stroke-width=".8" stroke-dasharray="36 6.411" opacity=".75"/><circle r="40" stroke-width=".7" opacity=".5"/><path d="M-4 -61L0 -55L4 -61M-4 61L0 55L4 61M-61 4L-55 0L-61 -4M61 4L55 0L61 -4" stroke-width="2.4"/></g><g class="arcs">'+
+// The approach and roster compass share three paths for all 64 ticks.
+// Only their enclosing groups are animated, regardless of the roster size.
+const ticks=['','',''];
+for(let k=0;k<64;k++){
+  const band=k%8===0?0:k%4===0?1:2;
+  const a=k*Math.PI/32;
+  const point=r=>(Math.sin(a)*r).toFixed(3)+' '+(-Math.cos(a)*r).toFixed(3);
+  ticks[band]+='M'+point(50)+'L'+point([40,44,47][band]);
+}
+const marks=ticks.map((d,i)=>'<path d="'+d+'" stroke-width="'+(i?'.65':'1.6')+'" opacity="'+(i?'.58':'1')+'"/>').join('');
+const compass='<svg viewBox="-64 -64 128 128" aria-hidden="true"><g class="rim">'+marks+'<circle r="54" stroke-width=".8" stroke-dasharray="36 6.411" opacity=".75"/><circle r="40" stroke-width=".7" opacity=".5"/><path d="M-4 -61L0 -55L4 -61M-4 61L0 55L4 61M-61 4L-55 0L-61 -4M61 4L55 0L61 -4" stroke-width="2.4"/></g>';
+const emblem=(final)=>compass+'<g class="arcs">'+
  ['#8ee3ff','#ffae72'].map((c,i)=>'<g class="half" stroke="'+(final?'#ffeac4':c)+'" color="'+c+'"><path d="M-15 -32A35.34 35.34 0 0 0 -15 32" stroke-width="2.65"/><path d="M-22 -33L-15 -23M-22 33L-15 23"/><path d="'+(final?'M0 -26L8 0L0 -5L-8 0Z':'M-25 0L-13 -6L-2 0L-13 6Z')+'" fill="'+(final?'#ffeac4':c)+'" stroke-width="1.5"/></g>').join('')+'</g><path d="M0 -12V12M-12 0H12" stroke-width="1.25"/><circle r="2.1" fill="#ffe7a9"/></svg>';
+// The camera already owns the flight clock and abort signal. Render the
+// incoming dial inside its receiver so there is no second camera or timer.
+export function leadIn(dialog,duration){
+ if(!dialog.open||!intensity()||document.documentElement.dataset.motion==='off')return;
+ const lead=el(dialog,'div','approach');
+ lead.setAttribute('aria-hidden','true');
+ lead.style.animationDelay=Math.max(0,duration-280)+'ms';
+ lead.innerHTML=compass+'</svg>';
+ return lead;
+}
 function plume(heavy){
  // A graphic cutout matching the light and shadow facets in the baked silhouettes.
  const a=heavy?'#11192a':'#ebf4f8',s=heavy?'#405066':'#aec3d3',edge=heavy?'#b0bac8':'#f4fbff';
@@ -102,17 +121,36 @@ function cardTitle(c,t){
   return state.join('　');
 }
 
-// Insert the 03 desk as a sibling of the receiver. Unit IDs, names and cluster
+// Insert the engagement desk as a sibling of the receiver. Unit IDs, names and cluster
 // labels only pass through DOM text/attribute APIs. The observer controls
 // whether a click opens the full log or the recordings of one roster entry.
-export function showDesk(host,{battle,units,side,final=false,prev,next,play,close,log}){
+export function showDesk(host,{battle,units,side,final=false,brief=false,prev,next,play,close,log}){
   const t=labels[locale]??labels.ja;
   const desk=document.createElement('div');
   desk.className='ama-desk';desk.translate=false;desk.lang=locale;
   desk.dataset.final=String(final);
-  if(!intensity())desk.classList.add('ad-static');
+  let safety;
+  if(!intensity()||document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)desk.classList.add('ad-static');
+  else{
+    desk.classList.add('ad-wave');
+    if(brief)desk.classList.add('ad-brief');
+    if(final){
+      // One paint at the confirmation beat, even with hundreds of casualties.
+      desk.classList.add('ad-inspect');
+      const stamp=e=>{
+        if(e&&e.animationName!=='ad-verify')return;
+        clearTimeout(safety);
+        desk.classList.remove('ad-inspect');
+        desk.removeEventListener('animationstart',stamp);
+      };
+      desk.addEventListener('animationstart',stamp);
+      // If styles load late or accessibility settings change during the
+      // cut, the resolved loss information must still become visible.
+      safety=setTimeout(stamp,760);
+    }
+  }
   const book=new WeakMap();
-  const title=el(desk,'div','heading',t[+final]);title.setAttribute('role','heading');title.setAttribute('aria-level','2');
+  const title=el(desk,'div','heading');el(title,'span','caption',t[+final]);title.setAttribute('role','heading');title.setAttribute('aria-level','2');
   const wings=roster(battle,units,side,final);
   const small=wings.every(w=>w.rows.get('navy').length<=3&&w.rows.get('navy').length===w.units&&!w.facilities&&!w.special);
   const layers=layout(wings,small);
@@ -223,5 +261,5 @@ export function showDesk(host,{battle,units,side,final=false,prev,next,play,clos
   }
   host.append(desk);
   starter.focus({preventScroll:true});
-  return ()=>desk.remove();
+  return ()=>{clearTimeout(safety);desk.remove()};
 }

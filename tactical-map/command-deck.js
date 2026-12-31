@@ -1,3 +1,4 @@
+import {confirmOrder} from './confirm-order.js?v=5930r413';
 import {railChange,changePage} from './station-air.js';
 import {sourceText} from '../js/locale-dom.js';
 import {STEPS} from './simulation-workflow-ui.js';
@@ -145,7 +146,7 @@ export function mountCommandDeck(store,{deck,svg,screenPoint,view,roster,selectU
   const start=scene(),from=STEPS.findIndex(s=>s.id===start.turn.phaseId),end=explicit?Number(until.value):7;
   if(busy||from<2||from>7||end<from||end>7)return;
   options.open=false;
-  if(!confirm(labels[from]+' ～ '+labels[end]+' を全陣営分、順に結算します。各段階の結果を保存します。交戦が表示されたら停止します。未保存の計画は実行されません。'))return;
+  if(!await confirmOrder('sequence',labels[from]+' ～ '+labels[end]+' を全陣営分、順に結算します。各段階の結果を保存します。交戦が表示されたら停止します。未保存の計画は実行されません。'))return;
   busy=true;body.classList.add('engagement-sequence');action.textContent='連続停止';aside.inert=true;rail.inert=true;header.inert=true;sync();
   let rev=start.revision;
   try{

@@ -1,0 +1,24 @@
+/* The chart's altitude font measures 12 screen pixels at every zoom.
+   Use its inverse scale for halo falloff without a layout read. */
+html[data-motion=on] body.ui-simulation.cd:not(.gaze-only) #map:not(.dragging) {
+ & .ml-caption:not([data-flyby]):hover>rect[fill="#081a29"]{fill-opacity:0}
+ & .ml-caption:not([data-flyby]):hover>.ml-name{fill:currentColor}
+ & .ml-caption[data-flyby]>rect[fill="#081a29"]{fill-opacity:.16}
+ & [data-flyby] .unit-icon,
+ & .ml-pile[data-flyby]{
+  --halo:clamp(.5px,calc(var(--ama-alt-size,12px)*.24),6px);
+  filter:brightness(1.23) drop-shadow(0 0 var(--halo) currentColor);
+ }
+ & [data-flyby] .unit-symbol{stroke:color-mix(in srgb,currentColor 65%,white)!important}
+ & .ml-caption[data-flyby]>.ml-name{fill:color-mix(in srgb,currentColor 50%,white)!important}
+ @media(prefers-reduced-motion:no-preference){
+  & [data-flyby=lit] .unit-icon,
+  & .ml-pile[data-flyby=lit]{animation:contact-catch 176ms ease-out}
+  & .ml-caption[data-flyby=lit]>.ml-name{transition:fill 110ms ease-out}
+ }
+}
+@keyframes contact-catch{
+ from{filter:brightness(1) drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent)}
+ 38%{filter:brightness(1.46) drop-shadow(0 0 var(--halo) currentColor) drop-shadow(0 0 calc(var(--halo)*2.5) currentColor)}
+ to{filter:brightness(1.23) drop-shadow(0 0 var(--halo) currentColor) drop-shadow(0 0 0 transparent)}
+}

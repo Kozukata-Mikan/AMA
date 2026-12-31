@@ -1,4 +1,9 @@
-import {mountTides} from './tides.js?v=5930r412';
+import {mountCommands} from './command-motion.js?v=5930r413';
+import {mountSky} from './firmament.js?v=5930r413';
+import {mountContact} from './contact.js?v=5930r413';
+import {mountStationGlass} from './station-glass.js?v=5930r413';
+import {confirmOrder} from './confirm-order.js?v=5930r413';
+import {mountTides} from './tides.js?v=5930r413';
 import {chartInput,chartOutput,mountChartSurface} from './chart-surface.js?v=5930r46';
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
@@ -23,16 +28,16 @@ import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5930r410';
 import {mountTacticalView} from './tactical-view.js?v=5930r49';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5930r49";
-import {mountCards} from './unit-cards.js?v=5930r46';
+import {mountLens} from "./map-lens.js?v=5930r413";
+import {mountCards} from './unit-cards.js?v=5930r413';
 let unitCards;
-import {mountCommandDeck} from './command-deck.js?v=5930r41';
+import {mountCommandDeck} from './command-deck.js?v=5930r413';
 import {armyDetails} from './army-runtime.js';
 import {district} from './focus-scenery.js';
 import {drawLastContacts} from './contact-markers.js';
 import {rangeLabel} from './recon-range.js';
 import {cameraSample} from './camera-sampling.js';
-import {mountEngagementCamera} from './engagement-camera.js?v=5930r41';
+import {mountEngagementCamera} from './engagement-camera.js?v=5930r413';
 import {createChartPreview} from "./chart-camera-preview.js?v=5930r49";
 import {mountFormationBoard} from "./formation-board.js?v=5930r44";
 import {mountTransportUI} from './transport-ui.js';
@@ -81,7 +86,7 @@ import {
   getReconConditions
 } from "./ship-runtime.js?v=5918";
 
-import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5921";
+import { mountSimulationFeatures } from "./simulation-feature-ui.js?v=5930r413";
 import { mountFieldSupportUI } from './field-support-ui.js?v=field-support-1';
 import { mountSupportUI } from "./simulation-support-ui.js?v=5928";
 import { drawSupportOverlay } from "./support-map-display.js?v=5927";
@@ -89,7 +94,7 @@ import {
   getTrainingTraitLabel,
   getEquipmentLabel
 } from "../js/catalog-seed.js?v=visual-support-bridge-1";
-import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r49";
+import { mountAttackUI } from "./simulation-attack-ui.js?v=5930r413";
 import {
   mountSimulationWorkflow
 } from "./simulation-workflow-ui.js?v=field-support-1";
@@ -542,6 +547,7 @@ function getWeaponProfileDetailLines(unit) {
 // Index only the current observer's projected markers. Rebuild with the SVG.
 let previousCounters = new Map();
 const displayedMarkers = new Map();
+const shadowIds = new Set();
 const activeMarkers = new Set();
 
 function selectUnit(id,coverage=null) {
@@ -700,6 +706,7 @@ function drawMap(refreshSelection=false) {
   renderDistanceGrid();
 
   displayedMarkers.clear();
+  shadowIds.clear();
   activeMarkers.clear();
   const nextCounters = new Map();
   const backdrop = document.createDocumentFragment();
@@ -801,6 +808,9 @@ function drawMap(refreshSelection=false) {
     const transient=compactIds.has(unit.instanceId)||pulses.has(unit.instanceId)||
       tacticalCamera();
     const appearance=counterAppearance(unit,height,name,statusText,aircraftTimer,transient,getVerticalExaggeration());
+    if(unit.branch==='navy'&&unit.snapshot?.naval?.kind==='air'&&unit.observationLevel==='identified'&&unit.shipState?.status!=='sunk'){
+      shadowIds.add(unit.instanceId);
+    }
     const old=previousCounters.get(unit.instanceId);
     if(old&&sameFields(old.appearance,appearance)){
       old.chartUnit=unit;
@@ -1152,7 +1162,7 @@ function renderGroups(scene) {
       }),
 
       button("編隊を解除", async () => {
-        if (!confirm(
+        if (!await confirmOrder('disband',
           `「${groupName}」を解除しますか？個体は削除されません。`
         )) return;
 
@@ -1391,7 +1401,7 @@ $("createGroup").addEventListener("click", safely(async () => {
     throw new Error("メンバーを選択してください。");
   }
 
-  if (!confirm(
+  if (!await confirmOrder('create',
     "選択した個体を新しい編隊へ移しますか？" +
     "現在の所属から外れるため、元の集群表示が解除される場合があります。"
   )) return;
@@ -1739,9 +1749,13 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
   registerPageDisposer(mountChartSurface(svg,$("glassCurve")));
   registerPageDisposer(mountTides({svg,viewport,plane,store,project,unitHeight,
-    scene:getRenderScene,markers:displayedMarkers,wakes,forecast,output:chartOutput}));
+    scene:getRenderScene,markers:displayedMarkers,shadowIds,wakes,forecast,output:chartOutput}));
   registerPageDisposer(mountLensRim());
   registerPageDisposer(mountLensPanels());
+  registerPageDisposer(mountCommands());
+  registerPageDisposer(mountStationGlass());
+  registerPageDisposer(mountContact());
+  registerPageDisposer(mountSky({view,viewport,plane,project,scene:getRenderScene}));
   registerPageDisposer(mountAidSight({store,svg,viewport,selectUnit,unitCards}));
   registerPageDisposer(mountSight({store,svg,viewport,selectUnit,deck}));
   // Recover missing catalogue views in the background, including contacts
@@ -1791,7 +1805,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r412');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r413');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

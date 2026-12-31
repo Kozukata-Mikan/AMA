@@ -1,5 +1,6 @@
 import {engagementGrid} from './engagement-geography.js';
-import {engagementFilm} from './engagement-film.js?v=5930r412';
+import {engagementFilm} from './engagement-film.js?v=5930r413';
+import {leadIn} from './engagement-desk.js?v=5930r413';
 import {receiverAudio} from './engagement-audio.js?v=5930r48';
 import {mountEngagementDock} from './engagement-dock.js?v=5930r48';
 import {mountEngagementIndex} from './engagement-index.js?v=5930r41';
@@ -90,7 +91,7 @@ export function mountBattleReplay(store){
   const style=document.createElement('link');style.rel='stylesheet';style.href=new URL('./battle-replay.css?v=5930r48',import.meta.url);document.head.append(style);
   const css=['engagement-film','engagement-desk'].map(name=>{
     const sheet=node('link');sheet.rel='stylesheet';
-    sheet.href=new URL('./'+name+'.css?v=5930r48',import.meta.url);
+    sheet.href=new URL('./'+name+'.css?v=5930r413',import.meta.url);
     document.head.append(sheet);return sheet;
   });
   const audio=receiverAudio(),preferences={speed:1};
@@ -238,6 +239,7 @@ export function mountBattleReplay(store){
     if(!history.size||saved?.preview||store.isSaving?.()||document.body.matches('.engagement-busy,.engagement-sequence'))return;
     const entry=index===undefined?history.next(step):history.select(index);
     if(!entry)return;
+    const brief=!!show&&!!step;
     picker.close();cancelWarm();
     audio.unlock();stop();if(!initial)clearSignal();
     const token=generation;
@@ -271,11 +273,11 @@ export function mountBattleReplay(store){
       clearSignal();
       screen??=node('div');
       const battle=entry.battle;
-      show=engagementFilm({dialog,battle,record:saved,store,audio,pool,screen,preferences,
+      show=engagementFilm({dialog,battle,brief,record:saved,store,audio,pool,screen,preferences,
         change:direction=>tune(direction),exit:leave,renderer,prepareGrid,
         spatialData:()=>observedScene(saved,battle)});
     }
-    const move=new CustomEvent('ama-engagement-focus',{cancelable:true,detail:{points,signal:trip.signal,done}});
+    const move=new CustomEvent('ama-engagement-focus',{cancelable:true,detail:{points,signal:trip.signal,done,leadIn:duration=>leadIn(dialog,duration)}});
     if(document.dispatchEvent(move))done(true);
   }
   function play(battle,index){

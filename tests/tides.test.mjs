@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {source} from './fixtures.mjs';
 import {resetDatabase} from './save-test-environment.mjs';
 import {createSimulation,openSimulation} from '../tactical-map/simulation-store.js?v=visual-support-bridge-1';
-import {seaSamples} from '../tactical-map/tides.js';
+import {seaSamples,effectTargets} from '../tactical-map/tides.js';
 
 test('glints stay world anchored through a pan and sample only the visible area on large charts',()=>{
  const terrain={width:14401,height:14401};
@@ -44,4 +44,14 @@ test('wake history is own-side, detached, and available only after the movement 
  assert.equal(store.getOwnWakeRoutes(turn,1).get('a').at(-1).x,5);
  assert.equal(store.getOwnWakeRoutes(turn-1,10).size,0);
  assert.equal(store.getOwnWakeRoutes(turn,0).size,0);
+});
+
+test('effect projection uses only live wakes, contacts and airship shadows',()=>{
+ const shadows=new Set(['ship','shared']);
+ const wakes=new Map([['expired',{time:2}],['shared',{time:1}],['wake',{time:3}]]);
+ const next=effectTargets([{owner:'active'},{owner:'wake'}],[{id:'flash'}],shadows,wakes,2);
+ assert.deepEqual(next,new Set(['active','ship','shared','wake','flash']));
+ assert.deepEqual([...wakes.keys()],['wake']);
+ assert.equal(shadows.size,2);
+ assert.equal(effectTargets([],[],new Set(),wakes,3).size,0);
 });

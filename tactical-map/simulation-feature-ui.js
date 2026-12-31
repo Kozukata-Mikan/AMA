@@ -1,3 +1,4 @@
+import {confirmOrder} from './confirm-order.js?v=5930r413';
 import {groundDelta,tacticalCamera} from './relief-display.js';
 import {specialZ,specialRange} from '../js/special.js';
 import {groundPassage} from './army-route.js';
@@ -165,7 +166,7 @@ export function mountSimulationFeatures(store, context) {
     try { await store.planMovement(actor,x,y,options); return true; }
     catch(error) {
       if(error.code!=="SUPPORT_INTERRUPTION_REQUIRED")throw error;
-      if(!confirm('支援中の艦船を移動しますか？この艦船に関係する支援を中止します。完了済みの救助・損管・補給の効果は取り消しません。'))return false;
+      if(!await confirmOrder('interrupt','支援中の艦船を移動しますか？この艦船に関係する支援を中止します。完了済みの救助・損管・補給の効果は取り消しません。'))return false;
       await store.planMovement(actor,x,y,{...options,confirmSupportInterruption:true});return true;
     }
   }
@@ -217,7 +218,7 @@ export function mountSimulationFeatures(store, context) {
   const resolve = addButton("全陣営の移動を処理", async () => {
  const autonomy = store.getSceneSnapshot().controls.enemyAutonomy;
 
-if (!confirm(
+if (!await confirmOrder('move',
   "全陣営の移動をまとめて処理しますか？" +
   (
     autonomy
