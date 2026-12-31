@@ -163,6 +163,12 @@
 }
 
 #chartField {position:relative;width:100%;height:100%;overflow:clip}
+#sea-veil,#sea-shimmer {position:absolute;pointer-events:none;inset:0;width:100%;height:100%;contain:strict}
+body.gaze-only :is(#sea-veil,#sea-shimmer){display:none}
+@media(prefers-reduced-motion:no-preference){
+ body.tides-on #map .sea-guide {animation:sea-ack 1.42s linear 1}
+ @keyframes sea-ack {0%{stroke-dashoffset:90;stroke-opacity:.33}30%{stroke-width:2.2px;stroke-opacity:1}100%{stroke-dashoffset:0}}
+}
 #chartField::after {
   content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(to bottom,#34546f 0%,#28445f70 32%,#20354a00 66%);
@@ -604,7 +610,7 @@
   </style>
   <link rel="stylesheet" href="./simulation-cartography.css?v=5930r3">
 
-  <script type="module" src="./simulation-main.js?v=5930r411"></script>
+  <script type="module" src="./simulation-main.js?v=5930r412"></script>
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
   <link rel="stylesheet" href="./attack-controls.css?v=compact-aim-2">
@@ -670,6 +676,9 @@
         <label><input id="gazeForms" type="checkbox">遥望・立体模型</label>
       <label><input id="gazeCRT" type="checkbox">遥望・受像効果</label>
       <label title="光や天候に応じて海面にきらめきを加えます。性能優先では無効です。"><input id="gazeGlint" type="checkbox" checked data-layer-default>遥望・海面のきらめき</label>
+      <label>海図の動き<select id="chartMotion" data-layer-default>
+        <option value="0">オフ</option><option value="1" selected>標準</option><option value="2">強め</option>
+      </select></label>
       <label id="signalSetting"><input id="signalEnabled" type="checkbox">画面切替演出</label>
         <label><input id="thoughtEnabled" type="checkbox">推演中の字幕演出</label>
         <label>演出の強さ <input id="effectStrength" type="range" min="0" max="100" step="5"><output for="effectStrength"></output></label>

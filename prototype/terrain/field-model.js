@@ -54,19 +54,22 @@ export function fieldMaterial(environment,fade=false){
  const m=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide,transparent:fade});
  m.forceSinglePass=true;
  m.userData.appearance=environment;
- m.customProgramCacheKey=()=> 'ama-maritime-594';
+ m.customProgramCacheKey=()=> 'ama-maritime-594-alpha';
  m.onBeforeCompile=shader=>{
   shader.uniforms.amaLight=environment;
-  shader.vertexShader='attribute float paintRole,amaCover;varying float role,cloud;varying vec3 paintPoint;\n'+shader.vertexShader.replace('#include <color_vertex>',`
-    role=paintRole;cloud=amaCover;
+  shader.vertexShader='attribute float paintRole,amaCover,amaSoot;varying float role,cloud,scorch;varying vec3 paintPoint;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+    role=paintRole;cloud=amaCover;scorch=amaSoot;
     paintPoint=position;
-    vColor.xyz=color.xyz;
+    // Retain Three's vertex alpha initialization. Replacing only RGB
+    // leaves vColor.a undefined on transparent meshes (including a
+    // future casualty long before the hit in a legacy replay).
+    #include <color_vertex>
     #ifdef USE_INSTANCING_COLOR
-      if(abs(role-7.)<0.2)vColor.xyz=instanceColor;
+      vColor.rgb=abs(role-7.)<0.2?instanceColor:color.rgb;
     #endif
   `);
   shader.fragmentShader=`
-  varying float role,cloud;
+  varying float role,cloud,scorch;
   varying vec3 paintPoint;
   uniform vec3 amaLight; // dusk, night and cloud cover
   float grainAt(vec3 p){
@@ -107,6 +110,13 @@ export function fieldMaterial(environment,fade=false){
     outgoingLight+=skyHue*(.073+.056*iron+.18*windowPane)*rim*(1.-night*.62);
     outgoingLight+=windowPane*(vec3(.084,.048,.023)+skyHue*.055*sky);
     outgoingLight=mix(outgoingLight,diffuseColor.rgb*(1.02-night*.37),.81*mark);
+    if(scorch>0.){
+      // Char reuses the same local coordinates as paint wear. Faction
+      // panels, glass, armour and decks all cool down on the same model.
+      float dark=dot(outgoingLight,vec3(.25,.6,.15))*.14;
+      float ash=clamp(scorch*(1.07+weathering*1.7),0.,1.);
+      outgoingLight=mix(outgoingLight,vec3(.035,.027,.024)+dark,ash);
+    }
     #include <opaque_fragment>
   `);
  };

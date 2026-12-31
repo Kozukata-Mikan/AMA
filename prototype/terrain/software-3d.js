@@ -45,10 +45,11 @@ export function raster(w,h,rgba,depth,projected=false){
    // Wholly visible triangles account for nearly every terrain scanline.
    // Clip them once per triangle section, outside the pixel loop.
    const m=y*w+last;
+   const ink=typeof color==="number"?color:color[y];
    if(inside){
-    for(let i=y*w+first;i<m;i++,z+=step)if(z<depth[i]){depth[i]=z;rgba[i]=color}
+    for(let i=y*w+first;i<m;i++,z+=step)if(z<depth[i]){depth[i]=z;rgba[i]=ink}
    }else for(let i=y*w+first;i<m;i++,z+=step){
-    if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=color}
+    if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=ink}
    }
   }
  }
@@ -119,6 +120,7 @@ function softwareRenderer(canvas){
  const vertexTint=new T.Color(),tint=new T.Color(),lit=new T.Color(),normal=new T.Matrix3(),sun=new T.Vector3(-.46,.82,.34).normalize();
  const points=[],frustum=new T.Frustum(),sphere=new T.Sphere();
  let dpr=1,w,h,image,depth,rgba,triangle;
+ const seaRows=[null,null],hazeInk=new T.Color(),viewRay=new T.Vector3();
  let atmosphere,light,time,fixed,landPaint,valid=false;
  // The cached pass contains opaque geometry only. Flight geometry, guides,
  // weather and smoke sprites are composited again on every frame. Replays
@@ -174,15 +176,51 @@ function softwareRenderer(canvas){
     p.y=(1-(e[1]*x+e[5]*y+e[9]*z+e[13]))*h2;
     p.z=e[2]*x+e[6]*y+e[10]*z+e[14];edge(p);
    }
+  }else if(vertices){
+   // The replay camera moves on each frame. Transform packed vertices
+   // directly, keeping the same multiply order as Vector3.applyMatrix4.
+   for(let i=0,k=0;k<vertices.length;i++,k+=3){
+    const x=vertices[k],y=vertices[k+1],z=vertices[k+2],p=points[i]??=new T.Vector3();
+    const iw=1/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+    p.x=(1+(e[0]*x+e[4]*y+e[8]*z+e[12])*iw)*w2;
+    p.y=(1-(e[1]*x+e[5]*y+e[9]*z+e[13])*iw)*h2;
+    p.z=(e[2]*x+e[6]*y+e[10]*z+e[14])*iw;edge(p);
+   }
   }else{
-   const count=vertices?vertices.length/3:pos.count;
+   const count=pos.count;
    for(let i=0;i<count;i++){
     const p=points[i]??=new T.Vector3();
-    if(vertices)p.fromArray(vertices,i*3);else p.fromBufferAttribute(pos,i);
+    p.fromBufferAttribute(pos,i);
     p.applyMatrix4(transform);
     p.x=(1+p.x)*w2;p.y=(1-p.y)*h2;edge(p);
    }
   }
+ }
+ // Signed distances divided by clip W interpolate linearly in screen
+ // space. Only intersected faces need two new vertices, both reusable.
+ let heights=new Float32Array(0);
+ const seamA=new T.Vector3(),seamB=new T.Vector3();
+ function clearance(pos,offset){
+  if(heights.length<pos.count)heights=new Float32Array(pos.count);
+  const m=world.elements,e=transform.elements;
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+   heights[i]=(m[1]*x+m[5]*y+m[9]*z+m[13]+offset)/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+  }
+ }
+ function cutFace(a,b,c,color){
+  const x=heights[a],y=heights[b],z=heights[c],p=points[a],q=points[b],r=points[c];
+  if(x>=0&&y>=0&&z>=0){triangle(p,q,r,color);return}
+  if(x<0&&y<0&&z<0)return;
+  if((y<0)===(z<0))crossing(p,q,r,x,y,z,color);
+  else if((z<0)===(x<0))crossing(q,r,p,y,z,x,color);
+  else crossing(r,p,q,z,x,y,color);
+ }
+ function crossing(p,q,r,x,y,z,color){
+  seamA.lerpVectors(p,q,x/(x-y));edge(seamA);
+  seamB.lerpVectors(p,r,x/(x-z));edge(seamB);
+  if(x>=0)triangle(p,seamA,seamB,color);
+  else{triangle(q,r,seamA,color);triangle(seamA,r,seamB,color)}
  }
  function drawLines(ctx,lines){
   ctx.save();
@@ -235,7 +273,6 @@ function softwareRenderer(canvas){
    const water=mesh.userData.surface==='water';
    const paint=g.attributes.paintRole,env=paint&&mat.userData.appearance.value;
    const dusk=light?.dusk??env?.x??0,night=light?.night??env?.y??0;
-   const viewRay=new T.Vector3();
    const idx=g.index?.array,first=g.drawRange.start,end=Math.min(first+g.drawRange.count,idx?.length??pos.count);
    const vertices=!pos.isInterleavedBufferAttribute&&pos.itemSize===3&&!pos.normalized&&!pos.isFloat16BufferAttribute?pos.array:null;
    const unlit=!water&&mat.isMeshBasicMaterial&&!paint;
@@ -256,9 +293,12 @@ function softwareRenderer(canvas){
     }else world.copy(mesh.matrixWorld);
     if(!unlit&&!water)normal.getNormalMatrix(world);
     const local=unlit?null:atmosphere?.at(world.elements[12],world.elements[14]);
+    const ash=g.attributes.amaSoot?.getX(j)??0;
     if(paint)viewRay.setFromMatrixPosition(world).sub(camera.position).normalize();
     transform.multiplyMatrices(vp,world);
     project(pos,vertices);
+    const cut=g.attributes.amaWater?.getX(j);
+    if(cut)clearance(pos,cut);
     if(mesh.instanceColor)mesh.getColorAt(j,tint);else tint.copy(mat.color??sea.sea.value);
     for(let i=first;i+2<end;i+=3){
      const a=idx?idx[i]:i,b=idx?idx[i+1]:i+1,c=idx?idx[i+2]:i+2;
@@ -273,7 +313,8 @@ function softwareRenderer(canvas){
      lit.copy(tint);
      if(unlit){
       if(colors&&mat.vertexColors)lit.multiply(vertexTint.fromBufferAttribute(colors,a));
-      triangle(p,q,r,packed(lit,mat.opacity));
+      const ink=packed(lit,mat.opacity);
+      if(cut)cutFace(a,b,c,ink);else triangle(p,q,r,ink);
       continue;
      }
      // Terrain vertices already use map x,z; only their elevation is scaled.
@@ -290,6 +331,18 @@ function softwareRenderer(canvas){
        lit.g+=band*.044;lit.b+=band*.032;
       }
       if(flash)lit.lerp(sea.haze.value,.34*flash);
+      // Use a scanline palette for uniform swathes of sea. The original
+      // triangle-centre haze made giant polygons visible during a low pass.
+      if(camera.userData?.directed&&(!zone||zone.global)&&zone?.weather!=='aurora'){
+       const slot=shallow?1:0;
+       const row=seaRows[slot]??={base:new T.Color(),fog:new T.Color(),cover:NaN,alpha:NaN};
+       if(row.colors?.length!==h||!row.base.equals(lit)||!row.fog.equals(sea.haze.value)||row.alpha!==sea.alpha.value||row.cover!==cover){
+        if(row.colors?.length!==h)row.colors=new Uint32Array(h);
+        row.base.copy(lit);row.fog.copy(sea.haze.value);row.alpha=sea.alpha.value;row.cover=cover;
+        for(let y=0;y<h;y++)row.colors[y]=packed(hazeInk.copy(lit).lerp(row.fog,(.17+.17*cover)*(1-(y+.5)/h)**3),row.alpha);
+       }
+       triangle(p,q,r,row.colors);continue;
+      }
       const distance=Math.min(1,Math.max(0,1-(p.y+q.y+r.y)/(3*h)));
       lit.lerp(sea.haze.value,(.17+.17*cover)*distance**3);
      }else{
@@ -311,6 +364,7 @@ function softwareRenderer(canvas){
         lit.b=(lit.b*(shade*1.13+key*(1-.71*amber))+rim)*strength;
         if(role===6){lit.r+=.094;lit.g+=.049;lit.b+=.04}
        }else lit.multiplyScalar(1-night*.37);
+       if(ash>0)lit.multiplyScalar(1-.83*ash);
       }else if(colors&&mat.vertexColors)lit.multiply(vertexTint.fromBufferAttribute(colors,a));
       if(!paint&&!mat.isMeshBasicMaterial){
        va.fromBufferAttribute(pos,a);vb.fromBufferAttribute(pos,b);vc.fromBufferAttribute(pos,c);
@@ -326,7 +380,7 @@ function softwareRenderer(canvas){
      }
      const ink=packed(lit,water?sea.alpha.value:mat.opacity);
      if(coast)coast[i/3]=ink;
-     triangle(p,q,r,ink);
+     if(cut)cutFace(a,b,c,ink);else triangle(p,q,r,ink);
     }
    }
   }

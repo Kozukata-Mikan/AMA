@@ -106,7 +106,8 @@ export function paintWisp(ctx,x,y,r,tint,alpha,phase){
  if(r<.25||alpha<.004)return;
  let stamp=wisps.get(tint);
  if(!stamp){
-  if(wisps.size>=16)wisps.delete(wisps.keys().next().value);
+  // Share the full smoke and wreck palette across salvos (64 × 64 × 64 RGBA, 1 MiB).
+  if(wisps.size>=64)wisps.delete(wisps.keys().next().value);
   wisps.set(tint,stamp=makeWisp(tint));
  }
  ctx.save();

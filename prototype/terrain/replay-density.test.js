@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {prepareImpacts,crowdLight,labelBudget} from './replay-density.js';
+import {salvoTime} from '../../tactical-map/salvo-clock.js';
+import {prepareImpacts,crowdLight,labelBudget,shotWindows} from './replay-density.js';
 import {mountReplay} from './replay.js';
 import {formatReplayLevel} from '../../tactical-map/battle-replay-ui.js';
 
@@ -59,4 +60,27 @@ test('a late volley retains its muzzle, white core, shock, fragments and plume t
  assert.deepEqual(sample(2950),hit);
  assert.equal(sample(1940).length,0);
  replay.dispose();
+});
+
+test('large salvo windows preserve all live lanes in original order during jumps and reverse seek',()=>{
+ const curves=Array.from({length:240},(_,i)=>{
+  const start=(i*1879)%27100;
+  return {shot:{timing:{mass:true,start,arrival:start+1023+(i%7)*209}}};
+ });
+ const eligible=shotWindows(curves);
+ function check(ms){
+  const live=({shot})=>{const t=salvoTime(ms,shot);return t>=.04&&t<=1.57};
+  const bucket=eligible(ms);
+  assert.ok(bucket.length<curves.length/2);
+  assert.deepEqual(bucket.filter(live),curves.filter(live));
+ }
+ for(const c of curves){
+  const {start,arrival}=c.shot.timing;
+  for(const t of [arrival+3068.2,start-79.84,arrival,start])check(t);
+ }
+ for(const t of [501,10000,500,0,27000,499.999,32116])check(t);
+ for(const timing of [null,{start:100,arrival:1e30},{start:0,arrival:NaN}]){
+  const legacy=curves.concat({shot:{timing}});
+  assert.equal(shotWindows(legacy)(0),legacy);
+ }
 });

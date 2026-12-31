@@ -138,3 +138,25 @@ test('a return beam gets one reverse angle, losses only affect the closing shot 
   assert.ok(Math.abs(view.controls.target.x-units[0].x)<2);
   assert.equal(prepare(records).chapters.at(-1).reverse,undefined);
 });
+
+test('the reverse waits for the observed heavy loss and allows a short survivor shot',()=>{
+ for(const [branch,navalKind,status,hold] of [
+  ['navy','surface','sunk',2010],['navy','submarine','sunk',1710],
+  ['navy','air','sunk',2670],['navy','land','sunk',1450],['building',null,'rebuilding',1590]
+ ]){
+  const b={...units[77],branch,navalKind,status,beforeStatus:'intact'};
+  const p=prepare([shot(0,77,'平射')],[units[0],b]);
+  const c=p.chapters.at(-1);
+  assert.ok(c.reverse.at>=p.shots[0].timing.arrival+hold,navalKind??branch);
+  assert.equal(p.durationMs-c.reverse.at,1470);
+  assert.equal(p.shots.length,1);
+ }
+});
+
+test('a solo air pass has a readable final shot without slowing the pass',()=>{
+ const e=shot(1,78,'平射',{passShot:{wave:0,j:0,kill:true}});
+ const p=prepare([e],[units[1],{...units[78],status:'destroyed',beforeStatus:'intact'}]);
+ const c=p.chapters.at(-1);
+ assert.equal(p.durationMs-c.reverse.at,1190);
+ assert.ok(p.shots[0].timing.arrival-p.shots[0].timing.start<400);
+});

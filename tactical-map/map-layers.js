@@ -35,6 +35,11 @@ export function mountLayers(sim,refresh){
     if(box.checked===box.defaultChecked)continue;
     box.checked=box.defaultChecked;box.dispatchEvent(new Event('change',{bubbles:true}));
    }
+   for(const select of graphicsSettings?.querySelectorAll('select[data-layer-default]')??[]){
+    const original=select.querySelector('option[selected]');
+    if(!original||select.value===original.value)continue;
+    select.value=original.value;select.dispatchEvent(new Event('change',{bubbles:true}));
+   }
    apply('標準');
   }),btn('×',close));
   panel.replaceChildren(h);

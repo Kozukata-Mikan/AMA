@@ -1,10 +1,11 @@
+import {grounded,terminal,lossPose} from './battle-loss.js';
 import {flightPose} from './replay-aircraft.js';
 import {salvoTime,replayMs} from '../../tactical-map/salvo-clock.js';
 import {receiverHud} from '../../tactical-map/receiver-hud.js';
 import {attackEffects,flightProgress} from './combat-fx.js';
 import {profiles} from './quality.js';
 import {replayCurve,renderImpulse,cameraImpulse,beamStart} from './replay-flight.js';
-import {prepareImpacts,crowdLight,labelBudget} from './replay-density.js';
+import {prepareImpacts,crowdLight,labelBudget,shotWindows} from './replay-density.js';
 import {blastWaves} from './wave.js';
 import {unitLayer} from './unit-marker.js';
 import {effects} from './effects.js';
@@ -31,14 +32,31 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
     paths.push(a.x,a.y,a.z,b.x,b.y,b.z);
     colors.push(color.r,color.g,color.b,color.r,color.g,color.b);
   }
-  const hasChanges=units.some(u=>u.form&&!u.projectileState&&u.beforeLayout&&JSON.stringify(u.form.layout)!==JSON.stringify(u.beforeLayout));
-  const beforeUnits=hasChanges?units.map(u=>u.form&&!u.projectileState&&u.beforeLayout?{...u,form:{...u.form,layout:u.beforeLayout}}:u):units;
+  // Compare immutable loadouts once and reuse the original descriptor
+  // when no mount changed. Large squadrons frequently share one layout.
+  const changedLayouts=[];
+  let beforeUnits=units;
+  for(let i=0;i<units.length;i++){
+    const u=units[i];
+    if(!u.form||u.projectileState||!u.beforeLayout||u.form.layout===u.beforeLayout||
+       JSON.stringify(u.form.layout)===JSON.stringify(u.beforeLayout))continue;
+    if(beforeUnits===units)beforeUnits=units.slice();
+    beforeUnits[i]={...u,form:{...u.form,layout:u.beforeLayout}};
+    changedLayouts.push(i);
+  }
+  const hasChanges=changedLayouts.length>0;
   let post=0,relayout=true,clock=0,tailClock=Infinity;
-  const markers=unitLayer(root,[]);
+  // Only legacy simultaneous hits share a global opacity ramp. Directed
+  // and staggered losses keep the same solid hull as surviving units.
+  const mass=shots.some(s=>s.timing?.mass);
+  const fadeSunk=!mass&&!directed;
+  const waterline=directed&&units.some(u=>!undisclosed.has(u.id)&&u.status==='sunk'&&
+    u.branch==='navy'&&!grounded(u)&&u.navalKind!=='submarine'&&!u.projectileState);
+  const markers=unitLayer(root,[],{fadeSunk,waterline});
   const fx=effects(root,profile.puffs);
+  const losses=[];
   const dense=units.length>50;
   const scale=span*(dense?.0085:.013);
-  const mass=shots.some(s=>s.timing?.mass);
   const byId=new Map();
   const crowd=crowdLight();
   let homeDistance=1,ratio=1,elapsed=0;
@@ -101,7 +119,20 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
     const target=byId.get(shot.targetId)?.u;
     const surfaceHull=target?.branch==='navy'&&!target.projectileState&&target.navalKind!=='land'&&target.navalKind!=='air';
     let seaContact=surfaceHull&&Math.abs(b.y)<.01;
-    if(!shot.hits&&!shot.blast&&!shot.ram&&!shot.pendingImpact&&seaContact){
+    let landContact=directed&&!shot.pendingImpact&&grounded(target)&&
+      (!shot.blast||Math.abs(b.y-(grid?.surfaceAt?.(b.x,b.z)??target.surface??0))<.03);
+    // An observed miss has a distinct impact point. Re-sample the actual
+    // shore under the offset, without changing hit counts or recorded blasts.
+    if(landContact&&!shot.hits&&!shot.blast&&!shot.ram){
+      const side=new T.Vector3(a.z-b.z,0,b.x-a.x);
+      if(!side.lengthSq())side.x=1;
+      const offset=Number.isFinite(shot.spread)?shot.spread:((i%2?1:-1)*(.69+(i*17%11)*.04));
+      b=b.clone().addScaledVector(side.normalize(),scale*5*offset);
+      const y=grid?.surfaceAt?.(b.x,b.z);
+      if(Number.isFinite(y))b.y=y;
+      seaContact=!oceanAt(positions.get(shot.targetId))&&oceanAt(b);
+      landContact=!seaContact;
+    }else if(!shot.hits&&!shot.blast&&!shot.ram&&!shot.pendingImpact&&seaContact){
       const key=Number.isFinite(shot.spread)?shot:b;
       if(!splashes.has(key)){
         const offset=new T.Vector3(a.z-b.z,0,b.x-a.x);
@@ -110,6 +141,10 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       }
       b=splashes.get(key);
       seaContact=oceanAt(b);
+      if(directed&&!seaContact){
+        landContact=true;
+        b.y=grid?.surfaceAt?.(b.x,b.z)??b.y;
+      }
     }else if(seaContact&&shot.underwater&&shot.hits&&!shot.blast&&!shot.pendingImpact){
       // Place the burst on the visible facing hull, not through the centre.
       const theta=(target.heading||0)*Math.PI/180;
@@ -124,7 +159,7 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       box.expandByPoint(sample);framing.push(sample.x,sample.y,sample.z);
     }
     bounds.union(box);
-    const item={curve,shot,a,b,i,seaContact,box:box.expandByScalar(span*.10)};
+    const item={curve,shot,a,b,i,seaContact,landContact,box:box.expandByScalar(span*.10)};
     const launch=byId.get(shot.actorId)?.flight;
     const receive=!shot.blast&&byId.get(shot.targetId)?.flight;
     if((launch||receive)&&shot.timing){
@@ -134,14 +169,24 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       const moving=beam?{getPoint:(f,out=new T.Vector3())=>out.lerpVectors(source,end,f)}:
         replayCurve(source,end,shot);
       item.poses={fixed:{a,b,curve},mobile:{a:source,b:end,curve:moving},launch,receive,beam};
-      item.box.expandByScalar(Math.min(2,scale*2.5));
+      const swept=new T.Box3();
+      for(let j=0;j<=profile.segments;j++){
+        moving.getPoint(j/profile.segments,sample);
+        swept.expandByPoint(sample);
+      }
+      // A moving beam spans both endpoints throughout its illumination.
+      if(beam&&launch)swept.expandByPoint(launch(shot.timing.arrival,sample));
+      if(beam&&receive)swept.expandByPoint(receive(shot.timing.start,sample));
+      item.box.union(swept.expandByScalar(span*.10)).expandByScalar(Math.min(2,scale*2.5));
     }
     if(shot.large&&(shot.pendingImpact||shot.reentry))
       missiles.set(shot.reentry?shot.actorId:shot.targetId,item);
     return item;
   });
   for(const e of labels)if(e.known&&e.u.projectileState)e.leg=missiles.get(e.u.id);
+  const missileEntries=labels.filter(e=>e.leg);
   if(mass)prepareImpacts(curves,scale);
+  const eligible=shotWindows(curves);
   // The visible unit has one final damage snapshot. Apply it after the last
   // confirmed hit, so the hull cannot sink before its projectiles arrive.
   const finalHit=new Map();
@@ -275,8 +320,8 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
     return frustum.intersectsSphere(sphere.set(p,radius));
   }
   const changes=[];
-  if(mass&&hasChanges)for(const [i,u] of units.entries()){
-    if(!u.beforeLayout||!u.form||JSON.stringify(u.form.layout)===JSON.stringify(u.beforeLayout))continue;
+  if(mass)for(const i of changedLayouts){
+    const u=units[i];
     const at=u.branch==='air'?(discharge.get(u.id)??568):(finalHit.get(u.id)??1242);
     changes.push({i,at});
   }
@@ -286,14 +331,33 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
   const descriptors=units.map((_,i)=>({i,extent:0,source:null,lod:'far',next:'far'}));
   const ranked=[],items=new Array(units.length);
   const nearBudget=dense?Math.min(profile.detail,renderer?.software?7:profile.name==='high'?48:26):profile.detail;
-  const midBudget=dense?Math.min(profile.medium,renderer?.software?42:profile.medium):profile.medium;
+  const midBudget=dense?Math.min(profile.medium,renderer?.software?(units.length<=60?54:48):profile.medium):profile.medium;
+  // Sample current transforms before assigning detail. One pass also
+  // handles direct seeks, camera cuts and stationary cameras with moving units.
+  const animated=directed?labels.filter(e=>e.known&&!e.leg&&!e.u.projectileState&&
+    (e.flight||terminal(e.u.status)||terminal(e.u.beforeStatus))):[];
+  for(const e of animated)e.animated=true;
+  function sampleAnimated(moving,reduced){
+    for(const e of animated){
+      const {u,p,origin}=e;
+      const arrival=finalHit.get(u.id)??1242;
+      e.frameLoss=null;
+      e.pitch=e.bank=0;
+      if(moving&&e.flight)e.flight(u.status==='destroyed'?Math.min(elapsed,arrival):elapsed,p,e);
+      else p.copy(origin);
+      if(terminal(elapsed<arrival?u.beforeStatus:u.status)){
+        const age=terminal(u.beforeStatus)||reduced?Infinity:Math.max(0,(elapsed-arrival)*.001);
+        e.frameLoss=lossPose(e,age,scale,grid,oceanAt,moving,e.pitch,e.bank);
+      }
+    }
+  }
   function configureModels(){
     const current=visibleUnits??(post===2?units:beforeUnits);
     ranked.length=0;
     const pixelsPerRadian=(viewport.clientHeight||1)*camera.projectionMatrix.elements[5]/2;
     let changed=false;
     for(let i=0;i<current.length;i++){
-      const unit=current[i];
+      const unit=directed&&grounded(current[i])&&terminal(current[i].status)?beforeUnits[i]:current[i];
       const u=!mass&&post===1&&unit.branch==='air'?units[i]:unit;
       const d=descriptors[i];
       d.next='far';
@@ -302,11 +366,16 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
         items[i]={...u,lod:'far'};
       }
       if(!u.form||u.symbol?.shadow)continue;
-      const origin=labels[i].p;
+      const entry=labels[i];
+      if(entry.hidden||entry.frameLoss?.gone)continue;
+      const origin=entry.p;
       const size=scale*Math.max(1,u.form.length??1);
       if(!visible(origin,size*3))continue;
       projected.copy(origin).applyMatrix4(camera.matrixWorldInverse);
       d.extent=2.8*size*pixelsPerRadian/Math.max(.1,-projected.z);
+      // A close-up loss wins ties over healthy aircraft at the same depth.
+      if(entry.frameLoss?.mode==='fall')d.extent*=1.84;
+      if(entry.u.pass&&d.extent<profile.midPx)d.extent=profile.midPx;
       if(d.extent>=profile.midPx)ranked.push(d);
     }
     ranked.sort((a,b)=>b.extent-a.extent);
@@ -355,7 +424,7 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
     if(!directed)for(const e of labels)e.priority=e.u.id===inspected?100:0;
     // At most one body per observed projectile. Keep the inspection camera
     // at a fixed offset even while scrubbing backwards through a launch.
-    for(const e of labels)if(e.leg){
+    for(const e of missileEntries){
       if(e.leg.poses)flightLeg(e.leg,elapsed,moving);
       const {curve,shot}=e.leg;
       const local=shot.timing?salvoTime(elapsed,shot):t;
@@ -387,16 +456,17 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
         if(visibleUnits[i]!==unit){visibleUnits[i]=unit;relayout=true}
       }
     }else if(hasChanges&&post!==stage){post=stage;relayout=true}
-    if(relayout)configureModels();
+    if(animated.length)sampleAnimated(moving,reduced);
+    if(relayout||animated.length)configureModels();
     // Sinking meshes share one material. With staggered hits, submerge each
     // hull on its own clock below, instead of fading every hull at once.
-    markers.begin(mass?1:1-progress*progress*(3-2*progress));
+    markers.begin(fadeSunk?1-progress*progress*(3-2*progress):1);
     fx.begin(profile.density);
-    let wrecks=0;
-    for(const [index,entry] of labels.entries()){
-      const {p,origin,u,known}=entry;
+    let wrecks=0;losses.length=0;
+    for(let index=0;index<labels.length;index++){
+      const entry=labels[index],{p,origin,u,known}=entry;
       if(entry.hidden){entry.visible=false;continue}
-      if(!entry.leg)p.copy(origin);
+      if(!entry.leg&&!entry.animated)p.copy(origin);
       const arrival=finalHit.get(u.id);
       const before=arrival===undefined?t<.7:elapsed<arrival;
       const sink=arrival===undefined?progress:Math.min(1,Math.max(0,(elapsed-arrival)/963));
@@ -405,16 +475,17 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       const fire=known&&(before?u.beforeFire:u.fire);
       let size=scale*(directed?(u.branch==='air'?.64:u.branch==='army'?.74:1):1),pitch=0,wreck=false;
       const crashed=status==='sunk'&&u.navalKind==='air';
-      let bank=0;
-      if(moving&&entry.flight){
-        const at=u.status==='destroyed'?Math.min(elapsed,arrival??1242):elapsed;
-        entry.flight(at,p,entry);pitch=entry.pitch;bank=entry.bank;
-      }
+      let bank=0,loss=null;
+      if(entry.animated){pitch=entry.pitch;bank=entry.bank}
       if(entry.leg){
         pitch=entry.pitch;
         size*=1.46;
       }else if(status==='destroyed'&&u.projectileState){
         entry.visible=false;continue;
+      }else if(entry.frameLoss){
+        loss=entry.frameLoss;
+        pitch=loss.pitch;bank=loss.bank;wreck=loss.gone;
+        if(gain&&loss.age<5&&(visible(p,scale*14)||visible(loss.b,scale*14)))losses.push(loss);
       }else if(status==='destroyed'&&u.branch!=='air'||status==='rebuilding'){
         // A destroyed ground unit fades to the same X as the focus replay.
         size*=1-motion;wreck=sink>=1;
@@ -454,18 +525,25 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       }else if(p.y>=0&&visible(p,scale*12)){
         const seconds=Number.isFinite(elapsed)?elapsed*.001:t*6;
         const time=entry.far?Math.floor(seconds*profile.farHz)/profile.farHz:seconds;
-        fx.damage(p,scale*(dense?.44:1),time,status==='heavy',fire,u.branch==='air'?u.heading??0:null);
+        if(directed&&(status==='heavy'||fire)&&!reduced&&gain){
+          // A moving aircraft leaves smoke behind, a ground fire rises.
+          const trail=entry.burning??={mode:'burn',start:p,i:index+17,plane:u.branch==='air',
+            size:scale*(dense?.64:1),angle:(u.heading??0)*Math.PI/180};
+          trail.age=seconds;
+          trail.fire=!!fire;trail.heavy=status==='heavy';
+          losses.push(trail);
+        }else fx.damage(p,scale*(dense?.44:1),time,status==='heavy',fire,u.branch==='air'?u.heading??0:null);
       }
       // The roster shows final losses. A submerged or dissolved unit has no
       // floating wreck marker or caption in a directed close-up.
       if(directed&&wreck){entry.visible=false;continue}
       entry.visible=visible(p,scale*3*Math.max(1,u.form?.length??1));
       if(!entry.visible)continue;
-      if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck,bank);
+      if(!wreck||wrecks++<profile.wrecks)markers.set(index,p,size,pitch,wreck,bank,loss);
       if(directed)continue;
-      const loss=crashed||u.branch==='air'?'墜落':status==='sunk'&&u.navalKind!=='land'?'沈没':'損壊';
+      const lossText=crashed||u.branch==='air'?'墜落':status==='sunk'&&u.navalKind!=='land'?'沈没':'損壊';
       entry.caption=!entry.leg||entry.legTime>=.7||entry.legTime<.085||inspected===u.id;
-      entry.text=known?u.name+'  ·  '+(wreck?loss:p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1)):u.name;
+      entry.text=known?u.name+'  ·  '+(wreck?lossText:p.y===origin.y?u.level:(p.y<0?'深度 ':'高度 ')+Math.abs(p.y).toFixed(1)):u.name;
     }
     markers.finish();markers.animate(Number.isFinite(elapsed)?elapsed*.001:t*6);
     if(renderer?.domElement&&renderer.domElement.dataset.fieldModels!==String(markers.models))
@@ -478,7 +556,7 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
     }
     const wide=mass&&inspected===null&&ratio>.56;
     const density=wide?Math.min(1,(ratio-.56)/.34):0;
-    for(const c of curves){
+    for(const c of eligible(elapsed)){
       // A salvo outside its own visible time window does not need a
       // frustum test or aircraft/beam updates, even after seeking backwards.
       const t=c.time=c.shot.timing?salvoTime(elapsed,c.shot):clock;
@@ -498,7 +576,7 @@ export function mountReplay({scene,camera,controls,view,viewport=view,renderer,s
       tileWidth=viewport.clientWidth;tileHeight=viewport.clientHeight;
       crowd(active,project,density);
     }
-    bursts.paint(active,t,scale*(dense?.43:1),visible,reduced,tail,density);
+    bursts.paint(active,t,scale*(dense?.43:1),visible,reduced,tail,density,losses,moving?animated:null,elapsed,scale);
     kick=cameraImpulse(t,active,gain,reduced,visible);
     // Only already visible launches and confirmed hits can light the water.
     if(reflections){

@@ -121,7 +121,7 @@ export function drawAttackPlanLines(layer, records, project, {scale=1,primary}={
         marks += ` M ${x(t)-w} ${y(t)+h} L ${x(t)+w} ${y(t)-h}`;
       }
     }
-    if (primary===record) focus = {path,marks,x:x(.5),y:y(.5),pixels,steep:Math.abs(dy)>Math.abs(dx)};
+    if (primary===record) focus = {path,marks,start:a,end:b,px:x,py:y,x:x(.5),y:y(.5),pixels,steep:Math.abs(dy)>Math.abs(dx)};
     else { lines.push(path); arrows.push(marks); }
   }
   function batch(path,marks,opacity,prefix) {
@@ -131,6 +131,10 @@ export function drawAttackPlanLines(layer, records, project, {scale=1,primary}={
   }
   if (lines.length) batch(lines.join(" "),arrows.join(" "),focus ? .36 : .68,"attack-plan");
   if (focus) {
+    // Reuse the visible segment, including curvature, endpoint trims and
+    // layer filtering. The atmosphere never requests the raw order list.
+    overlay.chartPrimary={actorId:primary.actorId,to:primary.to,
+      start:focus.start,end:focus.end,x:focus.px,y:focus.py};
     batch(focus.path,focus.marks,.94,lines.length ? "attack-focus" : "attack-plan");
     if (focus.pixels>145) return measure(overlay,primary,focus.x,focus.y,scale,focus.steep,focus.pixels);
   }

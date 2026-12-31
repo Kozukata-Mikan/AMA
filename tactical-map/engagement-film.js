@@ -1,7 +1,8 @@
-import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r48';
+import {lossWindowMs} from './loss-clock.js';
+import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r412';
 import {audioTrack} from './engagement-audio.js?v=5930r48';
 import {showDesk} from './engagement-desk.js?v=5930r48';
-import {directEngagement} from './engagement-director.js?v=5930r48';
+import {directEngagement} from './engagement-director.js?v=5930r412';
 import {interference} from './engagement-signal.js?v=5930r48';
 import {filmClock} from './replay-clock.js?v=5930r48';
 import {receiverHud} from './receiver-hud.js';
@@ -197,6 +198,12 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   }
   return ready;
  }
+ function reviewEnd(r){
+  const u=units.get(r.e.targetId);
+  const final=r.hits>0&&u?.replayHitMs===r.at.arrival;
+  const hold=final?(lossWindowMs(u)||(u.branch==='air'&&u.status==='destroyed'?1460:860)):860;
+  return Math.min(duration(),r.at.arrival+hold);
+ }
  function setReview(r){
   review=r;
   reviewLabel.hidden=!r;
@@ -245,7 +252,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function toggle(){
   if(locked||!view)return;
-  if(!playing&&review&&elapsed>=review.at.arrival+860)setReview(null);
+  if(!playing&&review&&elapsed>=reviewEnd(review))setReview(null);
   if(!playing&&elapsed>=duration())jump(0);
   run(!playing)
  }
@@ -310,7 +317,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   if(!playing||!view||!active||document.hidden)return;
   const dt=pacer.step(now);
   if(!dt){raf=requestAnimationFrame(tick);return}
-  const stop=review?Math.min(duration(),review.at.arrival+860):duration();
+  const stop=review?reviewEnd(review):duration();
   const old=elapsed;
   elapsed=Math.min(stop,elapsed+Math.min(150,dt*preferences.speed));
   paint();playSound(audio,old,elapsed);

@@ -1,4 +1,5 @@
-import {chartInput,mountChartSurface} from './chart-surface.js?v=5930r46';
+import {mountTides} from './tides.js?v=5930r412';
+import {chartInput,chartOutput,mountChartSurface} from './chart-surface.js?v=5930r46';
 import {mountAidSight} from './aid-sight.js';
 import {mountSight} from './sight.js';
 import {preparePlates} from './prepare-plates.js?v=5930r49';
@@ -168,14 +169,17 @@ function trackMovement(before,after){
   if(before?.turn.phaseId!=='movement'||after.turn.phaseId==='movement'||
      before.controls.observationSide!==after.controls.observationSide)return;
   const maxWakes=tiers[qualityTier()].traces;
-  const old=new Map(before.instances.filter(u=>u.observationLevel==='identified').map(u=>[u.instanceId,u]));
+  const routes=store.getOwnWakeRoutes(before.turn.number,maxWakes);
+  const time=performance.now();
+  const old=new Map(before.instances.filter(u=>u.observationOwn&&u.observationLevel==='identified').map(u=>[u.instanceId,u]));
   for(const u of after.instances){
     if(wakes.size>=maxWakes)break;
     const a=old.get(u.instanceId);
     if(!a||!u.observationOwn||u.branch==='building'||u.observationLevel!=='identified'||
        [a.x,a.y,u.x,u.y].some(v=>!Number.isFinite(v)))continue;
-    const distance=Math.hypot(a.x-u.x,a.y-u.y);
-    if(distance>.1)wakes.set(u.instanceId,{dx:(a.x-u.x)/distance,dy:(a.y-u.y)/distance,length:Math.min(26,distance),time:performance.now()});
+    const route=routes.get(u.instanceId);
+    if(Math.hypot(a.x-u.x,a.y-u.y)>.1||route?.length>2)
+      wakes.set(u.instanceId,{route,old:{x:a.x,y:a.y},time});
   }
 }
 let roster = null;
@@ -795,7 +799,7 @@ function drawMap(refreshSelection=false) {
     const statusText=flags.join(' / ');
     const aircraftTimer=aircraftTimerDisplay(unit);
     const transient=compactIds.has(unit.instanceId)||pulses.has(unit.instanceId)||
-      wakes.has(unit.instanceId)||tacticalCamera();
+      tacticalCamera();
     const appearance=counterAppearance(unit,height,name,statusText,aircraftTimer,transient,getVerticalExaggeration());
     const old=previousCounters.get(unit.instanceId);
     if(old&&sameFields(old.appearance,appearance)){
@@ -824,15 +828,6 @@ function drawMap(refreshSelection=false) {
     if (selected) activeMarkers.add(group);
     group.rosterMembers = members.map(member => member.instanceId);
     // 航空机到海平面的高度参考线。
-    const wake=wakes.get(unit.instanceId);
-    if(unit.observationOwn&&unit.observationLevel==="identified"&&wake&&performance.now()-wake.time<3600){
-      const {dx,dy,length}=wake;
-      const trail=svgNode("g",{class:"motion-wake "+(height<0?"trail-depth":unit.branch==="army"?"trail-land":""),style:"animation-delay:"+(wake.time-performance.now())+"ms"},group);
-      for(const sign of (height===0&&unit.branch==="navy"?[-1,1]:[0])){
-        const p=project(unit.x+length*(dx-sign*dy*.22),unit.y+length*(dy+sign*dx*.22),height);
-        svgNode("line",{x1:0,y1:0,x2:p.x-position.x,y2:p.y-position.y},trail);
-      }
-    }
     if (unit.branch === "air" || (tacticalCamera() && height!==0 && ['navy','special'].includes(unit.branch))) {
       const seaPosition = project(unit.x, unit.y, 0);
       const seaOffset = seaPosition.y - position.y;
@@ -1743,6 +1738,8 @@ registerPageDisposer(store.subscribe(() => {
   registerPageDisposer(mountGlassDeck());
   registerPageDisposer(mountGlass({store,svg,viewport,getDrag:()=>drag,selectUnit,unitCards,deck}));
   registerPageDisposer(mountChartSurface(svg,$("glassCurve")));
+  registerPageDisposer(mountTides({svg,viewport,plane,store,project,unitHeight,
+    scene:getRenderScene,markers:displayedMarkers,wakes,forecast,output:chartOutput}));
   registerPageDisposer(mountLensRim());
   registerPageDisposer(mountLensPanels());
   registerPageDisposer(mountAidSight({store,svg,viewport,selectUnit,unitCards}));
@@ -1794,7 +1791,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r411');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r412');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

@@ -6,7 +6,7 @@ import {ensureArmy,isArmy,armyAvailable,sectionAlive} from './army-runtime.js';
 import {sealRecords,recordWindow,stringifySimulation,createPhaseSerializer} from './record-window.js?v=5921';
 import {archiveRounds,restoreRounds} from './round-archive.js';
 import {encodeFleet,decodeFleet,templateText,sealDeployment} from './fleet-codec.js?v=5919';
-import {buildPhaseReplay} from "./battle-replay-data.js?v=5930r48";
+import {buildPhaseReplay} from "./battle-replay-data.js?v=5930r412";
 import { settleTerrainEvents } from "./terrain-events.js";
 import {operateTransport,validateTransport} from './transport-hold.js';
 import {initializeVisualSupport,reconcileVisualSupport,setSmoke,setSearchlight} from './visual-support.js?v=visual-support-bridge-1';
@@ -855,7 +855,7 @@ function simulationStore(initialState, savedRaw = null) {
     }
     return observedSnapshot;
   }
-  const listeners = new Set();
+  const listeners = new Set(), chartHits = new Set();
 
   function notify() {
     for (const listener of listeners) {
@@ -1541,6 +1541,25 @@ mountEquipmentRepairPanel(container, rescuerId) {
 
     getScene() {
       return copy(observedScene());
+    },
+    // A short, detached trail for the observing side. Do not expose the
+    // internal movement log, contact routes, mine reports or collisions.
+    getOwnWakeRoutes(turn,limit) {
+      const entry=state.movementRuntime?.records.at(-1);
+      const routes=new Map();
+      if(entry?.turnNumber!==turn||turn!==state.turn.number)return routes;
+      const own=new Set(observedScene().instances.filter(u=>u.observationOwn&&
+        u.observationLevel==='identified'&&!u.aviationStored).map(u=>u.instanceId));
+      for(const d of entry.destinations){
+        if(routes.size>=limit)break;
+        if(own.has(d.instanceId)&&d.route?.length>1)
+          routes.set(d.instanceId,d.route.slice(-64).map(({x,y})=>({x,y})));
+      }
+      return routes;
+    },
+    subscribeChartHits(listener){
+      chartHits.add(listener);
+      return ()=>chartHits.delete(listener);
     },
     getSceneSnapshot() {
       return observedScene();
@@ -2268,6 +2287,16 @@ if (equipmentPower) {
       let replay = null;
       try {
         replay = buildPhaseReplay(state, replayBefore, observedScene(),pointOrders);
+        if(chartHits.size&&replay){
+          const hits=new Set();
+          collect: for(const battle of replay.battles)for(const event of battle.events){
+            if(event.hits>0&&event.targetId)hits.add(event.targetId);
+            if(hits.size===64)break collect;
+          }
+          if(hits.size)for(const listener of chartHits){
+            try{listener(hits)}catch(error){console.warn('Chart effect unavailable',error)}
+          }
+        }
       } catch (error) {
         console.error("保存済み戦闘のリプレイを作成できませんでした。", error);
       }

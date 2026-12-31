@@ -69,7 +69,9 @@ test('beam connects a moving pair and a destroyed aircraft falls from the impact
    same(shotAt(1760),pose('b',1760));
    const contact=shotAt(2240),fall=pose('b',2600);
    same(contact,pose('b',2240));
-   assert.ok(fall.y<contact.y);same(fall,contact.clone().setY(fall.y));
+   // The victim's 270° heading carries the falling wreck westward.
+   assert.ok(fall.y<contact.y&&fall.x<contact.x);
+   assert.ok(Math.abs(fall.z-contact.z)<1e-7);
    assert.ok(!pose('b',3550));
    same(fall,pose('b',2600));same(shotAt(1760),pose('b',1760));
  }finally{viewer.dispose()}

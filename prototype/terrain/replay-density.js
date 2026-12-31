@@ -50,3 +50,29 @@ export function labelBudget(total,limit,width,height,ratio){
  const area=Math.max(.36,Math.min(2,width*height/(1280*720)));
  return Math.min(limit,Math.max(5,Math.round(11*Math.sqrt(area)/Math.max(.24,ratio))));
 }
+
+// The exact salvoTime gate in replay.js covers local [.04, 1.57]. Broad
+// time buckets conservatively include the launch lead and residue on each
+// side. Preserve original order (including identical timestamps) and avoid
+// a linear search from zero on reverse seek. No clock assumptions for old
+// unsequenced clips. Bound index growth even for malformed replay timings.
+export function shotWindows(curves){
+ const all=()=>curves;
+ if(curves.length<64)return all;
+ const windows=new Map(),empty=[];
+ const step=500;
+ for(const curve of curves){
+  const timing=curve.shot.timing;
+  if(!timing||!Number.isFinite(timing.start)||!Number.isFinite(timing.arrival)||
+     timing.start<0||timing.arrival<timing.start||timing.arrival>3600000||
+     timing.arrival-timing.start>8000)return all;
+  const from=Math.floor((timing.start-80)/step);
+  const to=Math.floor((timing.arrival+3069)/step);
+  for(let i=from;i<=to;i++){
+   let bucket=windows.get(i);
+   if(!bucket)windows.set(i,bucket=[]);
+   bucket.push(curve);
+  }
+ }
+ return ms=>windows.get(Math.floor(ms/step))??empty;
+}
