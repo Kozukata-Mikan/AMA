@@ -1,0 +1,142 @@
+/* The work surface remains entirely in chart coordinates. */
+body.ui-custom .map-panel {isolation:isolate}
+body.ui-custom #far-sky{
+ background:radial-gradient(ellipse 74% 74% at 54% 55%,#0d1b2c70,#030a17a8);
+}
+body.ui-custom .ml-panel #renderSettings label{justify-content:flex-start}
+body.ui-custom .ml-panel #renderSettings input[type=checkbox]{accent-color:var(--station-gold)}
+/* Retain the editor's blue glass. The drawing changes with the selected
+   tool, not with each user edit or every change in the list. */
+html#signal-root body.ui-custom {
+ --em-gold:#ffedc1;
+ --em-ink:#d2ebff;
+ --em-ease:cubic-bezier(.16,.74,.24,1);
+ --em-rule:linear-gradient(90deg,transparent,#9bdcff88 7%,#fff2cf 25%,#fff2cf 65%,#9bdcff88 93%,transparent);
+ & :is(#editor[data-etch],.workspace>.assembly-pane){
+   background:var(--em-print,none) right bottom / min(78%,338px) auto no-repeat,
+    var(--glaze),var(--glass-bed,transparent)!important;
+ }
+ & :is(#editor,.workspace>.assembly-left,.wb-tray,.ml-panel,dialog:is(.wb-dialog,.formation-dialog,.ama-goals,.assembly-confirm,.simulation-save-dialog,.catalog-dialog)){
+    clip-path:polygon(0 0,calc(100% - 15px) 0,100% 15px,100% 100%,0 100%)!important;
+    border-radius:1px;
+ }
+ & .workspace>.assembly-right{
+   clip-path:polygon(14px 0,100% 0,100% 100%,0 100%,0 14px)!important;
+ }
+ & #editor .tool-navigation{
+   background:linear-gradient(108deg,#e0f0ff09 0 20%,transparent 20.3%),linear-gradient(116deg,var(--middle),transparent 82%),var(--header-shade)!important;
+ }
+ & #editor .tool-tabs {position:relative}
+ & #editor .tool-tabs button[aria-selected=true]:enabled{--control-edge:none!important}
+ & #editor .tool-tabs .em-track{
+   --slot:var(--em-col);
+   --width:calc((100% + 2px) / 6);
+   position:absolute;left:0;bottom:0;width:var(--width);height:100%;
+   transform:translateX(calc(var(--slot) * 100%));pointer-events:none;
+ }
+ & #editor .em-track::after{
+   content:"";position:absolute;bottom:0;left:0;right:2px;height:2px;
+   background:linear-gradient(90deg,transparent,#ffdf9eb0 9%,#fff0c6 35%,#fff0c6 65%,#ffdf9eb0 91%,transparent);
+ }
+ & #editor .em-track::before{
+   content:"";position:absolute;bottom:0;left:calc(50% - 3px);width:4px;height:4px;
+   rotate:45deg;background:var(--em-gold);box-shadow:0 0 7px #ffdf8ca8;
+ }
+ &:lang(en) #editor .tool-tabs{
+    grid-auto-rows:1fr;
+    & .em-track{
+      --width:calc((100% + 2px) / 3);--slot:var(--em-slot);
+      height:calc(50% + 1px);bottom:auto;top:-2px;
+      transform:translate(calc(var(--slot) * 100%),calc(var(--em-row) * 100%));
+    }
+ }
+ & .topbar .controls :is(button,.map-view-settings>summary),
+ & #editor .tool-tabs button,
+ & .assembly-pane>header,
+ & dialog:is(.ama-goals,.formation-dialog) > header,
+ & .ml-panel header,
+ & .assembly-pane .assembly-counter,
+ & .catalog-dialog .catalog-categories button{position:relative}
+ & :is(.topbar .controls button:enabled,.map-view-settings>summary,#editor .tool-tabs button:not([aria-selected=true]),.catalog-categories button:enabled)::after{
+   content:"";position:absolute;inset:auto 7% 2px;height:1px;
+   pointer-events:none;background:var(--em-rule);
+   scale:0 1;opacity:0;
+ }
+ & :is(.topbar .controls button:enabled,.map-view-settings>summary,#editor .tool-tabs button:not([aria-selected=true]),.catalog-categories button:enabled):is(:hover,:focus-visible)::after{
+   scale:1 1;opacity:1;
+ }
+ & .topbar .controls :is(button:enabled,summary):is(:hover,:focus-visible){
+   color:#fff3d6;text-shadow:0 0 9px #ffde9357;
+ }
+ & #editor details>summary:hover {color:var(--em-gold)}
+ & #editor details>summary:hover:after{color:#a8e9ff}
+ & #editor .editor-disclosure[open]>summary {
+   background:linear-gradient(107deg,#fae1af13 0 22%,transparent 22.4%),linear-gradient(90deg,#afdcff0d,transparent 87%);
+ }
+ & :is(.assembly-pane>header,.ml-panel header,.ama-goals>header,.formation-dialog>header)::after{
+   content:"";position:absolute;bottom:-1px;left:0;width:min(65%,320px);height:1px;
+   background:linear-gradient(90deg,transparent 0,#ffeabf 6% 22%,transparent 22% 24%,#fff0cf96 24%,transparent);
+   transform-origin:left;pointer-events:none;
+ }
+ & :is(.assembly-pane>header h2,.ml-panel header>strong,.ama-goals>header h2,.formation-dialog>header h2)::before{
+   content:"";display:inline-block;width:1.1em;height:1.1em;vertical-align:-.14em;
+   margin-inline-end:.46em;background:var(--em-icon) no-repeat center/contain;
+ }
+ & :is(.assembly-left,.formation-dialog){
+   --em-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' stroke='%23ffecc3' stroke-width='1.5' fill='none'%3E%3Cpath d='M1 9V2H8M24 30H31V23M16 4l5 6-5 6-5-6zM6 17l4 5-4 5-4-5zM26 17l4 5-4 5-4-5zM6 17v-4h4m16 4v-4h-4m-6 3v9'/%3E%3C/svg%3E");
+ }
+ & :is(.assembly-right,.ml-panel){
+   --em-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' stroke='%23ffecc3' stroke-width='1.5' fill='none'%3E%3Cpath d='M1 8V2H8M24 30H31V24M16 4l13 7-13 7-13-7zM3 16l13 7 13-7M3 21l13 7 13-7'/%3E%3C/svg%3E");
+ }
+ & .ama-goals{
+   --em-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' stroke='%23ffecc3' stroke-width='1.5' fill='none'%3E%3Ccircle cx='16' cy='16' r='11'/%3E%3Cpath d='M1 16h8M23 16h8M16 1v8M16 23v8M16 12l4 4-4 4-4-4z'/%3E%3C/svg%3E");
+ }
+ & :is(#editor,.ml-panel,dialog,.wb-tray) button:is(.primary,[type=submit],.goals-primary,.catalog-launch,.wb-tray>button:last-child):enabled{
+   clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);
+ }
+}
+@media(max-width:1200px){
+ html#signal-root body.ui-custom:lang(en) :is(.assembly-pane>header h2,.formation-dialog>header h2)::before{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ html#signal-root[data-motion=on] body.ui-custom{
+  & .topbar .controls :is(button,summary){transition:color .12s,text-shadow .12s}
+  & :is(.topbar .controls button,.map-view-settings>summary,#editor .tool-tabs button,.catalog-categories button)::after{
+    transition:opacity .11s ease-out,scale .18s var(--em-ease);
+  }
+  & #editor .em-track{transition:transform .235s var(--em-ease)}
+  & #editor:not(.tool-searching) .tool-pane:not([hidden]){animation:em-page .17s var(--em-ease)}
+  & #editor .editor-disclosure>summary::after{transition:scale .14s,rotate .17s var(--em-ease)}
+  & #editor .editor-disclosure:not([open])>summary:hover::after{scale:1.18;rotate:90deg}
+  & #editor .editor-disclosure[open]>.editor-disclosure-body{animation:em-unfold .18s var(--em-ease)}
+  & .assembly-pane:not([hidden]),& .ml-panel:not([hidden]),& .wb-tray:not([hidden]){
+    animation:em-appear .21s var(--em-ease);
+  }
+  & .assembly-right,& .ml-panel {--em-from:9px}
+  & :is(.assembly-pane>header,.ml-panel header,.ama-goals>header,.formation-dialog>header)::after{
+    animation:em-rule .28s var(--em-ease) backwards .05s
+  }
+  & .assembly-counter svg{transition:scale .16s var(--em-ease),translate .16s var(--em-ease)}
+  & .assembly-counter:is(:hover,:focus-visible) svg{translate:0 -1px;scale:1.12}
+  & :is(.assembly-counter[aria-pressed=true]:is(:hover,:focus-visible),#editor .brush-palette button[aria-pressed=true]) svg{
+    animation:em-select .22s ease-out;
+  }
+  & .ue-print:hover img{animation:em-select .24s ease-out}
+  & dialog[open]::backdrop{animation:em-fade .16s ease-out}
+ }
+}
+@keyframes em-page{from{opacity:.45;translate:-5px 0}}
+@keyframes em-unfold{from{opacity:.36;translate:0 -4px}}
+@keyframes em-appear{from{opacity:.44;translate:var(--em-from,-9px) 0}}
+@keyframes em-rule{from{scale:0 1;opacity:.25}}
+@keyframes em-select{0%{opacity:.76}35%{filter:brightness(1.55)}100%{filter:brightness(1)}}
+@keyframes em-fade{from{opacity:.12}}
+/* Avoid turning brush drags and a repeated select-all into animations. */
+html#signal-root[data-motion=off] body.ui-custom {
+ & :is(.assembly-counter svg,#editor,.assembly-pane,.ml-panel,.wb-tray,dialog,.tool-pane,.editor-disclosure-body){animation:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html#signal-root body.ui-custom :is(#editor,.assembly-pane,.ml-panel,.wb-tray,dialog,.tool-pane,.editor-disclosure-body){
+    animation:none!important;transition:none!important
+ }
+}

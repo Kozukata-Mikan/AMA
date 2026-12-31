@@ -11,7 +11,7 @@ const at=(x,y,body,rot=0)=>'<g transform="translate('+x+' '+y+') rotate('+rot+')
 const ticks=(r,n)=>series(n,i=>at(0,0,line('M0 -'+r+'v'+(i%5?4:12),i%5?.75:1),360*i/n));
 const node=(x,y)=>circle(7,x,y)+circle(2,x,y);
 const plates=new Map();
-function etching(key){
+export function etching(key){
   if (plates.has(key)) return plates.get(key);
   let d='';
   switch(key){
@@ -111,21 +111,23 @@ const tips={
   sinking:{zh:'海图上的灰色虚线圆环表示濒临沉没',ja:'海図上の灰色の破線の輪は沈没寸前を示します',en:'A dashed grey ring on the chart indicates imminent sinking.'}
 };
 export function prepareCardControls(previous,next,lock,close){
-  previous.classList.add('uc-prev');
-  next.classList.add('uc-next');
+  previous?.classList.add('uc-prev');
+  next?.classList.add('uc-next');
   lock.classList.add('uc-pin');
-  lock.setAttribute('aria-pressed','false');
+  if(!lock.hasAttribute('aria-pressed'))lock.setAttribute('aria-pressed','false');
   for(const [button,key] of [[previous,'prev'],[next,'next'],[close,'close']]){
+    if(!button)continue; // Catalogue comparisons have no sibling arrows.
     button.title=tips[key][locale];
     button.setAttribute('aria-label',button.title);
   }
 }
 
-const marks={'概要':'movement','装備':'attack','損害':'support','航空':'aviation','命令':'formations'};
+const marks={'概要':'movement','装備':'attack','損害':'support','区画':'reference','航空':'aviation','命令':'formations'};
 // The five English labels do not fit equal cells on a compact carrier
 // card. Derive both the grid and the moving underline from the same widths
 // without measuring text or forcing layout while the card is being resized.
 const englishTabs={4:[26,30,22,22],5:[24,29,17,12,18]};
+const editorTabs={3:[33,37,30],4:[26,30,23,21]};
 const phase={id:'card-ink',easing:'cubic-bezier(.2,.71,.25,1)',fill:'backwards'};
 const moving=new WeakMap();
 function paint(target,frames,duration,delay=0){
@@ -146,7 +148,7 @@ export function refreshCard(c,u,labels,cable,reduced){
   const changed=c.shownUnit!==c.id;
   const status=counterState(u);
   if(root.dataset.indicator!==status)root.dataset.indicator=status;
-  if(tips[status]){
+  if(c.optics&&tips[status]){
     const condition=c.head.querySelector('.uc-title b');
     if(condition)condition.title=tips[status][locale];
   }
@@ -155,13 +157,13 @@ export function refreshCard(c,u,labels,cable,reduced){
     root.dataset.plateKey=print;
     root.style.setProperty('--card-print',etching(print));
   }
-  const resized=c.indicatorCount!==labels.length;
+  const resized=c.indicatorCount!==labels.length||c.indicatorLocale!==locale;
   if(resized||changed||c.shownTab!==c.tab){
-    const widths=locale==='en'&&englishTabs[labels.length],index=labels.indexOf(c.tab);
+    const widths=locale==='en'&&(c.optics?englishTabs:editorTabs)[labels.length],index=labels.indexOf(c.tab);
     if(resized){
       tabs.style.setProperty('--tab-columns',widths?widths.join('% ')+'%':'repeat('+labels.length+',minmax(0,1fr))');
       tabs.classList.toggle('uc-single',labels.length===1);
-      c.indicatorCount=labels.length;
+      c.indicatorCount=labels.length;c.indicatorLocale=locale;
     }
     const offset=widths?widths.slice(0,index).reduce((a,b)=>a+b,0):index*100/labels.length;
     tabs.style.setProperty('--tab-start',offset+'%');

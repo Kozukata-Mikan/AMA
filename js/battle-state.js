@@ -808,13 +808,14 @@ export async function createBattleStore(units) {
     }
 
     await change(candidate => {
-      const requestedFlagshipIds = [];
-
-      // 先应用所有普通更新及编队变更。
+      // Preserve sequential validation, but avoid scanning the entire roster
+      // for every member during deployment, reassignment or a batch edit.
+      const requestedFlagships = [];
+      const byId = updates.length > 4 ? new Map() : null;
+      if (byId) candidate.instances.forEach((unit,i)=>byId.set(unit.instanceId,i));
       for (const update of updates) {
-        const index = candidate.instances.findIndex(
-          unit => unit.instanceId === update.instanceId
-        );
+        const index = byId ? (byId.get(update.instanceId) ?? -1) :
+          candidate.instances.findIndex(unit => unit.instanceId === update.instanceId);
 
         if (index < 0) {
           throw new Error("更新対象のユニットが見つかりません。");
@@ -854,25 +855,22 @@ export async function createBattleStore(units) {
         candidate.instances[index] = next;
 
         if (update.patch.isFormationFlagship === true) {
-          requestedFlagshipIds.push(next.instanceId);
+          requestedFlagships.push(next);
         }
       }
 
       // 先验证所有明确的设置请求，避免同一批操作互相覆盖。
-      const requestedGroups = new Set();
-
-      for (const instanceId of requestedFlagshipIds) {
-        const unit = candidate.instances.find(
-          item => item.instanceId === instanceId
-        );
-
+      if (!requestedFlagships.length) return;
+      const requestedGroups = new Map();
+      const groupIds = new Set(candidate.groups.map(g=>g.id));
+      for (const unit of requestedFlagships) {
         if (unit.branch !== "navy") {
           throw new Error("分旗艦に指定できるのは海軍ユニットのみです。");
         }
 
         if (
           unit.groupId == null ||
-          !candidate.groups.some(group => group.id === unit.groupId)
+          !groupIds.has(unit.groupId)
         ) {
           throw new Error("分旗艦には有効な所属編隊が必要です。");
         }
@@ -883,23 +881,14 @@ export async function createBattleStore(units) {
           );
         }
 
-        requestedGroups.add(unit.groupId);
+        requestedGroups.set(unit.groupId,unit.instanceId);
       }
 
-      // 指定新分旗舰时，在同一候选副本中取消原分旗舰。
-      for (const instanceId of requestedFlagshipIds) {
-        const unit = candidate.instances.find(
-          item => item.instanceId === instanceId
-        );
-
-        for (const member of candidate.instances) {
-          if (
-            member.instanceId !== unit.instanceId &&
-            member.groupId === unit.groupId
-          ) {
-            member.isFormationFlagship = false;
-          }
-        }
+      // Clear previous flagships only after every requested group is valid.
+      for (const member of candidate.instances) {
+        const flagship=requestedGroups.get(member.groupId);
+        if (flagship!==undefined && member.instanceId!==flagship)
+          member.isFormationFlagship=false;
       }
     });
   }
@@ -922,10 +911,9 @@ export async function createBattleStore(units) {
     };
 
     await change(candidate => {
+      const byId = new Map(candidate.instances.map(unit=>[unit.instanceId,unit]));
       const members = instanceIds.map(id => {
-        const member = candidate.instances.find(
-          unit => unit.instanceId === id
-        );
+        const member = byId.get(id);
 
         if (!member) {
           throw new Error("集群メンバーが見つかりません。");
@@ -1056,8 +1044,9 @@ export async function createBattleStore(units) {
       const members = formationMembers(candidate, id);
       validateFormationMembers(members, formation);
       const center = formationCenter(members,group.formation);
+      const byId = new Map(members.map(unit=>[unit.instanceId,unit]));
       for (const point of formation.positions) {
-        const unit = members.find(item => item.instanceId === point.id);
+        const unit = byId.get(point.id);
         const offset = formationOffset(point, formation);
         const x=center.x+offset.x,y=center.y+offset.y;
         const sample=sampleTerrain(candidate.terrain,x,y);

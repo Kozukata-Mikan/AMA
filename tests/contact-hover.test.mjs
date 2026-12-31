@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mountContact} from '../tactical-map/contact.js';
 
-test('an observed contact and its caption share a single frame-coalesced hover and release it on loss',t=>{
+function chart(t,editor=false){
  const map=new EventTarget(),screen=new EventTarget(),page=new EventTarget();
  const root={dataset:{motion:'on'}},calm=new EventTarget();
  let current,frames=0,pending=null,flashes=0;
@@ -11,13 +11,13 @@ test('an observed contact and its caption share a single frame-coalesced hover a
   setAttribute(name,value){this[name]=value},
   removeAttribute(name){delete this[name]}
  });
- const friend=target(),foe=target(),label=target();
+ const friend=target(),foe=target(),label=target(),tray={hidden:true};
  const leader={localName:'path',getAttribute:name=>name==='stroke'?'currentColor':'M0 0L20 25',after(){}};
  label.parentElement={firstElementChild:leader};
  label.contactSymbol=friend;
  const beam={...target(),remove(){},animate(){flashes++;return {cancel(){}}}};
- Object.assign(map,{parentElement:target(),matches:()=>false,closest:()=>current,contactCaption:u=>u===friend?label:null});
- Object.assign(page,{documentElement:root,body:{matches:()=>false},getElementById:()=>map,createElementNS:()=>beam});
+ Object.assign(map,{parentElement:target(),matches:selector=>!!map.mode&&selector.includes(map.mode),closest:()=>current,contactCaption:u=>u===friend?label:null});
+ Object.assign(page,{documentElement:root,body:{matches:selector=>editor&&selector==='.ui-custom'},querySelector:()=>tray,getElementById:()=>map,createElementNS:()=>beam});
  const stubs={
   document:page,window:screen,matchMedia:()=>calm,
   requestAnimationFrame(fn){pending=fn;return ++frames},
@@ -36,12 +36,18 @@ test('an observed contact and its caption share a single frame-coalesced hover a
  };
  function paint(){const fn=pending;pending=null;fn?.()}
  const state=()=>[friend['data-flyby'],label['data-flyby'],foe['data-flyby']].map(x=>x||'-').join('/');
+ return {map,screen,root,calm,friend,foe,label,tray,target,send,paint,state,unmount,get frames(){return frames},get flashes(){return flashes}};
+}
+
+test('an observed contact and its caption share a single frame-coalesced hover and release it on loss',t=>{
+ const env=chart(t);
+ const {send,paint,state,foe,label,friend,root,calm,map,unmount}=env;
  for(let i=0;i<200;i++)send(foe);
  send(label);paint();
- assert.equal(frames,1);
+ assert.equal(env.frames,1);
  assert.equal(state(),'lit/lit/-');
  send(friend);paint();
- assert.equal(flashes,1);
+ assert.equal(env.flashes,1);
  label.isConnected=false;
  map.dispatchEvent(new Event('layerspainted'));
  assert.equal(state(),'-/-/-');
@@ -61,4 +67,32 @@ test('an observed contact and its caption share a single frame-coalesced hover a
  root.dataset.motion='on';send(foe);paint();unmount();
  send(foe);paint();
  assert.equal(state(),'-/-/-');
+});
+
+test('editor hover follows a remeasured caption and yields to terrain and deployment tools',t=>{
+ const env=chart(t,true);
+ const {map,screen,tray,friend,label,send,target,paint,unmount}=env;
+ send(label);paint();
+ const replacement=target();
+ label.isConnected=false;
+ replacement.contactSymbol=friend;
+ replacement.parentElement=label.parentElement;
+ map.contactCaption=()=>replacement;
+ map.dispatchEvent(new Event('layerspainted'));
+ assert.equal(replacement['data-flyby'],'lit');
+ assert.equal(env.flashes,1);
+ screen.dispatchEvent(new Event('pointerdown'));
+ assert.equal(friend['data-flyby'],undefined);
+ assert.equal(replacement['data-flyby'],undefined);
+ for(const mode of ['terrain-editing','unit-deploying','dragging']){
+  map.mode=mode;send(friend);paint();
+  assert.equal(friend['data-flyby'],undefined);
+ }
+ map.mode='';tray.hidden=false;
+ send(friend);paint();
+ assert.equal(friend['data-flyby'],undefined);
+ tray.hidden=true;send(replacement);paint();
+ assert.equal(friend['data-flyby'],'lit');
+ unmount();
+ assert.equal(friend['data-flyby'],undefined);
 });

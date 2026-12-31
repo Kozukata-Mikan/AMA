@@ -5,14 +5,39 @@ import { appendFleetOptions } from "./fleet-affiliation.js?v=5919";
 import { FORMATION_EMBLEMS } from "./flagship-display.js?v=343";
 import { NAVAL_ICON_SCALE, navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {
-  formationCircleMembers,
+  formationCircleMembers,formationViews,
   formationMembers,
   formationEditingDraft,
   formationReference,
   FORMATION_RADIUS,
   normalizeFormation,
   validateFormationMembers,
-} from "./formation-layout.js?v=fleet-cohesion-6";
+} from "./formation-layout.js?v=5930r414";
+
+// Determine eligibility for the whole menu once per scene change.
+// A disallowed descendant disqualifies its ancestors. Each group's state
+// changes at most twice (empty -> allowed -> blocked).
+export function eligibleFormations(scene) {
+  if (!scene.groups.length) return [];
+  const eligible=new Map();
+  const allowed=u=>['navy','army','special'].includes(u.branch) &&
+    (u.observationOwn===undefined||!!u.observationOwn);
+  if(scene.mode==='simulation'){
+    for(const {group,members} of formationViews(scene))
+      eligible.set(group.id,members.length>0 && members.every(allowed));
+  } else {
+    const parents=new Map(scene.groups.map(g=>[g.id,g.parentId]));
+    for(const unit of scene.instances){
+      const ok=allowed(unit);
+      for(let id=unit.groupId;id!=null;id=parents.get(id)){
+        const old=eligible.get(id);
+        if(old===false||old===ok)break;
+        eligible.set(id,ok);
+      }
+    }
+  }
+  return scene.groups.filter(g=>!g.observationForeign&&eligible.get(g.id));
+}
 
 export function mountFormationEditor(store, parent) {
   const element = (tag, text = "") => {
@@ -87,24 +112,11 @@ export function mountFormationEditor(store, parent) {
   let applying = false;
   let heading = 0;
   const scene = () => store.getSceneSnapshot();
-  function eligibleGroups() {
-    const current = scene();
-    return current.groups.filter((group) => {
-      const units = current.mode === "simulation" ? formationCircleMembers(current,group.id) : formationMembers(current, group.id);
-      return (
-        !group.observationForeign &&
-        units.length &&
-        units.every(
-          (unit) =>
-            ["navy","army","special"].includes(unit.branch) &&
-            (unit.observationOwn === undefined || unit.observationOwn),
-        )
-      );
-    });
-  }
+  const icons=new Map(),memberById=new Map();
   function sync() {
     const old = select.value;
-    appendFleetOptions(select,scene(),eligibleGroups());
+    const current=scene(),choices=eligibleFormations(current);
+    appendFleetOptions(select,current,choices);
     if ([...select.options].some((option) => option.value === old))
       select.value = old;
     const locked = scene().mode === "simulation" && scene().turn.phaseId !== "movement";
@@ -116,19 +128,20 @@ export function mountFormationEditor(store, parent) {
       dialog.open &&
       !applying &&
       ((scene().revision ?? scene().updatedAt) !== revision ||
-        !eligibleGroups().some((group) => group.id === groupId))
+        !choices.some((group) => group.id === groupId))
     ) {
       dialog.close();
       message.textContent = "状態が更新されました。陣形を開き直してください。";
     }
   }
   function showInfo() {
-    const unit = members.find((item) => item.instanceId === selected);
+    const unit = memberById.get(selected);
     if (!unit) {
       info.textContent = "艦船を選択してください。";
       return;
     }
-    const point = draft.find((item) => item.id === selected);
+    const point = icons.get(selected)?.point;
+    if (!point) return;
     const naval = unit.snapshot?.naval;
     info.textContent = [
       unit.name,
@@ -143,7 +156,23 @@ export function mountFormationEditor(store, parent) {
       ) ?? []),
     ].join("\n");
   }
+  function highlight(id,on){
+    const marker=icons.get(id);
+    if(marker)marker.body.setAttribute(marker.ink,on?'#ffd27b':'#a8d8f7');
+  }
+  function pick(id){
+    if(selected!==id){
+      highlight(selected,false);selected=id;highlight(id,true);
+    }
+    showInfo();
+  }
+  function move(point){
+    const marker=icons.get(point.id);
+    marker.icon.setAttribute('transform',`translate(${point.x} ${point.y})`);
+    showInfo();
+  }
   function draw() {
+    icons.clear();
     svg.replaceChildren();
     const circle = document.createElementNS(ns, "circle");
     circle.setAttribute("r", String(FORMATION_RADIUS));
@@ -165,7 +194,7 @@ export function mountFormationEditor(store, parent) {
       icon.setAttribute("transform", `translate(${point.x} ${point.y})`);
       icon.setAttribute("tabindex", "0");
       icon.setAttribute("role", "button");
-      const unit = members.find((item) => item.instanceId === point.id);
+      const unit = memberById.get(point.id);
       icon.setAttribute("aria-label", unit.name);
       const body = document.createElementNS(ns, "path");
       body.setAttribute("d", unit.snapshot?.special?starPath(unit):unit.branch==='army'?armyPath(unit):navalSymbolPath(navalSymbolFor(unit), unit.sizeLevel));
@@ -177,14 +206,14 @@ export function mountFormationEditor(store, parent) {
       if(unit.branch==='army'){
         body.setAttribute("stroke",body.getAttribute("fill"));body.setAttribute("fill","none");
       }
+      icons.set(point.id,{point,icon,body,ink:unit.branch==='army'?'stroke':'fill'});
       icon.append(body);
       icon.addEventListener("pointerdown", (event) => {
         if (event.button !== 0) return;
         event.preventDefault();
-        selected = point.id;
+        pick(point.id);
         drag = { id: event.pointerId, ship: point.id };
         svg.setPointerCapture(event.pointerId);
-        showInfo();
       });
       icon.addEventListener("keydown", (event) => {
         const offsets = {
@@ -195,20 +224,19 @@ export function mountFormationEditor(store, parent) {
         };
         if (!offsets[event.key]) return;
         event.preventDefault();
-        selected = point.id;
+        pick(point.id);
         const [dx, dy] = offsets[event.key];
         if (Math.hypot(point.x + dx, point.y + dy) <= FORMATION_RADIUS) {
           point.x += dx;
           point.y += dy;
-          draw();
-          svg.querySelector(`[data-ship="${CSS.escape(point.id)}"]`).focus();
+          move(point);
         }
       });
       svg.append(icon);
     }
     showInfo();
   }
-  function arrange() {
+  function arrange(repaint=true) {
     draft = members.map((unit, i) => {
       const angle = i * Math.PI * (3 - Math.sqrt(5)),
         radius =
@@ -219,7 +247,7 @@ export function mountFormationEditor(store, parent) {
         y: radius * Math.sin(angle),
       };
     });
-    draw();
+    if(repaint)draw();
   }
   open.addEventListener("click", () => {
     try {
@@ -228,6 +256,8 @@ export function mountFormationEditor(store, parent) {
       const group = current.groups.find((item) => item.id === select.value);
       groupId = group.id;
       members = current.mode === "simulation" ? formationCircleMembers(current,group.id) : formationMembers(current, group.id);
+      memberById.clear();
+      for(const unit of members)memberById.set(unit.instanceId,unit);
       const flagship = members.find(unit=>unit.isFormationFlagship);
       emblem.value = flagship?.formationEmblem ?? "knight";
       emblem.disabled = !flagship;
@@ -248,15 +278,14 @@ export function mountFormationEditor(store, parent) {
         });
         validateFormationMembers(members, value);
       } catch {
-        arrange();
+        arrange(false);
       }
       membersBar.replaceChildren();
       for (const unit of members) {
         const button = element("button", unit.name);
         button.type = "button";
         button.addEventListener("click", () => {
-          selected = unit.instanceId;
-          draw();
+          pick(unit.instanceId);
         });
         membersBar.append(button);
       }
@@ -275,12 +304,13 @@ export function mountFormationEditor(store, parent) {
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(
       svg.getScreenCTM().inverse(),
     );
-    const point = draft.find((item) => item.id === drag.ship);
+    const point = icons.get(drag.ship)?.point;
+    if (!point) return;
     const length = Math.hypot(p.x, p.y),
       factor = length > FORMATION_RADIUS ? FORMATION_RADIUS / length : 1;
     point.x = p.x * factor;
     point.y = p.y * factor;
-    draw();
+    move(point);
   });
   const stop = () => {
     if (drag && svg.hasPointerCapture(drag.id))
@@ -289,7 +319,13 @@ export function mountFormationEditor(store, parent) {
   };
   svg.addEventListener("pointerup", stop);
   svg.addEventListener("pointercancel", stop);
-  reset.addEventListener("click", arrange);
+  svg.addEventListener("lostpointercapture", stop);
+  dialog.addEventListener("close",()=>{
+    if (dialog.open) return;
+    stop();icons.clear();memberById.clear();members=[];draft=[];
+    svg.replaceChildren();membersBar.replaceChildren();
+  });
+  reset.addEventListener("click", ()=>arrange());
   close.addEventListener("click", () => dialog.close());
   apply.addEventListener("click", async () => {
     apply.disabled = true;

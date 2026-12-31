@@ -6,13 +6,15 @@ export function mountContact(){
  const map=document.getElementById('map'),root=document.documentElement,body=document.body;
  if(!map)return ()=>{};
  const plane=map.parentElement;
+ const editing=body.matches('.ui-custom');
+ const tray=editing?document.querySelector('.wb-tray'):null;
  const calm=matchMedia('(prefers-reduced-motion: reduce)');
  const beam=document.createElementNS('http://www.w3.org/2000/svg','path');
  for(const [k,v] of Object.entries({class:'contact-glint',pathLength:100,fill:'none',stroke:'currentColor','stroke-linecap':'round','stroke-width':1.7,'stroke-dasharray':'23 125','aria-hidden':'true','pointer-events':'none'}))beam.setAttribute(k,v);
  let unit=null,label=null,run=null,frame=0,last;
  function blocked(){
   return root.dataset.motion!=='on'||body.matches('.gaze-only,.engagement-busy,.engagement-sequence,.switching')||
-    map.matches('.dragging,.camera-moving')||plane.classList.contains('in-flight');
+    map.matches('.dragging,.camera-moving,.terrain-editing,.unit-deploying')||tray?.hidden===false||plane.classList.contains('in-flight');
  }
  function clear(){
   if(frame){cancelAnimationFrame(frame);frame=0;last=null}
@@ -61,15 +63,25 @@ export function mountContact(){
  map.addEventListener('pointerover',over,opt);
  map.addEventListener('pointermove',over,opt);
  map.addEventListener('layerspainted',()=>{
-  if(unit&&(!unit.isConnected||unit.style.display==='none'||unit.classList.contains('ml-locked')||
-    label&&!label.isConnected))clear();
+  if(!unit)return;
+  if(!unit.isConnected||unit.style.display==='none'||unit.classList.contains('ml-locked'))return clear();
+  if(label&&!label.isConnected){
+   // The editor's first card preview can load a font and remeasure names.
+   // Keep the highlight on the same live marker without replaying its pulse.
+   const next=editing&&map.contactCaption?.(unit);
+   if(!next?.isConnected||next.contactSymbol!==unit)return clear();
+   label=next;label.setAttribute('data-flyby',calm.matches?'quiet':'lit');
+  }
  },opt);
  for(const name of ['wheel','pointerdown','pointercancel','pointerleave','chartunitsupdated'])map.addEventListener(name,clear,opt);
+ // Editor drag handlers take capture and can consume pointerdown on the map.
+ if(editing)window.addEventListener('pointerdown',clear,opt);
  window.addEventListener('blur',clear,opt);
  document.addEventListener('visibilitychange',clear,opt);
  calm.addEventListener('change',clear,opt);
  const gate=new MutationObserver(()=>{if(unit&&blocked())clear()});
  gate.observe(root,{attributes:true,attributeFilter:['data-motion']});
+ if(tray)gate.observe(tray,{attributes:true,attributeFilter:['hidden']});
  for(const el of [body,map,plane])gate.observe(el,{attributes:true,attributeFilter:['class']});
  return ()=>{clear();ac.abort();gate.disconnect()};
 }

@@ -86,17 +86,29 @@ export function normalizeFormation(value) {
     ids.add(point.id);
     return { id: point.id, x: point.x, y: point.y };
   });
-  for (let i = 0; i < positions.length; i++)
-    for (let j = 0; j < i; j++) {
-      if (
-        Math.hypot(
-          positions[i].x - positions[j].x,
-          positions[i].y - positions[j].y,
-        ) < 1.1
-      ) {
+  // A 2-cell bin and its neighbours cover the original 1.1-cell test.
+  // Use the same final distance comparison at the edge, including negatives.
+  const bins = positions.length>48 ? new Map() : null;
+  for (let i=0;i<positions.length;i++) {
+    const {x,y}=positions[i];
+    const check=p=>{
+      if (Math.hypot(x-p.x,y-p.y)<1.1)
         throw new Error("艦船同士は1.1マス以上離してください。");
-      }
+    };
+    if (!bins) {
+      for (let j=0;j<i;j++) check(positions[j]);
+      continue;
     }
+    // Points are bounded by FORMATION_RADIUS on both axes.
+    const stride=2*FORMATION_RADIUS+3;
+    const cell=Math.floor(x/2)*stride+Math.floor(y/2);
+    for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) {
+      const entries=bins.get(cell+dx*stride+dy);
+      if(entries)for(const p of entries)check(p);
+    }
+    if(!bins.has(cell))bins.set(cell,[]);
+    bins.get(cell).push(positions[i]);
+  }
   return { version: value.version, overview: value.overview, positions,
     ...(value.membersOnly === true ? {membersOnly:true} : {}),
     ...(value.emblem === undefined ? {} : {emblem:normalizeFormationEmblem(value.emblem)}),
@@ -104,6 +116,7 @@ export function normalizeFormation(value) {
 }
 
 export function validateFormationMembers(members, formation) {
+  const ids = new Set(members.map(unit=>unit.instanceId));
   if (
     !members.length ||
     members.some(
@@ -111,7 +124,7 @@ export function validateFormationMembers(members, formation) {
     ) ||
     !formation.positions.length ||
     (formation.membersOnly !== true && formation.positions.length !== members.length) ||
-    formation.positions.some(point=>!members.some(unit=>unit.instanceId===point.id))
+    formation.positions.some(point=>!ids.has(point.id))
   ) {
     throw new Error(
       "同じ陣営の全艦を陣形に含めてください。編隊構成を再読込してください。",
@@ -139,23 +152,36 @@ export function formationSide(members) {
 }
 export const FORMATION_SIDE_COLORS = {ally:"#83dcff",enemy:"#ff9b65",neutral:"#ffe354",mixed:"#c9b6ed",empty:"#b7bdcf"};
 
+// Make one pass in scene order. A parent gets first choice, but a child
+// may still use members outside the parent's radius or explicit roster.
+// These indexes belong to this draw only (the editor supports in-place drafts).
 export function formationViews(scene) {
-  const views = [];
-  const claimed = new Set();
-  // Prefer the parent squadron when nested groups both request an overview.
-  for (const group of scene.groups
-    .filter((item) => item.formation?.overview && !item.parentId)
-    .concat(
-      scene.groups.filter((item) => item.formation?.overview && item.parentId),
-    )) {
-    let members = formationParticipants(scene, group.id).filter(
-      (unit) =>
-        ["navy","army","special"].includes(unit.branch) &&
-        Number.isFinite(unit.x) &&
-        Number.isFinite(unit.y) &&
-        !['shadow','classified'].includes(unit.observationLevel) &&
-        !claimed.has(unit.instanceId),
-    );
+  const roots=[],children=[],buckets=new Map();
+  for (const group of scene.groups) {
+    const form=group.formation;
+    if (!form?.overview) continue;
+    (group.parentId?children:roots).push(group);
+    buckets.set(group.id,{list:[],ids:form.membersOnly?new Set(form.positions.map(p=>p.id)):null});
+  }
+  if (!buckets.size) return [];
+  const parents=new Map(scene.groups.map(g=>[g.id,g.parentId]));
+  for (const unit of scene.instances) {
+    if (unit.groupId==null || !["navy","army","special"].includes(unit.branch) ||
+        !Number.isFinite(unit.x) || !Number.isFinite(unit.y) ||
+        ['shadow','classified'].includes(unit.observationLevel)) continue;
+    // Bound malformed hierarchy walks without holding any scene across frames.
+    for (let id=unit.groupId,n=0; id!=null && n<parents.size; id=parents.get(id),n++) {
+      const entry=buckets.get(id);
+      if (entry) {
+        if (entry.last===unit) break;
+        entry.last=unit;
+        if (!entry.ids || entry.ids.has(unit.instanceId)) entry.list.push(unit);
+      }
+    }
+  }
+  const views=[],claimed=new Set();
+  for (const group of roots.concat(children)) {
+    let members=buckets.get(group.id).list.filter(unit=>!claimed.has(unit.instanceId));
     if (!members.length) continue;
     const center = group.observationForeign
       ? {
@@ -169,6 +195,21 @@ export function formationViews(scene) {
     views.push({ group, members, center });
   }
   return views;
+}
+
+// A group already represented by an overview or a visible wreck must
+// not also draw a cluster marker. Share the same rule on both charts.
+export function displayGroupsForChart(scene,compactIds,wrecks){
+  const blocked=new Set();
+  if (compactIds.size && scene.groups.some(g=>g.kind==='cluster')) {
+    const parents=new Map(scene.groups.map(g=>[g.id,g.parentId]));
+    for (const u of scene.instances) {
+      if (!compactIds.has(u.instanceId)) continue;
+      for (let id=u.groupId;id!=null&&!blocked.has(id);id=parents.get(id)) blocked.add(id);
+    }
+  }
+  if (wrecks) for (const u of wrecks) if (u.groupId) blocked.add(u.groupId);
+  return scene.groups.filter(g=>!g.formation?.overview && (g.kind!=='cluster'||!blocked.has(g.id)));
 }
 
 export function drawFormationViews(layer, scene, project, select) {

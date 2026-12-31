@@ -1,4 +1,4 @@
-import {prepareCardControls,refreshCard} from './station-glass.js?v=5930r413';
+import {prepareCardControls,refreshCard} from './station-glass.js?v=5930r414';
 import {chartOutput} from './chart-surface.js?v=5930r46';
 import {closeCard,changePage} from './station-air.js';
 import {addOptics} from './card-optics.js?v=5930r49';
@@ -71,13 +71,13 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const mini=sim?null:btn('',()=>show(current)),find=el('dialog','','wb-dialog'),query=el('input'),filter=el('select'),results=el('div');
  let current='',hover='',top=35,side=getObservationSide(scene()),timer;
- // Index only repeated reads on a large, immutable observer snapshot.
- // Mutable editor arrays always use a live lookup.
+ // Both stores publish immutable snapshots. Retire the index when the
+ // instance array changes, including after editor undo/redo.
  let indexedRows,byId,lastRead,misses=0;
  function unit(id){
   if(!id)return;
   const rows=scene().instances;
-  if(!sim||rows.length<128)return rows.find(u=>u.instanceId===id);
+  if(rows.length<128||!sim&&!Object.isFrozen(rows))return rows.find(u=>u.instanceId===id);
   if(rows!==indexedRows){
    indexedRows=rows;byId=lastRead=null;misses=0;
   }
@@ -99,11 +99,19 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  function search(text=''){query.value=text;filter.value='';find.showModal();list();query.focus()}
  function list(limit=100){
   const s=scene(),q=normal(query.value),groups=new Map(s.groups.map(g=>[g.id,g])),cache=new Map();
-  function path(id){if(!groups.has(id))return '';if(!cache.has(id)){const g=groups.get(id);cache.set(id,path(g.parentId)+' / '+g.name)}return cache.get(id)}
+  function path(id){
+   if(!groups.has(id))return '';
+   if(!cache.has(id)){
+    const g=groups.get(id),parent=path(g.parentId);
+    cache.set(id,parent?parent+' / '+g.name:g.name);
+   }
+   return cache.get(id);
+  }
   const matches=fields=>!q||normal(fields.join(' ')).includes(q)||normal(fields.map(localized).join(' ')).includes(q);
-  const rows=s.instances.filter(u=>valid(u)&&(!filter.value||(!sim||u.observationOwn)&&flags(u).includes(filter.value))&&matches([u.name,u.snapshot.name,u.snapshot.naval?.type,u.aircraftState?.formationId,path(u.groupId)]));
+  const rows=s.instances.filter(u=>valid(u)&&(!filter.value||(sim?u.observationOwn&&flags(u).includes(filter.value):u.x==null))&&
+   (!q||matches([u.name,u.snapshot.name,u.snapshot.naval?.type,u.aircraftState?.formationId,path(u.groupId)])));
   results.replaceChildren(el('p',rows.length+' 件'));
-  for(const u of rows.slice(0,limit))results.append(btn(u.name+' · '+ancestry(s,u)+'   '+(u.x==null?'未配置':hp(u)),()=>{find.close();jump(u);show(u.instanceId)}));
+  for(const u of rows.slice(0,limit))results.append(btn(u.name+' · '+(path(u.groupId)||'編隊なし')+'   '+(u.x==null?'未配置':hp(u)),()=>{find.close();jump(u);show(u.instanceId)}));
   if(rows.length>limit)results.append(btn('さらに表示',()=>list(limit+100)));
   if(!filter.value)for(const m of s.lastContacts??[])if(matches([m.name??'']))results.append(btn((m.name||'未識別')+' · 最終確認 R'+m.turn+' · '+pos(m,m.z),()=>{find.close();locate(m,m.z)}));
  }
@@ -125,8 +133,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   if(lastNode?.isConnected&&lastNode.dataset.instanceId===id)return lastNode;
   return lastNode=svg.querySelector('.unit[data-instance-id="'+CSS.escape(id)+'"]');
  }
+ let shownMini;
  let frame=0,explicit='',observed='',previous='';
- const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches||(sim&&document.querySelector('#effectStrength')?.value==='0');
+ const quiet=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const reduced=()=>quiet.matches||document.documentElement.dataset.motion==='off'||document.querySelector('#effectStrength')?.value==='0';
  function announce(id){
   if(!sim)return;
   const u=id&&unit(id);
@@ -211,6 +221,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   const u=unit(hover||current);
   anchor();
   if(sim){link.style.setProperty('--tone',ink(u));return}
+  // The editor can resend the same selection during a map refresh.
+  // Reposition its readout without rebuilding it or retriggering the ink.
+  if(u===shownMini&&u&&Object.isFrozen(u))return;
+  shownMini=u;
   mini.hidden=!u||!!u.aviationStored;
   if(mini.hidden){mini.removeAttribute('data-id');mini.replaceChildren();mini.title='';return}
   mini.dataset.id=u.instanceId;mini.disabled=!valid(u);
@@ -239,7 +253,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  }
  const observer=new MutationObserver(()=>{
   // A camera-only change cannot expose a leader when there is no open card.
-  if(!sim||(current&&cards.size)||link.style.display==='block')anchor();
+  if((sim?current&&cards.size:!mini.hidden)||link.style.display==='block')anchor();
  });observer.observe(svg.querySelector('#viewport'),{attributes:true,attributeFilter:['transform']});
  observer.observe(svg.parentElement,{attributes:true,attributeFilter:['style']});
  if(sim){
@@ -278,7 +292,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   const root=el('aside','','uc-card'),handle=el('div','','uc-handle'),body=el('div','','uc-body'),head=el('div','','uc-head'),tabs=el('nav');
   const foot=el('div','','uc-foot');
   const c={id,template,root,head,body,tabs,foot,tab:'概要',locked:false,resize:new ResizeObserver(()=>clamp(c))};
-  const lock=btn('固定',()=>{c.locked=!c.locked;if(sim)lock.setAttribute('aria-pressed',String(c.locked));lock.textContent=c.locked?'解除':'固定';root.style.resize=c.locked?'none':'both'});
+  const lock=btn('固定',()=>{c.locked=!c.locked;lock.setAttribute('aria-pressed',String(c.locked));lock.textContent=c.locked?'解除':'固定';root.style.resize=c.locked?'none':'both'});
   function step(delta){
    const u=unit(c.id),rows=scene().instances;
    if(!valid(u))return;
@@ -290,7 +304,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
     const item=rows[position];
     if(valid(item)&&item.groupId===u.groupId&&item.side===u.side){next=item;break}
    }
-   if(sim)for(const other of cards){
+   for(const other of cards){
     if(other===c||other.closing||other.id!==next.instanceId)continue;
     jump(next);
     if(next.aviationStored||!other.root.classList.contains('uc-current'))show(next.instanceId);
@@ -300,16 +314,15 @@ export function mountCards(store,{svg,select,locate,height,deck}){
    c.id=next.instanceId;c.part=null;jump(next);render(c);
   }
   const grip=c.grip=el('button');grip.type='button';handle.append(el('span','⠿'),grip);
-  if(!template)handle.append(btn('‹',()=>step(-1)),btn('›',()=>step(1)));
-  handle.append(lock,btn('×',()=>closeCard(c,remove)));
+  const prev=template?null:btn('‹',()=>step(-1)),next=template?null:btn('›',()=>step(1));
+  const close=btn('×',()=>reduced()?remove(c):closeCard(c,remove));
+  c.controls=[prev,next,lock,close];
+  prepareCardControls(...c.controls);
   root.append(handle,head,tabs,body,foot);
-  if(sim&&!template){
-   const more=[...handle.children].slice(2);
-   prepareCardControls(...more);
-   c.optics=addOptics(c,handle,store,height,reduced);
-   handle.append(...more);
-   root.dataset.cardId=id;
-  }
+  if(sim)c.optics=addOptics(c,handle,store,height,reduced);
+  else root.dataset.cardView='data';
+  if(!template)handle.append(prev,next);
+  handle.append(lock,close);
   document.body.append(root);
   root.style.left=Math.max(4,innerWidth-(root.offsetWidth+12)*(cards.size%Math.max(1,Math.floor(innerWidth/(root.offsetWidth+12)))+1)-cards.size*4)+'px';
   root.style.top=72+cards.size%4*8+'px';root.style.zIndex=++top;
@@ -369,15 +382,30 @@ export function mountCards(store,{svg,select,locate,height,deck}){
     if(panel){panel.open=true;panel.scrollIntoView({block:'nearest'})}
   }));
   anchor();
+  c.root.dataset.cardId=c.id??'catalog';
   if(c.optics){
-   c.root.dataset.cardId=c.id;
    c.optics.refresh(u,s,own,!own&&u.side!==getObservationSide(s)&&u.side!=='neutral'&&['ally','enemy'].includes(u.side));
   }
   if(!labels.includes(c.tab))c.tab='概要';
-  tabs.replaceChildren(...labels.map(v=>{const b=btn(v,()=>{if(c.tab!==v){c.tab=v;body.scrollTop=0;render(c);changePage(body)}});b.setAttribute('aria-pressed',String(c.tab===v));return b}));
+  // Keep keyboard focus and the moving underline between page changes.
+  // A different layout is only needed when the available tabs change.
+  if(!c.pages||c.pages.length!==labels.length||labels.some((v,i)=>v!==c.pages[i])){
+   c.pages=labels;
+   tabs.replaceChildren(...labels.map(v=>btn(v,()=>{
+    if(c.tab===v)return;
+    c.tab=v;body.scrollTop=0;render(c);
+    if(!reduced())changePage(body);
+   })));
+   if(!own)tabs.append(el('span','識別済み · 公開情報のみ','uc-public'));
+  }
+  for(let i=0;i<labels.length;i++){
+   const key=tabs.children[i],pressed=String(c.tab===labels[i]);
+   if(key.getAttribute('aria-pressed')!==pressed)key.setAttribute('aria-pressed',pressed);
+  }
   body.replaceChildren();
   const add=text=>body.append(el('div',text,'uc-line'));
-  const equipment=new Map((u.snapshot.equipmentSnapshots??[]).map(t=>[t.id,t]));
+  // Equipment can contain hundreds of records. Only index on tabs that use it.
+  const equipment=c.tab==='概要'||c.tab==='航空'?null:new Map((u.snapshot.equipmentSnapshots??[]).map(t=>[t.id,t]));
   const open=(selector,id,squadron)=>document.querySelector(selector)?.dispatchEvent(new CustomEvent('deck-open',{detail:squadron?{id,squadron}:id}));
   function weapon(g){
    const e=equipment.get(g.equipmentId),d=el('details');
@@ -398,7 +426,6 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   if(c.tab==='概要'){
 
-   if(!own)tabs.append(el('span','識別済み · 公開情報のみ','uc-public'));
    const stats=el('div','','uc-stats');body.append(stats);
    for(const line of basic(u,s,sim)){
     const match=/^([^：　]{1,12})[：　](.+)$/.exec(line);
@@ -453,8 +480,17 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   if(!body.childElementCount)add('該当なし');
   body.scrollTop=old;
-  if(sim&&c.optics)refreshCard(c,u,labels,leader,reduced);
+  refreshCard(c,u,labels,leader,reduced);
  }
+ // Embedded editors stay mounted when the menu language changes.
+ listen(document,'ama-language',()=>{
+  for(const c of cards){
+   const u=c.template??unit(c.id);
+   if(c.closing||!u||!c.pages)continue;
+   prepareCardControls(...c.controls);
+   refreshCard(c,u,c.pages,leader,reduced);
+  }
+ });
  const unsubscribe=store.subscribe(()=>{
   if(indexedRows&&indexedRows!==scene().instances)indexedRows=byId=lastRead=null;
   if(side!==getObservationSide(scene())){side=getObservationSide(scene());for(const c of cards)remove(c);current='';find.close()}
