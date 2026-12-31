@@ -418,6 +418,7 @@ function playOnStage(base,view,grid,units,shots,weather,crt,quality,strength){
   return Math.min(devicePixelRatio,profile.dpr,Math.sqrt(cap/Math.max(1,w*h)));
  }
  const camera=new T.PerspectiveCamera(42,1,.1,100000);
+ camera.userData.directed=directed;
  const controls=new OrbitControls(camera,canvas);
  const animated=id=>id==='aurora'||id==='thunderstorm';
  // Receiver land geometry is immutable. Its Lambert shading is independent

@@ -1,3 +1,4 @@
+import {fallPlan,lossWindowMs} from './loss-clock.js';
 // A film is a view over one committed, observer-filtered phase. Never read
 // the battle store, infer targets, or write a presentation clock to the save.
 import {chartBasis,chartLens} from './engagement-geography.js';
@@ -6,7 +7,7 @@ import {representativeSalvo,salvoKey} from './representative-salvo.js?v=5930r45'
 
 const labels={
  overview:['全景','全景','Overview'],opening:['発射','开火','Opening'],
- air:['航空戦','空战','Air'],sea:['海戦','海战','Naval'],ground:['陸戦','陆战','Ground'],
+ strike:['航空攻撃','空中打击','Air strike'],air:['航空戦','空战','Air'],sea:['海戦','海战','Naval'],ground:['陸戦','陆战','Ground'],
  volley:['交戦','交火','Exchange'],ray:['光線','射线','Beam'],
  torpedo:['水中兵器','水下武器','Underwater'],ascent:['弾道弾発射','弹道发射','Ascent'],
  heavy:['慣性（大型）','惯性（大型）','Heavy'],return:['再突入','再入','Reentry'],
@@ -26,7 +27,7 @@ function typeOf(s,a,b){
  if(s.large)return s.pendingImpact?'ascent':s.reentry?'return':'heavy';
  if(s.kind==='ray')return 'ray';
  if(a.branch==='air'||b.branch==='air'||s.ram)return 'air';
- if(a.branch==='army'||b.branch==='army'||b.branch==='building')return 'ground';
+ if(a.navalKind==='land'||b.navalKind==='land'||a.branch==='army'||b.branch==='army'||b.branch==='building')return 'ground';
  if(b.branch==='navy')return 'sea';
  return 'volley';
 }
@@ -104,19 +105,55 @@ export function directEngagement(raw,spatial,visual=raw){
  }
  const chapters=[],shots=lanes.slice();
  const crowd=visible>=16||spatial.filter(sighted).length>=12;
- let cursor=0,last=1242,final=null,first=null;
+ const quick=actions.get('air')?.some(r=>lanes[r.i].passShot);
+ // Aircraft support in the same engagement keeps its own travel time.
+ // Only the actual squad exchange gets the short crossing window.
+ if(quick){
+  const air=actions.get('air'),strikes=air.filter(r=>!lanes[r.i].passShot);
+  if(strikes.length){
+   actions.set('air',air.filter(r=>lanes[r.i].passShot));
+   actions.set('strike',strikes);
+  }
+ }
+ const soloPass=quick&&actions.size===1;
+
+ let cursor=0,last=quick?0:1242,final=null,first=null;
  function add(key,ms,subject=null){
   chapters.push({at:cursor,end:cursor+ms,key,label:labels[key][locale==='en'?2:locale==='zh'?1:0],subject});
   cursor+=ms;
  }
- const serial=['air','sea','ground','volley','ray','torpedo','ascent','heavy','return'];
- const offset=crowd?1480:1190;
+ const serial=['air','strike','sea','ground','volley','ray','torpedo','ascent','heavy','return'];
+ const lastKey=serial.findLast(key=>actions.has(key));
+ const offset=quick?(crowd?1170:788):crowd?1480:1190;
  add(crowd||!visible?'overview':'opening',visible?offset:1242);
  for(const key of serial){
   const rows=actions.get(key);
   if(!rows)continue;
+  if(key==='air'&&quick){
+   // Reserve a single cut for the crossing, then stay with the contact.
+   // Independent squadrons overlap. A later return shot waits for its
+   // actual predecessor and never creates a new engagement.
+   const pick=rows.reduce((r,v)=>{
+    const rank=x=>{
+     const meta=lanes[x.i].passShot;
+     return meta?(meta.kill?10:0)+(meta.wave===2?3:0)-Math.abs(x.b.y-x.a.y)*.025+(x.a.side==='ally'?.15:0):0;
+    };
+    return rank(v)>rank(r)?v:r;
+   });
+   first??=pick;final=pick;
+   for(const row of rows){
+    const s=lanes[row.i],pulse=s.passShot||{wave:0,j:0};
+    const start=(crowd?640:825)+pulse.wave*318+(pulse.j%3)*31+(pulse.counter?81:0);
+    const arrival=start+(crowd?212:236)+(pulse.kill?24:0);
+    shots[row.i]={...s,timing:{mass:true,start,arrival},featured:row===pick};
+    last=Math.max(last,arrival);
+   }
+   add(key,Math.max(780,last+355-cursor),pick);
+   continue;
+  }
   const span=travel(key,rows.length);
-  const focus=rows.reduce((best,r)=>r.score>best.score?r:best);
+  const priority=r=>r.score+(lanes[r.i].hits&&lost(r.b)?(r.b.navalKind==='air'?9:5):0);
+  const focus=rows.reduce((best,r)=>priority(r)>priority(best)?r:best);
   first??=focus;
   const count=rows.length;
   // For a counter-beam, show the first opposing discharge at full detail
@@ -131,7 +168,7 @@ export function directEngagement(raw,spatial,visual=raw){
    const s=lanes[r.i];
    const featured=j===0||r===reply||key==='torpedo'&&j<3;
    const flight=duration(key,s);
-   const normal=key==='sea'||key==='air'||key==='ground'||key==='volley';
+   const normal=key==='sea'||key==='air'||key==='strike'||key==='ground'||key==='volley';
    const lead=normal&&!crowd&&cursor===offset?-230:key==='ray'?138:310;
    let start;
    if(!j)start=cursor+lead;
@@ -152,7 +189,18 @@ export function directEngagement(raw,spatial,visual=raw){
      ...(missing?{spread}:{} )};
    last=Math.max(last,arrival);
   }
-  add(key,span,focus);
+  // Allow the second ignition to read before the next weapon family.
+  // One bounded extension per featured exchange, never per casualty.
+  let extra=0;
+  if(key!==lastKey&&lost(final.b)){
+   const hold=lossWindowMs(final.b);
+   if(hold>0)for(const r of rows){
+    const s=shots[r.i];
+    if(r.b===final.b&&s.hits&&!s.pendingImpact&&!s.blast)
+      extra=Math.max(extra,Math.min(620,s.timing.arrival+hold-220-(cursor+span)));
+   }
+  }
+  add(key,span+extra,focus);
   // Let the first impact read before cutting to the return beam. At most
   // one reverse shot per exchange, even if both fleets carry many beams.
   if(reply)chapters.at(-1).reverse={at:shots[focus.i].timing.arrival+142,subject:reply};
@@ -161,18 +209,28 @@ export function directEngagement(raw,spatial,visual=raw){
  // Keep the last impact in the picture. Only after all the observed hits
  // and sink animations can we cut back to a surviving participant. This
  // avoids a long hold on empty water and never previews a casualty.
- const durationMs=Math.max(last+2460,cursor+1430);
- add('closing',durationMs-cursor,final);
- let survivor=null;
+ const timing=clocks(raw,visual,lanes,shots);
+ let survivor=null,readUntil=0;
  for(const row of tracks){
-  if(!row||row.a.projectileState||lost(row.a)||!lost(row.b)||row.a.side===row.b.side)continue;
+  if(!row||!lost(row.b))continue;
   const s=shots[row.i];
   if(!s.hits||s.pendingImpact||s.blast)continue;
+  const hold=lossWindowMs(row.b);
+  if(hold)readUntil=Math.max(readUntil,(timing.eventTime(s)?.arrival??s.timing.arrival)+hold);
+  if(row.a.projectileState||lost(row.a)||row.a.side===row.b.side)continue;
   if(!survivor||s.timing.arrival>shots[survivor.i].timing.arrival)survivor=row;
  }
- const closing=chapters.at(-1);
- if(survivor)closing.reverse={at:Math.max(closing.at,last+1040),subject:survivor};
- const timing=clocks(raw,visual,lanes,shots);
+ if(soloPass&&!lost(first.a))survivor=first;
+ // Reserve actual screen time for the returning formation. Its run-in and
+ // exchange keep their frame times. Concurrent losses share one tail.
+ const reverseAt=Math.max(cursor,readUntil,soloPass?
+   Math.max(last+1050,shots[first.i].timing.arrival+1450):last+1100);
+ const outroMs=soloPass?1190:survivor?.a.branch==='air'?1390:1470;
+ const nominal=soloPass?Math.max(last+1810,shots[first.i].timing.arrival+2080):
+   Math.max(last+2460,cursor+1430);
+ const durationMs=Math.max(nominal,survivor?reverseAt+outroMs:readUntil+450);
+ add('closing',durationMs-cursor,final);
+ if(survivor)chapters.at(-1).reverse={at:reverseAt,subject:survivor};
  const points=spatial.slice();
  for(const shot of shots)if(shot.blast?.center)points.push(shot.blast.center);
  const aim=makeAim(shots,tracks,chapters,timing,crowd,points);
@@ -207,7 +265,7 @@ function makeAim(shots,tracks,chapters,timing,crowd,points){
   const track=review?tracks[review.index]:reversing?chapter.reverse.subject:chapter.subject;
   // Match the chart before cutting to a close-up. The player can hold
   // this projection at any point with the wide-view control.
-  const intro=!reviewEvent&&(chapter.key==='overview'||(chapter.key==='opening'&&ms<540));
+  const intro=!reviewEvent&&(chapter.key==='overview'||(chapter.key==='opening'&&ms<(track&&shots[track.i].passShot?365:540)));
   if(lens&&(mode==='wide'||intro||!track)){
    const p=mode!=='wide'&&chapter.key==='overview'&&track==null ? .32*ease((ms-580)/900) : 0;
    lens.apply(p);
@@ -244,25 +302,38 @@ function makeAim(shots,tracks,chapters,timing,crowd,points){
   // and vertical launches use a deterministic off-axis left-hand view.
   // Frame each exchange from the chart-facing side of its axis. Keep
   // the corner case of a due-vertical screen bearing stable on return fire.
-  const right=dx*basis.c-dz*basis.s;
-  const hand=Math.sign(Math.abs(right)>1e-7?right:dx*basis.s+dz*basis.c)||1;
-  const vx=ground>.0001?dx/ground:0;
-  const vz=ground>.0001?dz/ground:1;
+  // When opposing flights pass through each other the instantaneous
+  // separation reverses. Preserve the axis chosen at first contact.
+  const cross=shot.passShot||a.pass;
+  const framingX=cross?b.x-a.x:dx,framingZ=cross?b.y-a.y:dz;
+  const base=Math.hypot(framingX,framingZ);
+  const right=framingX*basis.c-framingZ*basis.s;
+  const hand=Math.sign(Math.abs(right)>1e-7?right:framingX*basis.s+framingZ*basis.c)||1;
+  const vx=base>.0001?framingX/base:0;
+  const vz=base>.0001?framingZ/base:1;
   const fit=1/Math.min(1,Math.max(.35,aspect*.68));
   const air=b.branch==='air',coast=b.branch==='army'||b.branch==='building';
   const high=key==='ascent'||key==='heavy'||key==='return';
   const spread=Math.max(gap*.016,m);
-  const close=Math.max(m*(air?11.3:coast?9.4:10.5),(shot.blast?.radius??0)*2.75,1.28);
+  const close=Math.max(m*(air?11.3:coast||b.navalKind==='land'?13.6:10.5),(shot.blast?.radius??0)*2.75,1.28);
   // Aim slightly above the surface. Read the target against water or ground
   // while leaving room above tall superstructures for smoke and spray.
   let cx=bx,cy=by+m*.5,cz=bz;
   let radius=close,elevation=.40,angle=0;
   if(open||finish){
-   const opening=finish?1-ease((ms-chapter.reverse.at)/(chapter.end-chapter.reverse.at)):ease(ms/chapter.end);
+   // Ease to rest just before the receiver changes signal. The camera
+   // continues tracking a moving squadron throughout this brief hold.
+   const opening=finish?1-ease((ms-chapter.reverse.at)/(chapter.end-chapter.reverse.at-135)):ease(ms/chapter.end);
    cx=ax+vx*m*.89;cy=ay+m*.5;cz=az+vz*m*.89;
    radius=m*(a.branch==='navy'?8.9:7.8)*(1.18-.18*opening);
    angle=-.52+.32*opening;
    elevation=(a.branch==='air'?.42:.29)-.084*opening;
+   if(a.pass){
+    const dir=(a.heading??90)*Math.PI/180;
+    cx=ax+Math.sin(dir)*m*1.45;cz=az-Math.cos(dir)*m*1.45;
+    radius=m*(finish?10.9:9.6)*(1.13-.13*opening);
+    angle=(finish?.38:-.50)+.31*opening;elevation=.65-.18*opening;
+   }
   }else if(high){
    const focus=ease((progress-.03)/.15)*(1-ease((progress-.74)/.25));
    const p=viewer.trackShot?.(i,sample,ms);
@@ -292,20 +363,31 @@ function makeAim(shots,tracks,chapters,timing,crowd,points){
    // volleys, land on the receiving side just ahead of the first splash.
    const ray=key==='ray';
    const hold=ray&&!review&&chapter.key==='ray'&&chapter.reverse&&!reversing;
-   const settle=hold?0:ray?ease((ms-arrival)/720):ease((progress-.28)/.70);
+   const settle=shot.passShot?ease((ms-start-35)/(arrival-start+135)):hold?0:ray?ease((ms-arrival)/720):ease((progress-.28)/.70);
    const along=lerp(.45+.055*slide,1,settle);
    cx=ax+dx*along;cy=ay+dy*along+m*(.38+(shot.kind==='lobbed'?1.26:0)*(1-settle));cz=az+dz*along;
    const frame=Math.max(close*1.38,ground*(.83+.10*fit)+m*6,Math.abs(dy)*2.15+m*5);
    radius=lerp(frame,close,settle)+close*tail*.69;
+   if(shot.passShot){
+    radius+=m*(crowd?5:6.8)*(1-ease((ms-arrival)/410));
+    // Let the survivors cross frame while the target loses altitude.
+    const drift=1-ease((ms-arrival-50)/230);
+    if(ms>=arrival)cy+=m*.46*drift;
+   }
    elevation=lerp(.47,air?.78:coast?.68:.34,settle)+.14*tail;
    angle=-.26+.38*slide+.16*tail;
    if(ray)elevation=.29+.20*tail;
   }
   // A stable, gently receding terminal framing works for misses and
   // launches too. Never pan towards an unobserved future destination.
-  if(!finish&&air&&b.status==='destroyed'&&shot.hits&&b.replayHitMs!=null){
-   const fall=unit((ms-b.replayHitMs)/963);
-   cy-=(by-(b.surface??0))*fall*fall;
+  if(!open&&!finish&&(air||b.navalKind==='air')&&lost(b)&&shot.hits&&b.replayHitMs!=null&&ms>=b.replayHitMs){
+   const height=by-(b.surface??0),{time,distance}=fallPlan(b,height,m);
+   const f=unit((ms-b.replayHitMs)/(time*1000)),theta=(b.heading??0)*Math.PI/180;
+   const d=distance*f*(1.27-.27*f);
+   cx+=Math.sin(theta)*d;cz-=Math.cos(theta)*d;
+   cy-=height*f*f;
+   radius+=(air?m*4.8:m*5.6)*ease(f);
+   elevation+=.09*ease(f);
   }
   if(crowd&&!high&&!open)elevation+=.09;
   radius=Math.max(1.1,radius)*fit;

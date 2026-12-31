@@ -101,6 +101,8 @@ test('a cinematic sink removes the wreck marker and label but reverse seek resto
  const {viewer}=setup([{kind:'direct',timing}],undefined,{directed:true,target:{beforeStatus:'healthy',status:'sunk'}});
  const label=new T.Vector3();
  viewer.paint(1,false,.45);
+ assert.ok(viewer.modelPosition('b',label)&&label.y<0);
+ viewer.paint(1,false,1);
  assert.ok(!viewer.modelPosition('b',label));
  viewer.paint(.38,false,0);
  assert.deepEqual(viewer.modelPosition('b',label),new T.Vector3(40,0,0));

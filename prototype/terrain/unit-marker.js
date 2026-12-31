@@ -118,9 +118,31 @@ function writeTint(mesh,index,tint){
   changed(mesh.instanceColor,index);
 }
 
+// The ocean has no depth writes because operating submarines must remain
+// visible. Clip only the part of a wreck passing below its own waterline.
+// A zero offset disables clipping, even in a batch of otherwise equal hulls.
+function clipAtSea(material){
+  const compile=material.onBeforeCompile,cacheKey=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>cacheKey+'-wreck-line';
+  material.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer);
+    shader.vertexShader='attribute float amaWater; varying float hullClearance;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      hullClearance=amaWater>0.? (instanceMatrix*vec4(transformed,1.)).y+amaWater : 1.;
+      `);
+    shader.fragmentShader='varying float hullClearance;\n'+
+      shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      if(hullClearance<0.)discard;
+      `);
+  };
+}
+
 // Keep a bounded pool per viewer. A changed visible set reuses geometry,
 // materials and instance buffers when its layout and required capacity fit.
-export function unitLayer(root,initialUnits) {
+export function unitLayer(root,initialUnits,{fadeSunk=true,waterline=false}={}) {
+  const burned=new T.Color();
   const pool=new Map(),matrix=new T.Matrix4(),tilt=new T.Matrix4();
   const material=new T.MeshBasicMaterial({transparent:true,depthTest:false,side:T.DoubleSide});
   material.forceSinglePass=true;
@@ -131,6 +153,7 @@ export function unitLayer(root,initialUnits) {
   const litFade=lit.clone();litFade.transparent=true;litFade.forceSinglePass=true;
   const light={value:new T.Vector3()};
   const field=fieldMaterial(light),fieldFade=fieldMaterial(light,true);
+  if(waterline)for(const mat of [field,lit,folded])clipAtSea(mat);
   const red=new T.Color('#ff635c'),white=new T.Color(0xffffff);
   let weather,shadowX=.21,shadowZ=.26;
   const shadeMaterial=new T.MeshBasicMaterial({color:0x0b1125,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide});
@@ -145,9 +168,15 @@ export function unitLayer(root,initialUnits) {
       if(mesh){root.remove(mesh);mesh.dispose()}
       // Some headroom prevents a new allocation on every pan.
       const capacity=Math.max(1,2**Math.ceil(Math.log2(Math.max(1,count))));
+      if(waterline&&(mat===field||mat===lit||mat===folded)){
+        geom.setAttribute('amaWater',new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+          .setUsage(T.DynamicDrawUsage));
+      }
       if(mat===field||mat===fieldFade){
         // One sample per observed model, even on high-detail vessels with
         // thousands of vertices. No new materials or per-front draw calls.
+        geom.setAttribute('amaSoot',new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+          .setUsage(T.DynamicDrawUsage));
         geom.setAttribute('amaCover',new T.InstancedBufferAttribute(new Float32Array(capacity),1)
           .setUsage(T.DynamicDrawUsage));
       }
@@ -159,8 +188,8 @@ export function unitLayer(root,initialUnits) {
     pool.set(key,mesh);active.push(mesh);
     return mesh;
   }
-  // Only the chart supplies a snapshot. Its observation replaces all model
-  // layouts on change; mutable replay frames use fresh keys as before.
+  // The chart and the directed replay both supply an immutable snapshot.
+  // Never cache a mutable layout across observation changes.
   let previousSnapshot,keys;
   function configure(units,shadow=0,snapshot=null){
     if(snapshot!==previousSnapshot){
@@ -171,8 +200,9 @@ export function unitLayer(root,initialUnits) {
     for(const mesh of active)mesh.visible=false;
     active.length=0;slots.length=units.length;
     const groups=new Map();
-    for(const [i,u] of units.entries()){
-      const fade=u.status==='sunk'&&u.beforeStatus!=='sunk';
+    for(let i=0;i<units.length;i++){
+      const u=units[i];
+      const fade=fadeSunk&&u.status==='sunk'&&u.beforeStatus!=='sunk';
       const hidden=u.symbol?.shadow||['classified','shadow'].includes(u.observationLevel);
       let form=hidden?null:u.form;
       const symbol=hidden?{shadow:true}:u.symbol;
@@ -244,7 +274,7 @@ export function unitLayer(root,initialUnits) {
       stars.length=0;fieldFade.opacity=litFade.opacity=foldedFade.opacity=fading.opacity=opacity;
       for(const mesh of active)mesh.count=0;
     },
-    set(i,pos,scale,pitch=0,wreck=false,bank=0){
+    set(i,pos,scale,pitch=0,wreck=false,bank=0,loss=null){
       if(!(scale>0))return;
       if(wreck){
         const k=wrecks.count++;
@@ -259,9 +289,18 @@ export function unitLayer(root,initialUnits) {
       }
       if(pitch)matrix.multiply(tilt.makeRotationX(pitch));
       if(bank)matrix.multiply(tilt.makeRotationZ(bank));
-      writeMatrix(mesh,index,matrix);writeTint(mesh,index,tint);
+      if(loss&&loss.vertical!==1)matrix.scale(uniform.set(1,loss.vertical,1));
+      writeMatrix(mesh,index,matrix);writeTint(mesh,index,loss?burned.copy(tint).multiplyScalar(1-loss.ash):tint);
+      const water=mesh.geometry.attributes.amaWater;
+      if(water){
+        const cut=loss?.mode==='surface'||(loss?.mode==='fall'&&loss.ship&&loss.wet);
+        const offset=cut?Math.fround(.115*scale):0;
+        if(water.getX(index)!==offset){water.setX(index,offset);changed(water,index)}
+      }
       const local=mesh.geometry.attributes.amaCover;
       if(local){
+        const soot=mesh.geometry.attributes.amaSoot,ash=Math.fround(loss?.ash??0);
+        if(soot.getX(index)!==ash){soot.setX(index,ash);changed(soot,index)}
         const cloud=weather?.fronts?.length?weatherProfile(weatherAt(weather,{x:pos.x,y:pos.z})).cover:light.value.z;
         if(local.getX(index)!==Math.fround(cloud)){
           local.setX(index,cloud);

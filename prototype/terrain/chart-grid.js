@@ -7,7 +7,7 @@ export function chartGrid(grid,colored,color,clipCoast=false){
   function add(v){
    position.push(v.x,land?Math.max(0,v.z):!clipCoast&&v.kind==='shallow'?.02:0,v.y);
    if(land){
-    color.set(!colored?0x405a67:v.road?0xb09874:v.kind==='river'?0x3e98b8:v.z<=0?0xd6bf86:v.z>28?0xacb6ac:v.z>12?0x78866b:0x467963);
+    color.set(!colored?0x405a67:v.road?0xb09874:v.kind==='river'?0x3e98b8:v.z<=0?(clipCoast?0x516f60:0xd6bf86):v.z>28?0xacb6ac:v.z>12?0x78866b:0x467963);
     colors.push(color.r,color.g,color.b);
    }
    return position.length/3;

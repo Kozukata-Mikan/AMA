@@ -5,6 +5,23 @@ export function flightPose(u,origin,scale,surfaceAt){
   if(u.branch!=='air'||u.observationLevel!=='identified'||u.symbol?.shadow||
      u.projectileState||u.beforeStatus==='destroyed'||!Number.isFinite(u.heading)||
      u.parked||!(origin.y>(u.surface??0)))return;
+  if(u.pass){
+    // One shared forward velocity and climb envelope per formation.
+    // No per-aircraft oscillators or screen-relative translations.
+    const theta=u.heading*Math.PI/180,dx=Math.sin(theta),dz=-Math.cos(theta);
+    const {speed,bank,split,at}=u.pass;
+    return (ms,out,angles)=>{
+      const t=Number.isFinite(ms)?Math.max(ms*.001,0):0;
+      const climb=Math.max(0,Math.min(1,(t-at+.36)/.87));
+      out.copy(origin);out.x+=dx*speed*t;out.z+=dz*speed*t;
+      out.y+=split*smooth(climb);
+      if(angles){
+        angles.bank=bank*Math.sin(Math.PI*climb);
+        angles.pitch=Math.atan2(split*6*climb*(1-climb),.87*speed);
+      }
+      return out;
+    };
+  }
   let seed=0;
   for(const c of String(u.id))seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
   const phase=(seed*.61803398875%1)*2*Math.PI;

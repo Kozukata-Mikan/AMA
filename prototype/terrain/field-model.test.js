@@ -182,3 +182,40 @@ test('submarine and tracked ships retain their domain at the surface and in lega
  }
  layer.dispose();
 });
+
+test('a future casualty shares the live batch and the sea cut is per hull and reversible',()=>{
+ const form=gazeForm(specimen('navy',defaults.navy));
+ for(const lod of ['near','medium','far']){
+  const root=new T.Group();
+  const rows=['intact','sunk'].map(status=>({form,lod,side:'enemy',heading:0,status,beforeStatus:'intact'}));
+  const layer=unitLayer(root,rows,{fadeSunk:false,waterline:true});
+  const hull=root.children.find(m=>m.geometry.attributes.amaWater);
+  assert.ok(hull,lod);
+  const draw=loss=>{
+   layer.begin();layer.set(0,new T.Vector3(),1);
+   layer.set(1,new T.Vector3(4,0,0),1,0,false,0,loss);layer.finish();
+   assert.equal(hull.count,2);
+   assert.equal(hull.material.opacity,1);
+   if(lod==='near')assert.equal(hull.material.transparent,false);
+   const cut=hull.geometry.attributes.amaWater;
+   assert.equal(cut.getX(0),0);
+   return cut.getX(1);
+  };
+  assert.equal(draw(null),0);
+  assert.ok(draw({mode:'surface',vertical:1,ash:.6})>0);
+  assert.equal(draw(null),0);
+  if(lod==='near')assert.equal(hull.geometry.attributes.amaSoot.getX(1),0);
+  layer.dispose();
+ }
+});
+
+test('field paint preserves the Three colour initializer for transparent legacy replays',()=>{
+ const root=new T.Group(),form=gazeForm(specimen('navy',defaults.navy));
+ const layer=unitLayer(root,[{form,lod:'near',side:'ally',status:'sunk',beforeStatus:'intact'}]);
+ const hull=root.children.find(m=>m.geometry.userData.fieldModel);
+ assert.equal(hull.material.transparent,true);
+ const shader={...T.ShaderLib.lambert,uniforms:{}};
+ hull.material.onBeforeCompile(shader);
+ assert.match(shader.vertexShader,/#include <color_vertex>/);
+ layer.dispose();
+});

@@ -21,8 +21,12 @@ export function journalRows(events,record,plan){
   const hidden=e.pendingImpact||unidentified(b)||!b;
   const center=e.blast?.center;
   const target=!b&&center?'X '+center.x+' / Y '+center.y+' / Z '+center.z:visibleName(b);
-  const weapon=!a||unidentified(a)?tr('未识别','未識別','Unknown'):e.ram?tr('冲撞','衝突','Ram'):t(getGuidanceLabel(e.guidance)??e.guidance??'');
-  return {e,at,ms:at?.arrival??plan.last,from:visibleName(a),target,own:a?.side===record.side,
+  const pass=!hidden&&a&&!unidentified(a)?e.passShot:null;
+  const heads=pass?.heads;
+  const score=heads&&(pass.leftSide&&pass.leftSide!==record.side?[heads[1],heads[0]]:heads);
+  const weapon=!a||unidentified(a)?tr('未识别','未識別','Unknown'):
+   pass?(pass.counter?tr('自卫','自衛','Defense'):tr('主攻','主攻','Attack')):e.ram?tr('冲撞','衝突','Ram'):t(getGuidanceLabel(e.guidance)??e.guidance??'');
+  return {e,at,...(score?{score}:{}),ms:at?.arrival??plan.last,from:visibleName(a),target,own:a?.side===record.side,
    weapon,detail:!a||unidentified(a)?'':e.weapon,sourceSide:unidentified(a)?'':a?.side,
    targetSide:unidentified(b)?'':b?.side,hits:hidden?null:e.hits};
  }).sort((a,b)=>a.ms-b.ms);
@@ -59,8 +63,9 @@ export function openLog(host,store,record,rows,until,ids,label,onClose,onReview)
  type.onchange=only.onchange=refresh;
  filters.append(...tabs,type,check);
  const columns=node('div',null,'es-columns');
+ const dogfight=matches.some(r=>r.score);
  for(const item of [tr('抵达 / s','到達 / s','Time / s'),tr('攻击方','攻撃側','Attacker'),'',
-   tr('目标','目標','Target'),tr('武器','兵装','Weapon'),tr('结果','結果','Result')])columns.append(node('span',item));
+   tr('目标','目標','Target'),dogfight?tr('武器 / 机动对决','兵装 / 機動対決','Weapon / Duel'):tr('武器','兵装','Weapon'),tr('结果','結果','Result')])columns.append(node('span',item));
  const sum=node('span',null,'es-sum');
  const selected=button((label||'')+' ×',()=>{group=null;selected.hidden=true;refresh()});
  selected.hidden=!group;selected.title=tr('清除单位筛选','部隊の選択を解除','Clear unit');
@@ -71,11 +76,12 @@ export function openLog(host,store,record,rows,until,ids,label,onClose,onReview)
    const r=visible[cursor];
    const item=button('',()=>{if(!r.at)return;const filter={side,only:only.checked,weapon:type.value,scroll:entries.scrollTop,group:!!group};dismiss(false);onReview(r,filter)});
    item.disabled=!r.at;
-   item.className='es-row';item.title=[r.from+' → '+r.target,r.detail,r.weapon].filter(Boolean).join(' · ');
+   item.className='es-row';item.title=(r.score?tr('小队对决','小隊戦','Duel')+' '+(r.e.passShot.duel+1)+'　'+
+    tr('机动（我方 / 敌方）','機動（自軍 / 敵軍）','Maneuver (friendly / enemy)')+' '+r.score.join(' / ')+'　':'')+[r.from+' → '+r.target,r.detail,r.weapon].filter(Boolean).join(' · ');
    const result=r.hits==null?(r.e.pendingImpact?tr('未确认','未確認','Pending'):'—'):
      r.hits?tr('命中 ','命中 ','Hit ')+r.hits:tr('未命中','未命中','Miss');
    item.append(node('time',r.at?time(r.ms):'—'),node('span',r.from,'es-'+r.sourceSide),
-    node('span','→'),node('span',r.target,'es-'+r.targetSide),node('span',r.weapon),
+    node('span','→'),node('span',r.target,'es-'+r.targetSide),node('span',r.score?r.weapon+' · '+r.score.join('∶'):r.weapon),
     node('span',result,r.hits?'es-scored':''),node('span',r.at?'▸':''));
    fragment.append(item);
   }

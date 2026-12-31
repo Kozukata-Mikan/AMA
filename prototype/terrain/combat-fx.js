@@ -1,3 +1,4 @@
+import {makeLossEffects} from './battle-loss.js';
 import {makeSplash,sprayPixels,sprayTile} from './sea-impact.js';
 import {makeRadiantImpact,usesRadiantImpact} from './radiant-impact.js';
 import {flightProgress,beamStart} from './replay-flight.js';
@@ -25,7 +26,9 @@ const vertexShader=`
    vec4 a=modelViewMatrix*vec4(origin,1.);
    vec3 d=mat3(modelViewMatrix)*delta;
    float size=style.x;
-   if(style.y==3.||style.y==12.){
+   if(style.y==14.){
+     a.xyz+=mat3(modelViewMatrix)*vec3(position.x*size,0.,position.y*size*.83);
+   }else if(style.y==3.||style.y==12.){
      vec3 normal=normalize(d);
      vec3 right=normalize(cross(normal,abs(normal.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.)));
      a.xyz+=size*(position.x*right+position.y*cross(normal,right));
@@ -65,7 +68,13 @@ const fragmentShader=`
    vec3 c=dye;
    // Rounded type avoids branch noise from perspective interpolation.
    float mode=floor(v.y+.5);
-   if(mode==11.||mode==12.){
+   if(mode==14.){
+     if(r>=1.)discard;
+     float grain=noise(p*8.+v.w);
+     float edge=r+.26*(grain-.5);
+     float a=clamp(v.z*(1.-smoothstep(.42,1.,edge)),0.,1.);
+     gl_FragColor=vec4(dye*(.6+grain)*a,a);return;
+   }else if(mode==11.||mode==12.){
      float tile=floor(v.w+.5);
      vec2 offset=vec2(mod(tile,2.),floor(tile*.5));
      vec4 spray=texture2D(waterSheet,(uv0*.5+.5+offset)*.5);
@@ -125,13 +134,21 @@ const fragmentShader=`
        amp=(.79*rim+.32*haze)*(.78+.22*noise(p*5.+v.w));
        c=mix(c,vec3(1.),rim*.38);
      }else{
+       // Beyond .29, even a 16x pulse falls below the final .002 alpha
+       // cutoff. Leave the visible ring, including its soft edge, intact.
+       if(wave>.29&&v.z<=16.)discard;
        amp=(.55*exp(-wave*30.)+.45*(1.-smoothstep(.003,.024,wave)))*(.66+.34*noise(p*8.+v.w));
      }
    }else{
      // Even the lowest noise value leaves the smoke outside its envelope.
      if(mode==4.&&r>=1.13)discard;
      vec2 coord=p*2.8+vec2(v.w,-v.w*.8);
-     float f=.55*noise(coord)+.32*noise(coord*2.25)+.13*noise(coord*5.);
+     // Later octaves are nonnegative. Stop after the first when even
+     // the smallest possible plume edge already has zero coverage.
+     float f=.55*noise(coord);
+     if(mode==4.&&r+.72*(f-.5)>.771)discard;
+     f+=.32*noise(coord*2.25);
+     f+=.13*noise(coord*5.);
      float edge=r+.72*(f-.5);
      if(mode==2.){
        // Broken hot edge and small incandescent pockets, in the same quad.
@@ -170,7 +187,7 @@ const spacing=.044,burstSpeed=.615/(.615-2*spacing);
 export function attackEffects(root,profile,shots,gain=1){
  const capacity=Math.max(1,Math.min(profile.trails,shots*164));
  // A small afterimage reserve never consumes impact slots or exceeds the tier.
- const streamLimit=Math.min(profile.trails,capacity+Math.min(24,shots*2));
+ const streamLimit=Math.min(profile.trails,capacity+Math.min(480,shots*144));
  const geometry=new T.InstancedBufferGeometry();
  geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
  geometry.setIndex([0,1,2,0,2,3]);
@@ -205,6 +222,7 @@ export function attackEffects(root,profile,shots,gain=1){
  // 5–8 carry endpoints (shaft, wake, beam, arc). 10 is a spark billboard.
  const splash=makeSplash(emit,p,q,up,profile,()=>n<end);
  const radiantImpact=makeRadiantImpact(emit,p,q,up,slope,profile,()=>n<end,shortBurst);
+ const lossFX=makeLossEffects(emit,p,()=>n<end,radiantImpact,splash,profile);
  function emit(mode,at,towards,radius,tint,power,seed=0){
   power*=gain*attenuation;
   if(n>=end||power<.004||radius<=0)return;
@@ -825,7 +843,7 @@ export function attackEffects(root,profile,shots,gain=1){
    emit(0,p,q,s*(j%4?.37:.66),j%4?hue:cold?0xd5ffff:0xffedd4,glowing?1.37*(1-(age/life)**2):remain*1.63);
   }
  }
- function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0){
+ function paint(active,clock,scale,visible,reduced,tail=Infinity,density=0,losses=[],flyers=null,ms=0,unitSize=1){
   n=0;retiring.length=0;rocketLaunches.clear();launches.clear();railLaunches.clear();burstLaunches.clear();impacts.clear();
   let lanes=0,weight=0;
   // Reserve the core of each live shot. Recycle capacity from cooling
@@ -854,7 +872,7 @@ export function attackEffects(root,profile,shots,gain=1){
    if(t<.04||t>=1&&(!Number.isFinite(tail)||reduced))continue;
    const per=mass?Math.max(1,1+Math.floor(share*c.weight)):flat;
    const age=clamp((t-.7)/.3);
-   const f=t<.7?flightProgress(t,shot):1;
+   const f=t<.7?(c.progress??flightProgress(t,shot)):1;
    const water=t<.7?shot.underwater&&a.y<=0:b.y<0||shot.underwater&&b.y===0;
    const stacked=c.overlap??1;
    const waterLight=t>=.7&&water?.41:1;
@@ -920,8 +938,21 @@ export function attackEffects(root,profile,shots,gain=1){
     splash(b,seconds,s*(shot.timing?.mass?1:.78),c.i,water&&hit,1-density*.7);
     continue;
    }
-   if(usesRadiantImpact(shot,water,reduced)){
-    radiantImpact(c,seconds,s);
+   if(c.landContact&&!reduced){
+    // Impact 02 remains the leading light. Only throw earth around its base.
+    const full=end;
+    if(hit)end=Math.min(end,n+Math.floor(per*.19));
+    lossFX.earth(c,seconds,s*(hit?.76:1.09),density);
+    end=full;
+    if(!hit)continue;
+   }
+   // Ordinary air-to-ground missiles and free-fall bombs share the
+   // original 02 core. Large area attacks retain their dedicated wave.
+   const strike=c.landContact&&hit&&!reduced&&!water&&!shot.blast&&!shot.large&&
+     !shot.ram&&!shot.pendingImpact&&shot.cue!=='shatter'&&shot.cue!=='equipment'&&
+     (shot.kind==='computer'||shot.kind==='inertial');
+   if(strike||usesRadiantImpact(shot,water,reduced)){
+    radiantImpact(c,seconds,s*(strike?1.13:1));
    }else{
     end=Math.min(capacity,start+(mass&&t>=1?per:Math.floor(per*.24)));
     if(!reduced)lingeringCloud(c,seconds,s*.8);
@@ -942,6 +973,33 @@ export function attackEffects(root,profile,shots,gain=1){
   end=streamLimit;
   for(let j=0;j<retiring.length&&n<end;j+=4)residualBeam(retiring[j],retiring[j+1],retiring[j+2],retiring[j+3]);
   retiring.length=0;
+  if(!reduced&&gain&&losses.length){
+   attenuation=1-density*.36;
+   const extra=Math.max(1,Math.floor((streamLimit-n)/losses.length));
+   for(const d of losses){
+    if(n>=streamLimit)break;
+    end=Math.min(streamLimit,n+extra);
+    lossFX.render(d,density);
+   }
+  }
+  // Short wing-tip condensation only during the merge. Reuse the
+  // built-in stream and leave all primary and secondary bursts first claim.
+  if(flyers&&!reduced&&gain){
+   end=streamLimit;attenuation=1;
+   for(const e of flyers){
+    const u=e.u,pass=u.pass;
+    if(!pass||!e.visible||e.frameLoss||!e.flight||e.far||n+2>end)continue;
+    const load=Math.max(0,1-Math.abs(ms*.001-pass.at-.07)/.73);
+    if(!load)continue;
+    const k=(u.heading||0)*Math.PI/180,c=Math.cos(k),s=Math.sin(k);
+    const l=unitSize*.91,run=Math.min(ms*.001,.21)*pass.speed*load;
+    for(const sign of [-1,1]){
+      p.copy(e.p);p.x+=c*sign*l-s*l*.24;p.z+=s*sign*l+c*l*.24;p.y+=Math.sin(e.bank||0)*sign*l;
+      q.copy(p);q.x-=s*run;q.z+=c*run;q.y-=run*Math.sin(e.pitch||0);
+      emit(5,p,q,l*.062,0xd3ebfc,.23*load);
+    }
+   }
+  }
   geometry.instanceCount=n;layer.visible=n>0;
   if(n)for(const attr of [origin,delta,hue,style]){
    attr.clearUpdateRanges();attr.addUpdateRange(0,n*attr.itemSize);attr.needsUpdate=true;

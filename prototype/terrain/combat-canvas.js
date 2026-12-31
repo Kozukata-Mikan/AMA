@@ -69,6 +69,12 @@ export function paintCombat(ctx,geometry,camera,width,height){
   const segment=type===11||type===0||type>=5&&type<=8;
   if(!segment&&(x<-size||x>width+size||y<-size||y>height+size))continue;
   budget--;
+  if(type===14){
+   ctx.globalCompositeOperation='source-over';
+   ctx.globalAlpha=clamp(power*.81);
+   ctx.fillStyle='#30251f';ctx.beginPath();
+   ctx.ellipse(x,y,size*.8,size*.37,0,0,Math.PI*2);ctx.fill();continue;
+  }
   if(type===11||type===12||type===13){
    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=clamp(power);
    if(type===13){

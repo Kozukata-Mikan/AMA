@@ -452,7 +452,7 @@ if (!movement) {
 
   let drag = null;
   const route=svgElement("g",{"pointer-events":"none",visibility:"hidden"},svg);
-  const guide=svgElement("line",{stroke:"#74d6eb","stroke-width":2,"stroke-dasharray":"6 3"},route);
+  const guide=svgElement("line",{class:"sea-guide",stroke:"#74d6eb","stroke-width":2,"stroke-dasharray":"6 3"},route);
   const cost=svgElement("text",{fill:"#fff",stroke:"#132533","stroke-width":3,"paint-order":"stroke","font-size":13},route);
   let suppressClickUntil = 0;
 

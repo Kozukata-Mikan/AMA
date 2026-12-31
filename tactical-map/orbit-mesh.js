@@ -20,10 +20,11 @@ export function raster(w,h,rgba,depth,projected=false){
    // Wholly visible triangles account for nearly every terrain scanline.
    // Clip them once per triangle section, outside the pixel loop.
    const m=y*w+last;
+   const ink=typeof color==="number"?color:color[y];
    if(inside){
-    for(let i=y*w+first;i<m;i++,z+=step)if(z<depth[i]){depth[i]=z;rgba[i]=color}
+    for(let i=y*w+first;i<m;i++,z+=step)if(z<depth[i]){depth[i]=z;rgba[i]=ink}
    }else for(let i=y*w+first;i<m;i++,z+=step){
-    if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=color}
+    if(z<depth[i]&&z>=-1&&z<=1){depth[i]=z;rgba[i]=ink}
    }
   }
  }
