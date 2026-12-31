@@ -377,12 +377,26 @@ export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,ma
  let seaAt=-1,hadInk=false,battle,frame=0,lastFrame=0,slow=0;
  const offScene=store.subscribe(updatePlans);
  const pause=()=>{cancelAnimationFrame(frame);frame=0;canvas.hidden=seaCanvas.hidden=true;dirty=true;lastFrame=0};
+ // A film or satellite view can cover the chart for minutes. Sleep
+ // until its actual visibility changes, without polling or sampling at 60 Hz.
+ const covered=()=>battle?.open||document.body.classList.contains('gaze-only');
+ const visible=()=>{
+   if(!level||document.hidden||covered()){if(frame)pause();return}
+   if(!frame)frame=requestAnimationFrame(draw);
+ };
+ const coverWatch=new MutationObserver(visible);
+ coverWatch.observe(document.body,{attributes:true,attributeFilter:['class']});
+ function observeFilm(){
+   if(battle?.isConnected)return;
+   battle=document.querySelector('dialog.battle-replay');
+   if(battle)coverWatch.observe(battle,{attributes:true,attributeFilter:['open']});
+ }
  function configure(){
    pause();level=reduce.matches||!+strength.value?0:Number(mode.value);
    document.body.classList.toggle('tides-on',!!level);
    amp=clamp(intensity()*1.22)*(level===1?1:1.82);
    if(!level){ack=[];flashes=[];activeWakes=[];wakes.clear();plans.clear();unitMap.clear();units=[];sea=[];clouds=[];edge=[]}
-   if(level&&!document.hidden)frame=requestAnimationFrame(draw);
+   observeFilm();visible();
  }
  function draw(ms){
    frame=requestAnimationFrame(draw);
@@ -392,8 +406,9 @@ export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,ma
    const fresh=ack.length||flashes.length||activeWakes.length;
    if(t-last<(fresh?(low?.031:.015):low?.078:slow>28?.064:.040))return;
    last=t;
-   if(!battle?.isConnected)battle=document.querySelector('dialog.battle-replay');
-   if(battle?.open||document.body.classList.contains('gaze-only')||svg.classList.contains('camera-moving')||
+   observeFilm();
+   if(covered()){pause();return}
+   if(svg.classList.contains('camera-moving')||
       plane.classList.contains('in-flight')||plane.style.transform){
      if(!canvas.hidden||!seaCanvas.hidden)seaCanvas.hidden=canvas.hidden=true;
      dirty=true;return;
@@ -435,7 +450,7 @@ export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,ma
  listen(reduce,'change',configure);
  configure();updatePlans();
  return ()=>{
-   pause();offScene();offHits();events.abort();resize.disconnect();watch.disconnect();
+   coverWatch.disconnect();pause();offScene();offHits();events.abort();resize.disconnect();watch.disconnect();
    document.body.classList.remove('tides-on');canvas.remove();seaCanvas.remove();
  };
 }

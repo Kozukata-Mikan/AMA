@@ -64,3 +64,27 @@ test('identified aircraft removed after settlement retain the crash cue without 
  assert.equal(result.units[1].altitude,12);
  assert.ok(!JSON.stringify(result).includes('hidden'));
 });
+
+test('an empty phase never scans a large fleet and does not consume a prior air engagement',()=>{
+ const snapshots={turn:{number:21,phaseId:'order-3'},get instances(){throw Error('unexpected traversal')}};
+ const state={settlementRuntime:{attackRecords:[]},airCombatRuntime:{records:[
+  {turnNumber:20,phaseId:'order-3',duels:[{shots:[{actorId:'old',targetId:'hidden'}]}]}
+ ]}};
+ assert.deepEqual(buildPhaseReplay(state,snapshots,snapshots),
+  {turnNumber:21,phaseId:'order-3',units:[],battles:[]});
+});
+test('indexed salvos keep exact equipment, hit counts and separate reports for repeated mounts',()=>{
+ const a=ship('a'),b=ship('b','enemy');
+ for(const u of [a,b])u.observationLevel='identified';
+ a.equipmentState={groups:Array.from({length:24},(_,i)=>({id:'g'+i,equipmentId:'w'+i}))};
+ a.snapshot.equipmentSnapshots=a.equipmentState.groups.map((g,i)=>({
+  id:g.equipmentId,name:'Gun '+i,penetration:'E',guidance:'平射'
+ }));
+ const view={turn:{number:1,phaseId:'order-3'},instances:[a,b],groups:[]};
+ const reports=[2,23,2,1].map((i,j)=>({unitId:'a',targetId:'b',groupId:'g'+i,hit:{hitCount:j}}));
+ const state={instances:[a,b],settlementRuntime:{attackRecords:[{turnNumber:1,phaseId:'order-3',hitReports:reports}]}};
+ const r=buildPhaseReplay(state,view,view);
+ assert.deepEqual(r.battles[0].events.map(e=>[e.weapon,e.hits]),[['Gun 2',0],['Gun 23',1],['Gun 2',2],['Gun 1',3]]);
+ a.snapshot.equipmentSnapshots[2].name='New';
+ assert.equal(buildPhaseReplay(state,view,view).battles[0].events[0].weapon,'New');
+});

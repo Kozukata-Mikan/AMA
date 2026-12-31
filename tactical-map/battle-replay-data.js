@@ -42,10 +42,17 @@ export function splitEngagements(events,flights=[]) {
 
 export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   const turnNumber = before.turn.number, phaseId = before.turn.phaseId;
-  const visible = new Map([...before.instances, ...after.instances].map(u => [u.instanceId, u]));
-  const old = new Map(before.instances.map(u => [u.instanceId, u]));
-  const raw = new Map(state.instances.map(u => [u.instanceId, u]));
   const record = state.settlementRuntime.attackRecords.findLast(r => r.turnNumber === turnNumber && r.phaseId === phaseId);
+  const airOrders=(state.airCombatRuntime?.records??[]).filter(r=>r.turnNumber===turnNumber&&r.phaseId===phaseId);
+  // Empty orders are common. Check all possible sources, including area
+  // misses without a target, before walking even one observed fleet.
+  if(!record?.hitReports?.length&&!record?.ramReports?.length&&!record?.ballisticLaunches?.length&&
+     !(record?.rangeSelections?.length&&record?.resourceReports?.length)&&!airOrders.length)
+    return {turnNumber,phaseId,units:[],battles:[]};
+  const visible=new Map(),old=new Map(),raw=new Map();
+  for(const u of before.instances){old.set(u.instanceId,u);visible.set(u.instanceId,u)}
+  for(const u of after.instances)visible.set(u.instanceId,u);
+  for(const u of state.instances)raw.set(u.instanceId,u);
   const events = [];
   // Expose only a visual cue for the observer's own losses. No raw reports or damage pools.
   const cues=new Map();
@@ -62,19 +69,43 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       if(r.damage?.applications?.some(x=>x.changed))cues.set(key(report.targetId,r),'equipment');
   }
   const identified=id=>visible.has(id)&&!['shadow','classified'].includes(visible.get(id).observationLevel);
+  // Repeated salvos often refer to the same mounts. Keep tiny fittings
+  // on the direct path and index large ones once, local to this replay.
+  const fittings=new Map(),appearances=new Map();
+  function mountWeapon(id,groupId){
+    const source=raw.get(id),groups=source?.equipmentState?.groups;
+    const items=source?.snapshot?.equipmentSnapshots;
+    if(!groups?.length||!items?.length)return;
+    if(groups.length<=8&&items.length<=8){
+      const group=groups.find(g=>g.id===groupId);
+      return group&&items.find(e=>e.id===group.equipmentId);
+    }
+    let index=fittings.get(id);
+    if(!index){
+      const equipment=new Map();
+      for(const e of items)if(!equipment.has(e.id))equipment.set(e.id,e);
+      index=new Map();
+      for(const g of groups)if(!index.has(g.id))index.set(g.id,equipment.get(g.equipmentId));
+      fittings.set(id,index);
+    }
+    return index.get(groupId);
+  }
+  function appearance(weapon){
+    let style=appearances.get(weapon);
+    if(!style){style=weaponAppearance(weapon);appearances.set(weapon,style)}
+    return style;
+  }
   function add(actorId, targetId, groupId, hits, {override,blast,cue,ram,pendingImpact,reentry,ammoCost,passShot}={}) {
     if (!visible.has(actorId) || (!visible.has(targetId)&&!(blast&&targetId===null))) return;
     const known = identified(actorId);
     // An anonymous contact cannot disclose a launch link or a warhead's result.
     if((pendingImpact||reentry)&&(!known||(targetId!==null&&!identified(targetId))))return;
-    const source = raw.get(actorId);
-    const group = known && groupId!=null && source?.equipmentState?.groups?.find(g => g.id === groupId);
-    const weapon = group ? source?.snapshot?.equipmentSnapshots?.find(e => e.id === group.equipmentId) : null;
+    const weapon = known && groupId!=null ? mountWeapon(actorId,groupId) : null;
     const identifiedSource=visible.get(actorId).observationLevel==='identified';
     const firing=identifiedSource&&!ram&&!reentry&&
       (pendingImpact?raw.get(targetId)?.projectileState?.weapon:weapon);
     events.push({
-      ...(firing?weaponAppearance(firing):{}),
+      ...(firing?appearance(firing):{}),
       actorId, targetId, ...(ram?{ram:true}:{}), ...(cue?{cue}:{}), ...(blast?{blast}:{}), hits: Number(hits) || 0,
       ...(pendingImpact?{pendingImpact:true}:{}), ...(reentry?{reentry:true}:{}),
       ...(ammoCost?{ammoCost}:{}),
@@ -112,7 +143,7 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
       ?r.ammoCost:undefined;
     const blast=visible.get(hit.unitId)?.observationOwn?blasts.get(hit.commandId):null;
     const added=add(hit.unitId,hit.targetId,hit.groupId,hit.hit?.hitCount,
-      {blast,cue:cues.get(key(hit.targetId,hit)),reentry:reentryOf(hit),ammoCost});
+      {blast,cue:cues.size?cues.get(key(hit.targetId,hit)):undefined,reentry:reentryOf(hit),ammoCost});
     if(blast&&added)shown.add(hit.commandId);
   }
   for(const r of record?.resourceReports??[]){
@@ -122,12 +153,11 @@ export function buildPhaseReplay(state, before, after, pointOrders=new Set()) {
   }
   for (const ram of record?.ramReports ?? []) add(ram.aircraftId, ram.targetId, null, ram.applied ? 1 : 0, {override:'体当たり',ram:true});
   const passes=airPasses(visible,old);
-  for(const combat of state.airCombatRuntime?.records??[]){
-    if(combat.turnNumber===turnNumber&&combat.phaseId===phaseId)passes.record(combat,add);
-  }
+  for(const combat of airOrders)passes.record(combat,add);
   for (const launch of record?.ballisticLaunches ?? []) {
     add(launch.sourceId, launch.projectileId, null, 0, {override:'弾道弾発射',pendingImpact:true});
   }
+  if(!events.length)return {turnNumber,phaseId,units:[],battles:[]};
   const battles=splitEngagements(events,passes.links);
   const involved=new Set(),dense=new Set();
   for(const battle of battles){
