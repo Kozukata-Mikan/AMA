@@ -1,3 +1,4 @@
+import {confirmOrder} from './confirm-order.js?v=5930r413';
 import {chartInput} from './chart-surface.js?v=5930r46';
 import {opacityChange,placeCaptions} from './lens-updates.js?v=5930r44';
 import {nameFont} from './names.js';
@@ -111,7 +112,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    addAction('編隊を一括選択',select);
    addAction('編隊管制',()=>{select();document.querySelector('#openFormationBoard').click()});
    if(store.getSceneSnapshot().turn.phaseId==='movement')addAction('編隊の移動を取消',async()=>{
-    if(!confirm(group.name+' の移動計画を取り消しますか？'))return;
+    if(!await confirmOrder('cancelPlan',group.name+' の移動計画を取り消しますか？'))return;
     select();document.querySelector('#status').textContent=await roster.command(null);
    });
   }
@@ -137,10 +138,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  }
  function readRows(s){
   selectedRows.clear();
-  for(const r of rows){
-   byNode.delete(r.node);
-   if(r.tip)r.node.onpointerenter=r.node.onpointerleave=null;
-  }
+  clearTip();
+  for(const r of rows)byNode.delete(r.node);
   const byId=new Map(s.instances.map(u=>[u.instanceId,u])),path=formations(s,byId),result=[];
   for(const node of units.querySelectorAll('.unit[data-instance-id]')){
    const u=byId.get(node.dataset.instanceId);
@@ -232,23 +231,46 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const g=add(root,'g',{transform:'translate('+x+' '+y+') scale('+1/scale+')',opacity:r.opacity,color:['shadow','classified'].includes(u.observationLevel)?'#b7bdcf':colors[u.side]});
   markerRows.set(g,r);return g;
  }
+ // Keep one set of input handlers per chart. Rows already belong to the
+ // current observation. They can associate a symbol and its caption without
+ // another per-marker index, per-caption WeakRef, or an O(n) DOM search.
+ const input=new AbortController(),signal=input.signal;
+ if(sim)svg.contactCaption=node=>byNode.get(node)?.box;
+ function forward(e){
+  const box=e.target.closest('.ml-caption');
+  if(!box)return;
+  const row=markerRows.get(box.parentElement);
+  if(!row||row.locked||row.box!==box)return;
+  e.stopPropagation();
+  if(e.type==='pointerdown')return;
+  e.preventDefault();
+  row.node.dispatchEvent(new MouseEvent(e.type,{bubbles:true,clientX:e.clientX,clientY:e.clientY}));
+ }
+ for(const type of ['pointerdown','click','dblclick','contextmenu'])plane.addEventListener(type,forward,{signal});
+ let tipOwner,tipHost;
+ function clearTip(){
+  tipHost?.remove();tipHost=tipOwner=null;
+ }
  function hiddenName(item,scale){
-  const {row:r,node,label,extra}=item;
-  const attach=!r.tip;
-  r.tip=label||extra;r.scale=scale;
-  if(attach)attachTip(r,node);
+  const r=item.row;
+  r.box=null;r.tip=item.label||item.extra;r.scale=scale;
  }
- // Keep handlers on the observed symbol while its label is crowded, so a
- // camera movement does not assign thousands of DOM listeners repeatedly.
- function attachTip(r,node){
-  let host;
-  node.onpointerenter=()=>{
-   host?.remove();
-   host=marker(r,r.scale,plane);
-   add(host,'text',{x:15,y:-16,class:'ml-tip'},r.tip).style.display='block';
-  };
-  node.onpointerleave=()=>{host?.remove();host=null};
+ function revealTip(node){
+  const r=byNode.get(node);
+  if(!r?.tip||!r.shown||r.locked)return;
+  clearTip();tipOwner=r;
+  tipHost=marker(r,r.scale,plane);
+  add(tipHost,'text',{x:15,y:-16,class:'ml-tip'},r.tip).style.display='block';
  }
+ if(sim)svg.contactTip=node=>node?revealTip(node):clearTip();
+ // In focus mode contact.js uses the curved hit coordinate for both
+ // labels and symbols. The editor and reduced-effects fallback use DOM hits.
+ units.addEventListener('pointerenter',e=>{
+  if(!sim||document.documentElement.dataset.motion!=='on')revealTip(e.target);
+ },{capture:true,signal});
+ units.addEventListener('pointerleave',e=>{
+  if(tipOwner?.node===e.target&&(!sim||document.documentElement.dataset.motion!=='on'))clearTip();
+ },{capture:true,signal});
  function caption(r,level){
   const {u,members,z,tags}=r;
   const detail=level===3,extra=[];
@@ -323,6 +345,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   tri.addEventListener('click',open);
   tri.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)open(e)});
  }
+ const lineEnd=(dx,dy,w,h)=>'M0 0L'+(dx>0?dx:dx+w)+' '+(dy+h/2);
  // Keep only ordinary labels that were visible in the preceding draw. Rows
  // are replaced on a new observation, so neither text nor event targets can
  // cross a perspective switch. Reattach in fresh priority/collision order.
@@ -360,8 +383,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    for(const item of items)if(item.alarm)drawHarm(item,scale,index);
   }
   function showName(r){
-   if(!r?.tip)return;
-   r.tip='';r.node.onpointerenter=r.node.onpointerleave=null;
+   if(r?.tip)r.tip='';
   }
   for(const item of items.sort((a,b)=>b.priority-a.priority)){
    const {x,y,row,label,extra,priority,pile,inspect}=item;
@@ -426,8 +448,18 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    let [dx,dy]=pos??[22,10];if(pile)dx=dx<0?Math.min(dx,-w-25):Math.max(dx,25);
    if(plain&&!measured){
     const prior=lastCaptions.get(item.row);
-    if(prior&&prior.scale===scale&&prior.dx===dx&&prior.dy===dy&&
-       prior.w===w&&prior.h===h&&prior.label===label&&prior.extra===extra){
+    if(prior&&prior.w===w&&prior.h===h&&prior.label===label&&prior.extra===extra){
+     // Same observed row and lettering. Zoom changes the inverse scale,
+     // and a collision can move just the text and the end of its leader.
+     if(prior.scale!==scale){
+      prior.scale=scale;
+      prior.g.setAttribute('transform','translate('+x+' '+y+') scale('+(1/scale)+')');
+     }
+     if(prior.dx!==dx||prior.dy!==dy){
+      prior.dx=dx;prior.dy=dy;
+      prior.box.setAttribute('transform','translate('+dx+' '+dy+')');
+      prior.line.setAttribute('d',lineEnd(dx,dy,w,h));
+     }
      front.add(prior.g);
      plainCaptions.set(item.row,prior);
      continue;
@@ -436,15 +468,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const newGroup=!item.g;
    const text=measured??makeText(item),g=item.g;
    if(newGroup)front.add(g);
-   if(plain)plainCaptions.set(item.row,{g,scale,dx,dy,w,h,label,extra});
    const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
-   if(item.node&&!item.node.classList.contains('ml-locked')){
+   if(item.node&&!item.row.locked){
+    item.row.box=box;
+    box.classList.add('ml-caption');
+    if(sim)box.contactSymbol=item.node;
     box.style.pointerEvents='all';box.style.cursor='pointer';
-    box.onpointerdown=e=>e.stopPropagation();
-    for(const type of ['click','dblclick','contextmenu'])box.addEventListener(type,e=>{
-     e.stopPropagation();e.preventDefault();
-     item.node.dispatchEvent(new MouseEvent(type,{bubbles:true,clientX:e.clientX,clientY:e.clientY}));
-    });
    }
    if(item.inspect){
     box.classList.add('ml-identified');
@@ -461,7 +490,8 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    }
    add(box,'rect',{width:w,height:h,rx:4,fill:'#081a29','fill-opacity':.91});
    text.setAttribute('transform','translate(6 15)');box.append(text);
-   const line=add(g,'path',{d:'M0 0L'+(dx>0?dx:dx+w)+' '+(dy+h/2),stroke:'currentColor','stroke-opacity':.45});
+   const line=add(g,'path',{d:lineEnd(dx,dy,w,h),stroke:'currentColor','stroke-opacity':.45});
+   if(plain)plainCaptions.set(item.row,{g,box,line,scale,dx,dy,w,h,label,extra});
    g.prepend(line);
   }
   placeCaptions(plane,overlay,front);
@@ -565,7 +595,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(!lastFilters)lastFilters={...p};
-  if(refresh||scale!==lastLayoutScale||level!==lastLevel){
+  if(refresh||level!==lastLevel){
    plainCaptions.clear();
    if(plane.childElementCount>1)plane.replaceChildren(overlay);
   }
@@ -623,6 +653,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    const show=visible(r);
    if(show!==r.shown){
     r.shown=show;r.node.style.display=show?'':'none';
+    if(!show)r.box=null;
     layout++;
    }
    if(show)items.push(single(r,scale,level));
@@ -630,7 +661,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   const placePile=piles.length?pilePositions(scale):null;
   for(const source of piles){
    const pile={...source}; // Collision offsets apply to this frame only.
-   for(const r of pile.rows)if(r.shown){r.shown=false;r.node.style.display='none'}
+   for(const r of pile.rows)if(r.shown){r.shown=false;r.box=null;r.node.style.display='none'}
    if(!visible(pile))continue;
    const x=pile.x,y=pile.y;
    pile.y=placePile(x,y);
@@ -691,7 +722,9 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  document.addEventListener('roster-selection-change',schedule);
  svg.classList.add('ml-enabled');schedule();
  return ()=>{
+  input.abort();clearTip();
   if(sim){
+   delete svg.contactCaption;delete svg.contactTip;
    document.removeEventListener('glass-aim',changeAim);
    attackActor?.removeEventListener('change',changeActor);
   }

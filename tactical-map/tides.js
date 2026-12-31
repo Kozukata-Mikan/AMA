@@ -46,7 +46,20 @@ export function seaSamples(terrain,center,rx,ry,limit,visit){
     if(x>=left&&x<=right&&y>=top&&y<=bottom)visit(x,y,i);
  }
 }
-export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,markers,wakes,forecast,output}){
+// Hand off only counters with a live effect. On a static chart this set
+// stays empty even when thousands of units are present.
+export function effectTargets(ack,flashes,shadowIds,wakes,cutoff){
+ const ids=new Set(shadowIds);
+ for(const a of ack)ids.add(a.owner);
+ for(const flash of flashes)ids.add(flash.id);
+ for(const [id,record] of wakes){
+   if(record.time<=cutoff)wakes.delete(id);
+   else ids.add(id);
+ }
+ return ids;
+}
+
+export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,markers,shadowIds,wakes,forecast,output}){
  const field=document.getElementById('chartField'),terrainLayer=document.getElementById('terrainLayer');
  const mode=document.getElementById('chartMotion'),strength=document.getElementById('effectStrength');
  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
@@ -214,24 +227,18 @@ export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,ma
      }
    }
    hadFocus=!!primary;
-   const activeIds=new Set(ack.map(a=>a.owner));
-   for(const flash of flashes)activeIds.add(flash.id);
-   for(const [id,marker] of markers){
-    const u=marker.chartUnit;
+   for(const id of effectTargets(ack,flashes,shadowIds,wakes,performance.now()-4800)){
+    const marker=markers.get(id),u=marker?.chartUnit;
     if(!u||u.instanceId!==id||u.observationLevel!=='identified'||u.aviationStored)continue;
     const kind=u.branch==='navy'?u.snapshot?.naval?.kind:u.branch;
-    // Most visible counters have neither wake, active order nor shadow.
-    if(!wakes.has(id)&&!activeIds.has(id)&&!(kind==='air'&&u.branch==='navy'))continue;
     if(marker.classList.contains('ml-off')||marker.style.display==='none'||marker.classList.contains('ml-hidden'))continue;
     const pt=P(u.x,u.y,marker.chartHeight||0);
     const itm={...pt,u,kind,id};
     unitMap.set(id,itm);
-    if(on(pt,80)&&units.length<(low?50:132))units.push(itm);
+    if(shadowIds.has(id)&&units.length<(low?50:132)&&on(pt,80))units.push(P(u.x,u.y,0));
    }
    activeWakes=[];
-   const cutoff=performance.now()-4800;
    for(const [id,record] of wakes){
-    if(record.time<=cutoff){wakes.delete(id);continue}
     if(activeWakes.length>=(low?18:q==='high'?84:44))break;
     const u=unitMap.get(id);if(!u?.u.observationOwn||!on(u,240))continue;
     const pts=(record.route?.length>=2?record.route:[record.old,u.u]).map(p=>P(p.x,p.y,unitHeight({...u.u,x:p.x,y:p.y},z.terrain)));
@@ -268,10 +275,7 @@ export function mountTides({svg,viewport,plane,store,project,unitHeight,scene,ma
  // Unit emphasis and targeting belong exclusively to the native glass map.
  // Only the airship's projected shadow is part of this environment layer.
  function shadows(){
-   for(const {kind,u} of units)if(kind==='air'&&u.branch==='navy'&&u.shipState?.status!=='sunk'){
-     const foot=P(u.x,u.y,0);
-     glow(haze,foot.x,foot.y,21*s,.38*amp,7*s);
-   }
+   for(const foot of units)glow(haze,foot.x,foot.y,21*s,.38*amp,7*s);
  }
  function tail(p,upto,alpha,kind){
    const len=p.at(-1).s;if(len<1||upto<=0||alpha<=.01)return;

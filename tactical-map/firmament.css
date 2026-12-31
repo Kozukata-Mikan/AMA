@@ -1,0 +1,35 @@
+#far-sky{
+ position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict;
+ background:radial-gradient(ellipse 67% 70% at 48% 36%,#0b192b40 15%,#01071721 88%,#00020e3c);
+}
+#far-sky[hidden]{display:none!important}
+#far-sky canvas,#far-sky .sky-points{position:absolute;pointer-events:none}
+#far-sky canvas{inset:-32px;width:calc(100% + 64px);height:calc(100% + 64px)}
+#far-sky .sky-points{inset:0}
+#far-sky .sky-points i{
+ position:absolute;width:20px;height:20px;translate:-50% -50%;
+ opacity:calc(var(--m) * .69);
+ background:radial-gradient(circle,#f1f8ff 0px,#d5edffed .6px,#9addff72 1.3px,#95cfff36 2px,#84b9f01c 4px,transparent 10px);
+}
+#far-sky .sky-points i:nth-child(3n+1)::after{
+ content:'';position:absolute;inset:0;
+ background:linear-gradient(90deg,transparent,#c2e7ff70,transparent) center/13px 1px no-repeat,
+ linear-gradient(0deg,transparent,#e5f6ff72,transparent) center/1px 10px no-repeat;
+}
+#far-sky .sky-points i:nth-child(5n+3){background:radial-gradient(circle,#fff6ce 0px,#f5d7acaf 1px,#e1b9a735 2px,transparent 7px)}
+@media (prefers-reduced-motion:no-preference){
+ #far-sky:not(.quiet,.occluded) .sky-points i:nth-child(4n+1){animation:far-lumen var(--period) var(--lag) ease-in-out infinite;}
+ #far-sky:not(.quiet) :is(canvas,.sky-points){transition:transform .20s ease-out}
+}
+@keyframes far-lumen{
+ 0%,100%{opacity:calc(.55 * var(--m))}
+ 29%{opacity:var(--m)}
+ 71%{opacity:calc(.34 * var(--m))}
+}
+
+#far-sky .sky-glimmer {
+ position:absolute;display:block;width:23px;height:23px;translate:-50% -50%;opacity:0;
+ background:radial-gradient(circle,#e0efff 0px,#c2e2ff 1px,#99cdfb61 1.65px,#92c7ff2c 3px,#7dbffa0e 6px,transparent 11px),
+  linear-gradient(90deg,transparent,#badfff85,transparent) center/14px 1px no-repeat,
+  linear-gradient(0deg,transparent,#e7f5ff84,transparent) center/1px 10px no-repeat;
+}

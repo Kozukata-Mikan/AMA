@@ -1,0 +1,128 @@
+.rail-signal,.rail-bearing{display:none}
+@media (prefers-reduced-motion:no-preference){
+ html:not([data-motion=off]) body.cd[data-rail-live] .cd-rail button svg{overflow:visible}
+ html:not([data-motion=off]) body.cd[data-rail-live] .cd-rail button svg>path{display:none}
+ html:not([data-motion=off]) body.cd[data-rail-live] .cd-rail button .rail-signal{display:inline}
+ .rail-signal path{transform-origin:12px 12px}
+ .cd-rail [data-command=aviation] .rail-signal path+path,
+ .cd-rail [data-command=movement] .rail-signal path+path{opacity:0;stroke-width:1}
+ .cd-rail [data-command=progress] path:nth-child(2){--rail-wait:30ms}
+ .cd-rail [data-command=progress] path:nth-child(3){--rail-wait:55ms}
+ .cd-rail [data-command=progress] path:nth-child(4){--rail-wait:80ms}
+ .cd-rail [data-command=progress]:is(:hover,:focus-visible) .rail-signal path{animation:rail-swipe 205ms ease-out var(--rail-wait,0ms)}
+ .cd-rail [data-command=aviation]{--rail-fly:0px -4px;--rail-streak:0px 3px}
+ .cd-rail [data-command=movement]{--rail-fly:3px -3px;--rail-streak:-4px 4px}
+ .cd-rail :is([data-command=aviation],[data-command=movement]):is(:hover,:focus-visible) .rail-signal path:first-child{animation:rail-launch 300ms ease-out}
+ .cd-rail :is([data-command=aviation],[data-command=movement]):is(:hover,:focus-visible) .rail-signal path+path{animation:rail-streak 290ms ease-out}
+ .cd-rail [data-command=attack]:is(:hover,:focus-visible) .rail-signal path+path{animation:rail-align 235ms cubic-bezier(.2,.68,.37,1)}
+ .cd-rail [data-command=units]:is(:hover,:focus-visible) .rail-signal path:first-child{--rail-fly:0px -3px;animation:rail-launch 285ms ease-out}
+ .cd-rail [data-command=units]:is(:hover,:focus-visible) .rail-signal path:last-child{--rail-fly:0px 3px;animation:rail-launch 285ms ease-out}
+ .cd-rail [data-command=formations]:is(:hover,:focus-visible) .rail-signal path:nth-child(2){stroke-dasharray:28;animation:rail-join 265ms ease-out}
+ .cd-rail [data-command=formations]:is(:hover,:focus-visible) .rail-signal path:last-child{animation:rail-up 280ms ease-out}
+ .cd-rail [data-command=support]:is(:hover,:focus-visible) .rail-signal path{animation:rail-assemble 250ms ease-out}
+ .cd-rail [data-command=support] path:nth-child(1){--arm:0px -3.25px}
+ .cd-rail [data-command=support] path:nth-child(2){--arm:3.25px 0px}
+ .cd-rail [data-command=support] path:nth-child(3){--arm:0px 3.25px}
+ .cd-rail [data-command=support] path:nth-child(4){--arm:-3.25px 0px}
+ .cd-rail [data-command=reference]:is(:hover,:focus-visible) .rail-signal{transform-origin:4px 12px;animation:rail-sheet 275ms ease-out}
+ @keyframes rail-swipe{0%{transform:translateX(-4px);opacity:.25}100%{transform:none;opacity:1}}
+ @keyframes rail-launch{40%{translate:var(--rail-fly)}}
+ @keyframes rail-streak{0%{translate:var(--rail-fly);opacity:0}38%{opacity:.8}100%{translate:var(--rail-streak);opacity:0}}
+ @keyframes rail-align{from{transform:scale(1.45);opacity:.36}to{transform:scale(1)}}
+ @keyframes rail-join{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+ @keyframes rail-up{from{transform:translateY(3px);opacity:.34}to{transform:none;opacity:1}}
+ @keyframes rail-assemble{from{translate:var(--arm);opacity:.4}to{translate:0 0}}
+ @keyframes rail-sheet{from{transform:scaleX(.5) skewY(-14deg);opacity:.32}to{transform:none;opacity:1}}
+ /* The index is a pseudo-element. Pointer hit areas and the slider's geometry
+    are still owned by the original command buttons. */
+ @media(min-width:960px) and (min-height:590px){
+  html:not([data-motion=off]) body.cd.glass-deck.cd-fold[data-rail-live] .cd-rail[data-needle] button:is(:hover,:focus-visible){
+   box-shadow:none;background:none;color:var(--deck-gold)
+  }
+  html:not([data-motion=off]) body.cd.glass-deck.cd-fold[data-rail-live] .cd-rail[data-needle]::after{
+   content:"";position:absolute;left:0;top:0;pointer-events:none;
+   width:clamp(30px,2.65vw,48px);height:11px;
+   background:center right/100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 11' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g'%3E%3Cstop stop-color='%23ffe6b6' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23ffe6b6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 5 H37 V6 H0Z' fill='url(%23g)'/%3E%3Cpath d='M33 5.5L41 1.5L46 5.5L41 9.5Z' fill='none' stroke='%23ffe8ba'/%3E%3Cpath d='M35 5.5 L41 2 L41 9Z' fill='%23ffe8ba'/%3E%3C/svg%3E");
+   offset-path:var(--rail-arc);offset-distance:var(--rail-stop,0%);offset-anchor:100% 50%;offset-rotate:0deg;
+   opacity:0;transition:opacity 105ms ease-out;
+  }
+  html:not([data-motion=off]) body.cd.glass-deck.cd-fold[data-rail-live] .cd-rail[data-needle][data-point]::after{
+   opacity:.97;transition:opacity 120ms ease-out,offset-distance 176ms cubic-bezier(.16,.65,.26,1)
+  }
+ }
+ html:not([data-motion=off]) body.cd.glass-deck[data-rail-live] .cd-footer .cd-steps button[aria-current=step]::before{
+   animation:rail-rush 695ms cubic-bezier(.21,.65,.27,1) both;
+ }
+ html:not([data-motion=off]) body.cd.glass-deck[data-rail-live] .cd-footer .cd-steps button:not([aria-current=step]):is(:hover,:focus-visible)::before{
+   background-image:linear-gradient(90deg,transparent 32%,#fff3ce 50%,transparent 68%);
+   background-size:270% 100%;animation:rail-glint 440ms ease-out both
+ }
+ @keyframes rail-rush{0%{transform:rotate(var(--a)) scaleX(.15);opacity:.7}44%{transform:rotate(var(--a)) scaleX(1);box-shadow:0 0 10px #ffdc9799}}
+ @keyframes rail-glint{from{background-position:100% 0}to{background-position:0% 0}}
+ @media(min-width:970px) and (min-height:601px){
+  html:not([data-motion=off]) body.cd[data-rail-live] .glass-horizon .rail-bearing{
+    display:block;pointer-events:none;position:absolute;left:calc(50% - 35px);top:calc(4% + 67px);
+    width:70px;height:10px;opacity:0;
+    background:radial-gradient(ellipse closest-side,#fff1cb5c,transparent),linear-gradient(to right,transparent,#fff6d2,transparent) center /100% 1px no-repeat
+  }
+ }
+}
+
+/* The real controls keep their lens transforms, hit areas and dropdown geometry.
+   Only the ink beneath a focused command and its glyph move. */
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-clean)>header {
+ --sky-ink:#ffe8b3;
+ --sky-active:#fff3d8;
+ --sky-in:.15s cubic-bezier(.16,.69,.26,1);
+ --sky-out:.095s ease-out;
+ & :is(.toolbar>button,.toolbar>.observation-control,.toolbar>details>summary) {
+   position:relative;
+   transition:color var(--sky-out);
+ }
+ & .toolbar>#viewMode {--sky-ink:#d9bfff;--sky-active:#f1e7ff}
+ & .toolbar>.observation-control {--sky-ink:#83d9ff;--sky-active:#c4f0ff}
+ & .toolbar>.observation-control :is(select,span),
+ & .toolbar>.map-view-settings>summary .ml-level {transition:color var(--sky-out)}
+ & :is(.toolbar>button,.toolbar>.observation-control)::after,
+ & .toolbar>details>summary::before {
+   content:"";display:block;position:absolute;inset:auto 4% .12em;height:1px;
+   pointer-events:none;background:linear-gradient(90deg,transparent,var(--sky-ink) 17% 44%,transparent 44% 47%,var(--sky-ink) 47% 86%,transparent);
+   transform-origin:30% center;scale:var(--sky-lit,.12) 1;opacity:var(--sky-lit,0);
+   transition:scale var(--sky-out),opacity var(--sky-out);
+ }
+ & :is(.toolbar>button:enabled:is(:hover,:focus-visible),
+       .toolbar>.observation-control:has(select:enabled):is(:hover,:focus-within),.toolbar>details>summary:is(:hover,:focus-visible),
+       .toolbar>details[open]>summary){
+   color:var(--sky-active);box-shadow:none;
+   --sky-lit:1;
+ }
+ & :is(.toolbar>button,.toolbar>.observation-control):is(:hover,:focus-visible,:focus-within,[aria-expanded=true])::after,
+ & .toolbar>details>summary:is(:hover,:focus-visible)::before,
+ & .toolbar>details[open]>summary::before {transition:scale var(--sky-in),opacity .09s ease-out}
+ & .toolbar>.observation-control:has(select:enabled):is(:hover,:focus-within) :is(span,select){color:var(--sky-active)}
+ & .toolbar>.map-view-settings>summary:is(:hover,:focus-visible) .ml-level {color:#d2efff}
+ @media(prefers-reduced-motion:no-preference) {
+   & .toolbar>button::before,& .toolbar>.fleet-status-open>svg {transition:translate var(--sky-in),scale var(--sky-in),rotate var(--sky-in)}
+   & .toolbar>button:first-child:enabled:is(:hover,:focus-visible)::before{translate:-1px -1px;scale:1.1;rotate:-9deg}
+   & .toolbar>#viewMode:enabled:is(:hover,:focus-visible)::before{rotate:20deg;scale:1.12}
+   & .toolbar>#fit:enabled:is(:hover,:focus-visible)::before{scale:1.17}
+   & .toolbar>.fleet-status-open:enabled:is(:hover,:focus-visible)>svg{translate:0 -1.5px;rotate:-6deg}
+ }
+ @media(prefers-reduced-motion:reduce) {
+   & :is(.toolbar>button,.toolbar>.observation-control,.toolbar>details>summary),
+   & :is(.toolbar>button,.toolbar>.observation-control)::after,
+   & .toolbar>details>summary::before,& .toolbar>.observation-control :is(select,span),
+   & .toolbar>.map-view-settings>summary .ml-level {transition:none!important}
+ }
+}
+
+.fx-watch{display:none}
+@media(prefers-reduced-motion:no-preference) and (min-width:960px) and (min-height:590px){
+ html[data-motion=on] body.cd.glass-deck[data-rail-live]:not(.cd-clean,.gaze-only) .cd-steps button[aria-current=step] .fx-watch{
+    display:block;position:absolute;top:calc(8px + var(--d));height:12px;width:31%;left:0;pointer-events:none;
+    background:radial-gradient(ellipse closest-side,#fff6d1a8,#ffe49d4a 42%,transparent);opacity:0;
+    animation:fx-watch 13s ease-in-out 1.2s 2
+ }
+ body:has(> dialog[open]) .fx-watch{visibility:hidden;animation-play-state:paused!important}
+ @keyframes fx-watch{0%,17%,100%{opacity:0}0%{transform:translateX(-20%)}8%{opacity:.86}17%,100%{transform:translateX(244%)}}
+}

@@ -1,18 +1,29 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.12 · Windows x64
+## AMA 5.9.30 Beta R4.13 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8、R4.9、R4.10 及 R4.11 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8、R4.9、R4.10、R4.11 及 R4.12 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.12。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.13。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9、R4.10、R4.11 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.12 と表示されることを確認してください。
+Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9、R4.10、R4.11、R4.12 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.13 と表示されることを確認してください。
 
-To update Beta R4.6, R4.7 (including Rev.2), R4.8, R4.9, R4.10 or R4.11 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.12.
+To update Beta R4.6, R4.7 (including Rev.2), R4.8, R4.9, R4.10, R4.11 or R4.12 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.13.
+
+### R4.13 更新
+
+- 专注模式的顶部工具、命令栏、阶段切换、玻璃弹窗和单位卡加入短动效。鼠标划过单位或名称时，图标短暂提亮，光晕加宽。点击选择和下达命令的方式保持不变。
+- 交战开始、镜头切换和战果确认采用连贯的入场与收束演出。保留战斗记录、重播和跳过。推演规则不变。
+- 海图外的远空星光随拖动轻微偏移，偶尔有一颗星缓慢亮起、熄灭。可在「图层 → 画质与演出」关闭。低画质或系统减弱动态效果时保持静态。
+- 复用单位标签与卡片纹样，按需绘制航迹和空中舰投影，减少大地图和密集交战中的重复计算。
+
+集中モードの操作パネル、確認画面、ユニットカード、交戦の開始・結果表示の演出を調整しました。ユニット名にポインターを重ねると、対応するアイコンが短く光ります。海図の外の星明かりはレイヤー設定でオフにできます。
+
+The focus view adds short transitions to its controls, dialogs, unit cards and engagement screens. Hover over a unit or its name to highlight the icon. Distant stars can be turned off in layer settings. The simulation rules are unchanged.
 
 ### R4.12 更新
 

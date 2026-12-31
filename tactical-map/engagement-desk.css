@@ -119,15 +119,93 @@ body .ama-desk button[data-action=log]:after{content:"";position:absolute;bottom
 .ama-desk.ad-small .ad-name{position:absolute;bottom:0;width:100%;font:bold 1.35cqw var(--ad-title);text-align:center;letter-spacing:.12em;pointer-events:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ama-desk.ad-small .ad-line{bottom:23%}
 .ama-desk.ad-small .ad-unit .plume{bottom:58%;width:2.5cqw;height:2.5cqw}
-@media(prefers-reduced-motion:no-preference){
- .ama-desk .ad-heading{animation:ad-title .4s ease-out both}
- .ama-desk .ad-own{animation:ad-in .43s cubic-bezier(.15,.65,.24,1) both;--ad-offset:-6%}
- .ama-desk .ad-opp{animation:ad-in .43s cubic-bezier(.15,.65,.24,1) both;--ad-offset:6%}
- .ama-desk .ad-dial .rim{animation:ad-lock .54s cubic-bezier(.15,.65,.24,1) both}
- .ama-desk .ad-controls{animation:ad-raise .28s .15s ease-out both}
-}
 .ama-desk.ad-static *{animation:none!important;transition:none!important}
-@keyframes ad-title{from{opacity:0;transform:scale(1.21);letter-spacing:.62em}}
-@keyframes ad-in{from{opacity:0;transform:translateX(var(--ad-offset))}}
-@keyframes ad-lock{from{opacity:0;transform:rotate(-65deg) scale(.5)}}
-@keyframes ad-raise{from{opacity:0;transform:translateY(.65cqw)}}
+
+/* This sight is visible for the last part of a camera move only. */
+.ad-approach {
+ position:absolute;left:50%;top:50%;width:min(10.85vw,21vh);aspect-ratio:1;
+ transform:translate(-50%,-50%) scale(2.25);pointer-events:none;color:#fff0cf;
+ animation:ad-approach 280ms cubic-bezier(.22,.58,.3,1) both
+}
+.ad-approach>svg {display:block;height:100%;width:100%;fill:none;stroke:currentColor;stroke-width:1.2}
+@keyframes ad-approach {
+ from{opacity:0;transform:translate(-50%,-50%) scale(1.38) rotate(-39deg)}
+ to{opacity:.54;transform:translate(-50%,-50%) scale(2.25) rotate(-19deg)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ama-desk.ad-wave {
+  --ad-land:cubic-bezier(.15,.67,.22,1);--ad-t:1ms;
+  --ad-head:355;--ad-start:274;--ad-bands:335;--ad-feet:512;--ad-angle:-5%;
+  animation:ad-chart calc(425 * var(--ad-t)) ease-out backwards
+ }
+ .ama-desk.ad-wave.ad-brief{--ad-t:.56ms}
+ .ad-wave .ad-opp{--ad-angle:5%}
+ .ad-wave .ad-dial{filter:none}
+ .ad-wave .ad-dial .rim{animation:ad-align calc(510 * var(--ad-t)) var(--ad-land) backwards}
+ .ad-wave[data-final=false] .ad-dial>svg{animation:ad-seat calc(543 * var(--ad-t)) cubic-bezier(.35,0,.14,1) backwards}
+ .ad-wave[data-final=false] .half+.half{--ad-side:17%;--ad-turn:28deg}
+ .ad-wave[data-final=false] .half{animation:ad-couple calc(275 * var(--ad-t)) cubic-bezier(.51,0,.25,1) backwards}
+ .ad-wave[data-final=false] .ad-dial:before,.ad-wave[data-final=false] .ad-dial:after {
+  content:"";position:absolute;pointer-events:none;
+  opacity:0;animation:ad-ping calc(376 * var(--ad-t)) calc(177 * var(--ad-t)) ease-out;
+  inset:13% -65%;background:radial-gradient(ellipse at center,#ffebbd6e,transparent 60%)
+ }
+ .ad-wave[data-final=false] .ad-dial:after {
+  inset:calc(50% - .5px) -148% auto;height:1px;
+  background:linear-gradient(90deg,transparent,#7be5ff88 24%,#fff7dc 50%,#ffad82aa 76%,transparent)
+ }
+ .ad-wave .ad-heading .ad-caption{
+  display:inline-block;
+  animation:ad-name calc(320 * var(--ad-t)) calc(var(--ad-head) * var(--ad-t)) var(--ad-land) backwards
+ }
+ .ad-wave .ad-heading:before,.ad-wave .ad-heading:after {
+  transform-origin:right;
+  animation:ad-rule calc(350 * var(--ad-t)) calc((var(--ad-head) - 64) * var(--ad-t)) var(--ad-land) backwards
+ }
+ .ad-wave .ad-heading:after{transform-origin:left;background:linear-gradient(90deg,#ffedc5a8,transparent);transform:none}
+ .ad-wave .ad-flag{animation:ad-reveal calc(250 * var(--ad-t)) calc(var(--ad-start) * var(--ad-t)) ease-out backwards}
+ .ad-wave .ad-band{
+  --ad-delay:0;
+  animation:ad-group calc(289 * var(--ad-t)) calc((var(--ad-bands) + var(--ad-delay)) * var(--ad-t)) var(--ad-land) backwards
+ }
+ .ad-wave .ad-band:nth-child(3){--ad-delay:43}
+ .ad-wave .ad-band:nth-child(4){--ad-delay:86}
+ .ad-wave .ad-band:nth-child(5){--ad-delay:129}
+ .ad-wave .ad-controls{animation:ad-reveal calc(195 * var(--ad-t)) calc(var(--ad-feet) * var(--ad-t)) ease-out backwards}
+ .ad-wave .ad-play:before{animation:ad-rule calc(216 * var(--ad-t)) calc((var(--ad-feet) + 34) * var(--ad-t)) var(--ad-land) backwards}
+ /* Phase the softer return into the descending signal. Status changes
+    are a single shared cut, with no animation per casualty or unit. */
+ .ad-wave[data-final=true]{--ad-head:408;--ad-start:90;--ad-bands:76;--ad-feet:440;--ad-angle:-2%}
+ .ad-wave[data-final=true] .ad-opp{--ad-angle:2%}
+ .ad-wave[data-final=true] .ad-dial>svg{
+  animation:ad-gather 411ms var(--ad-land) backwards,ad-verify 130ms 375ms ease-out
+ }
+ .ad-wave[data-final=true] .ad-dial .rim{animation:ad-home 458ms var(--ad-land) backwards}
+ .ad-wave[data-final=true] :is(.ad-legend,.ad-log){
+  animation:ad-reveal .24s .31s ease-out backwards
+ }
+ .ad-wave[data-final=true] .ad-heading .ad-caption{animation-name:ad-settle}
+ .ad-wave.ad-inspect .ad-unit .plume,.ad-wave.ad-inspect .ad-unit .signal,
+ .ad-wave.ad-inspect :is(.ad-loss1,.ad-loss4) .ad-shape:after,
+ .ad-wave.ad-inspect .ad-loss4 .ad-shape>:nth-child(2){visibility:hidden}
+ .ad-wave.ad-inspect .ad-loss4 .ad-shape>:first-child{opacity:1;clip-path:none;transform:none}
+ .ad-wave.ad-inspect .ad-loss3 .ad-shape{opacity:1}
+}
+@keyframes ad-chart {from{opacity:.44}}
+@keyframes ad-align {from{opacity:1;transform:rotate(-19deg)}to{opacity:1;transform:rotate(0)}}
+@keyframes ad-seat {
+ from{transform:scale(2.25)}
+ 36%{transform:scale(2.1)}
+ to{transform:scale(1)}
+}
+@keyframes ad-couple {from{opacity:0;translate:var(--ad-side,-17%) 0;rotate:var(--ad-turn,-28deg)}to{opacity:1;translate:0 0;rotate:0deg}}
+@keyframes ad-ping {0%{opacity:0;transform:scaleX(.05)}23%{opacity:1}100%{opacity:0;transform:scaleX(1.45)}}
+@keyframes ad-name {from{opacity:0;transform:scale(1.15,.11)}40%{opacity:1}to{transform:scale(1)}}
+@keyframes ad-rule {from{opacity:.38;scale:0 1}}
+@keyframes ad-reveal {from{opacity:0}}
+@keyframes ad-group {from{opacity:0;transform:translateX(var(--ad-angle))}}
+@keyframes ad-gather {from{transform:scale(1.43);opacity:.2}}
+@keyframes ad-home {from{transform:rotate(43deg);opacity:.34}}
+@keyframes ad-verify {from{opacity:.78}to{opacity:1}}
+@keyframes ad-settle {from{opacity:0;transform:translateY(-.19em) scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.ad-approach{display:none}}

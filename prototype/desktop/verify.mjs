@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.12");
+  assert.equal(build, "R4.13");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -363,10 +363,10 @@ try {
   await page.evaluate(()=>{document.querySelector('#axesToggle').click();document.querySelector('#gridToggle').click()});
   await page.waitForFunction(()=>document.querySelector('#gridReadout').textContent.includes('km'));
   assert.equal(page.url(),urlBefore);
-  await page.evaluate(() => {
-    window.confirm = () => true;
-    document.querySelector('#attackExecuteBatch').click();
-  });
+  await page.$eval('#attackExecuteBatch',button=>button.click());
+  const confirmAttack='#field-ask[open] button[value="ok"]';
+  await page.waitForSelector(confirmAttack,{visible:true});
+  await page.click(confirmAttack);
   // Empty orders acknowledge on the chart and never open a replay window.
   await page.waitForFunction(()=>!document.body.classList.contains('engagement-busy') &&
     document.querySelector('#phaseCommandFeedback')?.dataset.received==='true' &&

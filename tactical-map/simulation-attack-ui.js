@@ -1,10 +1,11 @@
+import {confirmOrder} from './confirm-order.js?v=5930r413';
 import {locale as lang49,t as translate49} from '../js/locale.js';
 import {readFiringArc as firingArc49} from './weapon-firing-arc.js?v=blast-area-1';
 import {blastCenter as center49} from './blast-area.js?v=visual-support-bridge-1';
 import {word} from './focus-words.js';
 import {localEnvironment} from './environment-data.js?v=5918';
 import {drawCatalogSymbol} from "./catalog-symbols.js";
-import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r412";
+import {mountBattleReplay} from "./battle-replay-ui.js?v=5930r413";
 import {createRangeTargetEditor} from './simulation-range-target-ui.js?v=visual-support-bridge-1';
 import {readWeaponTargetScope} from './weapon-profile-runtime.js?v=visual-support-bridge-1';
 import {manualPasEnabled} from './pas-control.js?v=day-catalog-pas-1';
@@ -987,7 +988,7 @@ function selectableGroups() {
     return;
   }
 
-  if (!confirmed&&!window.confirm(
+  if (!confirmed&&!await confirmOrder('attack',
     "実行段階が現在の段階である全陣営の攻撃計画を一括結算します。\n" +
     "未来の次序の計画は発射せず、そのまま保存します。\n" +
     "画面で選択した装備組だけの実行ではありません。\n" +
@@ -1063,7 +1064,7 @@ const finishPhase = button("特殊段階・回合終了を処理", async () => {
     : "自然沈没の計時とラウンド終了処理をまとめて保存します。\n" +
       "成功した場合だけ30分進めて次のラウンドへ移ります。";
 
-  if (!window.confirm(confirmation)) return;
+  if (!await confirmOrder(phaseId==='special'?'special':'end',confirmation)) return;
 
   finishPhase.disabled = true;
 

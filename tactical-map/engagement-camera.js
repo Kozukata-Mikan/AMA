@@ -108,7 +108,7 @@ export function mountEngagementCamera({svg,plane,layout,view,project,available,a
   const reduced=win.matchMedia('(prefers-reduced-motion: reduce)');
   let cancel;
   function focus(event){
-    const {points,signal,done}=event.detail??{};
+    const {points,signal,done,leadIn}=event.detail??{};
     if(!Array.isArray(points)||typeof done!=='function')return;
     event.preventDefault(); // acknowledge ownership of the hand-off to the receiver
     if(signal?.aborted)return;
@@ -128,11 +128,12 @@ export function mountEngagementCamera({svg,plane,layout,view,project,available,a
     // approaching a clip edge. Terrain refinement waits for the final view.
     const origin={x:m.e-rect.left,y:m.f-rect.top,factor:m.a};
     const {duration}=path;
-    let base=path.at(0),shown=base,frame,flight,start;
+    let base=path.at(0),shown=base,frame,flight,start,approach;
     const trip=new AbortController(),opts={signal:trip.signal,capture:true};
     function finish(reached){
       if(trip.signal.aborted)return;
       cancel=null;
+      approach?.remove();
       trip.abort();
       if(frame!=null)win.cancelAnimationFrame(frame);
       if(flight){
@@ -151,7 +152,7 @@ export function mountEngagementCamera({svg,plane,layout,view,project,available,a
       if(!available())return finish(false);
       // Begin on the first drawable frame. Closing the old receiver and
       // preparing its replacement must not eat into the camera travel.
-      start??=now;
+      if(start==null){start=now;approach=leadIn?.(duration)}
       const t=(now-start)/duration;
       if(t>=1||reduced.matches)return finish(true);
       shown=path.at(t);
@@ -190,6 +191,7 @@ export function mountEngagementCamera({svg,plane,layout,view,project,available,a
     const plan=plane.animate&&planFlight(path,origin,rect,svg.chartClipped);
     if(plan){
       if(plan.base){Object.assign(view,plan.base);rebase()}
+      approach=leadIn?.(duration);
       flight=plane.animate(plan.frames,{duration,fill:'forwards'});
       flight.onfinish=()=>finish(available());
       flight.oncancel=cancel;

@@ -1,3 +1,4 @@
+import {prepareCardControls,refreshCard} from './station-glass.js?v=5930r413';
 import {chartOutput} from './chart-surface.js?v=5930r46';
 import {closeCard,changePage} from './station-air.js';
 import {addOptics} from './card-optics.js?v=5930r49';
@@ -70,7 +71,23 @@ export function mountCards(store,{svg,select,locate,height,deck}){
  const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:abort.signal});
  const mini=sim?null:btn('',()=>show(current)),find=el('dialog','','wb-dialog'),query=el('input'),filter=el('select'),results=el('div');
  let current='',hover='',top=35,side=getObservationSide(scene()),timer;
- const unit=id=>scene().instances.find(u=>u.instanceId===id);
+ // Index only repeated reads on a large, immutable observer snapshot.
+ // Mutable editor arrays always use a live lookup.
+ let indexedRows,byId,lastRead,misses=0;
+ function unit(id){
+  if(!id)return;
+  const rows=scene().instances;
+  if(!sim||rows.length<128)return rows.find(u=>u.instanceId===id);
+  if(rows!==indexedRows){
+   indexedRows=rows;byId=lastRead=null;misses=0;
+  }
+  if(byId)return byId.get(id);
+  if(lastRead?.instanceId===id)return lastRead;
+  if(++misses<4)return lastRead=rows.find(u=>u.instanceId===id);
+  byId=new Map();
+  for(const row of rows)byId.set(row.instanceId,row);
+  return byId.get(id);
+ }
  const valid=u=>u&&(!sim||u.observationLevel==='identified');
  const z=u=>u.x==null?null:height(u);
  const entry=btn('検索',()=>search());entry.title='部隊・編隊を検索 (Ctrl+F)';
@@ -236,8 +253,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   explicit=iconId(e)||'';
   setTimeout(()=>{explicit=''},0);
  },{capture:true,signal:abort.signal});
- listen(svg,'pointerover',e=>{const id=iconId(e);clearTimeout(timer);if(!sim&&id&&!current)timer=setTimeout(()=>{hover=id;brief()},250)});
- listen(svg,'pointerout',()=>{clearTimeout(timer);if(hover){hover='';brief()}});
+ if(!sim){
+  listen(svg,'pointerover',e=>{const id=iconId(e);clearTimeout(timer);if(id&&!current)timer=setTimeout(()=>{hover=id;brief()},250)});
+  listen(svg,'pointerout',()=>{clearTimeout(timer);if(hover){hover='';brief()}});
+ }
  listen(svg,'dblclick',e=>{const id=iconId(e);if(id&&valid(unit(id))){e.preventDefault();if(current!==id)select(id);show(id)}});
  listen(document,'ama-template',e=>show(null,e.detail));
  function clamp(c,left,top){
@@ -259,10 +278,26 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   const root=el('aside','','uc-card'),handle=el('div','','uc-handle'),body=el('div','','uc-body'),head=el('div','','uc-head'),tabs=el('nav');
   const foot=el('div','','uc-foot');
   const c={id,template,root,head,body,tabs,foot,tab:'概要',locked:false,resize:new ResizeObserver(()=>clamp(c))};
-  const lock=btn('固定',()=>{c.locked=!c.locked;lock.textContent=c.locked?'解除':'固定';root.style.resize=c.locked?'none':'both'});
+  const lock=btn('固定',()=>{c.locked=!c.locked;if(sim)lock.setAttribute('aria-pressed',String(c.locked));lock.textContent=c.locked?'解除':'固定';root.style.resize=c.locked?'none':'both'});
   function step(delta){
-   const u=unit(c.id),members=scene().instances.filter(v=>valid(v)&&v.groupId===u.groupId&&v.side===u.side);
-   const next=members[(members.indexOf(u)+delta+members.length)%members.length];c.id=next.instanceId;c.part=null;jump(next);render(c);
+   const u=unit(c.id),rows=scene().instances;
+   if(!valid(u))return;
+   // Stop at the first visible group member. Avoid allocating the whole
+   // group on each arrow press, especially for a large ungrouped fleet.
+   let next=u,position=rows.indexOf(u);
+   for(let i=0;i<rows.length;i++){
+    position=(position+delta+rows.length)%rows.length;
+    const item=rows[position];
+    if(valid(item)&&item.groupId===u.groupId&&item.side===u.side){next=item;break}
+   }
+   if(sim)for(const other of cards){
+    if(other===c||other.closing||other.id!==next.instanceId)continue;
+    jump(next);
+    if(next.aviationStored||!other.root.classList.contains('uc-current'))show(next.instanceId);
+    else other.root.style.zIndex=++top;
+    return;
+   }
+   c.id=next.instanceId;c.part=null;jump(next);render(c);
   }
   const grip=c.grip=el('button');grip.type='button';handle.append(el('span','⠿'),grip);
   if(!template)handle.append(btn('‹',()=>step(-1)),btn('›',()=>step(1)));
@@ -270,6 +305,7 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   root.append(handle,head,tabs,body,foot);
   if(sim&&!template){
    const more=[...handle.children].slice(2);
+   prepareCardControls(...more);
    c.optics=addOptics(c,handle,store,height,reduced);
    handle.append(...more);
    root.dataset.cardId=id;
@@ -417,8 +453,10 @@ export function mountCards(store,{svg,select,locate,height,deck}){
   }
   if(!body.childElementCount)add('該当なし');
   body.scrollTop=old;
+  if(sim&&c.optics)refreshCard(c,u,labels,leader,reduced);
  }
  const unsubscribe=store.subscribe(()=>{
+  if(indexedRows&&indexedRows!==scene().instances)indexedRows=byId=lastRead=null;
   if(side!==getObservationSide(scene())){side=getObservationSide(scene());for(const c of cards)remove(c);current='';find.close()}
   if(current&&!unit(current))current='';
   focus(current);

@@ -1,0 +1,218 @@
+/* Maintain the optical transform, original layout and native scroll/resize grip. */
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) main.workspace>aside.tool-sidebar[data-etch]{
+ background:var(--gm-print,none) right bottom / min(100%,440px) auto no-repeat,var(--glaze),var(--glass-bed,transparent)!important;
+ clip-path:polygon(0 0,calc(100% - 19px) 0,100% 19px,100% 100%,0 100%)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-search h2.station-title{
+ color:#fff0cd!important;
+ padding-left:1.52em;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-search h2.station-title::before{
+ content:"";position:absolute;left:0;top:50%;translate:0 -50%;width:1.16em;height:1.16em;
+ background:var(--gm-badge,none) center / contain no-repeat!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-navigation{
+ background:linear-gradient(108deg,#ffedc911 20%,transparent 21%),linear-gradient(108deg,var(--middle),transparent 73%),var(--header-shade)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-navigation::after,
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .aviation-board-head::after{
+ content:"";height:1px;position:absolute;bottom:0;left:0;width:min(58%,330px);pointer-events:none;
+ background:linear-gradient(to right,transparent 3%,#f8e5af 10%,#f8e5af 22%,transparent 22% 24%,#eddab6aa 24%,transparent);
+ transform-origin:left center;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .aviation-board-head{
+ position:relative;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog#airStation49.aviation-board.flight49[open] .aviation-board-head{
+ position:relative;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog#airStation49.aviation-board.flight49[open] {
+ background:var(--gm-print,none) right 8% bottom / clamp(230px,22vw,430px) auto no-repeat,linear-gradient(122deg,#3b3c3be8,#20282aea 50%,#101e2aea)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.support-board.aviation-board[open] {
+ background:var(--gm-print,none) right bottom / clamp(270px,28vw,460px) auto no-repeat,var(--glaze),var(--glass-bed,transparent)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] button:where(:not(.unit-entry,.attack-aim-target,.cd-close,.destructive,.danger,.primary,.attack-save,.selected,.active,[aria-pressed=true],[type=submit],#createGroup,#attackExecuteBatch,#attackFinishPhase,#recoverPhase,#saveDraft,#groups details>button:last-child,[data-workflow-panel=movement] .buttons button)):enabled{
+ --control-fill:linear-gradient(0deg,#cde1e709,transparent);
+ --control-edge:inset 0 -1px #c1dfec4f;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] button:enabled:where(:not(.unit-entry,.attack-aim-target,.cd-close,.destructive,.danger,.primary,.attack-save,.selected,.active,[aria-pressed=true],[type=submit],#createGroup,#attackExecuteBatch,#attackFinishPhase,#recoverPhase,#saveDraft,#groups details>button:last-child,[data-workflow-panel=movement] .buttons button)):hover{
+ --control-fill:linear-gradient(0deg,#ffe8bb1e,transparent);
+ --control-edge:inset 0 -1px #f6deae;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] button.cd-close:enabled{
+ background:none!important;box-shadow:none!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] button:is(.primary,.attack-save,[type=submit],#createGroup,#attackExecuteBatch,#attackFinishPhase):enabled,
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] button:is([data-flight-op=prepare],[data-flight-op=takeoff],[data-flight-op=landing],.support-action-body .support-roster+button):enabled{
+ clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .support-tabs button,
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .a49-row{
+ position:relative;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .support-tabs button[aria-pressed=true]::after,
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .a49-dragging .a49-group:has(.aviation-deck-zone.drop-target) .a49-row::after{
+ content:"";height:2px;position:absolute;bottom:-1px;left:0;width:100%;pointer-events:none;transform-origin:left center;
+ background:linear-gradient(to right,#ffecbeaa,transparent 80%);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .a49-dragging .a49-group:has(.aviation-deck-zone.drop-target) .a49-row::after{
+ background:repeating-linear-gradient(108deg,#9ceacc 0 8px,transparent 8px 12px);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog#airStation49.aviation-board.flight49[open] .a49-dragging .aviation-deck-zone.drop-target .a49-art{
+ color:#acffe6;
+}
+@container station-pane (max-width:270px) {
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-search h2.station-title{padding-left:0}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .tool-search h2.station-title:before{display:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-fold) aside.tool-sidebar[data-etch] .tool-navigation::after,
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .aviation-board-head::after{
+  animation:gm-line .36s .04s cubic-bezier(.2,.65,.3,1) backwards;
+ }
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only,.cd-fold) aside.tool-sidebar[data-etch][data-etch-even] .tool-navigation::after{
+  animation-name:gm-line-even;
+ }
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .support-tabs button[aria-pressed=true]::after,
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) dialog.aviation-board[open] .a49-dragging .a49-group:has(.aviation-deck-zone.drop-target) .a49-row::after{
+  animation:gm-line .24s ease-out backwards;
+ }
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .cd-close{
+  transition: rotate .18s ease-out;
+ }
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.tool-sidebar[data-etch] .cd-close:hover{rotate:90deg}
+}
+@keyframes gm-line{from{transform:scaleX(.02);opacity:0}}
+@keyframes gm-line-even{from{transform:scaleX(.02);opacity:0}}
+
+/* Unit cards share the station glass but keep their faction tint. */
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] {
+ --gold-paper:#ffedc6;
+ --datum:var(--state);
+ --card-corner:17px;
+ --card-etch:var(--card-print,none);
+ --card-grid:color-mix(in srgb,var(--tone) 15%,transparent);
+ background:var(--card-etch) right -12px bottom 12px/min(65%,333px) auto no-repeat,
+    linear-gradient(115deg,var(--faint),transparent 29%) 0 0/100% 42% no-repeat,
+    var(--glaze),var(--glass-bed,transparent)!important;
+ clip-path:polygon(0 0,calc(100% - var(--card-corner)) 0,100% var(--card-corner),100% 100%,0 100%)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id]:not([data-card-view=data]){--card-etch:none}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id][data-indicator=moderate]{--datum:#ffcd69}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id][data-indicator=heavy]{--datum:#ff705c}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id][data-indicator=sinking]{--datum:#c3c8cb}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle{
+ position:relative;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle::after{
+ position:absolute;bottom:-3px;left:0;height:1px;width:100%;content:"";pointer-events:none;
+ transform-origin:left;
+ background:linear-gradient(90deg,var(--tone) 6%,transparent 6% 7%,var(--tone) 7% 9%,var(--card-grid) 9.4% 56%,transparent 95%);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle > span:first-child{color:var(--tone)}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button:is(.uc-prev,.uc-next,.uc-pin,:last-child){
+ border:0!important;box-shadow:none!important;
+ background:transparent!important;
+ color:var(--mut)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button:is(.uc-prev,.uc-next){font-family:Arial,sans-serif!important;font-size:20px!important;line-height:.85!important}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button:is(.uc-prev,.uc-next,.uc-pin,:last-child):hover,
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle .uc-pin[aria-pressed=true]{
+ color:var(--gold-paper)!important;background:linear-gradient(0deg,#f9daa31e,transparent)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button.uc-camera{
+ color:#e6d8ff!important;
+ background:linear-gradient(100deg,#9375ce3b,#654d9312)!important;
+ clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%);
+ border:0!important;
+ box-shadow:inset 2px 0 #d4b5ff91!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button.uc-camera:is(:hover,[aria-pressed=true]){color:white!important;background:#8f6fb665!important}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-title > b {color:var(--datum)!important;position:relative}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id]:is([data-indicator=moderate],[data-indicator=heavy],[data-indicator=sinking]) .uc-title > b::after{
+ position:absolute;content:"";inset:auto 0 -6px 0;height:2px;background:linear-gradient(90deg,currentColor 60%,transparent 60% 69%,currentColor 69% 81%,transparent 81% 90%,currentColor 90%);
+ transform:skewX(-23deg);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-track i{
+ background:linear-gradient(to right,color-mix(in srgb,var(--datum) 83%,white) var(--fill),#c0d7e524 var(--fill))!important;
+ transform:skewX(-17deg);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav{
+ position:relative;gap:0!important;
+ background:linear-gradient(90deg,transparent,var(--card-grid),transparent) 0 100%/100% 1px no-repeat!important;
+ border-bottom:1px solid transparent!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id][data-card-view=data] nav:not(.uc-single){
+ display:grid;grid-template-columns:var(--tab-columns);
+}
+html#signal-root[lang=en][data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav:not(.uc-single)>button{
+ padding-inline:1px;font-size:clamp(12px,3.6cqi,16px);letter-spacing:normal;
+}
+html#signal-root[lang=en][data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-title>b{
+ max-width:28%;letter-spacing:normal;
+}
+@layer inkControls {
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav>button[aria-pressed]{
+ position:relative;
+ border:1px solid transparent!important;
+ border-radius:0!important;background:transparent!important;
+ color:var(--mut)!important;box-shadow:none!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav:not(.uc-single)>button[aria-pressed]+button::before{
+ content:"";position:absolute;left:0;top:34%;height:32%;width:1px;
+ background:var(--edge);transform:skewX(-13deg);pointer-events:none;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav>button[aria-pressed]:enabled:hover{
+ color:white!important;background:linear-gradient(0deg,var(--middle),transparent)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav>button[aria-pressed=true]:enabled{
+ color:var(--gold-paper)!important;
+ background:linear-gradient(0deg,#ffe1ad1a,transparent 96%)!important;
+}
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav:not(.uc-single)::after{
+ content:'';pointer-events:none;position:absolute;left:0;bottom:0;width:100%;height:2px;transform-origin:left;
+ background:linear-gradient(to right,transparent 4%,var(--gold-paper) 14% 86%,transparent 96%);
+ transform:translateX(var(--tab-start)) scaleX(var(--tab-span));
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-public{font-size:12px;line-height:1.2}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-parts button, html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-body details[open] > summary{
+ clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%);
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-parts button[aria-pressed=true]{
+ background:linear-gradient(100deg,#ffe4ac23,transparent)!important;
+ box-shadow:inset 2px 0 var(--gold-paper)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-body details>summary:hover, html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-parts button:enabled:hover{
+ background:linear-gradient(100deg,var(--middle),transparent)!important
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot{position:relative;}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot::before{
+ content:'';position:absolute;inset:-6px 0 auto;height:1px;
+ background:linear-gradient(90deg,transparent,var(--edge) 20% 80%,transparent);pointer-events:none;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot>button{
+ clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%);
+ border-radius:0!important;
+}
+@layer inkControls {
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot>button:not(.uc-aid,.uc-target){
+ background:linear-gradient(110deg,var(--faint),transparent)!important;
+ border:1px solid transparent!important;
+ box-shadow:inset 0 -1px var(--station-line)!important;
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot>button:not(.uc-aid,.uc-target):enabled:hover{color:white!important;background:linear-gradient(100deg,var(--veil),var(--faint))!important}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot>button:nth-child(2):not(.uc-aid,.uc-target):enabled{color:#a3e4d3!important}
+}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-foot>button:is(.uc-aid,.uc-target){clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] button:focus-visible{outline:1px solid var(--gold-paper)!important;outline-offset:-3px!important}
+@media (prefers-reduced-motion:no-preference){
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle::after{animation:uc-line-set .29s cubic-bezier(.25,.73,.34,1) both}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] nav:not(.uc-single)::after{transition:transform 190ms cubic-bezier(.19,.79,.28,1)}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] :is(nav,.uc-foot,.uc-handle) button{transition:color .13s ease,opacity .13s ease,translate .14s ease}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] :is(.uc-foot,.uc-handle) button:enabled:active{translate:0 1px}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button.uc-prev:hover{translate:-2px 0}
+ html#signal-root[data-motion=on] body.ui-simulation.cd.glass-deck:not(.gaze-only) aside.uc-card[data-card-id] .uc-handle button.uc-next:hover{translate:2px 0}
+}
+@keyframes uc-line-set{from{transform:scaleX(.05);opacity:.2}to{transform:scaleX(1);opacity:1}}

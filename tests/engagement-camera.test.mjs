@@ -82,10 +82,10 @@ function setup({reduced=false,available=true}={}){
   const layout={read:()=>({matrix:{a:1,d:1,e:0,f:0},rect:{left:0,top:0,width:1000,height:650}})};
   const dispose=mountEngagementCamera({svg,plane,layout,view,project:projectMap,available:()=>available,
     animate:()=>true,prepare(){},moving(){},rebase(){paints.push('rebase')},commit(){paints.push('commit')}});
-  function focus(x,retuning=false){
+  function focus(x,retuning=false,leadIn){
     const abort=new AbortController();
     const event=new Event('ama-engagement-focus',{cancelable:true});
-    event.detail={signal:abort.signal,points:[{x,y:0}],retuning,done:result=>callbacks.push([x,result])};
+    event.detail={signal:abort.signal,points:[{x,y:0}],retuning,leadIn,done:result=>callbacks.push([x,result])};
     const ack=!doc.dispatchEvent(event);
     return {abort,ack};
   }
@@ -250,4 +250,42 @@ test('a long pan fits a shared sheet once and does not repaint at intermediate p
   assert.deepEqual(c.view,pose(pt.x,pt.y,5));
   assert.deepEqual(c.paints,['rebase','commit']);
   c.idle();c.dispose();
+});
+
+test('the approach dial uses the real flight duration and disappears on arrival or interruption',()=>{
+  for(const composited of [false,true]){
+    const c=setup(),marks=[];
+    Object.assign(c.view,pose(500,340,3.2));
+    let flight;
+    if(composited)c.plane.animate=(_,options)=>flight={options,cancel(){}};
+    function leadIn(duration){
+      const mark={duration,removed:0,remove(){this.removed++}};
+      marks.push(mark);
+      return mark;
+    }
+    const first=c.focus(5,false,leadIn);
+    if(!composited)assert.equal(marks.length,0);
+    c.step(600);
+    assert.equal(marks.length,1);
+    assert.equal(marks[0].duration,engagementPath(c.view,box,[{x:5,y:0}],projectMap).duration);
+    first.abort.abort();
+    assert.equal(marks[0].removed,1);
+    assert.deepEqual(c.callbacks,[]);
+    c.focus(22,true,leadIn);
+    c.step(1400);
+    if(composited)flight.onfinish();
+    else c.step(3000);
+    assert.deepEqual(marks.map(m=>m.removed),[1,1]);
+    assert.deepEqual(c.callbacks,[[22,true]]);
+    c.idle();c.dispose();
+  }
+});
+
+test('reduced motion and cancelled first paints skip the approach dial',()=>{
+  for(const reduced of [true,false]){
+    const c=setup({reduced});
+    c.focus(8,false,()=>assert.fail('a skipped flight must not animate a sight')).abort.abort();
+    c.step(140);
+    c.idle();c.dispose();
+  }
 });

@@ -1,7 +1,7 @@
 import {lossWindowMs} from './loss-clock.js';
 import {tr,visibleName,journalRows,openLog} from './engagement-log.js?v=5930r412';
 import {audioTrack} from './engagement-audio.js?v=5930r48';
-import {showDesk} from './engagement-desk.js?v=5930r48';
+import {showDesk} from './engagement-desk.js?v=5930r413';
 import {directEngagement} from './engagement-director.js?v=5930r412';
 import {interference} from './engagement-signal.js?v=5930r48';
 import {filmClock} from './replay-clock.js?v=5930r48';
@@ -38,11 +38,13 @@ function btn(host,cls,run,label='',key=''){
 const stamp=ms=>(ms/1000).toFixed(2).padStart(5,'0');
 const paintFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 
-export function engagementFilm({dialog,battle,record,store,audio,pool,screen,change,exit,spatialData,renderer,prepareGrid,preferences}){
+export function engagementFilm({dialog,battle,brief=false,record,store,audio,pool,screen,change,exit,spatialData,renderer,prepareGrid,preferences}){
  const host=part(dialog,'stage'),desk=part(host,'desk'),film=part(host,'film');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const motion=()=>!reduced.matches&&intensity()>0;
- const rx=interference(host,()=>motion()&&document.querySelector('#signalEnabled')?.checked!==false);
+ const wave=()=>motion()&&document.documentElement.dataset.motion!=='off';
+ const signal=()=>motion()&&document.querySelector('#signalEnabled')?.checked!==false;
+ const rx=interference(host,signal);
  film.translate=false;
  screen.className='es-scene';film.prepend(screen);screen.dataset.directed='1';
  const glass=part(film,'glass'),markers=part(film,'markers'),hud=receiverHud(markers,true);
@@ -104,9 +106,24 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   const white=part(host,'flash');
   white.animate([{opacity:.69*intensity()},{opacity:0}],{duration:380,easing:'ease-out'}).finished.then(()=>white.remove(),()=>white.remove());
  }
+ // The circular sight opens into the existing receiver sweep. Keep the
+ // same input lock / audio / loading seam as the original playback.
+ function depart(dir){
+  const dial=desk.querySelector('.ad-dial>svg');
+  if(!dial||!wave()||document.hidden)return;
+  const out=dir==='close', dive=dir==='in';
+  dial.animate([{scale:'1',opacity:1},{scale:dive?'3.4':out?'.23':'.76',opacity:0}],
+    {duration:dive?215:185,easing:dive?'ease-in':'ease-out',fill:'forwards'});
+  for(const wing of desk.querySelectorAll('.ad-wing')){
+   const direction=wing.classList.contains('ad-own')?-1:1;
+   wing.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX('+direction*(out?-3:5)+'%)'}],
+     {duration:175,easing:'ease-in',fill:'forwards'});
+  }
+ }
  function transition(dir,swap,done){
   if(!active||locked)return;
   locked=true;host.classList.add('es-lock');
+  if(dir!=='out'&&signal())depart(dir);
   audio.unlock();audio.cue('signal');
   rx.fire(dir,()=>active&&swap(),()=>{
    if(!active)return;locked=false;host.classList.remove('es-lock');done();
@@ -117,20 +134,29 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  }
  function back(){
   if(!active||locked)return;
-  if(!motion()){exit();return}
-  locked=true;
+  if(!motion()||document.hidden){exit();return}
+  locked=true;host.classList.add('es-lock');
+  if(wave()){
+   depart('close');
+   dialog.classList.add('tuning');
+   const closing=desk.animate([{opacity:1},{opacity:0}],{duration:205,easing:'ease-in',fill:'forwards'});
+   closing.onfinish=closing.oncancel=()=>{if(active)exit()};
+   return;
+  }
   const white=part(host,'flash');desk.hidden=true;dialog.classList.add('tuning');
   white.animate([{opacity:.58*intensity()},{opacity:0}],{duration:260}).finished.then(()=>{if(active)exit()},()=>{});
  }
  function show(final){
+  clearTimeout(warm);
   clearDesk?.();
   dialog.classList.remove('es-playing');
   state=final?'result':'brief';host.dataset.scene=state;
   film.classList.remove('es-visible');desk.hidden=false;
-  clearDesk=showDesk(desk,{battle,units:record.units,side:record.side,final,play:()=>play(),close:back,log,
+  clearDesk=showDesk(desk,{battle,units:record.units,side:record.side,final,brief:brief&&!final,play:()=>play(),close:back,log,
    prev:record.data.battles.length>1?()=>navigate(-1):null,
    next:record.data.battles.length>1?()=>navigate(1):null});
-  audio.cue(final?'result':'open');flash();
+  audio.cue(final?'result':'open');
+  if(!wave())flash();
   if(!final){
    // Do not block the arrival flash or the first reading of the roster.
    warm=setTimeout(()=>{if(active&&!locked&&state==='brief'&&!document.hidden)prepare()},770)
@@ -233,7 +259,7 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
   // Second playback reuses the receiver, but the first cold start already
   // draws its first frame in load(). Do not submit the same scene twice.
   transition('in',async()=>{
-   clearDesk?.();clearDesk=null;desk.hidden=true;
+   clearTimeout(warm);clearDesk?.();clearDesk=null;desk.hidden=true;
    state='film';host.dataset.scene=state;film.classList.add('es-visible');dialog.classList.add('es-playing');
    setReview(r);mode=reduced.matches&&screen.dataset.allowFx!=='1'?'wide':'auto';
    elapsed=r?Math.max(0,r.at.start-360):0;
@@ -245,10 +271,12 @@ export function engagementFilm({dialog,battle,record,store,audio,pool,screen,cha
  function finish(){
   if(locked||!active||state!=='film')return;
   cancelSeek();run(false);setReview(null);dragging=false;
+  const join=wave();
   transition('out',()=>{
    // The signal is opaque at the swap. Restore the chart before the fade.
    film.classList.remove('es-visible');dialog.classList.remove('es-playing');
-  },()=>show(true));
+   if(join)show(true);
+  },()=>{if(!join)show(true)});
  }
  function toggle(){
   if(locked||!view)return;
