@@ -1,0 +1,52 @@
+/* Editor roster and counter library. Paint only — the editor owns the grid,
+   compact rows, overflow, placement status colours and drag handles. */
+#signal-root body.ui-custom .workspace .assembly-pane {
+  --roster-gold:var(--panel-sand,#fff0cd);
+  --roster-aqua:var(--panel-aqua,#a8e8f5);
+  --roster-rule:var(--panel-fine,#c9dfec28);
+
+  & > header, & > .assembly-scroll, & .assembly-group {border-color:var(--roster-rule)}
+  & > header h2, & > strong, & .assembly-counter.used b {color:var(--roster-gold)}
+  & > small, & .assembly-counter small {color:#bfccd1}
+  & .assembly-scroll {scrollbar-color:#d7e0df53 transparent}
+
+  /* Keep headings and disclosure buttons light, distinct from the commands. */
+  & > header button, & .assembly-heading > button,
+  & .assembly-scroll > .assembly-row button:nth-child(-n+2) {
+    --control-fill:transparent;
+    --control-edge:none;
+    --control-ink:#e5eef1;
+    &:enabled:hover {--control-fill:#e7f7ff11;--control-ink:#fff9e4}
+  }
+  & .assembly-scroll > .assembly-row button:first-child {--control-ink:var(--roster-gold)}
+  & .assembly-heading > button:is([aria-expanded],:nth-child(4)) {--control-ink:var(--roster-aqua)}
+  & .assembly-heading > button[aria-pressed=true] {
+    --control-fill:linear-gradient(0deg,#f9e1b717,transparent)!important;
+    --control-ink:var(--roster-gold)!important;
+    --control-edge:inset 0 -2px #ffe5ada3!important;
+  }
+  & .assembly-heading > button:nth-child(n+5):enabled,
+  &.assembly-right > input + .assembly-row button:first-of-type:enabled {
+    --control-fill:var(--roster-gold);
+    --control-ink:#1b282c;
+    --control-edge:none;
+    &:hover {--control-fill:#fff9eb}
+  }
+
+  & .assembly-grid button.assembly-counter {
+    --control-fill:#e3eff50b;
+    --control-ink:#edf4f6;
+    --control-edge:inset 2px 0 #bad7e042;
+    & svg {color:var(--roster-aqua)}
+    &:enabled:hover {
+      --control-ink:#fff9e4;
+      --control-fill:#ecfaff1b;
+      --control-edge:inset 2px 0 #f8ebc5a8;
+    }
+    &[aria-pressed=true] {
+      --control-fill:linear-gradient(105deg,#9fe5f42b,#d5f5ff09)!important;
+      --control-ink:var(--roster-aqua)!important;
+      --control-edge:inset 2px 0 var(--roster-aqua),inset 0 -1px #a8e8f549!important;
+    }
+  }
+}

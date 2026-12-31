@@ -1,5 +1,9 @@
-/* Focus windows only. Leave the chart HUD, animated scenes and editor alone.
+/* Common glass controls in both workspaces. Keep map and player controls independent.
    Use local paint variables so interactive states never change box metrics. */
+#signal-root body.ui-custom :is(
+ #editor, .assembly-pane, .wb-tray, .ml-panel, .ml-card, .ml-menu, .map-view-settings-content, #wxForecast,
+ dialog.wb-dialog, dialog.assembly-confirm, dialog.formation-dialog, dialog.simulation-save-dialog, dialog.ama-goals, dialog.catalog-dialog
+),
 #signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(aside.tool-sidebar,dialog.formation-dialog,dialog#simulationRulebookDialog,
  dialog.formation-board,dialog.fleet-status-dialog,dialog.simulation-save-dialog,dialog.ama-goals,
  dialog.wb-dialog,dialog#battleReportDialog,.ml-panel,.ml-card,.ml-menu,.cd-menu,.cd-more>div,
@@ -8,7 +12,7 @@
  --panel-edge:#d4e2ec48;--panel-fine:#c9dfec28;
  --panel-field:#070c1066;--panel-disabled:#9eafb9;
  scrollbar-color:#d7e0df53 transparent;
- & button:not(.attack-aim-target,.rule-term,.fb-face,.map-tool,.formation-board-map button,.chart-strip){
+ & button:not(.ue-print,.attack-aim-target,.rule-term,.fb-face,.map-tool,.formation-board-map button,.chart-strip){
   background:var(--control-fill,#d1e7f90a)!important;color:var(--control-ink,var(--panel-ink))!important;
   box-shadow:var(--control-edge,inset 0 0 0 1px var(--panel-edge))!important;border-color:transparent!important;
   border-radius:1px!important;text-shadow:none!important
@@ -43,7 +47,7 @@
  & :is(input,textarea)::placeholder{
   color:#b5c4cd!important
  }
- & input:is([type=checkbox],[type=radio],[type=range]){
+ & input:is([type=checkbox],[type=radio],[type=range]):where(:not(.brush-value input)){
   accent-color:var(--panel-aqua)!important;box-shadow:none!important;background:transparent!important
  }
 }
@@ -164,6 +168,9 @@
  & .formation-board .fb-tile:has(input:checked){
   outline-color:#a8e8f5
  }
+}
+#signal-root body.ui-custom,
+#signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) {
  & aside.uc-card :is(.uc-handle,.uc-body,nav,.uc-foot) button:is(:enabled,:disabled):not(.uc-target,.uc-aid,.uc-camera,.uc-return,.uc-hull,.uc-parts button,.uc-print,.chart-strip){
   color:#e5eef1!important;border-color:transparent!important;
   background:#d1e7f90a!important;box-shadow:inset 0 0 0 1px #d4e2ec48!important;

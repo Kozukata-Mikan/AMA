@@ -1794,7 +1794,7 @@ registerPageDisposer(store.subscribe(() => {
 
 
   if (trialFrame) {
-    const {runFrameTest} = await import('./frame-test.js?v=5930r410');
+    const {runFrameTest} = await import('./frame-test.js?v=5930r411');
     await runFrameTest(svg,notifyTrial);
   }
 } catch (error) {

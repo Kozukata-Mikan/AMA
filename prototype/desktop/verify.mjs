@@ -43,7 +43,7 @@ async function start() {
 }
 // Check the exact camera states used by the two renderers without
 // changing the saved scene or assuming a particular map scale.
-async function checkGlass(page, panel, camera, moving) {
+async function checkGlass(page, panel, camera, moving, defaultPigment = "#fff2dbd6") {
   const result = await page.$eval(panel, (el, selector, state) => {
     const surface = getComputedStyle(el);
     const target = document.querySelector(selector);
@@ -65,7 +65,7 @@ async function checkGlass(page, panel, camera, moving) {
   }, camera, moving);
   assert.equal(result.border, "0px");
   assert.equal(result.clip, "none");
-  assert.equal(result.ink, result.tone || "#fff2dbd6");
+  assert.equal(result.ink, result.tone || defaultPigment);
   if (!result.reduced) assert.match(result.before, /^blur\(/);
   assert.equal(result.during, "none");
   assert.equal(result.after, result.before);
@@ -81,7 +81,7 @@ async function checkDesktopSettings(page) {
   });
   const slots = await list();
   const build = await page.evaluate(() => window.amaDesktop.build);
-  assert.equal(build, "R4.10");
+  assert.equal(build, "R4.11");
   assert.equal(await page.$eval(".edition", el=>el.dataset.channel), "Beta " + build);
   await open();
   for (const tier of ["low", "high", "standard"]) {
@@ -105,6 +105,28 @@ async function checkDesktopSettings(page) {
   console.log("PASS settings, isolated benchmark, cancel, three measured phases", rows);
 }
 
+async function checkWindowType(page, selector) {
+  // Verify the packaged font files using the desktop scheme, including the
+  // non-default locales. Mixed text must not replace the original pixel digits.
+  const popupFonts = await page.$eval(selector, async el => {
+    const family = getComputedStyle(el).fontFamily;
+    const requests = [
+      ['AMA Han SD', '支援', 400], ['AMA Han SD', '攻击', 600], ['AMA Han SD', '编队', 700],
+      ['AMA Kana SD', 'センター', 400], ['AMA Kana SD', '航空機', 700],
+      ['AMA Latin SD', 'Support', 400], ['AMA Latin SD', 'Actions', 600],
+    ];
+    const loaded = await Promise.all(requests.map(async ([name,text,weight]) => {
+      const faces = await document.fonts.load(weight+' 16px "'+name+'"',text);
+      return faces.length > 0 && faces.every(face=>face.status==='loaded');
+    }));
+    const digits = await document.fonts.load('400 16px '+family,'0123456789');
+    return {family, loaded:loaded.every(Boolean),
+      digits:digits.map(face=>face.family.replace(/"/g,''))};
+  });
+  assert.match(popupFonts.family,/AMA Latin SD/);
+  assert.ok(popupFonts.loaded);
+  assert.deepEqual(popupFonts.digits,['AMA Signal']);
+}
 let browser, page, id;
 try {
   ({ browser, page } = await start());
@@ -124,6 +146,7 @@ try {
   await page.click('button[data-view="catalog"]');
   const editor=await (await page.$('#map-frame')).contentFrame();
   await editor.waitForSelector('.catalog-dialog[open] .catalog-model canvas',{visible:true});
+  await checkWindowType(editor, '.catalog-dialog[open] .catalog-header h2');
   await editor.click('.catalog-header button:last-child');
   await editor.click('.topbar small a');
   await page.click('button[data-view="tactical-map"]');
@@ -131,7 +154,8 @@ try {
   await page.goto('ama://game/tactical-map/');
   await page.waitForSelector('#editor button');
   await page.waitForSelector('.wb-tools',{visible:true});
-  await checkGlass(page, "#editor", "#map", "dragging");
+  await checkGlass(page, "#editor", "#map", "dragging", "#6db9efcf");
+  await checkWindowType(page, '#editor .tool-tabs button');
   await page.click('.map-view-settings summary');
   await page.waitForSelector('.ml-panel',{visible:true});
   await page.select('[data-layer="level"]','1');
@@ -245,26 +269,7 @@ try {
   await page.waitForSelector('.unit.roster-selected[data-instance-id="damaged"]');
   await page.click('.fb-tile[data-unit-id="damaged"] .fb-face');
   assert.match(await page.$eval('.fb-detail', node => node.textContent), /damaged.*大破/);
-  // Verify the packaged font files using the desktop scheme, including the
-  // non-default locales. Mixed text must not replace the original pixel digits.
-  const popupFonts = await page.$eval('.formation-board[open] .fb-detail', async el => {
-    const family = getComputedStyle(el).fontFamily;
-    const requests = [
-      ['AMA Han SD', '支援', 400], ['AMA Han SD', '攻击', 600], ['AMA Han SD', '编队', 700],
-      ['AMA Kana SD', 'センター', 400], ['AMA Kana SD', '航空機', 700],
-      ['AMA Latin SD', 'Support', 400], ['AMA Latin SD', 'Actions', 600],
-    ];
-    const loaded = await Promise.all(requests.map(async ([name,text,weight]) => {
-      const faces = await document.fonts.load(weight+' 16px "'+name+'"',text);
-      return faces.length > 0 && faces.every(face=>face.status==='loaded');
-    }));
-    const digits = await document.fonts.load('400 16px '+family,'0123456789');
-    return {family, loaded:loaded.every(Boolean),
-      digits:digits.map(face=>face.family.replace(/"/g,''))};
-  });
-  assert.match(popupFonts.family,/AMA Latin SD/);
-  assert.ok(popupFonts.loaded);
-  assert.deepEqual(popupFonts.digits,['AMA Signal']);
+  await checkWindowType(page, '.formation-board[open] .fb-detail');
   await page.click('.formation-board header button');
   console.log("PASS formation board, selection and heavy damage status");
   // Exercise Chromium's filter and native event targeting, not just the
