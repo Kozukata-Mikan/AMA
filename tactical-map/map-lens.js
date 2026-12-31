@@ -235,7 +235,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  // current observation. They can associate a symbol and its caption without
  // another per-marker index, per-caption WeakRef, or an O(n) DOM search.
  const input=new AbortController(),signal=input.signal;
- if(sim)svg.contactCaption=node=>byNode.get(node)?.box;
+ svg.contactCaption=node=>byNode.get(node)?.box;
  function forward(e){
   const box=e.target.closest('.ml-caption');
   if(!box)return;
@@ -350,7 +350,23 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  // are replaced on a new observation, so neither text nor event targets can
  // cross a perspective switch. Reattach in fresh priority/collision order.
  let plainCaptions=new Map();
- function captions(items,scale,matrix){
+ // On an editor commit the renderer retains unchanged markers. Transfer the
+ // associated plain label to the fresh row, never the old unit or its status.
+ // Caption placement still checks text, font, size, priority and collisions.
+ function keepEditorCaptions(before,scale){
+  const next=new Map();
+  for(const old of before){
+   if(!old.metric||old.metric.scale!==scale)continue;
+   const row=byNode.get(old.node);
+   if(!row||row.u.instanceId!==old.u.instanceId||row.u.side!==old.u.side||
+      row.locked!==old.locked||row.opacity!==old.opacity||row.x!==old.x||row.y!==old.y)continue;
+   row.metric=old.metric;
+   const entry=plainCaptions.get(old);
+   if(entry)next.set(row,entry);
+  }
+  plainCaptions=next;
+ }
+ function captions(items,scale,matrix,editing){
   const lastCaptions=plainCaptions,front=new Set();
   plainCaptions=new Map();
   // The dry slot test only depends on icon geometry and static caption
@@ -420,7 +436,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   for(const entry of labels)if(!entry.w){
    const {item:{inspect,label,extra,row},text}=entry;
    entry.w=Math.ceil(text.getBBox().width)+(inspect?31:12);
-   if(row&&entry.w>(inspect?31:12))row[inspect?'inspectMetric':'metric']={typography,label,extra,inspect,w:entry.w};
+   if(row&&entry.w>(inspect?31:12))row[inspect?'inspectMetric':'metric']={typography,label,extra,inspect,w:entry.w,scale};
   }
   // Keep nearby names clear of the selected contact's compass and flag.
   if(sim)for(const item of items)if(item.inspect){
@@ -460,6 +476,10 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
       prior.box.setAttribute('transform','translate('+dx+' '+dy+')');
       prior.line.setAttribute('d',lineEnd(dx,dy,w,h));
      }
+     if(!item.row.locked&&item.row.box!==prior.box){
+      markerRows.set(prior.g,item.row);
+      item.row.box=prior.box;
+     }
      front.add(prior.g);
      plainCaptions.set(item.row,prior);
      continue;
@@ -467,12 +487,12 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    }
    const newGroup=!item.g;
    const text=measured??makeText(item),g=item.g;
-   if(newGroup)front.add(g);
+   if(newGroup||(editing&&plain))front.add(g);
    const box=add(g,'g',{transform:'translate('+dx+' '+dy+')'});
    if(item.node&&!item.row.locked){
     item.row.box=box;
     box.classList.add('ml-caption');
-    if(sim)box.contactSymbol=item.node;
+    box.contactSymbol=item.node;
     box.style.pointerEvents='all';box.style.cursor='pointer';
    }
    if(item.inspect){
@@ -595,14 +615,16 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
   }
   const refresh=unitsChanged||previous!==s||filterChanged;
   if(!lastFilters)lastFilters={...p};
-  if(refresh||level!==lastLevel){
+  if(level!==lastLevel||filterChanged||(refresh&&sim)){
    plainCaptions.clear();
    if(plane.childElementCount>1)plane.replaceChildren(overlay);
   }
   overlay.replaceChildren();
   if(refresh){
    unitsChanged=false;
+   const before=rows;
    rows=readRows(s);
+   if(!sim&&!filterChanged&&level===lastLevel)keepEditorCaptions(before,scale);
    overview=units.querySelectorAll('.formation-overview');
   }
   if(filterChanged&&roster?.selected.size){
@@ -668,7 +690,7 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
    if(pile.y!==y)add(overlay,'line',{x1:x,y1:y,x2:x,y2:pile.y,stroke:'#aac6d6','vector-effect':'non-scaling-stroke'});
    items.push(pileMark(pile,scale));
   }
-  captions(items,scale,matrix);
+  captions(items,scale,matrix,refresh&&!sim);
   svg.chartClipped=clipped;
   svg.dispatchEvent(new Event("layerspainted"));
   lastPicked=selection;
@@ -723,8 +745,9 @@ export function mountLens({store,svg,viewport,view,cards,height,project,updateVi
  svg.classList.add('ml-enabled');schedule();
  return ()=>{
   input.abort();clearTip();
+  delete svg.contactCaption;
   if(sim){
-   delete svg.contactCaption;delete svg.contactTip;
+   delete svg.contactTip;
    document.removeEventListener('glass-aim',changeAim);
    attackActor?.removeEventListener('change',changeActor);
   }

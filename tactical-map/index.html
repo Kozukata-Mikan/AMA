@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../css/language.css">
   <link rel="stylesheet" href="./arrival.css?v=5927">
   <link rel="stylesheet" href="./style.css?v=5919">
-  <script type="module" src="./main.js?v=5930r49"></script>
+  <script type="module" src="./main.js?v=5930r414"></script>
 <link rel="stylesheet" href="./terrain-generation.css">
   <link rel="stylesheet" href="./relief-display.css">
   <link rel="stylesheet" href="./workspace-ui.css?v=5">
@@ -40,6 +40,10 @@
   <link rel="stylesheet" href="./focus-controls.css?v=5930r411">
   <link rel="stylesheet" href="./custom-controls.css?v=5930r411">
   <link rel="stylesheet" href="./custom-assembly.css?v=5930r411">
+  <link rel="stylesheet" href="./station-glass.css?v=5930r414">
+  <link rel="stylesheet" href="./firmament.css?v=5930r414">
+  <link rel="stylesheet" href="./contact.css?v=5930r414">
+  <link rel="stylesheet" href="./editor-motion.css?v=5930r414">
 </head>
 
 <body>
@@ -65,6 +69,10 @@
         <button id="zoomIn" aria-label="地図を拡大">＋</button>
         <button id="zoomOut" aria-label="地図を縮小">－</button>
         <button id="resetView">表示をリセット</button>
+        <fieldset id="renderSettings" hidden>
+          <legend>画質と演出</legend>
+          <label><input id="editorMotion" type="checkbox" checked data-layer-default><span translate="no"></span></label>
+        </fieldset>
         <button id="replay">航路を再生</button>
       </div>
     </header>
@@ -83,6 +91,9 @@
         aria-label="ドラッグによる移動・拡大縮小・ユニット選択が可能な戦術地図"
       >
         <defs>
+          <radialGradient id="workingSea" cx="57%" cy="55%" r="71%">
+            <stop stop-color="#14314a"/><stop offset=".72" stop-color="#091b2d"/><stop offset="1" stop-color="#071729"/>
+          </radialGradient>
           <!-- 局所的に弱いグロー効果を適用し、地図全体がぼやけすぎないようにする -->
           <filter
             id="glow"

@@ -1,12 +1,15 @@
 import '../js/locale-dom.js';
-import {commitCounters,sameFields,editorAppearance} from './chart-refresh.js?v=5930r44';
+import {mountSky} from './firmament.js?v=5930r414';
+import {mountContact} from './contact.js?v=5930r414';
+import {mountEditorMotion} from './editor-motion.js?v=5930r414';
+import {commitCounters,sameFields,editorMarkerAppearance,editorSpatialLookup} from './chart-refresh.js?v=5930r414';
 import {wheelCamera} from './chart-gesture.js';
 import {consumeArrival,showArrival} from './arrival.js?v=5930r49';
 import {syncStationQuality} from './station-quality.js';
 syncStationQuality();
-import {mountLens} from "./map-lens.js?v=5930r49";
+import {mountLens} from "./map-lens.js?v=5930r414";
 import {mountWorkbench} from './workbench.js?v=5930';
-import {mountCards} from './unit-cards.js?v=5930r45';
+import {mountCards} from './unit-cards.js?v=5930r414';
 import {starPath} from '../js/special.js';
 import {drawRoads} from './roads.js';
 import {armyPath} from '../js/army.js';
@@ -19,8 +22,8 @@ import { navalPlacement, navalHeight } from "./naval-kind.js?v=catalog-layout-2"
 import { getUnitScale } from "./unit-icon-renderer.js?v=5930r32";
 import { navalSymbolFor, navalSymbolPath } from "../js/naval-symbols.js?v=naval-formation-2";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5927";
-import {mountFormationEditor} from "./formation-editor.js?v=5919";
-import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
+import {mountFormationEditor} from "./formation-editor.js?v=5930r414";
+import {drawFormationViews,compactFormationIcon,displayGroupsForChart} from "./formation-layout.js?v=5930r414";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration,unprojectDisplayPoint} from './relief-display.js';
 import { pickProjectedTerrainPoint } from "./terrain-picking.js?v=5929";
@@ -28,7 +31,7 @@ import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-gri
 import { VIEW_SCALE_MIN,  VIEW_SCALE_MAX} from "./map-settings.js";
 import { mountSaveIndicator } from "./save-indicator.js?v=5930";
 import { loadUnitData } from "../js/data-store.js?v=visual-support-bridge-1";
-import { createBattleStore } from "../js/battle-state.js?v=5919";
+import { createBattleStore } from "../js/battle-state.js?v=5930r414";
 import { mountEditor } from "./editor.js?v=5930r44";
 import { mountEditorDisplay } from "./editor-display.js";
 import { mountUnitDeployment } from "./unit-deployment.js?v=5920";
@@ -388,7 +391,7 @@ function drawTerrain(force = true, markersOnly = false) {
 }
 
 
-// 参战单位来自共享存储，绘制时附加原绘图代码使用的 id。
+// 使用同一份只读快照，避免每次编辑都复制整个参战列表。
 let units = [];
 const selectionMarks = new Map();
 let activeMark;
@@ -676,7 +679,12 @@ editorController?.select(unit.instanceId);
 
 // 返回单位当前所在位置的显示高度与合法性。
 // 后续编辑器和移动系统也应调用同一个函数。
+const cachedPlacement = editorSpatialLookup(resolvePlacement);
 function getUnitSpatialState(unit) {
+  return cachedPlacement(unit, terrain);
+}
+
+function resolvePlacement(unit) {
   if (unit.x == null || unit.y == null) {
     return {
       valid: false,
@@ -846,7 +854,8 @@ function drawUnits() {
   selectionMarks.clear();
   const next = new Map(), pending = document.createDocumentFragment();
   const backdrop = document.createDocumentFragment();
-  const compactIds = drawFormationViews(backdrop, {instances:units,groups:unitGroups}, project);
+  const chartScene = {instances:units,groups:unitGroups};
+  const compactIds = drawFormationViews(backdrop, chartScene, project);
   const layer = layers.units;
   while (layer.firstChild && !layer.firstChild.chartUnit) layer.firstChild.remove();
   if (backdrop.firstChild) layer.insertBefore(backdrop,layer.firstChild);
@@ -854,7 +863,7 @@ function drawUnits() {
 
   const displayUnits = getDisplayUnits(
     units,
-    unitGroups.filter(group=>!group.formation?.overview && (group.kind!=="cluster" || !compactIds.size || !formationMembers({instances:units,groups:unitGroups},group.id).some(unit=>compactIds.has(unit.instanceId)))),
+    displayGroupsForChart(chartScene,compactIds),
     terrain,
     getUnitSpatialState
   );
@@ -870,7 +879,7 @@ function drawUnits() {
       continue;
     }
     const name = getFlagshipDisplayName(unit);
-    const key = editorAppearance(unit, spatial.height, name, compactIds.has(id), exaggeration);
+    const key = editorMarkerAppearance(unit, spatial.height, name, compactIds.has(id), exaggeration);
     const old = previousMarkers.get(id);
     if (old && sameFields(old.appearance, key)) {
       // Pointer and keyboard handlers read the new snapshot from the marker.
@@ -1504,7 +1513,8 @@ async function startEditor() {
     });
 
     let cards;
-    let mappedInstances = null, mappedGroups = null, mappedTerrain = null;
+    let mappedGroups = null, mappedTerrain = null;
+    const byInstance = new Map();
     editorController = mountEditor({
       container,
       catalog,
@@ -1530,17 +1540,19 @@ async function startEditor() {
       renderMap(instances, selectedId) {
         const groups = store.getSceneSnapshot().groups;
         // 仅选择单位时，只切换高亮，不重建地图上的所有图标。
-        if (mappedInstances !== instances || mappedGroups !== groups || mappedTerrain !== terrain) {
-          units = instances.map(instance => ({...instance, id: instance.instanceId}));
+        if (units !== instances || mappedGroups !== groups || mappedTerrain !== terrain) {
+          if (units !== instances) {
+            units = instances;
+            byInstance.clear();
+            for (const unit of units) byInstance.set(unit.instanceId, unit);
+          }
           unitGroups = groups;
           drawUnits();
-          mappedInstances = instances; mappedGroups = groups; mappedTerrain = terrain;
+          mappedGroups = groups; mappedTerrain = terrain;
         }
         showSelectedMark(selectionMarks.get(selectedId));
 
-        const selected = units.find(
-          unit => unit.instanceId === selectedId
-        );
+        const selected = byInstance.get(selectedId);
 
         cards?.select(selectedId);
         const name = document.querySelector("#unitName");
@@ -1675,7 +1687,7 @@ async function startEditor() {
     
     const disposeFormationEditor=mountFormationEditor(store,container);
     const disposeToolNavigation=mountToolNavigation(store,container,"custom");
-    const disposeViewSettings=mountViewSettings(document.querySelector(".controls"),[axesButton,terrainColorButton,document.querySelector(".relief-control"),document.querySelector("#replay")]);
+    const disposeViewSettings=mountViewSettings(document.querySelector(".controls"),[document.getElementById("renderSettings"),axesButton,terrainColorButton,document.querySelector(".relief-control"),document.querySelector("#replay")]);
 
     function focus(list){
       const points=list.filter(u=>u.x!=null).map(u=>project(u.x,u.y,getUnitSpatialState(u).height??0));
@@ -1692,6 +1704,9 @@ async function startEditor() {
     const disposeWorkbench=mountWorkbench(store,catalog,assembly,{svg,spatial:getUnitSpatialState,pick:pickUnitPlacement,draw:drawDeploymentPreview,clear:clearDeploymentPreview,focus,select,editAmmo:editorController.editAmmo});
     cards=mountCards(store,{svg,select,locate:u=>focus([u]),height:u=>getUnitSpatialState(u).height});
     const disposeLens=mountLens({store,svg,viewport,view,cards,height:u=>getUnitSpatialState(u).height,project,updateView});
+    const disposeMotion=mountEditorMotion();
+    const disposeContact=mountContact();
+    const disposeSky=mountSky({view,viewport,plane:document.getElementById('cameraPlane'),project,scene:()=>({terrain}),editor:true});
     editorDisplay = mountEditorDisplay({store, svg, view, exportScene:editorController.exportScene});
     svg.addEventListener('pointerdown',()=>svg.querySelectorAll('.wb-highlight').forEach(n=>n.classList.remove('wb-highlight')));
     window.addEventListener("pagehide", async event => {
@@ -1700,6 +1715,7 @@ async function startEditor() {
       if (terrainViewFrame !== null) cancelAnimationFrame(terrainViewFrame);
       editorDisplay?.destroy();
       deploymentController?.destroy();
+      disposeSky();disposeContact();disposeMotion();
       disposeLens();disposeWorkbench();cards.destroy();assembly.destroy();
       await terrainController?.destroy();
       unsubscribeTerrain();

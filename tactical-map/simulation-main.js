@@ -1,7 +1,7 @@
 import {mountCommands} from './command-motion.js?v=5930r413';
-import {mountSky} from './firmament.js?v=5930r413';
-import {mountContact} from './contact.js?v=5930r413';
-import {mountStationGlass} from './station-glass.js?v=5930r413';
+import {mountSky} from './firmament.js?v=5930r414';
+import {mountContact} from './contact.js?v=5930r414';
+import {mountStationGlass} from './station-glass.js?v=5930r414';
 import {confirmOrder} from './confirm-order.js?v=5930r413';
 import {mountTides} from './tides.js?v=5930r413';
 import {chartInput,chartOutput,mountChartSurface} from './chart-surface.js?v=5930r46';
@@ -28,8 +28,8 @@ import {withPhaseThoughts} from "./phase-thoughts.js";
 import {mountForecast} from './weather-map.js?v=5930r410';
 import {mountTacticalView} from './tactical-view.js?v=5930r49';
 import {tacticalCamera} from './relief-display.js';
-import {mountLens} from "./map-lens.js?v=5930r413";
-import {mountCards} from './unit-cards.js?v=5930r413';
+import {mountLens} from "./map-lens.js?v=5930r414";
+import {mountCards} from './unit-cards.js?v=5930r414';
 let unitCards;
 import {mountCommandDeck} from './command-deck.js?v=5930r413';
 import {armyDetails} from './army-runtime.js';
@@ -57,9 +57,9 @@ import { buildingDetailLines } from "./building-runtime.js?v=facility-rules-1";
 import { navalHeight, navalKind } from "./naval-kind.js?v=catalog-layout-2";
 import { createFleetUnitSelector } from "./fleet-unit-selector.js?v=5920";
 import {mountToolNavigation,mountViewSettings} from "./tool-navigation.js?v=5930r410";
-import {mountFormationEditor} from "./formation-editor.js?v=5919";
+import {mountFormationEditor} from "./formation-editor.js?v=5930r414";
 import {mountFormationAttackUI} from "./formation-attack-ui.js?v=5930r44";
-import {drawFormationViews,compactFormationIcon,formationMembers} from "./formation-layout.js?v=fleet-cohesion-6";
+import {drawFormationViews,compactFormationIcon,displayGroupsForChart} from "./formation-layout.js?v=5930r414";
 import {mountReliefControls} from './relief-controls.js';
 import {getVerticalExaggeration} from './relief-display.js';
 import { terrainRenderWindow, makeTerrainRenderGrid } from "./terrain-render-grid.js?v=5930r44";
@@ -761,13 +761,7 @@ function drawMap(refreshSelection=false) {
 
   // 若集群含有已显示的沉船，存活成员也暂时按单体显示。
   // 不修改实际编队归属或保存数据。
-  const groupsWithWrecks = new Set(
-    wrecks.map(unit => unit.groupId).filter(Boolean)
-  );
-
-  const displayGroups = scene.groups.filter(group =>
-    !group.formation?.overview && (group.kind !== "cluster" || (!groupsWithWrecks.has(group.id) && (!compactIds.size || !formationMembers(scene,group.id).some(unit=>compactIds.has(unit.instanceId)))))
-  );
+  const displayGroups = displayGroupsForChart(scene,compactIds,wrecks);
 
   const displayUnits = [
     ...getDisplayUnits(

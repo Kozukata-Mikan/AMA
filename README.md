@@ -1,18 +1,29 @@
 # AMA
 AMAベースのルール計算システム
 
-## AMA 5.9.30 Beta R4.13 · Windows x64
+## AMA 5.9.30 Beta R4.14 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8、R4.9、R4.10、R4.11 及 R4.12 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8、R4.9、R4.10、R4.11、R4.12 及 R4.13 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.13。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.14。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9、R4.10、R4.11、R4.12 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.13 と表示されることを確認してください。
+Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9、R4.10、R4.11、R4.12、R4.13 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.14 と表示されることを確認してください。
 
-To update Beta R4.6, R4.7 (including Rev.2), R4.8, R4.9, R4.10, R4.11 or R4.12 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.13.
+To update Beta R4.6, R4.7 (including Rev.2), R4.8, R4.9, R4.10, R4.11, R4.12 or R4.13 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.14.
+
+### R4.14 更新
+
+- 自定义模式保留蓝色玻璃、原有编辑布局与快捷操作。顶部工具栏、六个分页、折叠区、编成与部署、图层和单位卡增加短促的交互反馈，页签沿用暖金色指示线。
+- 鼠标经过单位或名称时，地图上对应图标短暂提亮。画笔、拖拽和批量部署期间暂停此提示。远空星光仅出现在网格外。
+- 「图层 → 画质与演出」可以单独关闭编辑动效。远空星光开关与专注模式共用，不写入作战存档。系统开启减弱动态效果时精简过渡，低画质时星光静止。
+- 优化密集单位和文字重绘、批量修改、编队筛选、阵形拖动与范围校验。推演规则及存档格式保持不变。
+
+カスタムモードの青いガラス調の画面に、タブやユニットカードの切り替え演出を追加しました。レイヤー設定で編集画面の動きと遠景の星明かりを切り替えられます。星明かりの設定は集中モードと共通です。大部隊の表示と陣形編集の処理を軽くしました。
+
+The custom editor keeps its blue glass panels and adds brief transitions, a linked hover highlight and stars outside the chart. Editor motion has its own layer setting. Distant stars share a setting with the focus view. Large formations, batch edits and chart labels now require less work. Save formats and simulation rules are unchanged.
 
 ### R4.13 更新
 

@@ -73,14 +73,21 @@ function draw(canvas,haze,w,h,dpr){
  }
  g.globalAlpha=1;
 }
-export function mountSky({view,viewport,plane,project,scene}){
- const field=document.querySelector('#chartField');
- const motion=document.querySelector('#chartMotion'),strength=document.querySelector('#effectStrength');
- if(!field||!motion||!strength)return ()=>{};
+export function mountSky({view,viewport,plane,project,scene,editor=false}){
+ const field=editor?plane:document.querySelector('#chartField');
+ const motion=document.querySelector(editor?'#editorMotion':'#chartMotion');
+ const strength=document.querySelector('#effectStrength');
+ if(!field||!motion||(!editor&&!strength))return ()=>{};
  const choice=document.createElement('label'),sw=document.createElement('input');
  sw.type='checkbox';sw.id='distantStars';sw.checked=sw.defaultChecked=true;sw.dataset.layerDefault='';
- const [caption,hint]=words[locale]??words.ja;
- choice.translate=false;choice.title=hint;
+ choice.translate=false;
+ const caption=document.createTextNode('');
+ function localize(){
+   const [name,hint]=words[locale]??words.ja;
+   caption.data=name;
+   choice.title=editor?hint.split(/[。.]/)[0]+(locale==='en'?'.':'。'):hint;
+ }
+ localize();
  try{sw.checked=localStorage.getItem('ama.distantStars')!=='off'}catch{}
  choice.append(sw,caption);motion.closest('label').after(choice);
  const wrap=document.createElement('div');wrap.id='far-sky';wrap.setAttribute('aria-hidden','true');
@@ -138,15 +145,18 @@ export function mountSky({view,viewport,plane,project,scene}){
  // If the player dials terrain opacity down, keep the footprint in shadow
  // so the stars can't turn into apparent contacts on the sea.
  function shadow(){
-   const translucent=ground.style.opacity!=='' && +ground.style.opacity<1;
+   // The editor draws contours on an otherwise transparent grid. Keep stars
+   // outside the projected sea footprint, including while the chart is dragged.
+   const translucent=editor||(ground.style.opacity!=='' && +ground.style.opacity<1);
    if(!translucent||!exposed){tag?.remove();tag=null;return}
    const t=scene().terrain,x=t.width/2,y=t.height/2;
    if(!tag){
     tag=document.createElementNS('http://www.w3.org/2000/svg','polygon');
-    tag.setAttribute('pointer-events','none');tag.setAttribute('aria-hidden','true');tag.setAttribute('fill','#081223');
+    tag.setAttribute('pointer-events','none');tag.setAttribute('aria-hidden','true');tag.setAttribute('fill',editor?'url(#workingSea)':'#081223');
     viewport.prepend(tag);
    }
-   tag.setAttribute('points',[[-x,-y],[x,-y],[x,y],[-x,y]].map(([a,b])=>{const p=project(a,b,0);return p.x+','+p.y}).join(' '));
+   const points=[[-x,-y],[x,-y],[x,y],[-x,y]].map(([a,b])=>{const p=project(a,b,0);return p.x+','+p.y}).join(' ');
+   if(tag.getAttribute('points')!==points)tag.setAttribute('points',points);
  }
  function paint(){
    resizeTimer=0;
@@ -171,11 +181,13 @@ export function mountSky({view,viewport,plane,project,scene}){
    canvas.style.transform='translate3d('+x+'px,'+y+'px,0)';
    lights.style.transform='translate3d('+(x*1.73)+'px,'+(y*1.73)+'px,0)';
  }
+ let onscreen=true;
  function sync(){
    exposed=sw.checked&&!film?.open&&!body.matches('.gaze-only,.engagement-busy,.engagement-sequence');
    const perf=root.dataset.stationQuality==='low';
    if(low!==perf){low=perf;paintedSize=null}
-   quiet=mq.matches||low||+motion.value===0||+strength.value===0||document.hidden;
+   quiet=mq.matches||low||!onscreen||document.hidden||
+     (editor?!motion.checked:+motion.value===0||+strength.value===0);
    wrap.classList.toggle('quiet',quiet);
    if(wrap.hidden===exposed)wrap.hidden=!exposed;
    if(quiet||!exposed)stopGlimmer();
@@ -197,15 +209,25 @@ export function mountSky({view,viewport,plane,project,scene}){
  modes.observe(root,{attributes:true,attributeFilter:['data-motion','data-station-quality']});
  modes.observe(body,{attributes:true,attributeFilter:['class']});
  const mask=new MutationObserver(shadow);
- mask.observe(ground,{attributes:true,attributeFilter:['style']});
+ if(editor)mask.observe(document.getElementById('gridLayer'),{childList:true});
+ else mask.observe(ground,{attributes:true,attributeFilter:['style']});
+ // A retained editor iframe can be hidden without document.hidden changing.
+ const visibility=new IntersectionObserver(([entry])=>{
+   if(onscreen!==entry.isIntersecting){onscreen=entry.isIntersecting;sync()}
+ });
+ visibility.observe(wrap.parentElement);
+ listen(document,'ama-language',localize);
+ listen(window,'storage',e=>{
+   if(e.key==='ama.distantStars'||e.key===null){sw.checked=e.newValue!=='off';sync()}
+ });
  size.observe(field);
  listen(sw,'change',()=>{
    try{localStorage.setItem('ama.distantStars',sw.checked?'on':'off')}catch{}
    sync();
  });
- listen(motion,'change',sync);listen(strength,'input',sync);
+ listen(motion,'change',sync);if(strength)listen(strength,'input',sync);
  listen(mq,'change',sync);listen(document,'visibilitychange',sync);
  listen(document.getElementById('map'),'chartprojection',shadow);
  sync();
- return ()=>{stopGlimmer();clearTimeout(resizeTimer);size.disconnect();camera.disconnect();modes.disconnect();mask.disconnect();events.abort();choice.remove();wrap.remove();tag?.remove()};
+ return ()=>{stopGlimmer();clearTimeout(resizeTimer);visibility.disconnect();size.disconnect();camera.disconnect();modes.disconnect();mask.disconnect();events.abort();choice.remove();wrap.remove();tag?.remove()};
 }

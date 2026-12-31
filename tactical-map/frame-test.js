@@ -32,7 +32,7 @@ function pointer(target,type,x,y,button=0) {
 export async function runFrameTest(svg,notify) {
   const width=innerWidth,height=innerHeight,dpr=devicePixelRatio;
   const report={
-    version:'5.9.30 Beta R4.13',test:'strait-1',clock:'requestAnimationFrame',
+    version:'5.9.30 Beta R4.14',test:'strait-1',clock:'requestAnimationFrame',
     startedAt:new Date().toISOString(),quality:qualityTier(),viewport:{width,height,dpr},
     gazeFrameRate:gazeFrameRate(),gazeCompatibility:gazeCompatibility(),
     reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,phases:[]

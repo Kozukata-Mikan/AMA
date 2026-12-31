@@ -51,10 +51,49 @@ export function unchangedRows(before,after){
 export function editorAppearance(u,height,name,compact,exaggeration){
   if(compact || u.clusterMembers || u.snapshot?.special ||
      !['navy','army','air'].includes(u.branch)) return null;
+  return editorFields(u,height,name,exaggeration);
+}
+
+function editorFields(u,height,name,exaggeration){
   return [u.instanceId,u.side,u.branch,name,u.x,u.y,height,exaggeration,
     u.labelHeight,u.sizeLevel,u.filled,u.underwater,u.heading,
     u.snapshot?.naval?.iconType??u.naval?.iconType,
     u.snapshot?.army?.type??u.army?.type,u.snapshot?.aircraft?.type];
+}
+
+// Compact icons add a flagship badge. Facilities depend on the building
+// type, and a cluster's selectable members can change without changing
+// its displayed count. Keep comparison keys flat and free of scene objects.
+export function editorMarkerAppearance(u,height,name,compact,exaggeration){
+  const ordinary=editorAppearance(u,height,name,compact,exaggeration);
+  if(ordinary)return ordinary;
+  if(!['navy','army','air','special','building'].includes(u.branch))return null;
+  const key=editorFields(u,height,name,exaggeration);
+  const special=u.snapshot?.special;
+  key.push(compact,!!special,special?.star,u.special?.star,u.observationLevel);
+  if(compact)key.push(u.isOverallFlagship,u.isFormationFlagship,u.formationEmblem);
+  if(u.branch==='building'){
+    const b=u.snapshot?.building;
+    key.push(b?.kind,b?.permanence,b?.airportType,b?.runways,b?.portType,b?.cityType);
+  }
+  if(u.clusterMembers){
+    key.push(u.clusterId);
+    for(const member of u.clusterMembers)key.push(member.instanceId);
+  }
+  return key;
+}
+
+// The roster, marker layer, cards and labels share the same read-only
+// snapshot. Drag previews and uncommitted terrain always bypass this cache.
+export function editorSpatialLookup(resolve){
+  let surface,states;
+  return (unit,terrain)=>{
+    if(!Object.isFrozen(unit)||!Object.isFrozen(terrain))return resolve(unit);
+    if(surface!==terrain){surface=terrain;states=new WeakMap()}
+    let value=states.get(unit);
+    if(!value){value=resolve(unit);states.set(unit,value)}
+    return value;
+  };
 }
 
 // Names are taken strictly from the current observer's roster. Walk each
