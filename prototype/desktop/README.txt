@@ -1,15 +1,23 @@
-AMA 5.9.30 Beta R4.10 · Windows x64
+AMA 5.9.30 Beta R4.11 · Windows x64
 
 完整包（Windows-x64）可独立运行。解压整个 AMA 文件夹后，双击 AMA.exe。
-覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8 及 R4.9 Windows x64 完整版，可直接覆盖更新。
+覆盖包（Windows-Update）适用于 5.9.30 Beta R4.6、R4.7（含海图对位补丁）、R4.7 Rev.2、R4.8、R4.9 及 R4.10 Windows x64 完整版，可直接覆盖更新。
 先退出 AMA。假设你原来运行的是 D:\Games\AMA\AMA.exe，把覆盖包解压到 D:\Games，合并 AMA 文件夹并替换同名文件。
 如果旧文件夹改过名，可先在其他位置解压覆盖包，再把里面 AMA 文件夹中的全部内容复制到原 AMA.exe 所在目录。不要多套一层 AMA。
-打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.10。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
+打开原来的 AMA.exe，主菜单版本应为 5.9.30 Beta R4.11。存档仍在 %APPDATA%\AMA-Desktop。覆盖不会删除另存的文件。
 若曾手动改过程序文件或图鉴数据，请先备份这些改动。若缺少运行文件，使用完整包。
 
-Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.10 と表示されることを確認してください。
+Windows x64 版の Beta R4.6、R4.7（Rev.2 を含む）、R4.8、R4.9、R4.10 から更新する場合は、AMA を終了し、更新用 ZIP の AMA フォルダーの中身を既存の AMA.exe と同じ場所に上書きコピーしてください。AMA.exe を起動し、メインメニューに Beta R4.11 と表示されることを確認してください。
 
-To update Beta R4.6, R4.7 (including Rev.2), R4.8 or R4.9 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.10.
+To update Beta R4.6, R4.7 (including Rev.2), R4.8, R4.9 or R4.10 on Windows x64, quit AMA and copy the contents of the update’s AMA folder into the folder containing AMA.exe. Replace matching files, then launch the same AMA.exe and check that the main menu shows Beta R4.11.
+
+R4.11 更新
+
+自定义模式的弹窗采用无框蓝色玻璃，保留暖金标题和阵营识别色。中、日、英文字沿用专注模式的低清方角字，数字保持像素字。原有的布局、操作方式和专注模式配色保持不变。
+
+カスタムモードのパネルを枠のない青いすりガラス調に変更しました。見出しは淡い金色で、陣営ごとの色分けも維持しています。日本語・中国語・英語の書体は集中モードと同じ低解像度の角文字に揃え、数字はドット表示のままです。レイアウトや操作方法、集中モードの配色は変わりません。
+
+Custom mode panels now use borderless blue glass with warm gold headings and distinct team colors. They share Focus mode’s low-resolution lettering for Chinese, Japanese and English, with pixel digits. Layout, controls and Focus mode colors are unchanged.
 
 R4.10 更新
 

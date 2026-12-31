@@ -51,6 +51,12 @@
 #signal-root:lang(ja) {
   --window-script: "AMA Kana SD","AMA Han SD";
 }
+#signal-root body.ui-custom :is(
+  #editor, .assembly-pane, .wb-tray, .uc-card, .uc-mini, .ml-panel,
+  .ml-card, .ml-menu, .map-view-settings-content, #wxForecast,
+  dialog.wb-dialog, dialog.assembly-confirm, dialog.formation-dialog,
+  dialog.simulation-save-dialog, dialog.catalog-dialog, dialog.ama-goals
+),
 #signal-root body.ui-simulation.cd.glass-deck:not(.gaze-only) :is(
   .workspace>aside.tool-sidebar, aside.uc-card, .uc-mini, .ml-panel,
   .ml-card, .ml-menu, .cd-menu, .cd-more>div, .cd-options>div,

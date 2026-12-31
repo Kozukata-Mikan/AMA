@@ -1,0 +1,83 @@
+/* Editor-only paint. Preserve the native tools, drag surfaces and focus order. */
+#signal-root body.ui-custom {
+ /* Blue glass for the editor. The shared gradient, motion and quality settings
+    stay in tinted-glass.css. Unit cards keep their side-specific tint. */
+ & :is(#editor,.wb-tray,.assembly-pane,.ml-panel,.ml-card,.ml-menu,
+       .map-view-settings-content,#wxForecast,dialog) {
+   --pigment:#6db9efcf;
+   --surface-light:#143653c4;
+   --surface-mid:#0c233bd4;
+   --surface-low:#07182dc9;
+   --header-shade:#112c46f5;
+   --panel-field:#030f1d75;
+   --station-muted:#c2d3e1;
+ }
+ & :is(#editor,.wb-tray,.assembly-pane,.ml-panel,.ml-card,.ml-menu,.uc-card,.uc-mini,dialog) {
+   & :is(h2,h3,.station-heading,header>strong) {color:#fff0cd}
+   & :is(input,select,textarea,button,summary):focus-visible{outline:1px solid #ffefc9!important;outline-offset:-2px}
+ }
+ & #editor .tool-search button:last-child, & :is(.catalog-header,.ml-panel header,.simulation-save-head,.ama-goals header,.formation-dialog header) button:not(:hover){
+   --control-fill:transparent;--control-edge:none;--control-ink:#e3e8ec
+ }
+ & :is(#editor .tool-navigation .tool-tabs,#editor .terrain-editor .brush-palette,dialog.catalog-dialog .catalog-categories) button:enabled {
+   --control-fill:#e2eef405;--control-edge:inset 0 -1px #cadce21c;--control-ink:#d5e3e9;
+   &:hover{--control-ink:#fff8e3;--control-fill:#e7f7ff11}
+   &:is([aria-selected=true],[aria-pressed=true]){
+     --control-fill:linear-gradient(0deg,#f9e1b722,transparent)!important;
+     --control-ink:#fff0cd!important;--control-edge:inset 0 -2px #ffe5adbf!important
+   }
+ }
+ & :is(#editor .tool-tabs,.catalog-dialog .catalog-categories) button:enabled:not(:hover,[aria-selected=true],[aria-pressed=true]) {--control-edge:none;--control-fill:transparent}
+ & #editor .brush-palette button[aria-pressed=true] svg{color:#fff0cd}
+ & #editor details>summary{color:#e3ebed}
+ & #editor details[open]>summary{color:#fff0cd;border-color:#e3c98eaa}
+ & #editor details[open]>summary::after{color:#fff0cd}
+ & #editor .brush-value input[type=range]{accent-color:#a8e8f5;box-shadow:none!important}
+ & :is(#editor, .ama-goals, .formation-dialog, .catalog-dialog, .wb-tray, .simulation-save-dialog)
+   button:is([type=submit],.primary,.goals-primary,.formation-editor-actions>:last-child,.catalog-launch,#tool-pane-custom-simulation .editor-disclosure-body>button:first-of-type):enabled{
+     --control-fill:#fff0cd;--control-ink:#1b282c;--control-edge:none;
+     &:hover{--control-fill:#fff9eb;--control-ink:#121821}
+ }
+ & :is(#editor,dialog) button:is(.danger,.destructive,.assembly-confirm .assembly-row>button:last-child,.wb-error,.ue-actions>button:last-child,.catalog-detail>.catalog-actions>button:last-child):enabled{
+    --control-ink:#ffc09e;--control-fill:#ff95650b;--control-edge:inset 0 0 0 1px #ffad8757;
+    &:hover{--control-fill:#ffc1a6;--control-ink:#301811}
+ }
+ & dialog.wb-dialog button.wb-note:enabled{--control-ink:#f6daaa;--control-edge:inset 0 -1px var(--panel-fine)}
+ & :is(dialog.wb-dialog div, .catalog-list, #editor) button:is(.catalog-entry,.unit-list>button,.editor-item,.unit-entry,.wb-dialog div button):enabled {
+    --control-fill:#dceff705;--control-edge:inset 0 -1px var(--panel-fine);
+    &:hover{--control-fill:#d6ebf511;--control-ink:#a8e8f5;--control-edge:inset 2px 0 #a8e8f5,inset 0 -1px var(--panel-fine)}
+    &:is(.active,[aria-pressed=true]){--control-fill:linear-gradient(98deg,#9ae7ef24,#a6dce108);--control-ink:#a8e8f5;--control-edge:inset 2px 0 #a8e8f5}
+ }
+ & :is(.formation-editor-info,.simulation-save-current,.goals-items label:has(:checked),.catalog-stat-cards>div){background:#d8ebf50a!important;border-color:#d4e2ec38!important}
+ & .catalog-dialog :is(.catalog-header,.catalog-toolbar,.catalog-categories,.catalog-edit-guide,.catalog-section,.catalog-deployment,.catalog-stat-cards>div,.catalog-list,.catalog-list-count,.catalog-hero,.catalog-save-actions){border-color:#d4e2ec33}
+ & .catalog-dialog :is(.catalog-header h2,.catalog-section h3,.catalog-entry.active strong){color:#fff0cd}
+ & .ml-panel details {border-color:#d4e2ec33;background:#dbedf704}
+ & .ml-panel details[open]>summary{color:var(--panel-sand)}
+}
+
+/* Text links in the catalogue have no horizontal padding. Keep the ink and
+   the active underline, without outlining the text itself. */
+#signal-root body.ui-custom dialog.catalog-dialog {
+ & .catalog-section-nav button:enabled, & .catalog-preview figcaption button:enabled {
+   --control-edge:none;--control-fill:transparent;--control-ink:#c6d7dd;
+   &:hover{--control-ink:#ffefd2;--control-edge:inset 0 -1px #ffe5ada3}
+ }
+ & .catalog-section-nav button:enabled:hover{--control-fill:transparent}
+ & .catalog-data-menu summary {color:var(--panel-ink);background:#d1e7f90a;border-color:var(--panel-edge);border-radius:1px}
+ & .catalog-data-menu:is([open],:hover) summary {color:var(--panel-sand);border-color:#ffe4b590}
+ & .catalog-data-actions{background:linear-gradient(137deg,#173851f5,#091b30f9);border-color:transparent;border-radius:2px;box-shadow:0 10px 30px #05070a63}
+ & .catalog-data-actions button:enabled{--control-edge:inset 0 -1px var(--panel-fine)}
+ & .catalog-section > legend, & .catalog-detail h4 {color:var(--panel-sand)}
+ & :is(th,td,.catalog-edit-guide,.catalog-notice,.catalog-save-actions){border-color:var(--panel-fine)}
+ & th{background:#122a41f7;color:#cddbe0}
+ & .catalog-preview figcaption{background:#0a1b2e;color:#bacace}
+ & .catalog-deployment button:enabled, & .catalog-edit-guide>button:enabled{
+   --control-fill:#93e6ca0e;--control-ink:#a3e4d3;--control-edge:inset 0 0 0 1px #93e6ca61;
+   &:hover{--control-fill:#b6f4df;--control-ink:#142923}
+ }
+ & .catalog-categories button:enabled:is(:hover,[aria-pressed=true]){--control-edge:inset 0 -1px #ffe5ada3}
+}
+#signal-root body.ui-custom #editor{
+ & #tool-pane-custom-operation .editor-actions>button:enabled:first-child {--control-ink:#a3e4d3;--control-edge:inset 0 0 0 1px #93e6ca61}
+ & #tool-pane-custom-operation .editor-actions:has(>button:nth-child(5))>button:enabled:last-child {--control-ink:#ffb99a;--control-edge:inset 0 0 0 1px #ffad8757}
+}
